@@ -1,0 +1,4 @@
+﻿module timer_mod(input clk, input start, output q) {
+    ton t1(in = start, pt = 1000);
+    assign q = t1.q;
+}
