@@ -1,0 +1,6 @@
+﻿module ctry(input clk, input pulse, input reset, input set_sig, output done, output latched) {
+    ctu c1(cu = pulse, r = reset, pv = 10);
+    sr l1(s1 = set_sig, r = reset);
+    assign done = c1.q;
+    assign latched = l1.q;
+}

@@ -5,7 +5,7 @@ use crate::ast::{StructDef, TyKind,
 };
 use crate::diagnostics::Diagnostic;
 use crate::lexer::Span;
-use crate::ast::HwTimerKind;
+use crate::ast::{HwTimerKind, HwCounterKind, HwLatchKind};
 use std::collections::HashSet;
 use std::fmt::Write;
 
@@ -83,7 +83,66 @@ impl VerilogEmitter {
             writeln!(self.out, "endmodule").ok();
             writeln!(self.out).ok();
         }
-        // TODO: tof, ctu, ctd, rtrig, ftrig, sr, rs, pid
+        if self.used_primitives.contains("ctu") {
+            writeln!(self.out, "module ctu #(parameter PV=100)(").ok();
+            writeln!(self.out, "    input clk,").ok();
+            writeln!(self.out, "    input cu,").ok();
+            writeln!(self.out, "    input r,").ok();
+            writeln!(self.out, "    output reg q,").ok();
+            writeln!(self.out, "    output reg [31:0] cv").ok();
+            writeln!(self.out, ");").ok();
+            writeln!(self.out, "    always @(posedge clk) begin").ok();
+            writeln!(self.out, "        if (r) cv <= 0;").ok();
+            writeln!(self.out, "        else if (cu && cv < PV) cv <= cv + 1;").ok();
+            writeln!(self.out, "        q <= (cv >= PV);").ok();
+            writeln!(self.out, "    end").ok();
+            writeln!(self.out, "endmodule").ok();
+            writeln!(self.out).ok();
+        }
+        if self.used_primitives.contains("ctd") {
+            writeln!(self.out, "module ctd #(parameter PV=100)(").ok();
+            writeln!(self.out, "    input clk,").ok();
+            writeln!(self.out, "    input cd,").ok();
+            writeln!(self.out, "    input ld,").ok();
+            writeln!(self.out, "    output reg q,").ok();
+            writeln!(self.out, "    output reg [31:0] cv").ok();
+            writeln!(self.out, ");").ok();
+            writeln!(self.out, "    always @(posedge clk) begin").ok();
+            writeln!(self.out, "        if (ld) cv <= PV;").ok();
+            writeln!(self.out, "        else if (cd && cv > 0) cv <= cv - 1;").ok();
+            writeln!(self.out, "        q <= (cv <= 0);").ok();
+            writeln!(self.out, "    end").ok();
+            writeln!(self.out, "endmodule").ok();
+            writeln!(self.out).ok();
+        }
+        if self.used_primitives.contains("sr") {
+            writeln!(self.out, "module sr(").ok();
+            writeln!(self.out, "    input clk,").ok();
+            writeln!(self.out, "    input s1,").ok();
+            writeln!(self.out, "    input r,").ok();
+            writeln!(self.out, "    output reg q").ok();
+            writeln!(self.out, ");").ok();
+            writeln!(self.out, "    always @(posedge clk) begin").ok();
+            writeln!(self.out, "        if (s1) q <= 1;").ok();
+            writeln!(self.out, "        else if (r) q <= 0;").ok();
+            writeln!(self.out, "    end").ok();
+            writeln!(self.out, "endmodule").ok();
+            writeln!(self.out).ok();
+        }
+        if self.used_primitives.contains("rs") {
+            writeln!(self.out, "module rs(").ok();
+            writeln!(self.out, "    input clk,").ok();
+            writeln!(self.out, "    input s,").ok();
+            writeln!(self.out, "    input r1,").ok();
+            writeln!(self.out, "    output reg q").ok();
+            writeln!(self.out, ");").ok();
+            writeln!(self.out, "    always @(posedge clk) begin").ok();
+            writeln!(self.out, "        if (r1) q <= 0;").ok();
+            writeln!(self.out, "        else if (s) q <= 1;").ok();
+            writeln!(self.out, "    end").ok();
+            writeln!(self.out, "endmodule").ok();
+            writeln!(self.out).ok();
+        }
     }
 
     fn emit_struct_typedef(&mut self, sd: &StructDef) {
@@ -154,20 +213,39 @@ impl VerilogEmitter {
             }
         }
         let mut timer_instances: Vec<String> = Vec::new();
+        let mut counter_instances: Vec<String> = Vec::new();
+        let mut latch_instances: Vec<String> = Vec::new();
         for stmt in &m.body {
-            if let HwStmt::Timer { name, .. } = stmt {
-                timer_instances.push(name.clone());
-                self.primitive_instances.insert(name.clone());
+            match stmt {
+                HwStmt::Timer { name, .. } => {
+                    timer_instances.push(name.clone());
+                    self.primitive_instances.insert(name.clone());
+                }
+                HwStmt::Counter { name, .. } => {
+                    counter_instances.push(name.clone());
+                    self.primitive_instances.insert(name.clone());
+                }
+                HwStmt::Latch { name, .. } => {
+                    latch_instances.push(name.clone());
+                    self.primitive_instances.insert(name.clone());
+                }
+                _ => {}
             }
         }
-        if !timer_instances.is_empty() {
-            if self.clock.is_none() {
-                self.error("timer requires clock source (add `input clk` port or `always @(posedge ...)` block)", Span::dummy());
-            }
-            for name in &timer_instances {
-                writeln!(self.out, "    wire {}_q;", name).ok();
-                writeln!(self.out, "    wire [31:0] {}_et;", name).ok();
-            }
+        let any_clock_prim = !timer_instances.is_empty() || !counter_instances.is_empty() || !latch_instances.is_empty();
+        if any_clock_prim && self.clock.is_none() {
+            self.error("timer/counter/latch requires clock source (add `input clk` port or `always @(posedge ...)` block)", Span::dummy());
+        }
+        for name in &timer_instances {
+            writeln!(self.out, "    wire {}_q;", name).ok();
+            writeln!(self.out, "    wire [31:0] {}_et;", name).ok();
+        }
+        for name in &counter_instances {
+            writeln!(self.out, "    wire {}_q;", name).ok();
+            writeln!(self.out, "    wire [31:0] {}_cv;", name).ok();
+        }
+        for name in &latch_instances {
+            writeln!(self.out, "    wire {}_q;", name).ok();
         }
         self.emit_stmts(&m.body, 1);
         writeln!(self.out, "endmodule").ok();
@@ -208,15 +286,41 @@ impl VerilogEmitter {
                     write!(self.out, "), .q({}_q), .et({}_et));", name, name).ok();
                     writeln!(self.out).ok();
                 }
-                HwStmt::Counter { .. } => self.error(
-                    "counter (`ctu`/`ctd`) not yet supported in Verilog target",
-                    Span::dummy()),
+                HwStmt::Counter { kind, name, in_expr, reset_expr, pv_expr, .. } => {
+                    let pad = "    ".repeat(depth);
+                    let (kind_str, in_port, rst_port) = match kind {
+                        HwCounterKind::Ctu => ("ctu", "cu", "r"),
+                        HwCounterKind::Ctd => ("ctd", "cd", "ld"),
+                    };
+                    let pv_val = match &pv_expr.kind {
+                        ExprKind::Lit(Lit::Int(s)) => s.clone(),
+                        _ => { self.error("counter PV must be integer literal", pv_expr.span); "100".to_string() }
+                    };
+                    let clk = self.clock.clone().unwrap_or_else(|| "clk".to_string());
+                    write!(self.out, "{}{} #(.PV({})) {} (.clk({}), .{}((", pad, kind_str, pv_val, name, clk, in_port).ok();
+                    self.emit_expr(in_expr);
+                    write!(self.out, ")), .{}((", rst_port).ok();
+                    self.emit_expr(reset_expr);
+                    write!(self.out, ")), .q({}_q), .cv({}_cv));", name, name).ok();
+                    writeln!(self.out).ok();
+                }
                 HwStmt::EdgeTrig { .. } => self.error(
                     "edge trigger (`rtrig`/`ftrig`) not yet supported in Verilog target",
                     Span::dummy()),
-                HwStmt::Latch { .. } => self.error(
-                    "latch (`sr`/`rs`) not yet supported in Verilog target",
-                    Span::dummy()),
+                HwStmt::Latch { kind, name, set_expr, reset_expr, .. } => {
+                    let pad = "    ".repeat(depth);
+                    let (kind_str, set_port, rst_port) = match kind {
+                        HwLatchKind::Sr => ("sr", "s1", "r"),
+                        HwLatchKind::Rs => ("rs", "s", "r1"),
+                    };
+                    let clk = self.clock.clone().unwrap_or_else(|| "clk".to_string());
+                    write!(self.out, "{}{} {} (.clk({}), .{}((", pad, kind_str, name, clk, set_port).ok();
+                    self.emit_expr(set_expr);
+                    write!(self.out, ")), .{}((", rst_port).ok();
+                    self.emit_expr(reset_expr);
+                    write!(self.out, ")), .q({}_q));", name).ok();
+                    writeln!(self.out).ok();
+                }
                 HwStmt::Pid { .. } => self.error(
                     "pid not yet supported in Verilog target",
                     Span::dummy()),
@@ -413,6 +517,12 @@ fn collect_used_primitives(stmts: &[HwStmt], out: &mut HashSet<&'static str>) {
         match stmt {
             HwStmt::Timer { kind, .. } => {
                 out.insert(match kind { HwTimerKind::Ton => "ton", HwTimerKind::Tof => "tof" });
+            }
+            HwStmt::Counter { kind, .. } => {
+                out.insert(match kind { HwCounterKind::Ctu => "ctu", HwCounterKind::Ctd => "ctd" });
+            }
+            HwStmt::Latch { kind, .. } => {
+                out.insert(match kind { HwLatchKind::Sr => "sr", HwLatchKind::Rs => "rs" });
             }
             HwStmt::If { then_body, else_body, .. } => {
                 collect_used_primitives(then_body, out);
