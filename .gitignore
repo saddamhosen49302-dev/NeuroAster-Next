@@ -17,3 +17,5 @@ benchmarks/**/__pycache__/
 smoke_tests/*.so
 smoke_tests/*.c
 benchmarks/**/*.so
+smoke_tests/*_jni_wrapper.c
+smoke_tests/*_jni.so
