@@ -1,0 +1,6 @@
+﻿struct Point { x: int, y: int }
+fn setup() {
+    let p = Point { x: 10, y: 20 };
+    digital_write(p.x, p.y);
+}
+fn loop() { }

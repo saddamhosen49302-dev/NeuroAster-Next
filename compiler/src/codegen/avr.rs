@@ -2,8 +2,7 @@
 #![allow(missing_docs)]
 
 use crate::ast::{Pattern, 
-    BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, Ty, TyKind, UnOp,
-};
+    BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, Ty, TyKind, UnOp, StructDef};
 use crate::diagnostics::Diagnostic;
 use crate::lexer::Span;
 use std::collections::HashMap;
@@ -64,9 +63,35 @@ impl AvrEmitter {
         for _ in 0..self.indent { self.out.push_str("    "); }
     }
 
+    fn emit_struct_typedef(&mut self, sd: &StructDef) {
+        writeln!(self.out, "typedef struct {{").ok();
+        for f in &sd.fields {
+            let cty = self.ty_to_ctype(&f.ty);
+            let cty_str: &str = match cty {
+                CType::Int    => "long",
+                CType::Bool   => "int",
+                CType::Char   => "char",
+                CType::Float  => "float",
+                CType::String => "char*",
+                CType::Unit   => "void",
+                CType::Struct(_) => "long",
+            };
+            writeln!(self.out, "    {} {};", cty_str, f.name).ok();
+        }
+        writeln!(self.out, "}} {};", sd.name).ok();
+        writeln!(self.out).ok();
+    }
+
     fn emit_file(&mut self, file: &File) {
         writeln!(self.out, "#include <Arduino.h>").ok();
         writeln!(self.out).ok();
+
+        // Struct typedefs first (must precede any use)
+        for item in &file.items {
+            if let ItemKind::Struct(sd) = &item.kind {
+                self.emit_struct_typedef(sd);
+            }
+        }
 
         // P5-avr-enum-S1 + P5-avr-enum-payload-L1:
         // Unit enums   -> typedef enum { Color_Red, ... } Color;
@@ -223,7 +248,13 @@ impl AvrEmitter {
             StmtKind::Let { mutable: _, name, ty, init } => {
                 let ct = match ty {
                     Some(t) => self.ty_to_ctype(t),
-                    None => init.as_ref().and_then(|e| self.infer_ty(e)).unwrap_or(CType::Int),
+                    None => match init {
+                        Some(e) => match &e.kind {
+                            ExprKind::StructLit { name: sname, .. } => CType::Struct(sname.clone()),
+                            _ => self.infer_ty(e).unwrap_or(CType::Int),
+                        },
+                        None => CType::Int,
+                    },
                 };
                 self.write_indent();
                 self.out.push_str(ct.to_c());
@@ -693,6 +724,15 @@ impl AvrEmitter {
                 self.emit_expr(object);
                 self.out.push('.');
                 self.out.push_str(name);
+            }
+            ExprKind::StructLit { name, fields } => {
+                write!(self.out, "({}){{ ", name).ok();
+                for (i, (fname, fexpr)) in fields.iter().enumerate() {
+                    if i > 0 { self.out.push_str(", "); }
+                    write!(self.out, ".{} = ", fname).ok();
+                    self.emit_expr(fexpr);
+                }
+                self.out.push_str(" }");
             }
             _ => self.error("unsupported expression in AVR backend", e.span),
         }

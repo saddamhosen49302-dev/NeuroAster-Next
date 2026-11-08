@@ -379,3 +379,17 @@ fn e2e_verilog_async_reset() {
     assert!(v.contains("always @(posedge clk or posedge rst)"), "async reset missing:\n{}", v);
     assert!(v.contains("if ((rst))") || v.contains("if (rst)"), "reset condition missing:\n{}", v);
 }
+
+#[test]
+fn e2e_avr_struct_var_type() {
+    let ino = full_avr(r#"
+        struct Point { x: int, y: int }
+        fn setup() {
+            let p = Point { x: 1, y: 2 };
+            digital_write(p.x, p.y);
+        }
+        fn loop() { }
+    "#);
+    assert!(ino.contains("Point p = "), "struct var must be Point, not long:\n{}", ino);
+    assert!(!ino.contains("long p = "), "must NOT be long:\n{}", ino);
+}
