@@ -500,3 +500,17 @@ fn e2e_wasm_array_literal() {
     assert!(wat.contains("i64.store offset=16"), "elem 2 store missing:\n{}", wat);
     assert!(wat.contains("i64.load"), "index load missing:\n{}", wat);
 }
+
+#[test]
+fn e2e_wasm_ternary() {
+    let wat = full_wasm(r#"
+        fn main() -> int {
+            let c = true;
+            let a = 10;
+            let b = 20;
+            return if c { a } else { b };
+        }
+    "#);
+    assert!(wat.contains("if (result i64)"), "ternary if missing:\n{}", wat);
+    assert!(wat.contains("else"), "ternary else missing:\n{}", wat);
+}

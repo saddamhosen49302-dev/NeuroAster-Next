@@ -384,10 +384,21 @@ impl WasmEmitter {
         writeln!(self.out, "(import \"env\" \"print_int\" (func $print_int (param i64)))").ok();
         self.ind();
         writeln!(self.out, "(memory 1)").ok();
+        let mut has_alloc_use = false;
+        for item in &file.items {
+            if let ItemKind::Fn(f) = &item.kind {
+                for stmt in &f.body.stmts {
+                    if Self::count_struct_lits_in_stmt(stmt) > 0 { has_alloc_use = true; break; }
+                }
+                if has_alloc_use { break; }
+                if let Some(t) = &f.body.tail {
+                    if Self::count_struct_lits_in_expr(t) > 0 { has_alloc_use = true; break; }
+                }
+            }
+        }
         let needs_bump_malloc = !self.structs.is_empty()
             || !self.enum_payloads.is_empty()
-            || self.enum_sizes.values().any(|&s| s > 0)
-            || true;  // arrays use bump_malloc too - TODO: precise AST walk
+            || has_alloc_use;
         if needs_bump_malloc {
             let heap_start = (self.next_offset + 7) & !7;
             self.ind();
