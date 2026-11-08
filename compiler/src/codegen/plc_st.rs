@@ -250,6 +250,29 @@ impl PlcEmitter {
                 self.emit_expr(right);
                 self.out.push(')');
             }
+            ExprKind::Call { callee, args } => {
+                let name = match &callee.kind {
+                    ExprKind::Path(segs) if segs.len() == 1 => segs[0].clone(),
+                    _ => { self.error("only direct calls supported in PLC", callee.span); return; }
+                };
+                self.out.push_str(&name);
+                self.out.push('(');
+                for (i, a) in args.iter().enumerate() {
+                    if i > 0 { self.out.push_str(", "); }
+                    self.emit_expr(a);
+                }
+                self.out.push(')');
+            }
+            ExprKind::Index { object, index } => {
+                self.emit_expr(object);
+                self.out.push('[');
+                self.emit_expr(index);
+                self.out.push(']');
+            }
+            ExprKind::Path(segs) if segs.len() == 2 => {
+                // IEC 61131-3 enum access: Enum#Variant
+                write!(self.out, "{}#{}", segs[0], segs[1]).ok();
+            }
             _ => self.error("unsupported expression in PLC", e.span),
         }
     }
