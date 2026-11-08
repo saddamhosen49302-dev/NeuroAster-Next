@@ -8,3 +8,6 @@ te.txt
 test.log
 build.log
 arr_test.log
+benchmarks/**/*.exe
+benchmarks/**/*.pdb
+benchmarks/**/bench_aster.c

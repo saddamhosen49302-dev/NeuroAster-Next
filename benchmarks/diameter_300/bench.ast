@@ -1,0 +1,14 @@
+﻿fn main() -> int {
+    let d = 300.0;
+    let r = d / 2.0;
+    let pi = 3.141592653589793;
+    let area = pi * r * r;
+    let mut result = 0.0;
+    let mut i = 0;
+    while i < 100000000 {
+        result = result + area / 1000000.0;
+        i = i + 1;
+    }
+    print_float(result);
+    return 0;
+}
