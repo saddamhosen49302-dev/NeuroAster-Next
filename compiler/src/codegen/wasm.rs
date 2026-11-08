@@ -336,6 +336,9 @@ impl WasmEmitter {
             ExprKind::StructLit { fields, .. } => {
                 1 + fields.iter().map(|(_, v)| Self::count_struct_lits_in_expr(v)).sum::<usize>()
             }
+            ExprKind::Array(items) => {
+                1 + items.iter().map(Self::count_struct_lits_in_expr).sum::<usize>()
+            }
             ExprKind::Unary { expr, .. } => Self::count_struct_lits_in_expr(expr),
             ExprKind::Binary { left, right, .. } => {
                 Self::count_struct_lits_in_expr(left) + Self::count_struct_lits_in_expr(right)
@@ -383,7 +386,8 @@ impl WasmEmitter {
         writeln!(self.out, "(memory 1)").ok();
         let needs_bump_malloc = !self.structs.is_empty()
             || !self.enum_payloads.is_empty()
-            || self.enum_sizes.values().any(|&s| s > 0);
+            || self.enum_sizes.values().any(|&s| s > 0)
+            || true;  // arrays use bump_malloc too - TODO: precise AST walk
         if needs_bump_malloc {
             let heap_start = (self.next_offset + 7) & !7;
             self.ind();
@@ -843,6 +847,42 @@ impl WasmEmitter {
                     .unwrap_or(WasmTy::Void);
                 self.emit_match_chain(scrutinee, arms, result_ty);
             }
+            ExprKind::Array(items) => {
+                let elem_size = 8u32;
+                let size = items.len() as u32 * elem_size;
+                let tmp = format!("$tmp_struct_{}", self.next_struct_tmp);
+                self.next_struct_tmp += 1;
+                self.ind();
+                writeln!(self.out, "i32.const {}", size).ok();
+                self.ind();
+                writeln!(self.out, "call $bump_malloc").ok();
+                self.ind();
+                writeln!(self.out, "local.set {}", tmp).ok();
+                for (i, item) in items.iter().enumerate() {
+                    let offset = i as u32 * elem_size;
+                    self.ind();
+                    writeln!(self.out, "local.get {}", tmp).ok();
+                    self.emit_expr(item);
+                    self.ind();
+                    writeln!(self.out, "i64.store offset={}", offset).ok();
+                }
+                self.ind();
+                writeln!(self.out, "local.get {}", tmp).ok();
+            }
+            ExprKind::Index { object, index } => {
+                self.emit_expr(object);
+                self.emit_expr(index);
+                self.ind();
+                writeln!(self.out, "i64.const 8").ok();
+                self.ind();
+                writeln!(self.out, "i64.mul").ok();
+                self.ind();
+                writeln!(self.out, "i32.wrap_i64").ok();
+                self.ind();
+                writeln!(self.out, "i32.add").ok();
+                self.ind();
+                writeln!(self.out, "i64.load").ok();
+            }
             _ => self.error("unsupported expression in WASM backend", e.span),
         }
     }
@@ -1043,6 +1083,8 @@ impl WasmEmitter {
                 BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => Some(WasmTy::I32),
                 _ => Some(WasmTy::I64),
             },
+            ExprKind::Array(_) => Some(WasmTy::I32),
+            ExprKind::Index { .. } => Some(WasmTy::I64),
             ExprKind::If { then_block, .. } => then_block.tail.as_ref().and_then(|t| self.infer_ty(t)),
             ExprKind::Call { callee, .. } => {
                 if let ExprKind::Path(segs) = &callee.kind {

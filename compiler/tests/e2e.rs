@@ -484,3 +484,19 @@ fn e2e_wasm_payload_enum() {
     assert!(wat.contains("i64.load offset=8"), "payload load missing:\n{}", wat);
     assert!(wat.contains("local.set $v"), "payload bind missing:\n{}", wat);
 }
+
+#[test]
+fn e2e_wasm_array_literal() {
+    let wat = full_wasm(r#"
+        fn main() -> int {
+            let arr = [10, 20, 30];
+            return arr[1];
+        }
+    "#);
+    assert!(wat.contains("i32.const 24"), "array size 24 missing:\n{}", wat);
+    assert!(wat.contains("call $bump_malloc"), "alloc missing:\n{}", wat);
+    assert!(wat.contains("i64.store offset=0"), "elem 0 store missing:\n{}", wat);
+    assert!(wat.contains("i64.store offset=8"), "elem 1 store missing:\n{}", wat);
+    assert!(wat.contains("i64.store offset=16"), "elem 2 store missing:\n{}", wat);
+    assert!(wat.contains("i64.load"), "index load missing:\n{}", wat);
+}
