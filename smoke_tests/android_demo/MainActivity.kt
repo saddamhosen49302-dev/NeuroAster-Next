@@ -1,5 +1,4 @@
-﻿// Sample Android app — calls Aster-compiled native code via JNI
-package com.example.asterdemo
+﻿package com.example.asterdemo
 
 import android.os.Bundle
 import android.widget.TextView
@@ -10,7 +9,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val result = NativeBridge.add(2, 3) * NativeBridge.mul(4, 5)
         setContentView(TextView(this).apply {
-            text = "Aster compute: $result\n(add(2,3) * mul(4,5) = 110)"
+            text = "Aster compute: $result (add(2,3) * mul(4,5) = 110)"
         })
     }
 }
