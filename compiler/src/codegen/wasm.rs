@@ -243,6 +243,64 @@ impl WasmEmitter {
         }
     }
 
+    fn count_binds_in_block(b: &crate::ast::Block) -> usize {
+        let mut n = 0;
+        for s in &b.stmts { n += Self::count_binds_in_stmt(s); }
+        if let Some(t) = &b.tail { n += Self::count_binds_in_expr(t); }
+        n
+    }
+
+    fn count_binds_in_stmt(s: &Stmt) -> usize {
+        match &s.kind {
+            StmtKind::Let { init, .. } => init.as_ref().map_or(0, Self::count_binds_in_expr),
+            _ => 0,
+        }
+    }
+
+    fn count_binds_in_expr(e: &Expr) -> usize {
+        match &e.kind {
+            ExprKind::Match { arms, .. } => arms.iter().map(|a| match &a.pattern {
+                Pattern::Bind(_) => 1 + Self::count_binds_in_expr(&a.body),
+                Pattern::EnumVariant { payload_binds, .. } =>
+                    payload_binds.len() + Self::count_binds_in_expr(&a.body),
+                _ => Self::count_binds_in_expr(&a.body),
+            }).sum(),
+            ExprKind::Block(b) => Self::count_binds_in_block(b),
+            _ => 0,
+        }
+    }
+
+    fn collect_bind_names_in_block(b: &crate::ast::Block, out: &mut Vec<String>) {
+        for s in &b.stmts { Self::collect_bind_names_in_stmt(s, out); }
+        if let Some(t) = &b.tail { Self::collect_bind_names_in_expr(t, out); }
+    }
+
+    fn collect_bind_names_in_stmt(s: &Stmt, out: &mut Vec<String>) {
+        match &s.kind {
+            StmtKind::Let { init, .. } => if let Some(e) = init { Self::collect_bind_names_in_expr(e, out); },
+            StmtKind::Expr(e) => Self::collect_bind_names_in_expr(e, out),
+            StmtKind::Return(Some(e)) => Self::collect_bind_names_in_expr(e, out),
+            _ => {}
+        }
+    }
+
+    fn collect_bind_names_in_expr(e: &Expr, out: &mut Vec<String>) {
+        match &e.kind {
+            ExprKind::Match { arms, .. } => for a in arms {
+                match &a.pattern {
+                    Pattern::Bind(name) => out.push(name.clone()),
+                    Pattern::EnumVariant { payload_binds, .. } => {
+                        for b in payload_binds { out.push(b.clone()); }
+                    }
+                    _ => {}
+                }
+                Self::collect_bind_names_in_expr(&a.body, out);
+            },
+            ExprKind::Block(b) => Self::collect_bind_names_in_block(b, out),
+            _ => {}
+        }
+    }
+
     fn count_struct_lits_in_block(b: &crate::ast::Block) -> usize {
         let mut n = 0;
         for s in &b.stmts { n += Self::count_struct_lits_in_stmt(s); }
@@ -442,6 +500,17 @@ impl WasmEmitter {
             writeln!(self.out, "(local $tmp_struct_{} i32)", i).ok();
         }
         self.next_struct_tmp = 0;
+
+        // Bind locals (from match patterns)
+        let mut bind_names: Vec<String> = Vec::new();
+        for stmt in &sig.body.stmts { Self::collect_bind_names_in_stmt(stmt, &mut bind_names); }
+        if let Some(t) = &sig.body.tail { Self::collect_bind_names_in_expr(t, &mut bind_names); }
+        for name in &bind_names {
+            if self.locals.last().unwrap().contains_key(name) { continue; }
+            self.ind();
+            writeln!(self.out, "(local ${} i64)", name).ok();
+            self.locals.last_mut().unwrap().insert(name.clone(), WasmTy::I64);
+        }
 
         for stmt in &sig.body.stmts { self.emit_stmt(stmt); }
 
@@ -738,6 +807,12 @@ impl WasmEmitter {
         }
         // Last arm is the default -- emit body unconditionally (sema validates exhaustiveness)
         if arms.len() == 1 {
+            if let Pattern::Bind(name) = &arms[0].pattern {
+                self.ind();
+                self.emit_expr(scrutinee);
+                self.ind();
+                writeln!(self.out, "local.set ${}", name).ok();
+            }
             self.emit_expr(&arms[0].body);
             return;
         }
@@ -790,11 +865,11 @@ impl WasmEmitter {
                     }
                 }
             }
-            Pattern::Bind(_) => {
-                self.error(
-                    "pattern bindings not yet supported in WASM backend",
-                    arm.span,
-                );
+            Pattern::Bind(name) => {
+                self.ind();
+                self.emit_expr(scrutinee);
+                self.ind();
+                writeln!(self.out, "local.set ${}", name).ok();
                 false
             }
             Pattern::Wildcard => false,

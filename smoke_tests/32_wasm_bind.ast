@@ -1,0 +1,6 @@
+﻿fn main() -> int {
+    let x = 42;
+    return match x {
+        y => y + 1,
+    };
+}

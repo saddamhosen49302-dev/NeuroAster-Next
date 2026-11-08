@@ -435,3 +435,32 @@ fn e2e_plc_array_and_neg() {
     assert!(!st.contains("[TRUE"), "int 1 must not become TRUE:\n{}", st);
     assert!(st.contains("y2 := -a;"), "unary neg must emit -:\n{}", st);
 }
+#[test]
+fn e2e_wasm_bind_pattern() {
+    let wat = full_wasm(r#"
+        fn main() -> int {
+            let x = 42;
+            return match x {
+                y => y + 1,
+            };
+        }
+    "#);
+    assert!(wat.contains("(local $y i64)"), "bind local $y not declared:\n{}", wat);
+    assert!(wat.contains("local.set $y"), "bind set missing:\n{}", wat);
+}
+
+#[test]
+fn e2e_wasm_bind_pattern_multi_arm() {
+    let wat = full_wasm(r#"
+        fn main() -> int {
+            let x = 5;
+            return match x {
+                0 => 100,
+                y => y + 1,
+            };
+        }
+    "#);
+    assert!(wat.contains("(local $y i64)"), "bind local $y not declared:\n{}", wat);
+    assert!(wat.contains("local.set $y"), "multi-arm bind set missing:\n{}", wat);
+    assert!(wat.contains("i64.eq"), "literal arm compare missing:\n{}", wat);
+}
