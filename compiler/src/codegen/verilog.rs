@@ -125,11 +125,21 @@ impl VerilogEmitter {
                     }
                     writeln!(self.out, "{}end", pad).ok();
                 }
-                HwStmt::Timer { .. } => {}
-                HwStmt::Counter { .. } => {}
-                HwStmt::EdgeTrig { .. } => {}
-                HwStmt::Latch { .. } => {}
-                HwStmt::Pid { .. } => {}
+                HwStmt::Timer { .. } => self.error(
+                    "timer (`ton`/`tof`) not yet supported in Verilog target; use `--target plc`",
+                    Span::dummy()),
+                HwStmt::Counter { .. } => self.error(
+                    "counter (`ctu`/`ctd`) not yet supported in Verilog target",
+                    Span::dummy()),
+                HwStmt::EdgeTrig { .. } => self.error(
+                    "edge trigger (`rtrig`/`ftrig`) not yet supported in Verilog target",
+                    Span::dummy()),
+                HwStmt::Latch { .. } => self.error(
+                    "latch (`sr`/`rs`) not yet supported in Verilog target",
+                    Span::dummy()),
+                HwStmt::Pid { .. } => self.error(
+                    "pid not yet supported in Verilog target",
+                    Span::dummy()),
                 HwStmt::If { .. } => {
                     self.error("`if` at module level; use inside always", Span::dummy());
                 }
@@ -148,11 +158,21 @@ impl VerilogEmitter {
                 self.emit_expr(value);
                 writeln!(self.out, ";").ok();
             }
-            HwStmt::Timer { .. } => {}
-                HwStmt::Counter { .. } => {}
-                HwStmt::EdgeTrig { .. } => {}
-                HwStmt::Latch { .. } => {}
-                HwStmt::Pid { .. } => {}
+            HwStmt::Timer { .. } => self.error(
+                "timer (`ton`/`tof`) not supported inside always block",
+                Span::dummy()),
+            HwStmt::Counter { .. } => self.error(
+                "counter (`ctu`/`ctd`) not supported inside always block",
+                Span::dummy()),
+            HwStmt::EdgeTrig { .. } => self.error(
+                "edge trigger not supported inside always block",
+                Span::dummy()),
+            HwStmt::Latch { .. } => self.error(
+                "latch not supported inside always block",
+                Span::dummy()),
+            HwStmt::Pid { .. } => self.error(
+                "pid not supported inside always block",
+                Span::dummy()),
             HwStmt::If { cond, then_body, else_body, .. } => {
                 let pad = "    ".repeat(depth);
                 write!(self.out, "{}if (", pad).ok();
@@ -235,6 +255,17 @@ impl VerilogEmitter {
                 self.out.push(' ');
                 self.emit_expr(right);
                 self.out.push(')');
+            }
+            ExprKind::Field { object, name } => {
+                self.emit_expr(object);
+                self.out.push('.');
+                self.out.push_str(name);
+            }
+            ExprKind::Index { object, index } => {
+                self.emit_expr(object);
+                self.out.push('[');
+                self.emit_expr(index);
+                self.out.push(']');
             }
             ExprKind::Call { .. } => {
                 self.error("function calls not supported in Verilog", e.span);
