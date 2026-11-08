@@ -240,11 +240,7 @@ impl PlcEmitter {
 
     fn emit_expr(&mut self, e: &Expr) {
         match &e.kind {
-            ExprKind::Lit(Lit::Int(s)) => match s.as_str() {
-                "0" => self.out.push_str("FALSE"),
-                "1" => self.out.push_str("TRUE"),
-                _ => self.out.push_str(s),
-            },
+            ExprKind::Lit(Lit::Int(s)) => self.out.push_str(s),
             ExprKind::Lit(Lit::Bool(b)) => self.out.push_str(if *b { "TRUE" } else { "FALSE" }),
             ExprKind::Path(segs) if segs.len() == 1 => self.out.push_str(&segs[0]),
             ExprKind::Field { object, name } => {
@@ -261,10 +257,7 @@ impl PlcEmitter {
                 self.emit_expr(inner);
                 self.out.push(')');
             }
-            ExprKind::Unary { op, expr } => {
-                if matches!(op, UnOp::Not) { self.out.push_str("NOT "); }
-                self.emit_expr(expr);
-            }
+
             ExprKind::Binary { op, left, right } => {
                 let op_str = match op {
                     BinOp::BitAnd | BinOp::And => "AND",
@@ -333,7 +326,24 @@ impl PlcEmitter {
                 }
                 self.out.push(')');
             }
-            _ => self.error("unsupported expression in PLC", e.span),
+            ExprKind::Array(items) => {
+                // IEC 61131-3 array initializer: [e1, e2, e3]
+                self.out.push('[');
+                for (i, e) in items.iter().enumerate() {
+                    if i > 0 { self.out.push_str(", "); }
+                    self.emit_expr(e);
+                }
+                self.out.push(']');
+            }
+            ExprKind::Unary { op, expr } => {
+                match op {
+                    UnOp::Not => self.out.push_str("NOT "),
+                    UnOp::Neg => self.out.push('-'),
+                    _ => { self.error("unsupported unary op in PLC", e.span); return; }
+                }
+                self.emit_expr(expr);
+            }
+            _ => self.error("unsupported expression in PLC (ST has no equivalent for this construct)", e.span),
         }
     }
 }

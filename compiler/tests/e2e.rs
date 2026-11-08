@@ -422,17 +422,16 @@ fn e2e_plc_struct_typedef() {
     assert!(st.contains("(x := a, y := b)"), "struct literal missing:\n{}", st);
 }
 
+
 #[test]
-fn e2e_plc_struct_typedef() {
+fn e2e_plc_array_and_neg() {
     let st = full_plc(r#"
-        struct Point { x: int, y: int }
-        module m(input a, input b, output y) {
-            assign y = Point { x: a, y: b };
+        module m(input a, output y1, output y2) {
+            assign y1 = [1, 2, 3];
+            assign y2 = -a;
         }
     "#);
-    assert!(st.contains("TYPE Point : STRUCT"), "struct typedef missing:\n{}", st);
-    assert!(st.contains("x : DWORD;"), "x field missing:\n{}", st);
-    assert!(st.contains("y : DWORD;"), "y field missing:\n{}", st);
-    assert!(st.contains("END_STRUCT END_TYPE"), "END_STRUCT missing:\n{}", st);
-    assert!(st.contains("(x := a, y := b)"), "struct literal missing:\n{}", st);
+    assert!(st.contains("[1, 2, 3]"), "int array must emit as-is:\n{}", st);
+    assert!(!st.contains("[TRUE"), "int 1 must not become TRUE:\n{}", st);
+    assert!(st.contains("y2 := -a;"), "unary neg must emit -:\n{}", st);
 }
