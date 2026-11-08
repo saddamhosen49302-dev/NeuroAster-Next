@@ -658,6 +658,15 @@ impl AvrEmitter {
                         },
                     }
                 }
+                // P5-avr-enum-payload-L3b: if last arm isn't a pure wildcard,
+                // the emitted ternary has no else branch. Append `: 0` so C is valid.
+                if let Some(last) = arms.last() {
+                    let pure_wild = matches!(&last.pattern, Pattern::Wildcard | Pattern::Bind(_))
+                        && last.guard.is_none();
+                    if !pure_wild {
+                        self.out.push_str(" : 0");
+                    }
+                }
                 self.out.push(')');
             }
             ExprKind::Path(segs) if segs.len() == 2 => {
