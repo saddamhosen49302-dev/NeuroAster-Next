@@ -11,3 +11,4 @@ arr_test.log
 benchmarks/**/*.exe
 benchmarks/**/*.pdb
 benchmarks/**/bench_aster.c
+benchmarks/**/*.c
