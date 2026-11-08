@@ -1,0 +1,7 @@
+﻿struct Point { x: int, y: int }
+enum Opt { Some(Point), None }
+fn main() -> int {
+    let p = Point { x: 10, y: 20 };
+    let o = Opt::Some(p);
+    return 0;
+}

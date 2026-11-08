@@ -514,3 +514,33 @@ fn e2e_wasm_ternary() {
     assert!(wat.contains("if (result i64)"), "ternary if missing:\n{}", wat);
     assert!(wat.contains("else"), "ternary else missing:\n{}", wat);
 }
+
+#[test]
+fn e2e_wasm_nested_payload_construct() {
+    let wat = full_wasm(r#"
+        struct Point { x: int, y: int }
+        enum Opt { Some(Point), None }
+        fn main() -> int {
+            let p = Point { x: 10, y: 20 };
+            let o = Opt::Some(p);
+            return 0;
+        }
+    "#);
+    assert!(wat.contains("call $bump_malloc"), "bump_malloc missing:\n{}", wat);
+    assert!(wat.contains("i32.store offset=0"), "tag store missing:\n{}", wat);
+    assert!(wat.contains("i32.store offset=8"), "point pointer payload missing:\n{}", wat);
+}
+
+#[test]
+fn e2e_wasm_enum_in_enum_construct() {
+    let wat = full_wasm(r#"
+        enum Inner { A, B }
+        enum Outer { Wrap(Inner), Empty }
+        fn main() -> int {
+            let o = Outer::Wrap(Inner::A);
+            return 0;
+        }
+    "#);
+    assert!(wat.contains("i32.store offset=0"), "outer tag missing:\n{}", wat);
+    assert!(wat.contains("i32.store offset=8"), "inner tag payload missing:\n{}", wat);
+}
