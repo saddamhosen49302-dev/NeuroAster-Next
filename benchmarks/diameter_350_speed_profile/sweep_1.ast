@@ -1,0 +1,6 @@
+﻿fn main() -> int {
+    let a0 = 0;
+    let mut sum = 0;
+    sum = a0;
+    return sum;
+}

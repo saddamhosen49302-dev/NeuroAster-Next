@@ -1,0 +1,14 @@
+﻿fn main() -> int {
+    let a0 = 0;
+    let a1 = 1;
+    let a2 = 2;
+    let a3 = 3;
+    let a4 = 4;
+    let mut sum = 0;
+    sum = a0;
+    sum = sum + a1;
+    sum = sum + a2;
+    sum = sum + a3;
+    sum = sum + a4;
+    return sum;
+}
