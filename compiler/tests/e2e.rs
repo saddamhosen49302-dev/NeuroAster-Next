@@ -406,3 +406,33 @@ fn e2e_avr_array_literal() {
     assert!(ino.contains("long arr[] = {") && ino.contains("10") && ino.contains("20") && ino.contains("30"), "array decl must use `long arr[]`:\n{}", ino);
     assert!(ino.contains("arr[0]"), "array index must emit `arr[0]`:\n{}", ino);
 }
+
+#[test]
+fn e2e_plc_struct_typedef() {
+    let st = full_plc(r#"
+        struct Point { x: int, y: int }
+        module m(input a, input b, output y) {
+            assign y = Point { x: a, y: b };
+        }
+    "#);
+    assert!(st.contains("TYPE Point : STRUCT"), "struct typedef missing:\n{}", st);
+    assert!(st.contains("x : DWORD;"), "x field missing:\n{}", st);
+    assert!(st.contains("y : DWORD;"), "y field missing:\n{}", st);
+    assert!(st.contains("END_STRUCT END_TYPE"), "END_STRUCT missing:\n{}", st);
+    assert!(st.contains("(x := a, y := b)"), "struct literal missing:\n{}", st);
+}
+
+#[test]
+fn e2e_plc_struct_typedef() {
+    let st = full_plc(r#"
+        struct Point { x: int, y: int }
+        module m(input a, input b, output y) {
+            assign y = Point { x: a, y: b };
+        }
+    "#);
+    assert!(st.contains("TYPE Point : STRUCT"), "struct typedef missing:\n{}", st);
+    assert!(st.contains("x : DWORD;"), "x field missing:\n{}", st);
+    assert!(st.contains("y : DWORD;"), "y field missing:\n{}", st);
+    assert!(st.contains("END_STRUCT END_TYPE"), "END_STRUCT missing:\n{}", st);
+    assert!(st.contains("(x := a, y := b)"), "struct literal missing:\n{}", st);
+}

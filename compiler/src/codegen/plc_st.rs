@@ -1,7 +1,7 @@
 ﻿//! IEC 61131-3 Structured Text generation for PLCs.
 #![allow(missing_docs)]
 
-use crate::ast::{BinOp, Expr, ExprKind, File, HwCounterKind, HwEdgeTrigKind, HwLatchKind, HwModule, HwPortDir, HwStmt, HwTimerKind, ItemKind, Lit, UnOp};
+use crate::ast::{BinOp, Expr, ExprKind, File, HwCounterKind, HwEdgeTrigKind, HwLatchKind, HwModule, HwPortDir, HwStmt, HwTimerKind, ItemKind, Lit, TyKind, UnOp};
 use crate::diagnostics::Diagnostic;
 use crate::lexer::Span;
 use std::fmt::Write;
@@ -36,6 +36,28 @@ impl PlcEmitter {
                 }
                 let variants: Vec<String> = ed.variants.iter().map(|v| v.name.clone()).collect();
                 writeln!(self.out, "TYPE {} : ({}); END_TYPE", ed.name, variants.join(", ")).ok();
+                writeln!(self.out).ok();
+            }
+        }
+        // Type declarations: structs
+        for item in &file.items {
+            if let ItemKind::Struct(sd) = &item.kind {
+                writeln!(self.out, "TYPE {} : STRUCT", sd.name).ok();
+                for f in &sd.fields {
+                    let st_ty = match &f.ty.kind {
+                        TyKind::Path(segs) if segs.len() == 1 => match segs[0].as_str() {
+                            "int" => "DWORD",
+                            "bool" => "BOOL",
+                            "char" => "BYTE",
+                            "float" => "REAL",
+                            "string" => "STRING",
+                            _ => "DWORD",
+                        },
+                        _ => "DWORD",
+                    };
+                    writeln!(self.out, "    {} : {};", f.name, st_ty).ok();
+                }
+                writeln!(self.out, "END_STRUCT END_TYPE").ok();
                 writeln!(self.out).ok();
             }
         }
@@ -288,6 +310,28 @@ impl PlcEmitter {
             ExprKind::Path(segs) if segs.len() == 2 => {
                 // IEC 61131-3 enum access: Enum#Variant
                 write!(self.out, "{}#{}", segs[0], segs[1]).ok();
+            }
+            ExprKind::Lit(Lit::Str(s)) => {
+                self.out.push('\'');
+                self.out.push_str(&s.replace('\'', "''"));
+                self.out.push('\'');
+            }
+            ExprKind::Lit(Lit::Char(c)) => {
+                write!(self.out, "'{}'", c).ok();
+            }
+            ExprKind::Lit(Lit::Float(f)) => {
+                self.out.push_str(&f.to_string());
+            }
+            ExprKind::Lit(Lit::Unit) => self.out.push('0'),
+            ExprKind::StructLit { fields, .. } => {
+                // IEC 61131-3 struct initializer: (f1 := v1, f2 := v2)
+                self.out.push('(');
+                for (i, (fname, fexpr)) in fields.iter().enumerate() {
+                    if i > 0 { self.out.push_str(", "); }
+                    write!(self.out, "{} := ", fname).ok();
+                    self.emit_expr(fexpr);
+                }
+                self.out.push(')');
             }
             _ => self.error("unsupported expression in PLC", e.span),
         }

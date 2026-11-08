@@ -1,0 +1,4 @@
+﻿struct Point { x: int, y: int }
+module m(input a, input b, output y) {
+    assign y = Point { x: a, y: b };
+}
