@@ -154,3 +154,23 @@ Then reassess whether Android + iOS are worth the effort.
 ## File generated
 
 Generated 2026-11-08 18:05:09 during session #177 prep.
+---
+
+## UPDATE: JNI wrappers (Phase 2 completion)
+
+Aster -> C -> JNI wrappers -> Android .so (with exported Java_* symbols)
+
+- scripts/build-android-jni.ps1: auto-generates JNI wrapper C file
+- Parses int64_t/int32_t/double/float/bool/void signatures from Aster C
+- Emits JNIEXPORT JNICALL Java_<pkg>_<Class>_<fn> for each fn
+- Type mapping: Aster int -> C int64_t -> JNI jlong
+- Verified via nm: exported Java_* symbols present
+- smoke_tests/android_demo/: Kotlin bridge + MainActivity reference
+
+NOT YET TESTED:
+- Actual Android emulator/device run
+- Loading .so from Kotlin (System.loadLibrary)
+- Gradle integration
+- ABI variants (x86_64 for emulator, armeabi-v7a for older devices)
+
+Phase 2 status: compilation pipeline complete; device test pending.
