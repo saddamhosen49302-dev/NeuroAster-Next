@@ -1556,10 +1556,36 @@ fn wasm_enum_variant_construction() {
 }
 
 #[test]
-fn wasm_payload_enum_rejected() {
-    let file = parse_source("enum Opt { Some(int), None } fn f() { }").expect("parse");
-    let result = super::emit_wasm(&file);
-    assert!(result.is_err(), "payload enum should be rejected in WASM");
+fn wasm_payload_enum_construct() {
+    let file = parse_source(r#"
+        enum Opt { Some(int), None }
+        fn f() {
+            let o = Opt::Some(42);
+            let p = Opt::None;
+        }
+    "#).expect("parse");
+    let wat = super::emit_wasm(&file).expect("payload enum construct should work");
+    assert!(wat.contains("call $bump_malloc"), "alloc missing:\n{}", wat);
+    assert!(wat.contains("i32.store offset=0"), "tag store missing:\n{}", wat);
+    assert!(wat.contains("i64.store offset=8"), "payload store missing:\n{}", wat);
+    assert!(wat.contains("(local $o i32)"), "type inference should be i32:\n{}", wat);
+}
+
+#[test]
+fn wasm_payload_enum_match_extract() {
+    let file = parse_source(r#"
+        enum Opt { Some(int), None }
+        fn f(o: Opt) -> int {
+            match o {
+                Opt::Some(v) => v,
+                Opt::None => 0,
+            }
+        }
+    "#).expect("parse");
+    let wat = super::emit_wasm(&file).expect("payload enum match extract should work");
+    assert!(wat.contains("i32.load offset=0"), "tag load missing:\n{}", wat);
+    assert!(wat.contains("i64.load offset=8"), "payload load missing:\n{}", wat);
+    assert!(wat.contains("local.set $v"), "payload bind missing:\n{}", wat);
 }
 
 #[test]

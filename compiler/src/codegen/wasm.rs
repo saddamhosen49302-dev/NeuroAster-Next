@@ -82,6 +82,9 @@ struct WasmEmitter {
     struct_vars: Vec<HashMap<String, String>>,
     next_struct_tmp: usize,
     enums: HashMap<String, EnumInfo>,
+    enum_payloads: HashMap<String, HashMap<String, Vec<WasmTy>>>,
+    enum_sizes: HashMap<String, u32>,
+    pending_pre_body: String,
 }
 
 impl WasmEmitter {
@@ -98,6 +101,9 @@ impl WasmEmitter {
             struct_vars: Vec::new(),
             next_struct_tmp: 0,
             enums: HashMap::new(),
+            enum_payloads: HashMap::new(),
+            enum_sizes: HashMap::new(),
+            pending_pre_body: String::new(),
         }
     }
 
@@ -191,18 +197,20 @@ impl WasmEmitter {
     fn register_enums(&mut self, file: &File) {
         for item in &file.items {
             if let ItemKind::Enum(ed) = &item.kind {
+                let variants: Vec<String> = ed.variants.iter().map(|v| v.name.clone()).collect();
                 let has_payload = ed.variants.iter().any(|v| !v.payload.is_empty());
                 if has_payload {
-                    self.error(
-                        format!(
-                            "enum `{}` has payload variants (not yet supported in WASM backend; only unit enums work)",
-                            ed.name
-                        ),
-                        item.span,
-                    );
-                    continue;
+                    let mut payload_map: HashMap<String, Vec<WasmTy>> = HashMap::new();
+                    let mut max_payloads: u32 = 0;
+                    for v in &ed.variants {
+                        let tys: Vec<WasmTy> = v.payload.iter().map(|t| self.ty_to_wasm(t)).collect();
+                        if (tys.len() as u32) > max_payloads { max_payloads = tys.len() as u32; }
+                        payload_map.insert(v.name.clone(), tys);
+                    }
+                    let size = 8 + 8 * max_payloads.max(1);
+                    self.enum_payloads.insert(ed.name.clone(), payload_map);
+                    self.enum_sizes.insert(ed.name.clone(), size);
                 }
-                let variants: Vec<String> = ed.variants.iter().map(|v| v.name.clone()).collect();
                 self.enums.insert(ed.name.clone(), EnumInfo { variants });
             }
         }
@@ -333,7 +341,11 @@ impl WasmEmitter {
                 Self::count_struct_lits_in_expr(left) + Self::count_struct_lits_in_expr(right)
             }
             ExprKind::Call { callee, args } => {
-                Self::count_struct_lits_in_expr(callee)
+                let payload_self = if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 2 && !args.is_empty() { 1 } else { 0 }
+                } else { 0 };
+                payload_self
+                    + Self::count_struct_lits_in_expr(callee)
                     + args.iter().map(Self::count_struct_lits_in_expr).sum::<usize>()
             }
             ExprKind::Paren(inner) => Self::count_struct_lits_in_expr(inner),
@@ -369,7 +381,10 @@ impl WasmEmitter {
         writeln!(self.out, "(import \"env\" \"print_int\" (func $print_int (param i64)))").ok();
         self.ind();
         writeln!(self.out, "(memory 1)").ok();
-        if !self.structs.is_empty() {
+        let needs_bump_malloc = !self.structs.is_empty()
+            || !self.enum_payloads.is_empty()
+            || self.enum_sizes.values().any(|&s| s > 0);
+        if needs_bump_malloc {
             let heap_start = (self.next_offset + 7) & !7;
             self.ind();
             writeln!(self.out, "(global $heap_top (mut i32) (i32.const {}))", heap_start).ok();
@@ -654,6 +669,37 @@ impl WasmEmitter {
                 writeln!(self.out, "{}", op_str).ok();
             }
             ExprKind::Call { callee, args } => {
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 2 {
+                        if let Some(ptys) = self.enum_payloads.get(&segs[0])
+                            .and_then(|m| m.get(&segs[1])).cloned()
+                        {
+                            if !ptys.is_empty() && ptys.len() == args.len() {
+                                let size = *self.enum_sizes.get(&segs[0]).unwrap_or(&8);
+                                let idx = self.enums.get(&segs[0])
+                                    .and_then(|info| info.variants.iter().position(|v| v == &segs[1]))
+                                    .unwrap_or(0);
+                                let tmp = format!("$tmp_struct_{}", self.next_struct_tmp);
+                                self.next_struct_tmp += 1;
+                                self.ind(); writeln!(self.out, "i32.const {}", size).ok();
+                                self.ind(); writeln!(self.out, "call $bump_malloc").ok();
+                                self.ind(); writeln!(self.out, "local.set {}", tmp).ok();
+                                self.ind(); writeln!(self.out, "local.get {}", tmp).ok();
+                                self.ind(); writeln!(self.out, "i32.const {}", idx).ok();
+                                self.ind(); writeln!(self.out, "i32.store offset=0").ok();
+                                for (i, arg) in args.iter().enumerate() {
+                                    let pty = ptys.get(i).copied().unwrap_or(WasmTy::I64);
+                                    let offset = 8 + 8 * i as u32;
+                                    self.ind(); writeln!(self.out, "local.get {}", tmp).ok();
+                                    self.emit_expr(arg);
+                                    self.ind(); writeln!(self.out, "{} offset={}", pty.store_op(), offset).ok();
+                                }
+                                self.ind(); writeln!(self.out, "local.get {}", tmp).ok();
+                                return;
+                            }
+                        }
+                    }
+                }
                 let name = match &callee.kind {
                     ExprKind::Path(segs) if segs.len() == 1 => segs[0].clone(),
                     _ => { self.error("only direct calls supported in WASM", callee.span); return; }
@@ -840,20 +886,46 @@ impl WasmEmitter {
             Pattern::EnumVariant {
                 enum_name,
                 variant_name,
-                ..
+                payload_binds,
             } => {
                 let idx_opt = self
                     .enums
                     .get(enum_name)
                     .and_then(|info| info.variants.iter().position(|v| v == variant_name));
+                let has_payload_map = self.enum_payloads.contains_key(enum_name);
                 match idx_opt {
                     Some(idx) => {
                         self.ind();
                         self.emit_expr(scrutinee);
+                        if has_payload_map {
+                            self.ind();
+                            writeln!(self.out, "i32.load offset=0").ok();
+                        }
                         self.ind();
                         writeln!(self.out, "i32.const {}", idx).ok();
                         self.ind();
                         writeln!(self.out, "i32.eq").ok();
+                        if has_payload_map && !payload_binds.is_empty() {
+                            if let Some(ptys) = self.enum_payloads.get(enum_name)
+                                .and_then(|m| m.get(variant_name)).cloned()
+                            {
+                                let saved_out = std::mem::take(&mut self.out);
+                                let saved_indent = self.indent;
+                                self.indent = saved_indent + 1;
+                                for (bi, bind) in payload_binds.iter().enumerate() {
+                                    let pty = ptys.get(bi).copied().unwrap_or(WasmTy::I64);
+                                    let offset = 8 + 8 * bi as u32;
+                                    self.ind();
+                                    self.emit_expr(scrutinee);
+                                    self.ind();
+                                    writeln!(self.out, "{} offset={}", pty.load_op(), offset).ok();
+                                    self.ind();
+                                    writeln!(self.out, "local.set ${}", bind).ok();
+                                }
+                                self.pending_pre_body = std::mem::replace(&mut self.out, saved_out);
+                                self.indent = saved_indent;
+                            }
+                        }
                         true
                     }
                     None => {
@@ -887,6 +959,8 @@ impl WasmEmitter {
             writeln!(self.out, "if").ok();
         }
         self.indent += 1;
+        let pre = std::mem::take(&mut self.pending_pre_body);
+        self.out.push_str(&pre);
         self.emit_expr(&arm.body);
         self.indent -= 1;
         self.ind();
@@ -936,6 +1010,22 @@ impl WasmEmitter {
             ExprKind::Path(segs) if segs.len() == 2 => {
                 if self.enums.contains_key(&segs[0]) {
                     Some(WasmTy::I32)
+                } else {
+                    None
+                }
+            }
+            ExprKind::Call { callee, args } => {
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 2 && !args.is_empty()
+                        && self.enum_payloads.get(&segs[0])
+                            .and_then(|m| m.get(&segs[1]))
+                            .map(|tys| !tys.is_empty())
+                            .unwrap_or(false)
+                    {
+                        Some(WasmTy::I32)
+                    } else {
+                        None
+                    }
                 } else {
                     None
                 }

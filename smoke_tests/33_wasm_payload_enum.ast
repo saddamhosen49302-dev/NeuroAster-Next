@@ -1,0 +1,8 @@
+﻿enum Opt { Some(int), None }
+fn main() -> int {
+    let o = Opt::Some(42);
+    return match o {
+        Opt::Some(v) => v,
+        Opt::None => 0,
+    };
+}

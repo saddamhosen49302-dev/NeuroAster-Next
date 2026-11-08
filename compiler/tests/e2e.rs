@@ -464,3 +464,23 @@ fn e2e_wasm_bind_pattern_multi_arm() {
     assert!(wat.contains("local.set $y"), "multi-arm bind set missing:\n{}", wat);
     assert!(wat.contains("i64.eq"), "literal arm compare missing:\n{}", wat);
 }
+
+#[test]
+fn e2e_wasm_payload_enum() {
+    let wat = full_wasm(r#"
+        enum Opt { Some(int), None }
+        fn main() -> int {
+            let o = Opt::Some(42);
+            return match o {
+                Opt::Some(v) => v,
+                Opt::None => 0,
+            };
+        }
+    "#);
+    assert!(wat.contains("call $bump_malloc"), "alloc missing:\n{}", wat);
+    assert!(wat.contains("i32.store offset=0"), "tag store missing:\n{}", wat);
+    assert!(wat.contains("i64.store offset=8"), "payload store missing:\n{}", wat);
+    assert!(wat.contains("i32.load offset=0"), "tag load missing:\n{}", wat);
+    assert!(wat.contains("i64.load offset=8"), "payload load missing:\n{}", wat);
+    assert!(wat.contains("local.set $v"), "payload bind missing:\n{}", wat);
+}
