@@ -4,3 +4,6 @@ to.txt
 te.txt
 *.bak.*
 *.rs.broken.*
+
+test.log
+build.log
