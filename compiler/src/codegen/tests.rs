@@ -635,6 +635,19 @@ fn verilog_errors_on_timer_primitive() {
     );
 }
 
+// Structural sanity: Verilog output must have balanced begin/end.
+// Catches subtle emission bugs that exit-code tests miss.
+#[test]
+fn verilog_begin_end_balanced_in_primitive_output() {
+    let c = emit_v_ok("module m(input clk, input p, input rst, output y) { \
+        ctu c1(cu = p, r = rst, pv = 10); \
+        sr l1(s1 = p, r = rst); \
+        assign y = c1.q; }");
+    let begins = c.matches("begin").count();
+    let ends = c.matches("end").count() - c.matches("endmodule").count();
+    assert_eq!(begins, ends, "unbalanced begin/end in primitive output:\n{}", c);
+}
+
 // Verilog: modules without HW primitives still emit valid Verilog.
 #[test]
 fn verilog_emits_simple_module() {
