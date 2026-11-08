@@ -262,32 +262,6 @@ impl WasmEmitter {
         }
     }
 
-    fn count_binds_in_block(b: &crate::ast::Block) -> usize {
-        let mut n = 0;
-        for s in &b.stmts { n += Self::count_binds_in_stmt(s); }
-        if let Some(t) = &b.tail { n += Self::count_binds_in_expr(t); }
-        n
-    }
-
-    fn count_binds_in_stmt(s: &Stmt) -> usize {
-        match &s.kind {
-            StmtKind::Let { init, .. } => init.as_ref().map_or(0, Self::count_binds_in_expr),
-            _ => 0,
-        }
-    }
-
-    fn count_binds_in_expr(e: &Expr) -> usize {
-        match &e.kind {
-            ExprKind::Match { arms, .. } => arms.iter().map(|a| match &a.pattern {
-                Pattern::Bind(_) => 1 + Self::count_binds_in_expr(&a.body),
-                Pattern::EnumVariant { payload_binds, .. } =>
-                    payload_binds.len() + Self::count_binds_in_expr(&a.body),
-                _ => Self::count_binds_in_expr(&a.body),
-            }).sum(),
-            ExprKind::Block(b) => Self::count_binds_in_block(b),
-            _ => 0,
-        }
-    }
 
     fn collect_bind_names_in_block(b: &crate::ast::Block, out: &mut Vec<String>) {
         for s in &b.stmts { Self::collect_bind_names_in_stmt(s, out); }
@@ -954,6 +928,7 @@ impl WasmEmitter {
                 self.ind();
                 writeln!(self.out, "i64.load").ok();
             }
+            ExprKind::Closure { .. } => self.error("closures not yet supported in WASM backend (planned Phase 5)", e.span),
             _ => self.error("unsupported expression in WASM backend", e.span),
         }
     }
@@ -1138,13 +1113,16 @@ impl WasmEmitter {
                             .map(|tys| !tys.is_empty())
                             .unwrap_or(false)
                     {
-                        Some(WasmTy::I32)
-                    } else {
-                        None
+                        return Some(WasmTy::I32);
                     }
-                } else {
-                    None
+                    if segs.len() == 1 {
+                        match segs[0].as_str() {
+                            "print" | "print_int" => return Some(WasmTy::Void),
+                            _ => {}
+                        }
+                    }
                 }
+                None
             }
             ExprKind::Path(segs) if segs.len() == 1 => {
                 self.locals.iter().rev().find_map(|m| m.get(&segs[0]).cloned())
@@ -1162,17 +1140,7 @@ impl WasmEmitter {
             ExprKind::Array(_) => Some(WasmTy::I32),
             ExprKind::Index { .. } => Some(WasmTy::I64),
             ExprKind::If { then_block, .. } => then_block.tail.as_ref().and_then(|t| self.infer_ty(t)),
-            ExprKind::Call { callee, .. } => {
-                if let ExprKind::Path(segs) = &callee.kind {
-                    if segs.len() == 1 {
-                        match segs[0].as_str() {
-                            "print" | "print_int" => return Some(WasmTy::Void),
-                            _ => {}
-                        }
-                    }
-                }
-                None
-            }
+
             ExprKind::StructLit { name, .. } => {
                 if self.structs.contains_key(name) { Some(WasmTy::I32) } else { None }
             }
