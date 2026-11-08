@@ -1,0 +1,14 @@
+﻿// WASM backend: closures not yet supported (documented limitation)
+// Expected: asterc produces a clear error, not silent bad output
+//
+// Rationale:
+//   WASM MVP requires function tables + call_indirect for first-class
+//   function values. Adding this requires ~150-200 new lines across
+//   module setup (table, elem, type sections), construct emission, and
+//   call_indirect at call sites. Deferred to Phase 5 (dedicated session).
+//
+// Design doc: docs/wasm_closures_design.md
+fn main() -> int {
+    let f = |x: int| x + 1;
+    return f(42);
+}
