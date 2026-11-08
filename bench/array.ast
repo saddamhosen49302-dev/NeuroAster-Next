@@ -1,0 +1,10 @@
+﻿fn main() -> int {
+    let arr = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 10000000 {
+        sum = sum + arr[i - (i / 10) * 10];
+        i = i + 1;
+    }
+    return sum;
+}

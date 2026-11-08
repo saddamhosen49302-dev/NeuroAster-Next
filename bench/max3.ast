@@ -1,0 +1,14 @@
+﻿fn max2(a: int, b: int) -> int { if a > b { return a; } return b; }
+fn max3(a: int, b: int, c: int) -> int {
+    let m = max2(a, b);
+    return max2(m, c);
+}
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 5000000 {
+        sum = sum + max3(i % 100, i % 50, i % 30);
+        i = i + 1;
+    }
+    return sum;
+}

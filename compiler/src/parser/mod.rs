@@ -1,0 +1,192 @@
+﻿//! Recursive-descent parser.
+
+mod decl;
+mod expr;
+mod hw;
+mod stmt;
+mod ty;
+
+#[cfg(test)]
+mod tests;
+
+use crate::ast::{File, Item, ItemKind};
+use crate::diagnostics::{Collector, Diagnostic, Emitter, Severity};
+use crate::lexer::{Lexer, Span, Token, TokenKind};
+
+/// Parse a full source file.
+pub fn parse_source(source: &str) -> Result<File, Vec<Diagnostic>> {
+    let mut p = Parser::new(source);
+    let file = p.parse_file();
+    if p.collector.has_errors() {
+        Err(p.collector.into_diagnostics())
+    } else {
+        Ok(file)
+    }
+}
+
+/// The parser state.
+pub struct Parser {
+    lexer: Lexer,
+    current: Token,
+    prev_span: Span,
+    collector: Collector,
+}
+
+impl Parser {
+    /// Build a parser over `source`.
+    pub fn new(source: &str) -> Self {
+        let mut lexer = Lexer::new(source);
+        let current = lexer.next_token();
+        Self {
+            lexer,
+            current,
+            prev_span: Span::dummy(),
+            collector: Collector::new(),
+        }
+    }
+
+    pub(crate) fn current(&self) -> &TokenKind {
+        &self.current.kind
+    }
+
+    pub(crate) fn current_span(&self) -> Span {
+        self.current.span
+    }
+
+    pub(crate) fn prev_span(&self) -> Span {
+        self.prev_span
+    }
+
+    pub(crate) fn bump(&mut self) {
+        self.prev_span = self.current.span;
+        self.current = self.lexer.next_token();
+    }
+
+    pub(crate) fn at(&self, kind: TokenKind) -> bool {
+        std::mem::discriminant(self.current()) == std::mem::discriminant(&kind)
+    }
+
+    pub(crate) fn at_ident(&self) -> bool {
+        matches!(self.current(), TokenKind::Ident(_) | TokenKind::SelfTok)
+    }
+
+    pub(crate) fn eat(&mut self, kind: TokenKind) -> bool {
+        if self.at(kind) {
+            self.bump();
+            true
+        } else {
+            false
+        }
+    }
+
+    pub(crate) fn expect(&mut self, kind: TokenKind, what: &str) -> bool {
+        if self.eat(kind) {
+            return true;
+        }
+        let found = format!("{:?}", self.current());
+        self.error(format!("expected {}, found {}", what, found));
+        false
+    }
+
+    pub(crate) fn expect_ident(&mut self) -> Option<String> {
+        if let TokenKind::Ident(s) = self.current() {
+            let s = s.clone();
+            self.bump();
+            Some(s)
+        } else {
+            let found = format!("{:?}", self.current());
+            self.error(format!("expected identifier, found {}", found));
+            None
+        }
+    }
+
+    pub(crate) fn take_ident_span(&mut self) -> (String, Span) {
+        let span = self.current_span();
+        match self.current() {
+            TokenKind::Ident(s) => {
+                let s = s.clone();
+                self.bump();
+                (s, span)
+            }
+            TokenKind::SelfTok => {
+                self.bump();
+                ("self".to_string(), span)
+            }
+            _ => {
+                self.error("expected identifier");
+                (String::new(), span)
+            }
+        }
+    }
+
+    pub(crate) fn error(&mut self, message: impl Into<String>) {
+        let diag = Diagnostic::new(Severity::Error, message, self.current_span());
+        self.collector.emit(diag);
+    }
+
+    fn parse_file(&mut self) -> File {
+        let start = self.current_span();
+        let mut items = Vec::new();
+        while !matches!(self.current(), TokenKind::Eof) {
+            if let Some(item) = self.parse_item() {
+                items.push(item);
+            } else if !matches!(self.current(), TokenKind::Eof) {
+                self.bump();
+            }
+        }
+        let end = self.current_span();
+        File {
+            items,
+            span: start.merge(end),
+        }
+    }
+
+    fn parse_item(&mut self) -> Option<Item> {
+        // Phase 3 shot 2: consume optional `pub` prefix
+        let is_pub = self.eat(TokenKind::Pub);
+        let mut item = match self.current() {
+            TokenKind::Async => {
+                self.bump(); // consume `async`
+                match self.current() {
+                    TokenKind::Fn | TokenKind::FnBangla => {
+                        let mut parsed = self.parse_fn()?;
+                        if let crate::ast::ItemKind::Fn(ref mut sig) = parsed.kind {
+                            sig.is_async = true;
+                        }
+                        Some(parsed)
+                    }
+                    _ => {
+                        self.bump();
+                        self.error("expected `fn` after `async`");
+                        return None;
+                    }
+                }
+            }
+            TokenKind::Fn | TokenKind::FnBangla => self.parse_fn(),
+            TokenKind::Struct | TokenKind::StructBangla => self.parse_struct(),
+            TokenKind::Enum | TokenKind::EnumBangla => self.parse_enum(),
+            TokenKind::Use | TokenKind::UseBangla => self.parse_use(),
+            TokenKind::Mod | TokenKind::ModBangla => self.parse_mod(),
+            TokenKind::Impl => self.parse_impl(),
+            TokenKind::Trait => self.parse_trait(),
+            TokenKind::Module => self.parse_hw_module().map(|hw| {
+                let span = hw.span;
+                Item {
+                    source_module: None,
+                    is_pub: false,
+                    kind: ItemKind::Hw(hw),
+                    span,
+                }
+            }),
+            other => {
+                let msg = format!("expected item, found {:?}", other);
+                self.error(msg);
+                return None;
+            }
+        }?;
+        if is_pub {
+            item.is_pub = true;
+        }
+        Some(item)
+    }
+}

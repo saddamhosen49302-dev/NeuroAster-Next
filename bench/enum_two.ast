@@ -1,0 +1,14 @@
+﻿enum Color { Red, Green }
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 10000000 {
+        let c = if i % 2 == 0 { Color::Red } else { Color::Green };
+        match c {
+            Color::Red => { sum = sum + 1; },
+            Color::Green => { sum = sum + 2; },
+        };
+        i = i + 1;
+    }
+    return sum;
+}

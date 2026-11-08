@@ -1,0 +1,10 @@
+﻿fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 10000000 {
+        let s = if i % 2 == 0 { i } else { 0 - i };
+        sum = sum + s;
+        i = i + 1;
+    }
+    return sum;
+}

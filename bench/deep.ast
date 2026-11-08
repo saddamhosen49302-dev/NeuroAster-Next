@@ -1,0 +1,13 @@
+﻿fn deep(n: int) -> int {
+    if n == 0 { return 0; }
+    return 1 + deep(n - 1);
+}
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 1000 {
+        sum = sum + deep(1000);
+        i = i + 1;
+    }
+    return sum;
+}

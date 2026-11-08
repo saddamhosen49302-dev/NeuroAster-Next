@@ -1,0 +1,15 @@
+﻿fn main() -> int {
+    let mut total = 0;
+    let mut i = 1;
+    while i < 1000000 {
+        let mut x = i;
+        let mut count = 0;
+        while x > 0 {
+            if x % 2 == 1 { count = count + 1; }
+            x = x / 2;
+        }
+        total = total + count;
+        i = i + 1;
+    }
+    return total;
+}

@@ -1,0 +1,18 @@
+﻿fn main() -> int {
+    let mut count = 0;
+    let mut i = 0;
+    while i < 5000000 {
+        if i >= 0 {
+            if i >= 10 {
+                if i >= 100 {
+                    if i >= 1000 {
+                        if i >= 10000 { count = count + 1; }
+                        else { count = count + 2; }
+                    } else { count = count + 3; }
+                } else { count = count + 4; }
+            } else { count = count + 5; }
+        }
+        i = i + 1;
+    }
+    return count;
+}

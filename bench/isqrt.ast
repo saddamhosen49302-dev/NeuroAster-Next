@@ -1,0 +1,14 @@
+﻿fn isqrt(n: int) -> int {
+    let mut x = 0;
+    while (x + 1) * (x + 1) <= n { x = x + 1; }
+    return x;
+}
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 1;
+    while i < 500000 {
+        sum = sum + isqrt(i * 17);
+        i = i + 1;
+    }
+    return sum;
+}

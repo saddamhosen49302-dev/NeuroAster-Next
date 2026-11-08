@@ -1,0 +1,410 @@
+﻿//! # asterc â€” NeuroAster CLI
+
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use aster_compiler::codegen::{compile_ino_to_hex, emit_avr, emit_c, emit_llvm, emit_plc_st, emit_verilog, emit_wasm, wat_to_wasm};
+use aster_compiler::diagnostics::Diagnostic;
+use aster_compiler::diagnostics::Severity;
+use aster_compiler::sema::check;
+
+fn main() {
+    if let Err(e) = run() {
+        eprintln!("error: {}", e);
+        std::process::exit(1);
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Target { Host, Verilog, Llvm, PlcSt, Avr, Wasm }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Emit { Source, Exe, Hex }
+
+fn parse_target(v: &str) -> Result<Target, String> {
+    match v {
+        "host" => Ok(Target::Host),
+        "verilog" => Ok(Target::Verilog),
+        "llvm" => Ok(Target::Llvm),
+        "plc-st" | "plc" => Ok(Target::PlcSt),
+        "avr" => Ok(Target::Avr),
+        "wasm" | "wat" => Ok(Target::Wasm),
+        o => Err(format!("unknown --target value: {}", o)),
+    }
+}
+
+fn parse_emit(v: &str) -> Result<Emit, String> {
+    match v {
+        "c" | "source" => Ok(Emit::Source),
+        "exe" => Ok(Emit::Exe),
+        "hex" => Ok(Emit::Hex),
+        o => Err(format!("unknown --emit value: {}", o)),
+    }
+}
+
+fn run() -> Result<(), String> {
+    let args: Vec<String> = env::args().skip(1).collect();
+    if args.is_empty() { return usage(); }
+
+    let mut input: Option<PathBuf> = None;
+    let mut output: Option<PathBuf> = None;
+    let mut target = Target::Host;
+    let mut emit = Emit::Source;
+    let mut mcu = String::from("uno");
+    let mut upload = false;
+    let mut port: Option<String> = None;
+    let mut cc: Option<PathBuf> = None;
+
+    let mut i = 0;
+    while i < args.len() {
+        let a = &args[i];
+        match a.as_str() {
+            "-h" | "--help" => return usage(),
+            "-o" | "--out" => {
+                i += 1;
+                let v = args.get(i).ok_or("-o requires a path")?;
+                output = Some(PathBuf::from(v));
+            }
+            "--target" => {
+                i += 1;
+                let v = args.get(i).ok_or("--target requires a value")?;
+                target = parse_target(v)?;
+            }
+            "--emit" => {
+                i += 1;
+                let v = args.get(i).ok_or("--emit requires a value")?;
+                emit = parse_emit(v)?;
+            }
+            "--mcu" => {
+                i += 1;
+                let v = args.get(i).ok_or("--mcu requires a value")?;
+                mcu = v.clone();
+            }
+            "--upload" => upload = true,
+            "--port" => {
+                i += 1;
+                let v = args.get(i).ok_or("--port requires a value")?;
+                port = Some(v.clone());
+            }
+            "--link" | "--run" => emit = Emit::Exe,
+            "--cc" => {
+                i += 1;
+                let v = args.get(i).ok_or("--cc requires a path")?;
+                cc = Some(PathBuf::from(v));
+            }
+            other if other.starts_with("--") && other.contains('=') => {
+                let (k, v) = other.split_once('=').unwrap();
+                match k {
+                    "--target" => target = parse_target(v)?,
+                    "--emit" => emit = parse_emit(v)?,
+                    "--cc" => cc = Some(PathBuf::from(v)),
+                    "--mcu" => mcu = v.to_string(),
+                    "--port" => port = Some(v.to_string()),
+                    "--out" | "-o" => output = Some(PathBuf::from(v)),
+                    o => return Err(format!("unknown flag: {}", o)),
+                }
+            }
+            other if !other.starts_with('-') => {
+                if input.is_some() { return Err("multiple input files given".into()); }
+                input = Some(PathBuf::from(other));
+            }
+            other => return Err(format!("unknown flag: {}", other)),
+        }
+        i += 1;
+    }
+
+    let input = input.ok_or("no input file")?;
+    let src = fs::read_to_string(&input)
+        .map_err(|e| format!("cannot read {}: {}", input.display(), e))?;
+    // Normalize: strip UTF-8 BOM and CRLF so parser & renderer share byte offsets.
+    let src = src.trim_start_matches('\u{FEFF}').replace("\r\n", "\n");
+
+    let file = aster_compiler::loader::load_with_mods(&src, &input).map_err(|d| fmt_diags("parse", &d, &src, &input.display().to_string()))?;
+    // Stage D-2a: monomorphize generic fns BEFORE sema check
+    let bound_diags = aster_compiler::codegen::validate_generic_bounds(&file);
+    if !bound_diags.is_empty() { return Err(fmt_diags("semantic", &bound_diags, &src, &input.display().to_string())); }
+    let file = aster_compiler::codegen::specialize_generic_fns(&file);
+    if let Err(d) = check(&file) { return Err(fmt_diags("semantic", &d, &src, &input.display().to_string())); }
+
+    match target {
+        Target::Verilog => {
+            let v_src = emit_verilog(&file).map_err(|d| fmt_diags("verilog", &d, &src, &input.display().to_string()))?;
+            let v_path = output.unwrap_or_else(|| input.with_extension("v"));
+            fs::write(&v_path, &v_src).map_err(|e| format!("cannot write {}: {}", v_path.display(), e))?;
+            println!("wrote {}", v_path.display());
+        }
+        Target::Llvm => {
+            let ll_src = emit_llvm(&file).map_err(|d| fmt_diags("llvm", &d, &src, &input.display().to_string()))?;
+            let ll_path = output.unwrap_or_else(|| input.with_extension("ll"));
+            fs::write(&ll_path, &ll_src).map_err(|e| format!("cannot write {}: {}", ll_path.display(), e))?;
+            println!("wrote {}", ll_path.display());
+        }
+        Target::PlcSt => {
+            let st_src = emit_plc_st(&file).map_err(|d| fmt_diags("plc", &d, &src, &input.display().to_string()))?;
+            let st_path = output.unwrap_or_else(|| input.with_extension("st"));
+            fs::write(&st_path, &st_src).map_err(|e| format!("cannot write {}: {}", st_path.display(), e))?;
+            println!("wrote {}", st_path.display());
+        }
+        Target::Avr => {
+            let ino_src = emit_avr(&file).map_err(|d| fmt_diags("avr", &d, &src, &input.display().to_string()))?;
+            if emit == Emit::Hex {
+                let hex_path = output.unwrap_or_else(|| input.with_extension("hex"));
+                let upload_port: Option<&str> = if upload {
+                    Some(port.as_deref().unwrap_or(""))
+                } else {
+                    None
+                };
+                compile_ino_to_hex(&ino_src, &mcu, &hex_path, upload_port)
+                    .map_err(|e| format!("avr-hex: {}", e))?;
+                if upload {
+                    println!("uploaded to board");
+                }
+                println!("wrote {}", hex_path.display());
+            } else {
+                let ino_path = output.unwrap_or_else(|| input.with_extension("ino"));
+                fs::write(&ino_path, &ino_src)
+                    .map_err(|e| format!("cannot write {}: {}", ino_path.display(), e))?;
+                println!("wrote {}", ino_path.display());
+            }
+        }
+        Target::Wasm => {
+            let wat_src = emit_wasm(&file).map_err(|d| fmt_diags("wasm", &d, &src, &input.display().to_string()))?;
+            let out_path = output.unwrap_or_else(|| input.with_extension("wat"));
+            let is_binary = out_path.extension().and_then(|e| e.to_str()) == Some("wasm");
+            if is_binary {
+                wat_to_wasm(&wat_src, &out_path).map_err(|e| format!("wasm-bin: {}", e))?;
+            } else {
+                fs::write(&out_path, &wat_src).map_err(|e| format!("cannot write {}: {}", out_path.display(), e))?;
+            }
+            println!("wrote {}", out_path.display());
+        }
+        Target::Host => {
+            let c_src = emit_c(&file).map_err(|d| fmt_diags("C", &d, &src, &input.display().to_string()))?;
+            let c_path = output.unwrap_or_else(|| input.with_extension("c"));
+            fs::write(&c_path, &c_src).map_err(|e| format!("cannot write {}: {}", c_path.display(), e))?;
+            println!("wrote {}", c_path.display());
+            if emit == Emit::Exe { link(&c_path, cc.as_deref())?; }
+        }
+    }
+    Ok(())
+}
+
+fn link(c_path: &Path, explicit_cc: Option<&Path>) -> Result<(), String> {
+    let exe = c_path.with_extension(if cfg!(windows) { "exe" } else { "out" });
+    if let Some(ccp) = explicit_cc {
+        let mut cmd = Command::new(ccp);
+        cmd.arg(c_path).arg("-o").arg(&exe).arg("-O2").arg("-static");
+        match cmd.output() {
+            Ok(o) if o.status.success() => { println!("linked {}", exe.display()); return Ok(()); }
+            Ok(o) => return Err(format!("compiler {} failed:\n{}", ccp.display(), String::from_utf8_lossy(&o.stderr))),
+            Err(e) => return Err(format!("failed to run {}: {}", ccp.display(), e)),
+        }
+    }
+    for name in ["cc", "gcc", "clang"] {
+        if which(name).is_none() { continue; }
+        let mut cmd = Command::new(name);
+        cmd.arg(c_path).arg("-o").arg(&exe).arg("-O2");
+        if let Ok(s) = cmd.status() { if s.success() { println!("linked {}", exe.display()); return Ok(()); } }
+    }
+    Err("no C compiler found; use --cc <path>".into())
+}
+
+fn which(name: &str) -> Option<PathBuf> {
+    let exts: Vec<&str> = if cfg!(windows) { vec!["", ".exe", ".bat", ".cmd"] } else { vec![""] };
+    let path = env::var_os("PATH")?;
+    for dir in env::split_paths(&path) {
+        for ext in &exts {
+            let full = dir.join(format!("{}{}", name, ext));
+            if full.is_file() { return Some(full); }
+        }
+    }
+    None
+}
+
+fn fmt_diags(kind: &str, diags: &[Diagnostic], src: &str, path: &str) -> String {
+    let mut out = String::new();
+    let plural = if diags.len() == 1 { "" } else { "s" };
+    out.push_str(&format!("{} error{}:", kind, plural));
+    for d in diags { out.push_str(&render_diag(d, src, path)); }
+    out
+}
+
+fn compute_line_col(src: &str, byte_offset: usize) -> (usize, usize) {
+    let end = byte_offset.min(src.len());
+    let mut line = 1usize;
+    let mut last_line_start = 0usize;
+    for (i, ch) in src.char_indices() {
+        if i >= end { break; }
+        if ch == '\n' { line += 1; last_line_start = i + 1; }
+    }
+    let col = src[last_line_start..end].chars().count() + 1;
+    (line, col)
+}
+
+fn extract_line(src: &str, line_no: usize) -> &str {
+    src.lines().nth(line_no.saturating_sub(1)).unwrap_or("")
+}
+
+fn levenshtein(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    let (m, n) = (a.len(), b.len());
+    if m == 0 { return n; }
+    if n == 0 { return m; }
+    let mut prev: Vec<usize> = (0..=n).collect();
+    let mut curr = vec![0usize; n + 1];
+    for i in 1..=m {
+        curr[0] = i;
+        for j in 1..=n {
+            let cost = if a[i - 1] == b[j - 1] { 0 } else { 1 };
+            curr[j] = (prev[j] + 1).min(curr[j - 1] + 1).min(prev[j - 1] + cost);
+        }
+        std::mem::swap(&mut prev, &mut curr);
+    }
+    prev[n]
+}
+
+/// Extract all identifier-like tokens from source (for suggestion candidates).
+fn extract_idents(src: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    for ch in src.chars() {
+        if ch.is_alphanumeric() || ch == '_' {
+            cur.push(ch);
+        } else {
+            if !cur.is_empty() && !cur.chars().next().map_or(true, |c| c.is_ascii_digit()) {
+                out.push(cur.clone());
+            }
+            cur.clear();
+        }
+    }
+    if !cur.is_empty() && !cur.chars().next().map_or(true, |c| c.is_ascii_digit()) {
+        out.push(cur);
+    }
+    out
+}
+
+/// If the diagnostic message mentions an unknown name, suggest the closest match.
+/// Only fires on genuine lookup failures (undefined/unknown/not found),
+/// NOT on type mismatches where backticks quote unrelated identifiers.
+fn suggest_name(message: &str, src: &str) -> Option<String> {
+    let is_lookup = message.starts_with("undefined")
+        || message.starts_with("unknown")
+        || message.starts_with("cannot find")
+        || message.contains("undefined name")
+        || message.contains("unknown struct")
+        || message.contains("unknown trait")
+        || message.contains("unknown function");
+    if !is_lookup { return None; }
+
+    let name = if let Some(start) = message.find("`") {
+        if let Some(end_rel) = message[start + 1..].find("`") {
+            Some(&message[start + 1..start + 1 + end_rel])
+        } else { None }
+    } else { None };
+
+    let name = name?;
+    if name.len() < 2 { return None; }
+
+    let threshold = if name.len() <= 4 { 1 } else { 2 };
+    let mut best: Option<(usize, String)> = None;
+    let mut seen = std::collections::HashSet::new();
+    for cand in extract_idents(src) {
+        if cand == name || !seen.insert(cand.clone()) { continue; }
+        let d = levenshtein(name, &cand);
+        if d <= threshold {
+            match &best {
+                None => best = Some((d, cand)),
+                Some((bd, _)) if d < *bd => best = Some((d, cand)),
+                _ => {}
+            }
+        }
+    }
+    best.map(|(_, s)| s)
+}
+/// Pattern-based help hints for common error messages.
+fn pattern_help(message: &str) -> Option<String> {
+    let m = message;
+
+    // Trait bound violation: "type `T` does not implement trait `X`"
+    if m.contains("does not implement trait") {
+        if let Some(t_start) = m.find("trait `") {
+            if let Some(t_end) = m[t_start + 7..].find('`') {
+                let trait_name = &m[t_start + 7..t_start + 7 + t_end];
+                if let Some(ty_start) = m.find("type `") {
+                    if let Some(ty_end) = m[ty_start + 6..].find('`') {
+                        let ty_name = &m[ty_start + 6..ty_start + 6 + ty_end];
+                        return Some(format!(
+                            "add `impl {} for {} {{ ... }}` or pass a type that implements it",
+                            trait_name, ty_name
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    // Field access on non-struct
+    if m.contains("cannot access field") || m.contains("is not a struct") {
+        return Some(
+            "only structs have fields - did you mean a method call `obj.method()`?"
+                .to_string(),
+        );
+    }
+
+    // Type mismatch in let
+    if m.contains("type mismatch in `let") {
+        return Some("check that the declared type matches the value's type".to_string());
+    }
+
+    // Generic fn args
+    if m.contains("expects") && m.contains("argument") {
+        return Some("check the number of arguments in the call".to_string());
+    }
+
+    None
+}
+fn render_diag(d: &Diagnostic, src: &str, path: &str) -> String {
+    let mut out = String::new();
+    out.push('\n');
+    out.push_str(&format!("  {}: {}", d.severity.label(), d.message));
+    let is_dummy = d.span.start == 0 && d.span.end == 0;
+    if is_dummy {
+        if let Some(h) = &d.help {
+            out.push_str(&format!("\n   = help: {}", h));
+        }
+        return out;
+    }
+    let (line, col) = compute_line_col(src, d.span.start);
+    let line_num = line.to_string();
+    let arrow_pad = " ".repeat(line_num.len());
+    out.push_str(&format!("\n{}--> {}:{}:{}", arrow_pad, path, line, col));
+    let source_line = extract_line(src, line);
+    if !source_line.is_empty() {
+        let gutter = format!("{} ", arrow_pad);
+        out.push_str(&format!("\n{}|", gutter));
+        out.push_str(&format!("\n{} | {}", line_num, source_line));
+        let span_len = d.span.end.saturating_sub(d.span.start).max(1);
+        let remaining = source_line.chars().count().saturating_sub(col.saturating_sub(1));
+        let underline_len = span_len.min(remaining).max(1);
+        let col_pad = " ".repeat(col.saturating_sub(1));
+        let underline = "^".repeat(underline_len);
+        out.push_str(&format!("\n{}| {}{}", gutter, col_pad, underline));
+    }
+    if let Some(h) = &d.help {
+        out.push_str(&format!("\n   = help: {}", h));
+    } else if d.severity == Severity::Error {
+        if let Some(cand) = suggest_name(&d.message, src) {
+            out.push_str(&format!("\n   = help: did you mean `{}`?", cand));
+        } else if let Some(hint) = pattern_help(&d.message) {
+            out.push_str(&format!("\n   = help: {}", hint));
+        }
+    }
+    out
+}
+
+fn usage() -> Result<(), String> {
+    Err("usage: asterc <input.ast> [--target host|verilog|llvm|plc-st|avr|wasm] [--emit c|exe|hex] [--mcu uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]".into())
+}

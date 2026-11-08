@@ -1,0 +1,19 @@
+﻿fn main() -> int {
+    let mut total = 0;
+    let mut i = 1;
+    while i < 1000000 {
+        let x = i;
+        let mut count = 0;
+        if (x & 1) == 1 { count = count + 1; }
+        if (x & 2) == 2 { count = count + 1; }
+        if (x & 4) == 4 { count = count + 1; }
+        if (x & 8) == 8 { count = count + 1; }
+        if (x & 16) == 16 { count = count + 1; }
+        if (x & 32) == 32 { count = count + 1; }
+        if (x & 64) == 64 { count = count + 1; }
+        if (x & 128) == 128 { count = count + 1; }
+        total = total + count;
+        i = i + 1;
+    }
+    return total;
+}

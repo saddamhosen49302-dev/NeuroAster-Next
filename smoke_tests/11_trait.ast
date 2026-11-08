@@ -1,0 +1,11 @@
+﻿trait Show {
+    fn show(self) -> int;
+}
+struct Point { x: int }
+impl Show for Point {
+    fn show(self) -> int { self.x * 2 }
+}
+fn main() -> int {
+    let p = Point { x: 5 };
+    return p.show();
+}

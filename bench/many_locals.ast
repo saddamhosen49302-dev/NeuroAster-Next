@@ -1,0 +1,15 @@
+﻿fn main() -> int {
+    let mut a = 0; let mut b = 0; let mut c = 0; let mut d = 0; let mut e = 0;
+    let mut f = 0; let mut g = 0; let mut h = 0; let mut i1 = 0; let mut j = 0;
+    let mut k = 0; let mut l = 0; let mut m = 0; let mut n = 0; let mut o = 0;
+    let mut p = 0; let mut q = 0; let mut r = 0; let mut s = 0; let mut t = 0;
+    let mut idx = 0;
+    while idx < 5000000 {
+        a = a + 1; b = b + 2; c = c + 3; d = d + 4; e = e + 5;
+        f = f + 6; g = g + 7; h = h + 8; i1 = i1 + 9; j = j + 10;
+        k = k + 11; l = l + 12; m = m + 13; n = n + 14; o = o + 15;
+        p = p + 16; q = q + 17; r = r + 18; s = s + 19; t = t + 20;
+        idx = idx + 1;
+    }
+    return a + b + c + d + e + f + g + h + i1 + j + k + l + m + n + o + p + q + r + s + t;
+}

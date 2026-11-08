@@ -1,0 +1,11 @@
+﻿struct P { a: int, b: int }
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 10000000 {
+        let p = P { a: 5, b: 7 };
+        sum = sum + p.a * p.b;
+        i = i + 1;
+    }
+    return sum;
+}

@@ -1,0 +1,14 @@
+﻿fn smallest_div(n: int) -> int {
+    let mut d = 2;
+    while d * d <= n {
+        if n % d == 0 { return d; }
+        d = d + 1;
+    }
+    return n;
+}
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 2;
+    while i < 500000 { sum = sum + smallest_div(i); i = i + 1; }
+    return sum % 10000;
+}

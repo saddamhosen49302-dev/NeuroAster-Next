@@ -1,0 +1,5 @@
+﻿module ctrl(input start, output motor) {
+    ton t1(in = start, pt = 1000);
+    sr latch(s1 = start, r = start);
+    assign motor = t1.q;
+}

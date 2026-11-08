@@ -1,0 +1,12 @@
+﻿struct Point { x: int, y: int }
+struct Line { p1: Point, p2: Point }
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 100000 {
+        let l = Line { p1: Point { x: i, y: 0 }, p2: Point { x: 0, y: 1 } };
+        sum = sum + l.p1.x + l.p2.y;
+        i = i + 1;
+    }
+    return sum;
+}

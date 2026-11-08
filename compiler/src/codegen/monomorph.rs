@@ -1,0 +1,1119 @@
+﻿//! Stage D: Monomorphization (generic fn specialization).
+//! D-2a: identity generics + literal args.
+//! D-2b: + variable args (let-literal init + fn params).
+//! D-2c (current): + non-identity bodies (multi-arg fns like add<T>(x,y) { x + y }).
+//! D-2d/D-3 (future): inner-type annotation substitution, generic structs.
+
+use crate::ast::{Field, StructDef, 
+    Block, Expr, ExprKind, File, FnSig, Item, ItemKind, Lit, Stmt, StmtKind, Ty, TyKind,
+};
+use crate::lexer::Span;
+use crate::diagnostics::Diagnostic;
+use std::collections::HashMap;
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+enum LitKind {
+    Int,
+    Float,
+    Bool,
+    Str,
+    Char,
+    Struct(String),
+}
+
+impl LitKind {
+    fn suffix(&self) -> String {
+        match self {
+            LitKind::Int => "int".to_string(),
+            LitKind::Float => "float".to_string(),
+            LitKind::Bool => "bool".to_string(),
+            LitKind::Str => "string".to_string(),
+            LitKind::Char => "char".to_string(),
+            LitKind::Struct(name) => name.clone(),
+        }
+    }
+
+    fn concrete_ty(&self) -> Ty {
+        Ty::new(
+            TyKind::Path(vec![self.suffix()]),
+            Span::dummy(),
+        )
+    }
+}
+
+pub fn specialize_generic_fns(file: &File) -> File {
+    // D-3b: structs first, then fns. Idempotent on call sites.
+    let file = specialize_generic_structs(file);
+    let file = &file;
+    // 1. Identify generic fns: single generic param, ret uses T, >=1 param uses T
+    let mut generic_fns: HashMap<String, String> = HashMap::new();
+    for item in &file.items {
+        if let ItemKind::Fn(sig) = &item.kind {
+            if sig.generic_params.len() == 1 && !sig.params.is_empty() {
+                let gname = &sig.generic_params[0].name;
+                let any_param_generic = sig.params.iter().any(|(_, ty)| {
+                    matches!(
+                        &ty.kind,
+                        TyKind::Path(segs) if segs.len() == 1 && &segs[0] == gname
+                    )
+                });
+                // D-4: ret need not be T (trait-bound fns commonly return int, bool, etc.)
+                if any_param_generic {
+                    generic_fns.insert(sig.name.clone(), gname.clone());
+                }
+            }
+        }
+    }
+
+    if generic_fns.is_empty() {
+        return file.clone();
+    }
+
+    // 2. Walk all fn bodies for call sites (per-fn locals)
+    let mut calls: HashMap<String, Vec<LitKind>> = HashMap::new();
+    for item in &file.items {
+        if let ItemKind::Fn(sig) = &item.kind {
+            let locals = collect_locals(sig);
+            walk_block_for_calls(&sig.body, &generic_fns, &locals, &mut calls);
+        }
+    }
+
+    // D-4b-v3: also track calls where arg kind was NOT inferrable (fn ptr,
+    // closure, complex expr). Those still count as "called" for the drop
+    // decision, even though no specialization can be produced.
+    let mut called_names: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for item in &file.items {
+        if let ItemKind::Fn(sig) = &item.kind {
+            walk_block_for_any_calls(&sig.body, &generic_fns, &mut called_names);
+        }
+    }
+
+    // 3. Build specialized fns + spec_map
+    let mut new_items: Vec<Item> = Vec::new();
+    let mut spec_map: HashMap<(String, LitKind), String> = HashMap::new();
+
+    for item in &file.items {
+        if let ItemKind::Fn(sig) = &item.kind {
+            if let Some(gname) = generic_fns.get(&sig.name) {
+                let mut specialized_any = false;
+                let was_called = called_names.contains(&sig.name);
+                if let Some(kinds) = calls.get(&sig.name) {
+                    let mut seen: Vec<LitKind> = Vec::new();
+                    for kind in kinds {
+                        if seen.contains(kind) {
+                            continue;
+                        }
+                        seen.push(kind.clone());
+                        let new_name = format!("{}_{}", sig.name, kind.suffix());
+                        let new_sig = specialize_sig(sig, gname, kind.clone(), &new_name);
+                        new_items.push(Item {
+                            source_module: None,
+                            is_pub: item.is_pub,
+                            kind: ItemKind::Fn(new_sig),
+                            span: item.span,
+                        });
+                        spec_map.insert((sig.name.clone(), kind.clone()), new_name);
+                        specialized_any = true;
+                    }
+                }
+                if !specialized_any && was_called {
+                    // D-4b: called but no valid call-kind (fn ptr/closure arg).
+                    // Keep original so sema reports clearly; D-4a skips codegen emit.
+                    new_items.push(item.clone());
+                }
+                // If never called -> drop (preserves old behavior; test
+                // `mono_unused_generic_dropped` expects this).
+                continue;
+            }
+            new_items.push(item.clone());
+        } else {
+            new_items.push(item.clone());
+        }
+    }
+
+    // 4. Rewrite call sites
+    let mut final_items: Vec<Item> = Vec::new();
+    for item in new_items {
+        match item.kind {
+            ItemKind::Fn(mut sig) => {
+                let locals = collect_locals(&sig);
+                rewrite_block_calls(&mut sig.body, &spec_map, &locals);
+                final_items.push(Item {
+                    source_module: None,
+                    is_pub: item.is_pub,
+                    kind: ItemKind::Fn(sig),
+                    span: item.span,
+                });
+            }
+            _ => final_items.push(item),
+        }
+    }
+
+    File {
+        items: final_items,
+        span: file.span,
+    }
+}
+
+/// D-4b-v3: record fn names that appear as `name(...)` callee anywhere,
+/// regardless of whether arg types are inferrable.
+fn walk_block_for_any_calls(
+    block: &Block,
+    generic_fns: &HashMap<String, String>,
+    out: &mut std::collections::HashSet<String>,
+) {
+    // Conservative: only variants we know exist in Aster's StmtKind.
+    // If/Match are ExprKind (not StmtKind) so handled via tail/Expr.
+    for stmt in &block.stmts {
+        match &stmt.kind {
+            StmtKind::Expr(e) => walk_expr_for_any_calls(e, generic_fns, out),
+            StmtKind::Let { init: Some(e), .. } => walk_expr_for_any_calls(e, generic_fns, out),
+            StmtKind::Return(Some(e)) | StmtKind::Break(Some(e)) => {
+                walk_expr_for_any_calls(e, generic_fns, out)
+            }
+            StmtKind::While { cond, body } => {
+                walk_expr_for_any_calls(cond, generic_fns, out);
+                walk_block_for_any_calls(body, generic_fns, out);
+            }
+            _ => {}
+        }
+    }
+    if let Some(t) = &block.tail {
+        walk_expr_for_any_calls(t, generic_fns, out);
+    }
+}
+
+fn walk_expr_for_any_calls(
+    e: &Expr,
+    generic_fns: &HashMap<String, String>,
+    out: &mut std::collections::HashSet<String>,
+) {
+    match &e.kind {
+        ExprKind::Call { callee, args } => {
+            if let ExprKind::Path(segs) = &callee.kind {
+                if segs.len() == 1 && generic_fns.contains_key(&segs[0]) {
+                    out.insert(segs[0].clone());
+                }
+            }
+            walk_expr_for_any_calls(callee, generic_fns, out);
+            for a in args {
+                walk_expr_for_any_calls(a, generic_fns, out);
+            }
+        }
+        ExprKind::Paren(inner) => walk_expr_for_any_calls(inner, generic_fns, out),
+        ExprKind::Unary { expr, .. } => walk_expr_for_any_calls(expr, generic_fns, out),
+        ExprKind::Binary { left, right, .. } => {
+            walk_expr_for_any_calls(left, generic_fns, out);
+            walk_expr_for_any_calls(right, generic_fns, out);
+        }
+        ExprKind::Field { object, .. } => walk_expr_for_any_calls(object, generic_fns, out),
+        ExprKind::Index { object, index } => {
+            walk_expr_for_any_calls(object, generic_fns, out);
+            walk_expr_for_any_calls(index, generic_fns, out);
+        }
+        ExprKind::Tuple(ts) | ExprKind::Array(ts) => {
+            for t in ts {
+                walk_expr_for_any_calls(t, generic_fns, out);
+            }
+        }
+        ExprKind::StructLit { fields, .. } => {
+            for (_, v) in fields {
+                walk_expr_for_any_calls(v, generic_fns, out);
+            }
+        }
+        ExprKind::If { cond, then_block, else_branch } => {
+            walk_expr_for_any_calls(cond, generic_fns, out);
+            walk_block_for_any_calls(then_block, generic_fns, out);
+            if let Some(eb) = else_branch {
+                walk_expr_for_any_calls(eb, generic_fns, out);
+            }
+        }
+        ExprKind::Block(b) => walk_block_for_any_calls(b, generic_fns, out),
+        ExprKind::Match { scrutinee, arms } => {
+            walk_expr_for_any_calls(scrutinee, generic_fns, out);
+            for arm in arms {
+                walk_expr_for_any_calls(&arm.body, generic_fns, out);
+                if let Some(g) = &arm.guard {
+                    walk_expr_for_any_calls(g, generic_fns, out);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn specialize_sig(sig: &FnSig, gname: &str, kind: LitKind, new_name: &str) -> FnSig {
+    let concrete = kind.concrete_ty();
+    let new_params: Vec<(String, Ty)> = sig
+        .params
+        .iter()
+        .map(|(n, t)| (n.clone(), substitute_ty(t, gname, &concrete)))
+        .collect();
+    let new_ret = sig
+        .ret
+        .as_ref()
+        .map(|t| substitute_ty(t, gname, &concrete));
+    FnSig {
+        name: new_name.to_string(),
+        lifetimes: Vec::new(),
+        lifetime_bounds: Vec::new(),
+        generic_params: Vec::new(),
+        params: new_params,
+        ret: new_ret,
+        body: sig.body.clone(),
+        is_async: sig.is_async,
+    }
+}
+
+fn substitute_ty(ty: &Ty, gname: &str, concrete: &Ty) -> Ty {
+    if let TyKind::Path(segs) = &ty.kind {
+        if segs.len() == 1 && segs[0] == gname {
+            return concrete.clone();
+        }
+    }
+    ty.clone()
+}
+
+// ===== D-2b: variable-arg inference =====
+
+fn ty_to_litkind(ty: &Ty) -> Option<LitKind> {
+    if let TyKind::Path(segs) = &ty.kind {
+        if segs.len() == 1 {
+            return match segs[0].as_str() {
+                "int" => Some(LitKind::Int),
+                "float" => Some(LitKind::Float),
+                "bool" => Some(LitKind::Bool),
+                "string" => Some(LitKind::Str),
+                "char" => Some(LitKind::Char),
+                _ => None,
+            };
+        }
+    }
+    None
+}
+
+fn collect_locals(sig: &FnSig) -> HashMap<String, LitKind> {
+    let mut out = HashMap::new();
+    for (name, ty) in &sig.params {
+        if let Some(k) = ty_to_litkind(ty) {
+            out.insert(name.clone(), k);
+        }
+    }
+    collect_locals_into(&sig.body, &mut out);
+    out
+}
+
+fn collect_locals_into(block: &Block, out: &mut HashMap<String, LitKind>) {
+    for stmt in &block.stmts {
+        match &stmt.kind {
+            StmtKind::Let {
+                name,
+                init: Some(e),
+                ..
+            } => {
+                if let ExprKind::Lit(l) = &e.kind {
+                    if let Some(k) = lit_to_kind(l) {
+                        out.insert(name.clone(), k);
+                    }
+                }
+                if let ExprKind::StructLit { name: sname, .. } = &e.kind {
+                    out.insert(name.clone(), LitKind::Struct(sname.clone()));
+                }
+            }
+            StmtKind::While { body, .. } => collect_locals_into(body, out),
+            _ => {}
+        }
+    }
+    if let Some(tail) = &block.tail {
+        if let ExprKind::Block(b) = &tail.kind {
+            collect_locals_into(b, out);
+        }
+    }
+}
+
+fn arg_to_litkind(arg: &Expr, locals: &HashMap<String, LitKind>) -> Option<LitKind> {
+    match &arg.kind {
+        ExprKind::Lit(l) => lit_to_kind(l),
+        ExprKind::Path(segs) if segs.len() == 1 => locals.get(&segs[0]).cloned(),
+        ExprKind::Paren(inner) => arg_to_litkind(inner, locals),
+        ExprKind::StructLit { name, .. } => Some(LitKind::Struct(name.clone())),
+        _ => None,
+    }
+}
+
+// D-2c: try each arg until one yields an inferable kind
+fn infer_call_kind(args: &[Expr], locals: &HashMap<String, LitKind>) -> Option<LitKind> {
+    for a in args {
+        if let Some(k) = arg_to_litkind(a, locals) {
+            return Some(k);
+        }
+    }
+    None
+}
+
+// ===== Walkers =====
+
+fn walk_block_for_calls(
+    block: &Block,
+    generics: &HashMap<String, String>,
+    locals: &HashMap<String, LitKind>,
+    calls: &mut HashMap<String, Vec<LitKind>>,
+) {
+    for stmt in &block.stmts {
+        walk_stmt_for_calls(stmt, generics, locals, calls);
+    }
+    if let Some(tail) = &block.tail {
+        walk_expr_for_calls(tail, generics, locals, calls);
+    }
+}
+
+fn walk_stmt_for_calls(
+    stmt: &Stmt,
+    generics: &HashMap<String, String>,
+    locals: &HashMap<String, LitKind>,
+    calls: &mut HashMap<String, Vec<LitKind>>,
+) {
+    match &stmt.kind {
+        StmtKind::Let { init: Some(e), .. } => walk_expr_for_calls(e, generics, locals, calls),
+        StmtKind::Assign { target, value } => {
+            walk_expr_for_calls(target, generics, locals, calls);
+            walk_expr_for_calls(value, generics, locals, calls);
+        }
+        StmtKind::Expr(e) => walk_expr_for_calls(e, generics, locals, calls),
+        StmtKind::Return(Some(e)) | StmtKind::Break(Some(e)) => {
+            walk_expr_for_calls(e, generics, locals, calls)
+        }
+        StmtKind::While { cond, body } => {
+            walk_expr_for_calls(cond, generics, locals, calls);
+            walk_block_for_calls(body, generics, locals, calls);
+        }
+        _ => {}
+    }
+}
+
+fn walk_expr_for_calls(
+    e: &Expr,
+    generics: &HashMap<String, String>,
+    locals: &HashMap<String, LitKind>,
+    calls: &mut HashMap<String, Vec<LitKind>>,
+) {
+    if let ExprKind::Call { callee, args } = &e.kind {
+        if let ExprKind::Path(segs) = &callee.kind {
+            if segs.len() == 1 && generics.contains_key(&segs[0]) && !args.is_empty() {
+                if let Some(kind) = infer_call_kind(args, locals) {
+                    calls.entry(segs[0].clone()).or_default().push(kind);
+                }
+            }
+        }
+        walk_expr_for_calls(callee, generics, locals, calls);
+        for a in args {
+            walk_expr_for_calls(a, generics, locals, calls);
+        }
+        return;
+    }
+    match &e.kind {
+        ExprKind::Unary { expr, .. } => walk_expr_for_calls(expr, generics, locals, calls),
+        ExprKind::Binary { left, right, .. } => {
+            walk_expr_for_calls(left, generics, locals, calls);
+            walk_expr_for_calls(right, generics, locals, calls);
+        }
+        ExprKind::Paren(inner) => walk_expr_for_calls(inner, generics, locals, calls),
+        ExprKind::Field { object, .. } => walk_expr_for_calls(object, generics, locals, calls),
+        ExprKind::Index { object, index } => {
+            walk_expr_for_calls(object, generics, locals, calls);
+            walk_expr_for_calls(index, generics, locals, calls);
+        }
+        ExprKind::If {
+            cond,
+            then_block,
+            else_branch,
+        } => {
+            walk_expr_for_calls(cond, generics, locals, calls);
+            walk_block_for_calls(then_block, generics, locals, calls);
+            if let Some(eb) = else_branch {
+                walk_expr_for_calls(eb, generics, locals, calls);
+            }
+        }
+        ExprKind::Block(b) => walk_block_for_calls(b, generics, locals, calls),
+        _ => {}
+    }
+}
+
+fn lit_to_kind(lit: &Lit) -> Option<LitKind> {
+    match lit {
+        Lit::Int(_) => Some(LitKind::Int),
+        Lit::Float(_) => Some(LitKind::Float),
+        Lit::Bool(_) => Some(LitKind::Bool),
+        Lit::Str(_) => Some(LitKind::Str),
+        Lit::Char(_) => Some(LitKind::Char),
+        Lit::Unit => None,
+    }
+}
+
+// ===== Rewrite walkers =====
+
+fn rewrite_block_calls(
+    block: &mut Block,
+    spec_map: &HashMap<(String, LitKind), String>,
+    locals: &HashMap<String, LitKind>,
+) {
+    for stmt in &mut block.stmts {
+        rewrite_stmt_calls(stmt, spec_map, locals);
+    }
+    if let Some(tail) = &mut block.tail {
+        rewrite_expr_calls(tail, spec_map, locals);
+    }
+}
+
+fn rewrite_stmt_calls(
+    stmt: &mut Stmt,
+    spec_map: &HashMap<(String, LitKind), String>,
+    locals: &HashMap<String, LitKind>,
+) {
+    match &mut stmt.kind {
+        StmtKind::Let { init: Some(e), .. } => rewrite_expr_calls(e, spec_map, locals),
+        StmtKind::Assign { target, value } => {
+            rewrite_expr_calls(target, spec_map, locals);
+            rewrite_expr_calls(value, spec_map, locals);
+        }
+        StmtKind::Expr(e) => rewrite_expr_calls(e, spec_map, locals),
+        StmtKind::Return(Some(e)) | StmtKind::Break(Some(e)) => {
+            rewrite_expr_calls(e, spec_map, locals)
+        }
+        StmtKind::While { cond, body } => {
+            rewrite_expr_calls(cond, spec_map, locals);
+            rewrite_block_calls(body, spec_map, locals);
+        }
+        _ => {}
+    }
+}
+
+fn rewrite_expr_calls(
+    e: &mut Expr,
+    spec_map: &HashMap<(String, LitKind), String>,
+    locals: &HashMap<String, LitKind>,
+) {
+    if let ExprKind::Call { callee, args } = &mut e.kind {
+        if let ExprKind::Path(segs) = &mut callee.kind {
+            if segs.len() == 1 && !args.is_empty() {
+                let old_name = segs[0].clone();
+                if let Some(kind) = infer_call_kind(args, locals) {
+                    if let Some(new_name) = spec_map.get(&(old_name, kind)) {
+                        segs[0] = new_name.clone();
+                    }
+                }
+            }
+        }
+        rewrite_expr_calls(callee, spec_map, locals);
+        for a in args {
+            rewrite_expr_calls(a, spec_map, locals);
+        }
+        return;
+    }
+    match &mut e.kind {
+        ExprKind::Unary { expr, .. } => rewrite_expr_calls(expr, spec_map, locals),
+        ExprKind::Binary { left, right, .. } => {
+            rewrite_expr_calls(left, spec_map, locals);
+            rewrite_expr_calls(right, spec_map, locals);
+        }
+        ExprKind::Paren(inner) => rewrite_expr_calls(inner, spec_map, locals),
+        ExprKind::Field { object, .. } => rewrite_expr_calls(object, spec_map, locals),
+        ExprKind::Index { object, index } => {
+            rewrite_expr_calls(object, spec_map, locals);
+            rewrite_expr_calls(index, spec_map, locals);
+        }
+        ExprKind::If {
+            cond,
+            then_block,
+            else_branch,
+        } => {
+            rewrite_expr_calls(cond, spec_map, locals);
+            rewrite_block_calls(then_block, spec_map, locals);
+            if let Some(eb) = else_branch {
+                rewrite_expr_calls(eb, spec_map, locals);
+            }
+        }
+        ExprKind::Block(b) => rewrite_block_calls(b, spec_map, locals),
+        _ => {}
+    }
+}
+
+// ============================================================================
+// D-3b: generic struct monomorphization
+// ============================================================================
+
+pub fn specialize_generic_structs(file: &File) -> File {
+    // 1. Find structs with exactly one generic param
+    let mut generic_structs: HashMap<String, String> = HashMap::new();
+    for item in &file.items {
+        if let ItemKind::Struct(sd) = &item.kind {
+            if sd.generic_params.len() == 1 {
+                generic_structs.insert(sd.name.clone(), sd.generic_params[0].name.clone());
+            }
+        }
+    }
+    if generic_structs.is_empty() {
+        return file.clone();
+    }
+
+    // 2. Scan type positions for Path([Name, concrete])
+    let mut instantiations: HashMap<String, Vec<String>> = HashMap::new();
+    for item in &file.items {
+        scan_item_tys(item, &generic_structs, &mut instantiations);
+    }
+
+    // 3. Emit specialized structs; drop originals
+    let mut new_items: Vec<Item> = Vec::new();
+    let mut spec_map: HashMap<(String, String), String> = HashMap::new();
+
+    for item in &file.items {
+        if let ItemKind::Struct(sd) = &item.kind {
+            if let Some(gname) = generic_structs.get(&sd.name) {
+                if let Some(concretes) = instantiations.get(&sd.name) {
+                    let mut seen: Vec<String> = Vec::new();
+                    for concrete in concretes {
+                        if seen.contains(concrete) { continue; }
+                        seen.push(concrete.clone());
+                        let new_name = format!("{}_{}", sd.name, concrete);
+                        let new_sd = specialize_struct_def(sd, gname, concrete, &new_name);
+                        new_items.push(Item { kind: ItemKind::Struct(new_sd), is_pub: item.is_pub, source_module: item.source_module.clone(), span: item.span });
+                        spec_map.insert((sd.name.clone(), concrete.clone()), new_name);
+                    }
+                }
+                continue;
+            }
+            new_items.push(item.clone());
+        } else {
+            new_items.push(item.clone());
+        }
+    }
+
+    // 3b. Build single-spec map (struct name -> unique specialization)
+    let mut single_spec: HashMap<String, String> = HashMap::new();
+    let mut multi_spec: Vec<String> = Vec::new();
+    for ((generic, _concrete), spec_name) in &spec_map {
+        if multi_spec.contains(generic) { continue; }
+        match single_spec.get(generic) {
+            None => { single_spec.insert(generic.clone(), spec_name.clone()); }
+            Some(existing) if existing == spec_name => {}
+            Some(_) => {
+                multi_spec.push(generic.clone());
+                single_spec.remove(generic);
+            }
+        }
+    }
+
+    // 4. Rewrite type references
+    for item in &mut new_items {
+        match &mut item.kind {
+            ItemKind::Fn(sig) => {
+                for (_, ty) in &mut sig.params {
+                    rewrite_struct_paths(ty, &spec_map);
+                }
+                if let Some(ret) = &mut sig.ret {
+                    rewrite_struct_paths(ret, &spec_map);
+                }
+                rewrite_body_ctx(&mut sig.body, &spec_map, &single_spec);
+            }
+            ItemKind::Struct(sd) => {
+                for field in &mut sd.fields {
+                    rewrite_struct_paths(&mut field.ty, &spec_map);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    File { items: new_items, span: file.span }
+}
+
+fn specialize_struct_def(sd: &StructDef, gname: &str, concrete: &str, new_name: &str) -> StructDef {
+    let concrete_ty = Ty::new(TyKind::Path(vec![concrete.to_string()]), Span::dummy());
+    StructDef {
+        name: new_name.to_string(),
+        lifetimes: Vec::new(),
+        generic_params: Vec::new(),
+        fields: sd.fields.iter().map(|f| Field {
+            name: f.name.clone(),
+            ty: substitute_ty(&f.ty, gname, &concrete_ty),
+            span: f.span,
+        }).collect(),
+    }
+}
+
+fn rewrite_struct_paths(ty: &mut Ty, spec_map: &HashMap<(String, String), String>) {
+    if let TyKind::Path(segs) = &mut ty.kind {
+        if segs.len() >= 2 {
+            let key = (segs[0].clone(), segs[1].clone());
+            if let Some(new_name) = spec_map.get(&key) {
+                let nn = new_name.clone();
+                segs.clear();
+                segs.push(nn);
+            }
+        }
+    }
+    match &mut ty.kind {
+        TyKind::Array(inner) | TyKind::Ptr(inner) => rewrite_struct_paths(inner, spec_map),
+        TyKind::Ref { inner, .. } => rewrite_struct_paths(inner, spec_map),
+        TyKind::Tuple(tys) => for t in tys { rewrite_struct_paths(t, spec_map); },
+        TyKind::Fn { params, ret } => {
+            for p in params { rewrite_struct_paths(p, spec_map); }
+            rewrite_struct_paths(ret, spec_map);
+        }
+        _ => {}
+    }
+}
+
+fn scan_item_tys(item: &Item, generics: &HashMap<String, String>, out: &mut HashMap<String, Vec<String>>) {
+    match &item.kind {
+        ItemKind::Fn(sig) => {
+            for (_, ty) in &sig.params { scan_ty(ty, generics, out); }
+            if let Some(ret) = &sig.ret { scan_ty(ret, generics, out); }
+            scan_block_tys(&sig.body, generics, out);
+        }
+        ItemKind::Struct(sd) => {
+            for field in &sd.fields { scan_ty(&field.ty, generics, out); }
+        }
+        _ => {}
+    }
+}
+
+fn scan_ty(ty: &Ty, generics: &HashMap<String, String>, out: &mut HashMap<String, Vec<String>>) {
+    if let TyKind::Path(segs) = &ty.kind {
+        if segs.len() >= 2 && generics.contains_key(&segs[0]) {
+            out.entry(segs[0].clone()).or_default().push(segs[1].clone());
+        }
+    }
+    match &ty.kind {
+        TyKind::Array(inner) | TyKind::Ptr(inner) => scan_ty(inner, generics, out),
+        TyKind::Ref { inner, .. } => scan_ty(inner, generics, out),
+        TyKind::Tuple(tys) => for t in tys { scan_ty(t, generics, out); },
+        TyKind::Fn { params, ret } => {
+            for p in params { scan_ty(p, generics, out); }
+            scan_ty(ret, generics, out);
+        }
+        _ => {}
+    }
+}
+
+
+// ============================================================================
+// D-3c: struct literal name rewriting
+// ============================================================================
+
+#[allow(dead_code)]
+fn rewrite_struct_lit_names(block: &mut Block, map: &HashMap<String, String>) {
+    for stmt in &mut block.stmts {
+        rewrite_struct_lit_in_stmt(stmt, map);
+    }
+    if let Some(tail) = &mut block.tail {
+        rewrite_struct_lit_in_expr(tail, map);
+    }
+}
+
+#[allow(dead_code)]
+fn rewrite_struct_lit_in_stmt(stmt: &mut Stmt, map: &HashMap<String, String>) {
+    match &mut stmt.kind {
+        StmtKind::Let { init: Some(e), .. } => rewrite_struct_lit_in_expr(e, map),
+        StmtKind::Assign { target, value } => {
+            rewrite_struct_lit_in_expr(target, map);
+            rewrite_struct_lit_in_expr(value, map);
+        }
+        StmtKind::Expr(e) => rewrite_struct_lit_in_expr(e, map),
+        StmtKind::Return(Some(e)) | StmtKind::Break(Some(e)) => {
+            rewrite_struct_lit_in_expr(e, map)
+        }
+        StmtKind::While { cond, body } => {
+            rewrite_struct_lit_in_expr(cond, map);
+            rewrite_struct_lit_names(body, map);
+        }
+        _ => {}
+    }
+}
+
+#[allow(dead_code)]
+fn rewrite_struct_lit_in_expr(e: &mut Expr, map: &HashMap<String, String>) {
+    match &mut e.kind {
+        ExprKind::StructLit { name, fields } => {
+            if let Some(spec) = map.get(name.as_str()) {
+                *name = spec.clone();
+            }
+            for (_, v) in fields {
+                rewrite_struct_lit_in_expr(v, map);
+            }
+        }
+        ExprKind::Call { callee, args } => {
+            rewrite_struct_lit_in_expr(callee, map);
+            for a in args {
+                rewrite_struct_lit_in_expr(a, map);
+            }
+        }
+        ExprKind::Unary { expr, .. } => rewrite_struct_lit_in_expr(expr, map),
+        ExprKind::Binary { left, right, .. } => {
+            rewrite_struct_lit_in_expr(left, map);
+            rewrite_struct_lit_in_expr(right, map);
+        }
+        ExprKind::Paren(i) => rewrite_struct_lit_in_expr(i, map),
+        ExprKind::Field { object, .. } => rewrite_struct_lit_in_expr(object, map),
+        ExprKind::Index { object, index } => {
+            rewrite_struct_lit_in_expr(object, map);
+            rewrite_struct_lit_in_expr(index, map);
+        }
+        ExprKind::Tuple(ts) => {
+            for e in ts {
+                rewrite_struct_lit_in_expr(e, map);
+            }
+        }
+        ExprKind::Array(ts) => {
+            for e in ts {
+                rewrite_struct_lit_in_expr(e, map);
+            }
+        }
+        ExprKind::Block(b) => rewrite_struct_lit_names(b, map),
+        ExprKind::If { cond, then_block, else_branch } => {
+            rewrite_struct_lit_in_expr(cond, map);
+            rewrite_struct_lit_names(then_block, map);
+            if let Some(e) = else_branch {
+                rewrite_struct_lit_in_expr(e, map);
+            }
+        }
+        _ => {}
+    }
+}
+// ============================================================================
+// D-3c+: body type annotation scan + rewrite
+// ============================================================================
+
+fn scan_block_tys(block: &Block, generics: &HashMap<String, String>, out: &mut HashMap<String, Vec<String>>) {
+    for stmt in &block.stmts { scan_stmt_tys(stmt, generics, out); }
+    if let Some(tail) = &block.tail { scan_expr_tys_inner(tail, generics, out); }
+}
+
+fn scan_stmt_tys(stmt: &Stmt, generics: &HashMap<String, String>, out: &mut HashMap<String, Vec<String>>) {
+    match &stmt.kind {
+        StmtKind::Let { ty, init, .. } => {
+            if let Some(t) = ty { scan_ty(t, generics, out); }
+            if let Some(e) = init { scan_expr_tys_inner(e, generics, out); }
+        }
+        StmtKind::While { body, .. } => scan_block_tys(body, generics, out),
+        _ => {}
+    }
+}
+
+fn scan_expr_tys_inner(e: &Expr, generics: &HashMap<String, String>, out: &mut HashMap<String, Vec<String>>) {
+    match &e.kind {
+        ExprKind::Block(b) => scan_block_tys(b, generics, out),
+        ExprKind::If { then_block, else_branch, .. } => {
+            scan_block_tys(then_block, generics, out);
+            if let Some(e) = else_branch { scan_expr_tys_inner(e, generics, out); }
+        }
+        ExprKind::Call { args, .. } => {
+            for a in args { scan_expr_tys_inner(a, generics, out); }
+        }
+        ExprKind::StructLit { fields, .. } => {
+            for (_, v) in fields { scan_expr_tys_inner(v, generics, out); }
+        }
+        _ => {}
+    }
+}
+
+#[allow(dead_code)]
+fn rewrite_block_ty_annotations(block: &mut Block, spec_map: &HashMap<(String, String), String>) {
+    for stmt in &mut block.stmts { rewrite_stmt_ty_annotations(stmt, spec_map); }
+    if let Some(tail) = &mut block.tail { rewrite_expr_ty_annotations(tail, spec_map); }
+}
+
+#[allow(dead_code)]
+fn rewrite_stmt_ty_annotations(stmt: &mut Stmt, spec_map: &HashMap<(String, String), String>) {
+    match &mut stmt.kind {
+        StmtKind::Let { ty, .. } => {
+            if let Some(t) = ty { rewrite_struct_paths(t, spec_map); }
+        }
+        StmtKind::While { body, .. } => rewrite_block_ty_annotations(body, spec_map),
+        _ => {}
+    }
+}
+
+#[allow(dead_code)]
+fn rewrite_expr_ty_annotations(e: &mut Expr, spec_map: &HashMap<(String, String), String>) {
+    match &mut e.kind {
+        ExprKind::Block(b) => rewrite_block_ty_annotations(b, spec_map),
+        ExprKind::If { then_block, else_branch, .. } => {
+            rewrite_block_ty_annotations(then_block, spec_map);
+            if let Some(e) = else_branch { rewrite_expr_ty_annotations(e, spec_map); }
+        }
+        _ => {}
+    }
+}
+// ============================================================================
+// D-3d: context-aware struct literal / body annotation rewriting
+// ============================================================================
+
+fn extract_struct_spec(ty: &Ty) -> Option<(String, String)> {
+    if let TyKind::Path(segs) = &ty.kind {
+        if segs.len() >= 2 {
+            return Some((segs[0].clone(), segs[1].clone()));
+        }
+    }
+    None
+}
+
+fn rewrite_body_ctx(
+    block: &mut Block,
+    spec_map: &HashMap<(String, String), String>,
+    single_spec: &HashMap<String, String>,
+) {
+    for stmt in &mut block.stmts {
+        rewrite_stmt_body_ctx(stmt, spec_map, single_spec);
+    }
+    if let Some(tail) = &mut block.tail {
+        rewrite_expr_body_ctx(tail, spec_map, single_spec, None);
+    }
+}
+
+fn rewrite_stmt_body_ctx(
+    stmt: &mut Stmt,
+    spec_map: &HashMap<(String, String), String>,
+    single_spec: &HashMap<String, String>,
+) {
+    match &mut stmt.kind {
+        StmtKind::Let { ty, init, .. } => {
+            let expected: Option<(String, String)> = ty
+                .as_ref()
+                .and_then(|t| extract_struct_spec(t));
+            if let Some(t) = ty.as_mut() {
+                rewrite_struct_paths(t, spec_map);
+            }
+            if let Some(e) = init.as_mut() {
+                rewrite_expr_body_ctx(e, spec_map, single_spec, expected.as_ref());
+            }
+        }
+        StmtKind::Assign { target, value } => {
+            rewrite_expr_body_ctx(target, spec_map, single_spec, None);
+            rewrite_expr_body_ctx(value, spec_map, single_spec, None);
+        }
+        StmtKind::Expr(e) => rewrite_expr_body_ctx(e, spec_map, single_spec, None),
+        StmtKind::Return(Some(e)) | StmtKind::Break(Some(e)) => {
+            rewrite_expr_body_ctx(e, spec_map, single_spec, None);
+        }
+        StmtKind::While { cond, body } => {
+            rewrite_expr_body_ctx(cond, spec_map, single_spec, None);
+            rewrite_body_ctx(body, spec_map, single_spec);
+        }
+        _ => {}
+    }
+}
+
+fn rewrite_expr_body_ctx(
+    e: &mut Expr,
+    spec_map: &HashMap<(String, String), String>,
+    single_spec: &HashMap<String, String>,
+    expected: Option<&(String, String)>,
+) {
+    match &mut e.kind {
+        ExprKind::StructLit { name, fields } => {
+            let mut rewritten = false;
+            if let Some(exp) = expected {
+                if exp.0 == *name {
+                    if let Some(spec) = spec_map.get(exp) {
+                        *name = spec.clone();
+                        rewritten = true;
+                    }
+                }
+            }
+            if !rewritten {
+                if let Some(spec) = single_spec.get(name.as_str()) {
+                    *name = spec.clone();
+                }
+            }
+            for (_, v) in fields.iter_mut() {
+                rewrite_expr_body_ctx(v, spec_map, single_spec, None);
+            }
+        }
+        ExprKind::Call { callee, args } => {
+            rewrite_expr_body_ctx(callee, spec_map, single_spec, None);
+            for a in args {
+                rewrite_expr_body_ctx(a, spec_map, single_spec, None);
+            }
+        }
+        ExprKind::Unary { expr, .. } => {
+            rewrite_expr_body_ctx(expr, spec_map, single_spec, None);
+        }
+        ExprKind::Binary { left, right, .. } => {
+            rewrite_expr_body_ctx(left, spec_map, single_spec, None);
+            rewrite_expr_body_ctx(right, spec_map, single_spec, None);
+        }
+        ExprKind::Paren(i) => rewrite_expr_body_ctx(i, spec_map, single_spec, None),
+        ExprKind::Field { object, .. } => {
+            rewrite_expr_body_ctx(object, spec_map, single_spec, None);
+        }
+        ExprKind::Index { object, index } => {
+            rewrite_expr_body_ctx(object, spec_map, single_spec, None);
+            rewrite_expr_body_ctx(index, spec_map, single_spec, None);
+        }
+        ExprKind::Tuple(ts) | ExprKind::Array(ts) => {
+            for e in ts {
+                rewrite_expr_body_ctx(e, spec_map, single_spec, None);
+            }
+        }
+        ExprKind::Block(b) => rewrite_body_ctx(b, spec_map, single_spec),
+        ExprKind::If { cond, then_block, else_branch } => {
+            rewrite_expr_body_ctx(cond, spec_map, single_spec, None);
+            rewrite_body_ctx(then_block, spec_map, single_spec);
+            if let Some(e) = else_branch {
+                rewrite_expr_body_ctx(e, spec_map, single_spec, None);
+            }
+        }
+        _ => {}
+    }
+}
+
+// ============================================================================
+// D-4d: trait-bound validation at call site
+// ============================================================================
+
+/// Validate that concrete types passed to generic fns implement all required
+/// trait bounds. Runs BEFORE monomorphization (needs generic_params intact).
+/// Returns semantic diagnostics on missing impls.
+pub fn validate_generic_bounds(file: &File) -> Vec<Diagnostic> {
+    use std::collections::HashSet;
+
+    // Collect (type_name, trait_name) impls
+    let mut trait_impls: HashSet<(String, String)> = HashSet::new();
+    for item in &file.items {
+        if let ItemKind::Impl(ib) = &item.kind {
+            if let Some(t) = &ib.trait_name {
+                trait_impls.insert((ib.type_name.clone(), t.clone()));
+            }
+        }
+    }
+
+    // Collect generic-fn required bounds
+    let mut generic_bounds: HashMap<String, Vec<String>> = HashMap::new();
+    for item in &file.items {
+        if let ItemKind::Fn(sig) = &item.kind {
+            if sig.generic_params.len() == 1 {
+                let bounds = sig.generic_params[0].trait_bounds.clone();
+                if !bounds.is_empty() {
+                    generic_bounds.insert(sig.name.clone(), bounds);
+                }
+            }
+        }
+    }
+
+    if generic_bounds.is_empty() {
+        return Vec::new();
+    }
+
+    let mut diags: Vec<Diagnostic> = Vec::new();
+    for item in &file.items {
+        if let ItemKind::Fn(sig) = &item.kind {
+            let locals = collect_locals(sig);
+            validate_block_bounds(&sig.body, &generic_bounds, &trait_impls, &locals, &mut diags);
+        }
+    }
+    diags
+}
+
+fn validate_block_bounds(
+    block: &Block,
+    generic_bounds: &HashMap<String, Vec<String>>,
+    trait_impls: &std::collections::HashSet<(String, String)>,
+    locals: &HashMap<String, LitKind>,
+    diags: &mut Vec<Diagnostic>,
+) {
+    for stmt in &block.stmts {
+        validate_stmt_bounds(stmt, generic_bounds, trait_impls, locals, diags);
+    }
+    if let Some(t) = &block.tail {
+        validate_expr_bounds(t, generic_bounds, trait_impls, locals, diags);
+    }
+}
+
+fn validate_stmt_bounds(
+    stmt: &Stmt,
+    generic_bounds: &HashMap<String, Vec<String>>,
+    trait_impls: &std::collections::HashSet<(String, String)>,
+    locals: &HashMap<String, LitKind>,
+    diags: &mut Vec<Diagnostic>,
+) {
+    match &stmt.kind {
+        StmtKind::Let { init: Some(e), .. } => validate_expr_bounds(e, generic_bounds, trait_impls, locals, diags),
+        StmtKind::Assign { target, value } => {
+            validate_expr_bounds(target, generic_bounds, trait_impls, locals, diags);
+            validate_expr_bounds(value, generic_bounds, trait_impls, locals, diags);
+        }
+        StmtKind::Expr(e) => validate_expr_bounds(e, generic_bounds, trait_impls, locals, diags),
+        StmtKind::Return(Some(e)) | StmtKind::Break(Some(e)) => {
+            validate_expr_bounds(e, generic_bounds, trait_impls, locals, diags)
+        }
+        StmtKind::While { cond, body } => {
+            validate_expr_bounds(cond, generic_bounds, trait_impls, locals, diags);
+            validate_block_bounds(body, generic_bounds, trait_impls, locals, diags);
+        }
+        _ => {}
+    }
+}
+
+fn validate_expr_bounds(
+    e: &Expr,
+    generic_bounds: &HashMap<String, Vec<String>>,
+    trait_impls: &std::collections::HashSet<(String, String)>,
+    locals: &HashMap<String, LitKind>,
+    diags: &mut Vec<Diagnostic>,
+) {
+    if let ExprKind::Call { callee, args } = &e.kind {
+        if let ExprKind::Path(segs) = &callee.kind {
+            if segs.len() == 1 && !args.is_empty() {
+                if let Some(required_traits) = generic_bounds.get(&segs[0]) {
+                    if let Some(actual) = arg_to_litkind(&args[0], locals) {
+                        let concrete = actual.suffix();
+                        for bound in required_traits {
+                            if !trait_impls.contains(&(concrete.clone(), bound.clone())) {
+                                diags.push(Diagnostic::error(
+                                    format!(
+                                        "type `{}` does not implement trait `{}` (required by `{}`)",
+                                        concrete, bound, segs[0]
+                                    ),
+                                    args[0].span,
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        validate_expr_bounds(callee, generic_bounds, trait_impls, locals, diags);
+        for a in args {
+            validate_expr_bounds(a, generic_bounds, trait_impls, locals, diags);
+        }
+        return;
+    }
+    match &e.kind {
+        ExprKind::Unary { expr, .. } => validate_expr_bounds(expr, generic_bounds, trait_impls, locals, diags),
+        ExprKind::Binary { left, right, .. } => {
+            validate_expr_bounds(left, generic_bounds, trait_impls, locals, diags);
+            validate_expr_bounds(right, generic_bounds, trait_impls, locals, diags);
+        }
+        ExprKind::Paren(inner) => validate_expr_bounds(inner, generic_bounds, trait_impls, locals, diags),
+        ExprKind::Field { object, .. } => validate_expr_bounds(object, generic_bounds, trait_impls, locals, diags),
+        ExprKind::Index { object, index } => {
+            validate_expr_bounds(object, generic_bounds, trait_impls, locals, diags);
+            validate_expr_bounds(index, generic_bounds, trait_impls, locals, diags);
+        }
+        ExprKind::If { cond, then_block, else_branch } => {
+            validate_expr_bounds(cond, generic_bounds, trait_impls, locals, diags);
+            validate_block_bounds(then_block, generic_bounds, trait_impls, locals, diags);
+            if let Some(eb) = else_branch {
+                validate_expr_bounds(eb, generic_bounds, trait_impls, locals, diags);
+            }
+        }
+        ExprKind::Block(b) => validate_block_bounds(b, generic_bounds, trait_impls, locals, diags),
+        ExprKind::StructLit { fields, .. } => {
+            for (_, v) in fields {
+                validate_expr_bounds(v, generic_bounds, trait_impls, locals, diags);
+            }
+        }
+        _ => {}
+    }
+}

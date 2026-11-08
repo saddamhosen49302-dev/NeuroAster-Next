@@ -1,0 +1,11 @@
+﻿enum Option { Some(int), None }
+fn unwrap_or(o: Option, d: int) -> int {
+    match o {
+        Option::Some(v) => v,
+        Option::None => d
+    }
+}
+fn main() -> int {
+    let x = Option::Some(42);
+    return unwrap_or(x, 0);
+}

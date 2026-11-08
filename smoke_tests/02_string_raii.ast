@@ -1,0 +1,7 @@
+﻿fn main() -> int {
+    let s = "hello";
+    let t = "world";
+    print(s);
+    print(t);
+    return 0;
+}

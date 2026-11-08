@@ -1,0 +1,7 @@
+﻿fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    let mut p = 1;
+    while i < 30 { sum = sum + p; p = p * 2; i = i + 1; }
+    return sum;
+}

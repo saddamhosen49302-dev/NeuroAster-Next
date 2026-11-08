@@ -1,0 +1,19 @@
+﻿fn digits(n: int) -> int {
+    let mut x = n;
+    let mut count = 0;
+    if x == 0 { return 1; }
+    while x > 0 {
+        x = x / 10;
+        count = count + 1;
+    }
+    return count;
+}
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 1;
+    while i < 1000000 {
+        sum = sum + digits(i);
+        i = i + 1;
+    }
+    return sum;
+}

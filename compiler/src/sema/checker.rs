@@ -1,0 +1,2551 @@
+﻿//! The actual semantic checker implementation.
+
+use super::context::{BorrowInfo, BorrowKind, OwnershipState, ScopeStack, VarInfo};
+use super::helpers::block_has_return;
+use super::types::SemTy;
+use crate::ast::{Pattern,
+    BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, Ty, TyKind, UnOp,
+};
+use crate::diagnostics::{Collector, Diagnostic, Emitter};
+use crate::lexer::Span;
+use std::collections::{HashMap, HashSet};
+
+pub(crate) struct Checker {
+    globals: HashMap<String, SemTy>,
+    enums: HashMap<String, Vec<String>>,
+    enum_payloads: HashMap<String, HashMap<String, Vec<SemTy>>>,
+    impls: HashMap<String, HashMap<String, FnSig>>,
+    traits: HashMap<String, HashMap<String, FnSig>>,
+    generic_scopes: Vec<HashMap<String, Vec<String>>>,
+    structs: HashMap<String, HashMap<String, SemTy>>,
+    scopes: ScopeStack,
+    expected_ret: SemTy,
+    in_loop: usize,
+    current_fn_param_depth: usize,
+    /// Phase T1-3: when checking Assign RHS, store the target var name
+    /// so Call handler can skip loop-move check for `s = f(s)` pattern.
+    reassign_target: Option<String>,
+    /// Phase 3c: current module context (None = root file).
+    #[allow(dead_code)]
+    current_module: Option<String>,
+    /// Phase 3c: fn_name -> (source_module, is_pub) for access control.
+    /// Populated in check_fns() before per-fn checks.
+    #[allow(dead_code)]
+    fn_visibility: HashMap<String, (Option<String>, bool)>,
+    /// Phase 3d-b: per-module item name sets.
+    /// Keys: module name (Some("helper")), values: item names declared there.
+    #[allow(dead_code)]
+    module_items: HashMap<String, std::collections::HashSet<String>>,
+    /// Phase 3d-b: use imports.
+    /// Key: (importing module (None = root), imported name)
+    /// Value: source module (Some("helper"))
+    #[allow(dead_code)]
+    use_imports: HashMap<(Option<String>, String), Option<String>>,
+    /// P3b-p1: fn name -> per-param `&'static` flag for call-site enforcement
+    fn_param_static: HashMap<String, Vec<bool>>,
+    /// P3b-p2: struct name -> field name -> `&'static` flag
+    struct_field_static: HashMap<String, HashMap<String, bool>>,
+    /// P3b-p8a: local names holding `&mut T` (from fn params).
+    /// Allows `*x = ...` inside fn body without explicit borrow tracking.
+    mutable_refs: std::collections::HashSet<String>,
+    /// P3b-p8c: fn name -> returns &-ref?
+    ///   true  = fn returns `&'static T`
+    ///   false = fn returns `&'a T` (non-static ref)
+    ///   None  = fn does not return a ref (or unknown fn)
+    fn_returns_ref: HashMap<String, bool>,
+}
+
+fn collect_ty_lifetimes(ty: &Ty, out: &mut std::collections::HashSet<String>) {
+    match &ty.kind {
+        TyKind::Ref {
+            lifetime: Some(lt),
+            inner,
+            ..
+        } => {
+            out.insert(lt.clone());
+            collect_ty_lifetimes(inner, out);
+        }
+        TyKind::Ref { inner, .. } => collect_ty_lifetimes(inner, out),
+        TyKind::Tuple(items) => {
+            for t in items {
+                collect_ty_lifetimes(t, out);
+            }
+        }
+        TyKind::Array(inner) => collect_ty_lifetimes(inner, out),
+        TyKind::Ptr(inner) => collect_ty_lifetimes(inner, out),
+        TyKind::Fn { params, ret } => {
+            for p in params {
+                collect_ty_lifetimes(p, out);
+            }
+            collect_ty_lifetimes(ret, out);
+        }
+        _ => {}
+    }
+}
+
+/// P3b-p1: true if the expression is a compile-time-known literal
+/// (transitively through Paren), i.e. `42`, `(42)`, `"str"`, `true`.
+/// Used to decide whether `&expr` can be promoted to `&'static`.
+fn is_literal_expr(expr: &Expr) -> bool {
+    match &expr.kind {
+        ExprKind::Lit(_) => true,
+        ExprKind::Paren(inner) => is_literal_expr(inner),
+        _ => false,
+    }
+}
+
+impl Checker {
+    pub(crate) fn new() -> Self {
+        let mut globals = HashMap::new();
+        globals.insert(
+            "print".into(),
+            SemTy::Fn(vec![SemTy::String], Box::new(SemTy::Unit)),
+        );
+        globals.insert(
+            "print_int".into(),
+            SemTy::Fn(vec![SemTy::Int], Box::new(SemTy::Unit)),
+        );
+        globals.insert(
+            "print_float".into(),
+            SemTy::Fn(vec![SemTy::Float], Box::new(SemTy::Unit)),
+        );
+        globals.insert(
+            "print_bool".into(),
+            SemTy::Fn(vec![SemTy::Bool], Box::new(SemTy::Unit)),
+        );
+        globals.insert(
+            "print_char".into(),
+            SemTy::Fn(vec![SemTy::Char], Box::new(SemTy::Unit)),
+        );
+        // Arduino/AVR builtins
+        globals.insert(
+            "pin_mode".into(),
+            SemTy::Fn(vec![SemTy::Int, SemTy::String], Box::new(SemTy::Unit)),
+        );
+        globals.insert(
+            "digital_write".into(),
+            SemTy::Fn(vec![SemTy::Int, SemTy::Int], Box::new(SemTy::Unit)),
+        );
+        globals.insert(
+            "digital_read".into(),
+            SemTy::Fn(vec![SemTy::Int], Box::new(SemTy::Int)),
+        );
+        globals.insert(
+            "delay_ms".into(),
+            SemTy::Fn(vec![SemTy::Int], Box::new(SemTy::Unit)),
+        );
+        globals.insert(
+            "millis".into(),
+            SemTy::Fn(vec![], Box::new(SemTy::Int)),
+        );
+        globals.insert(
+            "analog_read".into(),
+            SemTy::Fn(vec![SemTy::Int], Box::new(SemTy::Int)),
+        );
+        globals.insert(
+            "analog_write".into(),
+            SemTy::Fn(vec![SemTy::Int, SemTy::Int], Box::new(SemTy::Unit)),
+        );
+        Self {
+            globals,
+            enums: HashMap::new(),
+            enum_payloads: HashMap::new(),
+            impls: HashMap::new(),
+            traits: HashMap::new(),
+            generic_scopes: Vec::new(),
+            structs: HashMap::new(),
+            scopes: ScopeStack::new(),
+            expected_ret: SemTy::Unit,
+            in_loop: 0,
+            current_fn_param_depth: 0,
+            reassign_target: None,
+            current_module: None,
+            fn_visibility: HashMap::new(),
+            module_items: HashMap::new(),
+            use_imports: HashMap::new(),
+            fn_param_static: HashMap::new(),
+            struct_field_static: HashMap::new(),
+            mutable_refs: std::collections::HashSet::new(),
+            fn_returns_ref: HashMap::new(),
+        }
+    }
+
+    pub(crate) fn into_globals(self) -> HashMap<String, SemTy> {
+        self.globals
+    }
+
+    /// P3b-p1: enforce `&'static` arg discipline at call sites.
+    /// Rejects `&local` / `&field` / `&expr`; only allows `&<literal>` (Rust-style promotion).
+    fn check_static_arg_lifetimes(
+        &self,
+        fn_name: &str,
+        args: &[Expr],
+        collector: &mut Collector,
+    ) {
+        let statics = match self.fn_param_static.get(fn_name) {
+            Some(s) => s.clone(),
+            None => return,
+        };
+        for (i, arg) in args.iter().enumerate() {
+            if statics.get(i) != Some(&true) {
+                continue;
+            }
+            if let ExprKind::Unary {
+                op: UnOp::Ref | UnOp::RefMut,
+                expr: inner,
+            } = &arg.kind
+            {
+                if !is_literal_expr(inner) {
+                    collector.emit(Diagnostic::error(
+                        format!(
+                            "argument {} expects `&'static T`; `&{:?}` is not a literal and cannot be promoted (use `&42` or a true static)",
+                            i + 1,
+                            inner.kind
+                        ),
+                        arg.span,
+                    ));
+                }
+            }
+        }
+    }
+
+    // ---------------- Pass 1 ----------------
+
+    pub(crate) fn collect_items(&mut self, file: &File, collector: &mut Collector) {
+        // Pass 1: register struct names (empty maps) so field types can reference them
+        for item in &file.items {
+            if let ItemKind::Struct(sd) = &item.kind {
+                self.structs.insert(sd.name.clone(), HashMap::new());
+                self.globals.insert(sd.name.clone(), SemTy::Struct(sd.name.clone()));
+            }
+        }
+        // Pass 1.5: register traits (before impls so impls can validate)
+        for item in &file.items {
+            if let ItemKind::Trait(td) = &item.kind {
+                let mut methods_map = HashMap::new();
+                for m in &td.methods {
+                    methods_map.insert(m.name.clone(), m.clone());
+                }
+                self.traits.insert(td.name.clone(), methods_map);
+            }
+        }
+
+        // Pass 2: resolve struct field types + fn signatures
+        for item in &file.items {
+            match &item.kind {
+                ItemKind::Mod(_) => {
+                    // File-based mod: silent no-op (loader flattened it)
+                }
+                ItemKind::ModInline(_, _) => {
+                    // Inline mod: loader flattens before sema sees it.
+                    // Defensive no-op if somehow unreached.
+                }
+                ItemKind::Struct(sd) => {
+                    // Struct lifetimes: validate field lifetime usage
+                    for f in &sd.fields {
+                        let mut used = std::collections::HashSet::new();
+                        collect_ty_lifetimes(&f.ty, &mut used);
+                        for lt in &used {
+                            // P3b-p2-a: `'static` is built-in, never needs declaration.
+                            if lt == "static" {
+                                continue;
+                            }
+                            if !sd.lifetimes.contains(lt) {
+                                collector.emit(Diagnostic::error(
+                                    format!(
+                                        "struct `{}` field `{}` uses lifetime `'{}` not declared in `struct {}<...>`",
+                                        sd.name, f.name, lt, sd.name
+                                    ),
+                                    f.span,
+                                ));
+                            }
+                        }
+                    }
+                    let mut fields = HashMap::new();
+                    let mut field_statics: HashMap<String, bool> = HashMap::new();
+                    for f in &sd.fields {
+                        let fty = self.ty_to_semty(&f.ty, collector);
+                        fields.insert(f.name.clone(), fty);
+                        // P3b-p2-b: track `&'static` per field
+                        let is_static = matches!(
+                            &f.ty.kind,
+                            TyKind::Ref { lifetime: Some(lt), .. } if lt == "static"
+                        );
+                        field_statics.insert(f.name.clone(), is_static);
+                    }
+                    self.structs.insert(sd.name.clone(), fields);
+                    self.struct_field_static.insert(sd.name.clone(), field_statics);
+                }
+                ItemKind::Fn(sig) => {
+                    // Stage C: push generic scope for fn_semty too (Pass 2)
+                    let mut gmap: HashMap<String, Vec<String>> = HashMap::new();
+                    for gp in &sig.generic_params {
+                        gmap.insert(gp.name.clone(), gp.trait_bounds.clone());
+                    }
+                    self.generic_scopes.push(gmap);
+                    let ty = self.fn_semty(sig, collector);
+                    self.generic_scopes.pop();
+                    self.define_global(&sig.name, ty, collector, item.span, "function");
+                    // P3b-p1: record per-param `&'static` flags for call-site enforcement
+                    let statics: Vec<bool> = sig.params.iter().map(|(_, ty)| {
+                        matches!(&ty.kind, TyKind::Ref { lifetime: Some(lt), .. } if lt == "static")
+                    }).collect();
+                    self.fn_param_static.insert(sig.name.clone(), statics);
+                    // P3b-p8c: track whether fn returns a ref, and if static
+                    if let Some(ret_ty) = &sig.ret {
+                        if let TyKind::Ref { lifetime, .. } = &ret_ty.kind {
+                            let is_static = lifetime.as_deref() == Some("static");
+                            self.fn_returns_ref.insert(sig.name.clone(), is_static);
+                        }
+                    }
+                }
+                ItemKind::Enum(ed) => {
+                    let variants: Vec<String> = ed.variants.iter().map(|v| v.name.clone()).collect();
+                    let mut payloads: HashMap<String, Vec<SemTy>> = HashMap::new();
+                    let ed_variants = ed.variants.clone();
+                    for v in &ed_variants {
+                        let ptys: Vec<SemTy> = v
+                            .payload
+                            .iter()
+                            .map(|t| self.ty_to_semty(t, collector))
+                            .collect();
+                        payloads.insert(v.name.clone(), ptys);
+                    }
+                    self.enums.insert(ed.name.clone(), variants);
+                    self.enum_payloads.insert(ed.name.clone(), payloads);
+                    self.define_global(&ed.name, SemTy::Enum(ed.name.clone()), collector, item.span, "enum");
+                }
+                ItemKind::Impl(ib) => {
+                    // Merge into existing impls for this type (multiple impl blocks allowed)
+                    let entry = self
+                        .impls
+                        .entry(ib.type_name.clone())
+                        .or_default();
+                    for m in &ib.methods {
+                        entry.insert(m.name.clone(), m.clone());
+                    }
+                    // Validate trait impl if trait_name is Some
+                    if let Some(tname) = &ib.trait_name {
+                        let present: Vec<String> = ib
+                            .methods
+                            .iter()
+                            .map(|m| m.name.clone())
+                            .collect();
+                        if let Some(trait_methods) = self.traits.get(tname) {
+                            for mname in trait_methods.keys() {
+                                if !present.contains(mname) {
+                                    collector.emit(Diagnostic::error(
+                                        format!(
+                                            "impl `{}` for `{}` is missing trait method `{}`",
+                                            tname, ib.type_name, mname
+                                        ),
+                                        ib.span,
+                                    ));
+                                }
+                            }
+                        } else {
+                            collector.emit(Diagnostic::error(
+                                format!("unknown trait `{}`", tname),
+                                ib.span,
+                            ));
+                        }
+                    }
+                }
+                ItemKind::Use(_) | ItemKind::Hw(_) | ItemKind::Trait(_) => {}
+            }
+        }
+    }
+
+    fn lookup_generic_bounds(&self, name: &str) -> Option<Vec<String>> {
+        for scope in self.generic_scopes.iter().rev() {
+            if let Some(b) = scope.get(name) {
+                return Some(b.clone());
+            }
+        }
+        None
+    }
+
+    fn is_generic(&self, name: &str) -> bool {
+        self.lookup_generic_bounds(name).is_some()
+    }
+
+    fn define_global(
+        &mut self,
+        name: &str,
+        ty: SemTy,
+        collector: &mut Collector,
+        span: Span,
+        what: &str,
+    ) {
+        if self.globals.contains_key(name) {
+            collector.emit(Diagnostic::error(
+                format!("duplicate {} `{}`", what, name),
+                span,
+            ));
+        } else {
+            self.globals.insert(name.to_string(), ty);
+        }
+    }
+
+    fn fn_semty(&self, sig: &FnSig, collector: &mut Collector) -> SemTy {
+        let mut params = Vec::with_capacity(sig.params.len());
+        for (_, t) in &sig.params {
+            params.push(self.ty_to_semty(t, collector));
+        }
+        let ret = match &sig.ret {
+            Some(t) => self.ty_to_semty(t, collector),
+            None => SemTy::Unit,
+        };
+        SemTy::Fn(params, Box::new(ret))
+    }
+
+    fn ty_to_semty(&self, ty: &Ty, collector: &mut Collector) -> SemTy {
+        match &ty.kind {
+            TyKind::Unit => SemTy::Unit,
+            TyKind::Path(segs) => {
+                if segs.len() == 1 {
+                    match segs[0].as_str() {
+                        "int" => SemTy::Int,
+                        "float" => SemTy::Float,
+                        "bool" => SemTy::Bool,
+                        "string" => SemTy::String,
+                        "char" => SemTy::Char,
+                        "unit" => SemTy::Unit,
+                        other => {
+                            if self.is_generic(other) {
+                                SemTy::Generic(other.to_string())
+                            } else if self.enums.contains_key(other) {
+                                SemTy::Enum(other.to_string())
+                            } else if self.structs.contains_key(other) {
+                                SemTy::Struct(other.to_string())
+                            } else {
+                                collector.emit(Diagnostic::error(
+                                    format!("unknown type `{}`", other),
+                                    ty.span,
+                                ));
+                                SemTy::Error
+                            }
+                        }
+                    }
+                } else {
+                    collector.emit(Diagnostic::error(
+                        "qualified types are not yet supported",
+                        ty.span,
+                    ));
+                    SemTy::Error
+                }
+            }
+            TyKind::Fn { params, ret } => {
+                let ps: Vec<SemTy> = params
+                    .iter()
+                    .map(|p| self.ty_to_semty(p, collector))
+                    .collect();
+                let r = self.ty_to_semty(ret, collector);
+                SemTy::Fn(ps, Box::new(r))
+            }
+            TyKind::Ref { inner, .. } => {
+                SemTy::Ref(Box::new(self.ty_to_semty(inner, collector)))
+            }
+            TyKind::Ptr(inner) => SemTy::Ref(Box::new(self.ty_to_semty(inner, collector))),
+            TyKind::Tuple(_) | TyKind::Array(_) => {
+                collector.emit(Diagnostic::error("this type is not yet supported", ty.span));
+                SemTy::Error
+            }
+        }
+    }
+
+    // ---------------- Pass 2 ----------------
+
+    pub(crate) fn check_fns(&mut self, file: &File, collector: &mut Collector) {
+        // Phase 3d-b-i: build per-module item sets (data foundation)
+        for item in &file.items {
+            if let Some(mod_name) = &item.source_module {
+                let item_name = match &item.kind {
+                    ItemKind::Fn(sig) => Some(sig.name.clone()),
+                    ItemKind::Struct(sd) => Some(sd.name.clone()),
+                    ItemKind::Enum(ed) => Some(ed.name.clone()),
+                    ItemKind::Trait(td) => Some(td.name.clone()),
+                    _ => None,
+                };
+                if let Some(n) = item_name {
+                    self.module_items
+                        .entry(mod_name.clone())
+                        .or_default()
+                        .insert(n);
+                }
+            }
+        }
+        // Phase 3d-b-i: build use_imports map (which module imports what)
+        // Phase 3d: wildcard `use foo::*;` expands to every pub item in `foo`
+        let mut pub_items_by_module: HashMap<String, Vec<String>> = HashMap::new();
+        for item in &file.items {
+            if item.is_pub {
+                if let Some(m) = &item.source_module {
+                    let name = match &item.kind {
+                        ItemKind::Fn(sig) => Some(sig.name.clone()),
+                        ItemKind::Struct(sd) => Some(sd.name.clone()),
+                        ItemKind::Enum(ed) => Some(ed.name.clone()),
+                        ItemKind::Trait(td) => Some(td.name.clone()),
+                        _ => None,
+                    };
+                    if let Some(n) = name {
+                        pub_items_by_module.entry(m.clone()).or_default().push(n);
+                    }
+                }
+            }
+        }
+        for item in &file.items {
+            if let ItemKind::Use(path) = &item.kind {
+                if path.len() >= 2 {
+                    let module = path[0].clone();
+                    let last = path[path.len() - 1].clone();
+                    if last == "*" {
+                        if let Some(names) = pub_items_by_module.get(&module).cloned() {
+                            for n in names {
+                                self.use_imports.insert(
+                                    (item.source_module.clone(), n),
+                                    Some(module.clone()),
+                                );
+                            }
+                        }
+                    } else {
+                        self.use_imports.insert(
+                            (item.source_module.clone(), last),
+                            Some(module),
+                        );
+                    }
+                }
+            }
+        }
+        // Phase 3c Shot 3a: build fn visibility map (fn_name -> (module, is_pub))
+        // Phase 3d-b-ii: detect cross-module duplicate fn names (previously last-wins silent bug)
+        for item in &file.items {
+            if let ItemKind::Fn(sig) = &item.kind {
+                if let Some((existing_module, _)) = self.fn_visibility.get(&sig.name) {
+                    if existing_module != &item.source_module {
+                        collector.emit(Diagnostic::error(
+                            format!(
+                                "function `{}` declared in both `{}` and `{}`; use `{}::{}` or `{}::{}` to disambiguate",
+                                sig.name,
+                                existing_module.as_deref().unwrap_or("<root>"),
+                                item.source_module.as_deref().unwrap_or("<root>"),
+                                existing_module.as_deref().unwrap_or("<root>"),
+                                sig.name,
+                                item.source_module.as_deref().unwrap_or("<root>"),
+                                sig.name,
+                            ),
+                            item.span,
+                        ));
+                        continue;
+                    }
+                }
+                self.fn_visibility.insert(
+                    sig.name.clone(),
+                    (item.source_module.clone(), item.is_pub),
+                );
+            }
+        }
+        // Set current_module context per fn during check
+        let saved_module = self.current_module.clone();
+        for item in &file.items {
+            if let ItemKind::Fn(sig) = &item.kind {
+                self.current_module = item.source_module.clone();
+                self.check_fn(sig, collector);
+            }
+        }
+        self.current_module = saved_module;
+    }
+
+    /// Phase 3d Shot 3d-a: validate `use` paths exist.
+    /// Rules (minimal):
+    /// - `use foo::bar;` -> bar must exist with source_module == Some("foo")
+    /// - `use foo;` -> error (need module::item form)
+    /// - Multi-level paths and wildcards deferred.
+    pub(crate) fn validate_uses(&mut self, file: &File, collector: &mut Collector) {
+        let mut items_exist: std::collections::HashSet<(Option<String>, String)> =
+            std::collections::HashSet::new();
+        for item in &file.items {
+            let name = match &item.kind {
+                ItemKind::Fn(sig) => Some(sig.name.clone()),
+                ItemKind::Struct(sd) => Some(sd.name.clone()),
+                ItemKind::Enum(ed) => Some(ed.name.clone()),
+                ItemKind::Trait(td) => Some(td.name.clone()),
+                _ => None,
+            };
+            if let Some(n) = name {
+                items_exist.insert((item.source_module.clone(), n));
+            }
+        }
+        for item in &file.items {
+            if let ItemKind::Use(path) = &item.kind {
+                if path.len() < 2 {
+                    collector.emit(Diagnostic::error(
+                        format!(
+                            "`use` path must have at least module::item form, got `use {};`",
+                            path.join("::")
+                        ),
+                        item.span,
+                    ));
+                    continue;
+                }
+                let module = path[0].clone();
+                let name = path[path.len() - 1].clone();
+                // Phase 3d: wildcard `use foo::*;` — module must exist (any item with that source_module)
+                if name == "*" {
+                    let module_exists = items_exist.iter().any(|(m, _)| m.as_deref() == Some(module.as_str()));
+                    if !module_exists {
+                        collector.emit(Diagnostic::error(
+                            format!("`use {}::*` — module `{}` has no items", module, module),
+                            item.span,
+                        ));
+                    }
+                    continue;
+                }
+                if !items_exist.contains(&(Some(module.clone()), name.clone())) {
+                    collector.emit(Diagnostic::error(
+                        format!(
+                            "`use` path `{}` not found: no `{}` in module `{}`",
+                            path.join("::"),
+                            name,
+                            module
+                        ),
+                        item.span,
+                    ));
+                }
+            }
+        }
+    }
+
+    fn check_fn(&mut self, sig: &FnSig, collector: &mut Collector) {
+        // P3b-p8a: reset mutable_refs at fn start (per-fn scope)
+        self.mutable_refs.clear();
+        // RL-1b: explicit lifetime validation
+        {
+            // Verify all used lifetimes are declared
+            let mut used = std::collections::HashSet::new();
+            for (_, ty) in &sig.params {
+                collect_ty_lifetimes(ty, &mut used);
+            }
+            if let Some(t) = &sig.ret {
+                collect_ty_lifetimes(t, &mut used);
+            }
+            for lt in &used {
+                // `'static` is built-in: always valid, never needs declaration.
+                if lt == "static" {
+                    continue;
+                }
+                if !sig.lifetimes.contains(lt) {
+                    collector.emit(Diagnostic::error(
+                        format!(
+                            "lifetime `'{}` used but not declared in function `{}`",
+                            lt, sig.name
+                        ),
+                        sig.body.span,
+                    ));
+                }
+            }
+            // Lifetime bounds validation: `'a: 'b` -- both must be declared
+            for (lt, bound) in &sig.lifetime_bounds {
+                if !sig.lifetimes.contains(lt) {
+                    collector.emit(Diagnostic::error(
+                        format!(
+                            "lifetime `'{}` in bound `'{}: '{}` not declared in function `{}`",
+                            lt, lt, bound, sig.name
+                        ),
+                        sig.body.span,
+                    ));
+                }
+                if !sig.lifetimes.contains(bound) {
+                    collector.emit(Diagnostic::error(
+                        format!(
+                            "lifetime `'{}` in bound `'{}: '{}` not declared in function `{}`",
+                            bound, lt, bound, sig.name
+                        ),
+                        sig.body.span,
+                    ));
+                }
+            }
+            // Verify return lifetime (if explicit) appears on some input
+            let ret_lifetime: Option<String> = match &sig.ret {
+                Some(t) => match &t.kind {
+                    TyKind::Ref { lifetime: Some(lt), .. } => Some(lt.clone()),
+                    _ => None,
+                },
+                None => None,
+            };
+            if let Some(rl) = &ret_lifetime {
+                let mut input_lts = std::collections::HashSet::new();
+                for (_, ty) in &sig.params {
+                    collect_ty_lifetimes(ty, &mut input_lts);
+                }
+                // P3b-p8b: `'static` is a supertype of every lifetime, so it's
+                // always valid as a return type without appearing on inputs.
+                if rl != "static" && !input_lts.contains(rl) {
+                    collector.emit(Diagnostic::error(
+                        format!(
+                            "return lifetime `'{}` does not appear on any input parameter",
+                            rl
+                        ),
+                        sig.body.span,
+                    ));
+                }
+            }
+        }
+        // RL-1a: ref-elision validation (only when return has no explicit lifetime)
+        let ret_is_ref = matches!(&sig.ret, Some(t) if matches!(&t.kind, TyKind::Ref { .. }));
+        if ret_is_ref {
+            let ret_has_explicit = match &sig.ret {
+                Some(t) => matches!(&t.kind, TyKind::Ref { lifetime: Some(_), .. }),
+                None => false,
+            };
+            if !ret_has_explicit {
+                let input_refs = sig
+                    .params
+                    .iter()
+                    .filter(|(_, t)| matches!(&t.kind, TyKind::Ref { .. }))
+                    .count();
+                if input_refs == 0 {
+                    collector.emit(Diagnostic::error(
+                        format!(
+                            "function `{}` returns a reference but takes no reference input (no valid lifetime source)",
+                            sig.name
+                        ),
+                        sig.body.span,
+                    ));
+                } else if input_refs > 1 {
+                    collector.emit(Diagnostic::error(
+                        format!(
+                            "function `{}` has {} reference inputs and returns a reference (ambiguous; explicit lifetime required)",
+                            sig.name, input_refs
+                        ),
+                        sig.body.span,
+                    ));
+                }
+            }
+        }
+        let ret = match &sig.ret {
+            Some(t) => self.ty_to_semty(t, collector),
+            None => SemTy::Unit,
+        };
+        let saved = std::mem::replace(&mut self.expected_ret, ret.clone());
+        self.scopes.push();
+        // Stage C: push generic param scope
+        {
+            let mut gmap: HashMap<String, Vec<String>> = HashMap::new();
+            for gp in &sig.generic_params {
+                gmap.insert(gp.name.clone(), gp.trait_bounds.clone());
+            }
+            self.generic_scopes.push(gmap);
+        }
+        self.current_fn_param_depth = self.scopes.current_depth();
+
+        let mut seen: HashSet<String> = HashSet::new();
+        for (name, t) in &sig.params {
+            if !seen.insert(name.clone()) {
+                collector.emit(Diagnostic::error(
+                    format!("duplicate parameter `{}`", name),
+                    sig.body.span,
+                ));
+            }
+            let sty = self.ty_to_semty(t, collector);
+            // P3b-p8a: record `&mut T` params to allow `*x = ...` inside body
+            if matches!(&t.kind, TyKind::Ref { mutable: true, .. }) {
+                self.mutable_refs.insert(name.clone());
+            }
+            self.scopes.insert(
+                name.clone(),
+                VarInfo {
+                    ty: sty,
+                    mutable: false,
+                    state: OwnershipState::Owned,
+                    borrows: Vec::new(),
+                        is_ref: false,
+                        ref_target: None,
+                },
+            );
+        }
+
+        let tail_ty = self.check_block(&sig.body, collector);
+        self.scopes.pop();
+
+        if ret != SemTy::Unit && ret != SemTy::Error && !block_diverges(&sig.body) {
+            match &sig.body.tail {
+                Some(_) => {
+                    if tail_ty != SemTy::Error && tail_ty != ret {
+                        collector.emit(Diagnostic::error(
+                            format!(
+                                "function `{}` body has type {}, but return type is {}",
+                                sig.name, tail_ty, ret
+                            ),
+                            sig.body.span,
+                        ));
+                    }
+                }
+                None => {
+                    if !block_has_return(&sig.body) {
+                        collector.emit(Diagnostic::error(
+                            format!(
+                                "function `{}` expects return type {} but body has no return",
+                                sig.name, ret
+                            ),
+                            sig.body.span,
+                        ));
+                    }
+                }
+            }
+        }
+
+        self.generic_scopes.pop();
+        self.expected_ret = saved;
+    }
+
+    fn check_block(&mut self, block: &Block, collector: &mut Collector) -> SemTy {
+        self.scopes.push();
+        for (i, stmt) in block.stmts.iter().enumerate() {
+            self.release_dead_borrows(block, i);
+            self.check_stmt(stmt, collector);
+        }
+        self.release_dead_borrows(block, block.stmts.len());
+        let ty = match &block.tail {
+            Some(e) => self.check_expr(e, collector),
+            None => SemTy::Unit,
+        };
+        self.scopes.pop();
+        ty
+    }
+
+    fn release_dead_borrows(&mut self, block: &Block, current_idx: usize) {
+        let current_depth = self.scopes.current_depth();
+        let active = self.scopes.active_borrowers();
+        for (target, borrower) in active {
+            if self.scopes.depth_of(&borrower) != Some(current_depth) {
+                continue;
+            }
+            if !block_uses_var_from(block, current_idx, &borrower) {
+                if let Some(info) = self.scopes.lookup_mut(&target) {
+                    if info.borrows.iter().any(|b| b.borrower == borrower) {
+                        info.borrows.retain(|b| b.borrower != borrower);
+                    }
+                }
+            }
+        }
+    }
+
+    fn check_return_ref(&self, expr: &Expr, collector: &mut Collector) {
+        // P3c-p3 probe C: `return Wrap { r: &local }` — struct containing ref to
+        // local would dangle on return. Same bug class as `return &local`,
+        // wrapped in a struct. Catch before the direct-case check.
+        if let ExprKind::StructLit { fields, .. } = &expr.kind {
+            for (fname, fval) in fields {
+                if let ExprKind::Unary { op: UnOp::Ref | UnOp::RefMut, expr: inner } = &fval.kind {
+                    if let ExprKind::Path(segs) = &inner.kind {
+                        if segs.len() == 1 {
+                            let name = &segs[0];
+                            if let Some(depth) = self.scopes.depth_of(name) {
+                                if depth > self.current_fn_param_depth {
+                                    collector.emit(Diagnostic::error(
+                                        format!(
+                                            "cannot return struct with field `{}` referencing local variable `{}`",
+                                            fname, name
+                                        ),
+                                        fval.span,
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Direct case: `return &x` / `return &mut x`
+        if let ExprKind::Unary { op: UnOp::Ref | UnOp::RefMut, expr: inner } = &expr.kind {
+            if let ExprKind::Path(segs) = &inner.kind {
+                if segs.len() == 1 {
+                    let name = &segs[0];
+                    if let Some(depth) = self.scopes.depth_of(name) {
+                        if depth > self.current_fn_param_depth {
+                            collector.emit(Diagnostic::error(
+                                format!("cannot return reference to local variable `{}`", name),
+                                expr.span,
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        // Indirect case: `return r` where `r = &local`
+        if let ExprKind::Path(segs) = &expr.kind {
+            if segs.len() == 1 {
+                if let Some(info) = self.scopes.lookup(&segs[0]) {
+                    if let Some(target) = &info.ref_target {
+                        if let Some(depth) = self.scopes.depth_of(target) {
+                            if depth > self.current_fn_param_depth {
+                                collector.emit(Diagnostic::error(
+                                    format!("cannot return reference to local variable `{}`", target),
+                                    expr.span,
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn check_stmt(&mut self, stmt: &Stmt, collector: &mut Collector) {
+        match &stmt.kind {
+            StmtKind::Let {
+                mutable,
+                name,
+                ty,
+                init,
+            } => {
+                let declared = ty.as_ref().map(|t| self.ty_to_semty(t, collector));
+                let inferred = init.as_ref().map(|e| self.check_expr(e, collector));
+                // P3b-p8c: `let r: &'static T = fn()` where fn returns `&'a T` -> reject
+                if let Some(Ty { kind: TyKind::Ref { lifetime: Some(lt), .. }, .. }) = ty {
+                    if lt == "static" {
+                        if let Some(init_expr) = init {
+                            if let ExprKind::Call { callee, .. } = &init_expr.kind {
+                                if let ExprKind::Path(segs) = &callee.kind {
+                                    if segs.len() == 1 {
+                                        if let Some(false) = self.fn_returns_ref.get(&segs[0]) {
+                                            collector.emit(Diagnostic::error(
+                                                format!(
+                                                    "cannot assign `&'a T` return of `{}` to `&'static T` binding",
+                                                    segs[0]
+                                                ),
+                                                init_expr.span,
+                                            ));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                let final_ty = match (declared, inferred) {
+                    (Some(d), Some(i)) => {
+                        if d != SemTy::Error && i != SemTy::Error && d != i {
+                            collector.emit(Diagnostic::error(
+                                format!(
+                                    "type mismatch in `let {}`: declared {}, got {}",
+                                    name, d, i
+                                ),
+                                stmt.span,
+                            ));
+                        }
+                        d
+                    }
+                    (Some(d), None) => d,
+                    (None, Some(i)) => i,
+                    (None, None) => {
+                        collector.emit(Diagnostic::error(
+                            format!("`let {}` needs a type or an initializer", name),
+                            stmt.span,
+                        ));
+                        SemTy::Error
+                    }
+                };
+                // Step 4D: Borrow detection (supports &x and &s.field)
+                let mut is_borrow = false;
+                if let Some(e) = &init {
+                    if let ExprKind::Unary { op, expr: inner } = &e.kind {
+                        if matches!(op, UnOp::Ref | UnOp::RefMut) {
+                            let extracted: Option<(String, Option<Vec<String>>)> =
+                                Self::extract_field_path(inner).map(|(base, path)| {
+                                    if path.is_empty() { (base, None) } else { (base, Some(path)) }
+                                });
+                            if let Some((target, field_opt)) = extracted {
+                                is_borrow = true;
+                                let info_opt = self.scopes.lookup(&target).cloned();
+                                if let Some(tinfo) = info_opt {
+                                    match op {
+                                        UnOp::Ref => {
+                                            if tinfo.borrows.iter().any(|b| b.kind == BorrowKind::Mutable && b.conflicts_with_field(&field_opt)) {
+                                                collector.emit(Diagnostic::error(
+                                                    format!("cannot borrow `{}` as shared: already mutably borrowed", target),
+                                                    e.span,
+                                                ));
+                                            }
+                                        }
+                                        UnOp::RefMut => {
+                                            if tinfo.borrows.iter().any(|b| b.conflicts_with_field(&field_opt)) {
+                                                collector.emit(Diagnostic::error(
+                                                    format!("cannot borrow `{}` as mutable: already borrowed", target),
+                                                    e.span,
+                                                ));
+                                            }
+                                            if !tinfo.mutable {
+                                                collector.emit(Diagnostic::error(
+                                                    format!("cannot borrow `{}` as mutable: not declared `mut`", target),
+                                                    e.span,
+                                                ));
+                                            }
+                                        }
+                                        _ => {}
+                                    }
+                                    let bkind = if matches!(op, UnOp::Ref) {
+                                        BorrowKind::Shared
+                                    } else {
+                                        BorrowKind::Mutable
+                                    };
+                                    if let Some(tinfo) = self.scopes.lookup_mut(&target) {
+                                        tinfo.borrows.push(BorrowInfo {
+                                            kind: bkind,
+                                            borrower: name.clone(),
+                                            field: field_opt.clone(),
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if !is_borrow {
+                    let move_src = init.as_ref().and_then(|e| match &e.kind {
+                        ExprKind::Path(segs) if segs.len() == 1 && !final_ty.is_copy_type() => {
+                            Some(segs[0].clone())
+                        }
+                        _ => None,
+                    });
+                    if let Some(src) = move_src {
+                        if self.in_loop > 0 {
+                            if let Some(depth) = self.scopes.depth_of(&src) {
+                                if depth < self.scopes.current_depth() {
+                                    collector.emit(Diagnostic::error(
+                                        format!("cannot move `{}` inside loop: declared outside loop (would be moved each iteration)", src),
+                                        stmt.span,
+                                    ));
+                                }
+                            }
+                        }
+                        if let Some(info) = self.scopes.lookup_mut(&src) {
+                            if info.state == OwnershipState::Moved {
+                                collector.emit(Diagnostic::error(
+                                    format!("use of moved value `{}`", src),
+                                    stmt.span,
+                                ));
+                            }
+                            if !info.borrows.is_empty() {
+                                collector.emit(Diagnostic::error(
+                                    format!("cannot move `{}`: already borrowed", src),
+                                    stmt.span,
+                                ));
+                            }
+                            info.state = OwnershipState::Moved;
+                        }
+                    }
+                }
+                self.scopes.insert(
+                    name.clone(),
+                    VarInfo {
+                        ty: final_ty,
+                        mutable: *mutable,
+                        state: OwnershipState::Owned,
+                        borrows: Vec::new(),
+                        is_ref: false,
+                        ref_target: None,
+                    },
+                );
+                // Step 4C: record ref info if this let is a borrow
+                // P5-borrow-nested: handle `&mut x`, `&mut x.f`, `&mut x.f.g`
+                if let Some(init_expr) = init.as_ref() {
+                    if let ExprKind::Unary { op, expr: inner } = &init_expr.kind {
+                        if matches!(op, UnOp::Ref | UnOp::RefMut) {
+                            if let Some((target_name, _path)) = Self::extract_field_path(inner) {
+                                if let Some(vinfo) = self.scopes.lookup_mut(name) {
+                                    vinfo.is_ref = true;
+                                    vinfo.ref_target = Some(target_name);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            StmtKind::Assign { target, value } => {
+                // Phase T1-3: detect self-reassign `s = f(s)` — set context flag
+                let saved_reassign = self.reassign_target.take();
+                if let ExprKind::Path(tsegs) = &target.kind {
+                    if tsegs.len() == 1 {
+                        self.reassign_target = Some(tsegs[0].clone());
+                    }
+                }
+                let val_ty = self.check_expr(value, collector);
+                self.reassign_target = saved_reassign;
+                // Step 4C: ref reassignment -- `r = &y` / `r = &mut y`
+                if let ExprKind::Path(tsegs) = &target.kind {
+                    if tsegs.len() == 1 {
+                        let tname = tsegs[0].clone();
+                        let is_ref_var = self.scopes.lookup(&tname).is_some_and(|i| i.is_ref);
+                        if is_ref_var {
+                            let new_target_opt: Option<(String, BorrowKind)> =
+                                if let ExprKind::Unary { op, expr: inner } = &value.kind {
+                                    if matches!(op, UnOp::Ref | UnOp::RefMut) {
+                                        if let ExprKind::Path(vsegs) = &inner.kind {
+                                            if vsegs.len() == 1 {
+                                                let k = if matches!(op, UnOp::Ref) {
+                                                    BorrowKind::Shared
+                                                } else {
+                                                    BorrowKind::Mutable
+                                                };
+                                                Some((vsegs[0].clone(), k))
+                                            } else { None }
+                                        } else { None }
+                                    } else { None }
+                                } else { None };
+                            if let Some((new_t, kind)) = new_target_opt {
+                                let mut ok = true;
+                                if let Some(ti) = self.scopes.lookup(&new_t) {
+                                    if kind == BorrowKind::Mutable && !ti.borrows.is_empty() {
+                                        collector.emit(Diagnostic::error(
+                                            format!("cannot borrow `{}` as mutable: already borrowed", new_t),
+                                            stmt.span,
+                                        ));
+                                        ok = false;
+                                    }
+                                    if kind == BorrowKind::Shared
+                                        && ti.borrows.iter().any(|b| b.kind == BorrowKind::Mutable)
+                                    {
+                                        collector.emit(Diagnostic::error(
+                                            format!("cannot borrow `{}` as shared: already mutably borrowed", new_t),
+                                            stmt.span,
+                                        ));
+                                        ok = false;
+                                    }
+                                    if kind == BorrowKind::Mutable && !ti.mutable {
+                                        collector.emit(Diagnostic::error(
+                                            format!("cannot borrow `{}` as mutable: not declared `mut`", new_t),
+                                            stmt.span,
+                                        ));
+                                        ok = false;
+                                    }
+                                }
+                                if ok {
+                                    if let Some(old_t) =
+                                        self.scopes.lookup(&tname).and_then(|i| i.ref_target.clone())
+                                    {
+                                        if let Some(ti) = self.scopes.lookup_mut(&old_t) {
+                                            ti.borrows.retain(|b| b.borrower != tname);
+                                        }
+                                    }
+                                    if let Some(ti) = self.scopes.lookup_mut(&new_t) {
+                                        ti.borrows.push(BorrowInfo {
+                                            kind,
+                                            borrower: tname.clone(),
+                                            field: None,
+                                        });
+                                    }
+                                    if let Some(ri) = self.scopes.lookup_mut(&tname) {
+                                        ri.ref_target = Some(new_t);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                // Step 4D: field assignment -- s.field = value
+                if let ExprKind::Field { object, name: fname } = &target.kind {
+                    if let ExprKind::Path(objsegs) = &object.kind {
+                        if objsegs.len() == 1 {
+                            let oname = &objsegs[0];
+                            if let Some(info) = self.scopes.lookup(oname) {
+                                if info.borrows.iter().any(|b| b.conflicts_with_field(&Some(vec![fname.clone()]))) {
+                                    collector.emit(Diagnostic::error(
+                                        format!("cannot assign to `{}.{}`: already borrowed", oname, fname),
+                                        stmt.span,
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                }
+                match &target.kind {
+                    ExprKind::Path(segs) if segs.len() == 1 => {
+                        let name = &segs[0];
+                        if let Some(info) = self.scopes.lookup(name) {
+                            if !info.borrows.is_empty() {
+                                let kind_str = if info.borrows.iter().any(|b| b.kind == BorrowKind::Mutable) {
+                                    "mutable"
+                                } else {
+                                    "shared"
+                                };
+                                collector.emit(Diagnostic::error(
+                                    format!("cannot assign to `{}`: already borrowed as {}", name, kind_str),
+                                    stmt.span,
+                                ));
+                            }
+                            if info.state == OwnershipState::Moved {
+                                collector.emit(Diagnostic::error(
+                                    format!("cannot assign to `{}`: value already moved", name),
+                                    stmt.span,
+                                ));
+                            }
+                        }
+                        match self.scopes.lookup(name) {
+                            Some(info) => {
+                                if !info.mutable {
+                                    collector.emit(Diagnostic::error(
+                                        format!(
+                                            "cannot assign to immutable variable `{}` \
+                                             (use `let mut {}` to allow reassignment)",
+                                            name, name
+                                        ),
+                                        stmt.span,
+                                    ));
+                                }
+                                let lhs = info.ty.clone();
+                                if lhs != SemTy::Error && val_ty != SemTy::Error && lhs != val_ty {
+                                    collector.emit(Diagnostic::error(
+                                        format!(
+                                            "assignment type mismatch: `{}` is {}, value is {}",
+                                            name, lhs, val_ty
+                                        ),
+                                        stmt.span,
+                                    ));
+                                }
+                            }
+                            None => {
+                                collector.emit(Diagnostic::error(
+                                    format!("cannot assign to undefined name `{}`", name),
+                                    stmt.span,
+                                ));
+                            }
+                        }
+                    }
+                    ExprKind::Field { object, name: fname } => {
+                        if let ExprKind::Path(objsegs) = &object.kind {
+                            if objsegs.len() == 1 {
+                                let oname = &objsegs[0];
+                                let info_opt = self.scopes.lookup(oname).cloned();
+                                if let Some(info) = info_opt {
+                                    if info.state == OwnershipState::Moved {
+                                        collector.emit(Diagnostic::error(
+                                            format!("cannot assign to `{}.{}`: `{}` already moved", oname, fname, oname),
+                                            stmt.span,
+                                        ));
+                                    }
+                                    let is_mut = info.mutable || self.mutable_refs.contains(oname);
+                                    if !is_mut {
+                                        collector.emit(Diagnostic::error(
+                                            format!("cannot assign to field of immutable `{}` (declare with `let mut {}`)", oname, oname),
+                                            stmt.span,
+                                        ));
+                                    }
+                                    let actual_ty = match &info.ty {
+                                        SemTy::Ref(inner) => (**inner).clone(),
+                                        t => t.clone(),
+                                    };
+                                    if let SemTy::Struct(sname) = &actual_ty {
+                                        let fty_opt = self.structs.get(sname).and_then(|fs| fs.get(fname).cloned());
+                                        match fty_opt {
+                                            Some(fty) => {
+                                                if fty != SemTy::Error && val_ty != SemTy::Error && fty != val_ty {
+                                                    collector.emit(Diagnostic::error(
+                                                        format!("field `{}.{}` is {}, value is {}", oname, fname, fty, val_ty),
+                                                        stmt.span,
+                                                    ));
+                                                }
+                                            }
+                                            None => {
+                                                collector.emit(Diagnostic::error(
+                                                    format!("struct `{}` has no field `{}`", sname, fname),
+                                                    stmt.span,
+                                                ));
+                                            }
+                                        }
+                                    } else if actual_ty != SemTy::Error {
+                                        collector.emit(Diagnostic::error(
+                                            format!("`{}` is not a struct; cannot access field `{}`", oname, fname),
+                                            stmt.span,
+                                        ));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    ExprKind::Unary { op: UnOp::Deref, expr: inner } => {
+                        // Step 4C+: deref-assign `*r = v` where r: &mut T
+                        let inner_ty = self.check_expr(inner, collector);
+                        if let SemTy::Ref(inner_target) = &inner_ty {
+                            if let ExprKind::Path(isegs) = &inner.kind {
+                                if isegs.len() == 1 {
+                                    let r_name = isegs[0].clone();
+                                    // P3b-p8a: `&mut T` fn params are mutable refs by type
+                                    let is_mut_ref = self.mutable_refs.contains(&r_name)
+                                        || self.scopes
+                                            .lookup(&r_name)
+                                            .and_then(|ri| if ri.is_ref { ri.ref_target.clone() } else { None })
+                                            .and_then(|target| {
+                                                self.scopes.lookup(&target).map(|ti| {
+                                                    ti.borrows.iter().any(|b| {
+                                                        b.borrower == r_name
+                                                            && matches!(b.kind, BorrowKind::Mutable)
+                                                    })
+                                                })
+                                            })
+                                            .unwrap_or(false);
+                                    if !is_mut_ref {
+                                        collector.emit(Diagnostic::error(
+                                            format!("cannot assign through `*{}`: not a mutable reference", isegs[0]),
+                                            stmt.span,
+                                        ));
+                                    }
+                                }
+                            }
+                            if val_ty != SemTy::Error && **inner_target != SemTy::Error && val_ty != **inner_target {
+                                collector.emit(Diagnostic::error(
+                                    format!("type mismatch in deref-assign: expected {}, got {}", **inner_target, val_ty),
+                                    stmt.span,
+                                ));
+                            }
+                        } else if inner_ty != SemTy::Error {
+                            collector.emit(Diagnostic::error(
+                                format!("cannot deref-assign through non-reference type {}", inner_ty),
+                                stmt.span,
+                            ));
+                        }
+                    }
+                    _ => {
+                        collector.emit(Diagnostic::error(
+                            "assignment target must be a single identifier",
+                            stmt.span,
+                        ));
+                    }
+                }
+            }
+            StmtKind::Expr(e) => {
+                let _ = self.check_expr(e, collector);
+            }
+            StmtKind::Return(Some(e)) => {
+                let got = self.check_expr(e, collector);
+                self.check_return_ref(e, collector);
+                let exp = self.expected_ret.clone();
+                if got != SemTy::Error && exp != SemTy::Error && got != exp {
+                    collector.emit(Diagnostic::error(
+                        format!("return type mismatch: expected {}, got {}", exp, got),
+                        stmt.span,
+                    ));
+                }
+            }
+            StmtKind::Return(None) => {
+                if self.expected_ret != SemTy::Unit && self.expected_ret != SemTy::Error {
+                    collector.emit(Diagnostic::error(
+                        format!("expected `return` value of type {}", self.expected_ret),
+                        stmt.span,
+                    ));
+                }
+            }
+            StmtKind::Break(_) => {
+                if self.in_loop == 0 {
+                    collector.emit(Diagnostic::error("`break` outside of loop", stmt.span));
+                }
+            }
+            StmtKind::Continue => {
+                if self.in_loop == 0 {
+                    collector.emit(Diagnostic::error("`continue` outside of loop", stmt.span));
+                }
+            }
+            StmtKind::While { cond, body } => {
+                let c = self.check_expr(cond, collector);
+                if c != SemTy::Bool && c != SemTy::Error {
+                    collector.emit(Diagnostic::error(
+                        format!("`while` condition must be bool, got {}", c),
+                        cond.span,
+                    ));
+                }
+                self.in_loop += 1;
+                self.check_block(body, collector);
+                self.in_loop -= 1;
+            }
+            StmtKind::ForRange {
+                name,
+                start,
+                end,
+                body,
+            } => {
+                let s = self.check_expr(start, collector);
+                let e = self.check_expr(end, collector);
+                if s != SemTy::Int && s != SemTy::Error {
+                    collector.emit(Diagnostic::error(
+                        format!("`for` range start must be int, got {}", s),
+                        start.span,
+                    ));
+                }
+                if e != SemTy::Int && e != SemTy::Error {
+                    collector.emit(Diagnostic::error(
+                        format!("`for` range end must be int, got {}", e),
+                        end.span,
+                    ));
+                }
+                self.scopes.push();
+                self.scopes.insert(
+                    name.clone(),
+                    VarInfo {
+                        ty: SemTy::Int,
+                        mutable: false,
+                        state: OwnershipState::Owned,
+                        borrows: Vec::new(),
+                        is_ref: false,
+                        ref_target: None,
+                    },
+                );
+                self.in_loop += 1;
+                for stmt in &body.stmts {
+                    self.check_stmt(stmt, collector);
+                }
+                if let Some(tail) = &body.tail {
+                    let _ = self.check_expr(tail, collector);
+                }
+                self.in_loop -= 1;
+                self.scopes.pop();
+            }
+        }
+    }
+
+    fn check_expr(&mut self, expr: &Expr, collector: &mut Collector) -> SemTy {
+        match &expr.kind {
+            ExprKind::Lit(l) => self.lit_ty(l),
+            ExprKind::Path(segs) => self.path_ty(segs, expr.span, collector),
+            ExprKind::Unary { op, expr: inner } => self.unary_ty(*op, inner, expr.span, collector),
+            ExprKind::Binary { op, left, right } => {
+                let l = self.check_expr(left, collector);
+                let r = self.check_expr(right, collector);
+                self.binary_ty(*op, &l, &r, expr.span, collector)
+            }
+            ExprKind::Call { callee, args } => {
+                // P3b-p1: enforce `&'static` arg discipline
+                if let ExprKind::Path(csegs) = &callee.kind {
+                    if csegs.len() == 1 {
+                        self.check_static_arg_lifetimes(&csegs[0], args, collector);
+                    } else if csegs.len() == 2 {
+                        self.check_static_arg_lifetimes(&csegs[1], args, collector);
+                    }
+                }
+                // Phase 3e: qualified call `module::fn(...)`
+                // Skip when `segs[0]` is an enum name — `E::V` is variant construction
+                if let ExprKind::Path(csegs) = &callee.kind {
+                    let is_enum_qualifier = csegs.len() == 2
+                        && (self.enums.contains_key(&csegs[0])
+                            || self.enum_payloads.contains_key(&csegs[0]));
+                    if csegs.len() == 2 && !is_enum_qualifier {
+                        let module = csegs[0].clone();
+                        let fn_name = csegs[1].clone();
+                        let found = self.fn_visibility.get(&fn_name).cloned();
+                        match found {
+                            Some((def_module, is_pub)) => {
+                                if def_module.as_deref() != Some(module.as_str()) {
+                                    collector.emit(Diagnostic::error(
+                                        format!("function `{}` is not in module `{}`", fn_name, module),
+                                        callee.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let same_module = self.current_module.as_deref() == Some(module.as_str());
+                                if !is_pub && !same_module {
+                                    collector.emit(Diagnostic::error(
+                                        format!("function `{}::{}` is private", module, fn_name),
+                                        callee.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let callee_ty = self.globals.get(&fn_name).cloned().unwrap_or(SemTy::Error);
+                                let mut arg_tys = Vec::with_capacity(args.len());
+                                for a in args {
+                                    arg_tys.push(self.check_expr(a, collector));
+                                }
+                                return self.call_ty(&callee_ty, &arg_tys, expr.span, collector);
+                            }
+                            None => {
+                                collector.emit(Diagnostic::error(
+                                    format!("function `{}::{}` not found", module, fn_name),
+                                    callee.span,
+                                ));
+                                return SemTy::Error;
+                            }
+                        }
+                    }
+                }
+                // Phase 3c Shot 3b: cross-module visibility check
+                if let ExprKind::Path(csegs) = &callee.kind {
+                    if csegs.len() == 1 {
+                        let cname = csegs[0].clone();
+                        let fn_info = self.fn_visibility.get(&cname).cloned();
+                        if let Some((def_module, is_pub)) = fn_info {
+                            let cross_module = def_module != self.current_module;
+                            if cross_module && !is_pub {
+                                collector.emit(Diagnostic::error(
+                                    format!(
+                                        "function `{}` is private to module `{}`; declare it `pub` or call it from within that module",
+                                        cname,
+                                        def_module.as_deref().unwrap_or("<root>")
+                                    ),
+                                    callee.span,
+                                ));
+                            } else if cross_module && def_module.is_some() {
+                                // Phase 3d-b-iii: strict scoping
+                                // Cross-module bare call requires `use module::fn;`
+                                // (Root fns are implicitly global for MVP compat)
+                                let import_key = (self.current_module.clone(), cname.clone());
+                                let imported_ok = matches!(
+                                    self.use_imports.get(&import_key),
+                                    Some(Some(src)) if Some(src) == def_module.as_ref()
+                                );
+                                if !imported_ok {
+                                    let src = def_module.as_deref().unwrap_or("<root>");
+                                    collector.emit(Diagnostic::error(
+                                        format!(
+                                            "function `{}` is defined in module `{}`; add `use {}::{};` or call as `{}::{}()`",
+                                            cname, src, src, cname, src, cname
+                                        ),
+                                        callee.span,
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                }
+                // Step 5: `drop` builtin intercept
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 1 && segs[0] == "drop" {
+                        if args.len() != 1 {
+                            collector.emit(Diagnostic::error(
+                                format!("`drop` takes exactly 1 argument, got {}", args.len()),
+                                expr.span,
+                            ));
+                            return SemTy::Unit;
+                        }
+                        let arg = &args[0];
+                        let arg_ty = self.check_expr(arg, collector);
+                        if arg_ty.is_copy_type() {
+                            return SemTy::Unit;
+                        }
+                        if let ExprKind::Path(asegs) = &arg.kind {
+                            if asegs.len() == 1 {
+                                let name = &asegs[0];
+                                if self.in_loop > 0 {
+                                    if let Some(depth) = self.scopes.depth_of(name) {
+                                        if depth < self.scopes.current_depth() {
+                                            collector.emit(Diagnostic::error(
+                                                format!("cannot drop `{}` inside loop: declared outside loop (would be dropped each iteration)", name),
+                                                expr.span,
+                                            ));
+                                        }
+                                    }
+                                }
+                                if let Some(info) = self.scopes.lookup(name) {
+                                    if !info.borrows.is_empty() {
+                                        collector.emit(Diagnostic::error(
+                                            format!("cannot drop `{}`: value is borrowed", name),
+                                            expr.span,
+                                        ));
+                                    }
+                                }
+                                if let Some(info) = self.scopes.lookup_mut(name) {
+                                    info.state = OwnershipState::Moved;
+                                }
+                            } else {
+                                collector.emit(Diagnostic::error(
+                                    "`drop` requires a simple variable name",
+                                    expr.span,
+                                ));
+                            }
+                        } else {
+                            collector.emit(Diagnostic::error(
+                                "`drop` requires a variable name, not an expression",
+                                expr.span,
+                            ));
+                        }
+                        return SemTy::Unit;
+                    }
+                }
+                // Stage 2B: enum constructor intercept -- Option::Some(5)
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 2 {
+                        let enum_name = segs[0].clone();
+                        let variant_name = segs[1].clone();
+                        let payload_info: Option<Vec<SemTy>> = self
+                            .enum_payloads
+                            .get(&enum_name)
+                            .and_then(|v| v.get(&variant_name))
+                            .cloned();
+                        if let Some(ptys) = payload_info {
+                            if args.len() != ptys.len() {
+                                collector.emit(Diagnostic::error(
+                                    format!(
+                                        "`{}::{}` expects {} payload arg(s), got {}",
+                                        enum_name,
+                                        variant_name,
+                                        ptys.len(),
+                                        args.len()
+                                    ),
+                                    expr.span,
+                                ));
+                            } else {
+                                for (a, pty) in args.iter().zip(ptys.iter()) {
+                                    let aty = self.check_expr(a, collector);
+                                    if aty != SemTy::Error
+                                        && pty != &SemTy::Error
+                                        && aty != *pty
+                                    {
+                                        collector.emit(Diagnostic::error(
+                                            format!(
+                                                "`{}::{}` payload type mismatch: expected {}, got {}",
+                                                enum_name, variant_name, pty, aty
+                                            ),
+                                            a.span,
+                                        ));
+                                    }
+                                }
+                            }
+                            return SemTy::Enum(enum_name);
+                        }
+                    }
+                }
+                // Traits-1A: method call resolution -- obj.method(args)
+                if let ExprKind::Field { object, name: method_name } = &callee.kind {
+                    let obj_ty = self.check_expr(object, collector);
+                    // P5-alpha5: unwrap &mut T / &T receiver so method resolution
+                    // sees the underlying struct (e.g. `f: &mut F; f.poll()`).
+                    let recv_unwrapped = match &obj_ty {
+                        SemTy::Ref(inner) => (**inner).clone(),
+                        t => t.clone(),
+                    };
+                    let recv_tname_opt: Option<String> = match &recv_unwrapped {
+                        SemTy::Struct(t) => Some(t.clone()),
+                        SemTy::Int => Some("int".to_string()),
+                        SemTy::Bool => Some("bool".to_string()),
+                        SemTy::Float => Some("float".to_string()),
+                        SemTy::String => Some("string".to_string()),
+                        SemTy::Char => Some("char".to_string()),
+                        _ => None,
+                    };
+                    if let Some(tname_owned) = recv_tname_opt {
+                        let sig_opt: Option<FnSig> = self
+                            .impls
+                            .get(&tname_owned)
+                            .and_then(|m| m.get(method_name))
+                            .cloned();
+                        if let Some(sig) = sig_opt {
+                            let expected_args = sig.params.len().saturating_sub(1);
+                        // SOUNDNESS: check receiver's existing borrows vs method self-kind
+                        if let Some((_, self_ty)) = sig.params.first() {
+                            let needs_mut = matches!(&self_ty.kind, TyKind::Ref { mutable: true, .. });
+                            let needs_shared = matches!(&self_ty.kind, TyKind::Ref { mutable: false, .. });
+                            if needs_mut || needs_shared {
+                                if let ExprKind::Path(objsegs) = &object.kind {
+                                    if objsegs.len() == 1 {
+                                        let rname = &objsegs[0];
+                                        let has_conflict = self.scopes.lookup(rname).map_or(false, |info| {
+                                            info.borrows.iter().any(|b| {
+                                                needs_mut || matches!(&b.kind, BorrowKind::Mutable)
+                                            })
+                                        });
+                                        if has_conflict {
+                                            collector.emit(Diagnostic::error(
+                                                format!(
+                                                    "cannot call method `{}` on `{}`: value is already borrowed",
+                                                    method_name, rname
+                                                ),
+                                                expr.span,
+                                            ));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                            if args.len() != expected_args {
+                                collector.emit(Diagnostic::error(
+                                    format!(
+                                        "method `{}::{}` expects {} argument(s), got {}",
+                                        tname_owned, method_name, expected_args, args.len()
+                                    ),
+                                    expr.span,
+                                ));
+                            } else {
+                                let params_slice: Vec<(String, Ty)> =
+                                    sig.params.iter().skip(1).cloned().collect();
+                                for (arg, (_, pty)) in args.iter().zip(params_slice.iter()) {
+                                    let aty = self.check_expr(arg, collector);
+                                    let pty_sem = self.ty_to_semty(pty, collector);
+                                    if aty != SemTy::Error
+                                        && pty_sem != SemTy::Error
+                                        && aty != pty_sem
+                                    {
+                                        collector.emit(Diagnostic::error(
+                                            format!(
+                                                "method `{}::{}` arg type mismatch: expected {}, got {}",
+                                                tname_owned, method_name, pty_sem, aty
+                                            ),
+                                            arg.span,
+                                        ));
+                                    }
+                                }
+                            }
+                            let ret_ty = match &sig.ret {
+                                Some(t) => self.ty_to_semty(t, collector),
+                                None => SemTy::Unit,
+                            };
+                            return ret_ty;
+                        }
+                    }
+                    // Stage C: method call on generic type T -- check trait bounds
+                    if let SemTy::Generic(gname) = &obj_ty {
+                        let bounds = self.lookup_generic_bounds(gname).unwrap_or_default();
+                        for tname in &bounds {
+                            if let Some(tmethods) = self.traits.get(tname) {
+                                if let Some(sig) = tmethods.get(method_name).cloned() {
+                                    let expected_args = sig.params.len().saturating_sub(1);
+                                    if args.len() != expected_args {
+                                        collector.emit(Diagnostic::error(
+                                            format!(
+                                                "method `{}::{}` expects {} argument(s), got {}",
+                                                tname, method_name, expected_args, args.len()
+                                            ),
+                                            expr.span,
+                                        ));
+                                    } else {
+                                        let params_slice: Vec<(String, Ty)> =
+                                            sig.params.iter().skip(1).cloned().collect();
+                                        for (arg, (_, pty)) in args.iter().zip(params_slice.iter()) {
+                                            let aty = self.check_expr(arg, collector);
+                                            let pty_sem = self.ty_to_semty(pty, collector);
+                                            if aty != SemTy::Error
+                                                && pty_sem != SemTy::Error
+                                                && aty != pty_sem
+                                            {
+                                                collector.emit(Diagnostic::error(
+                                                    format!(
+                                                        "method `{}::{}` arg type mismatch: expected {}, got {}",
+                                                        tname, method_name, pty_sem, aty
+                                                    ),
+                                                    arg.span,
+                                                ));
+                                            }
+                                        }
+                                    }
+                                    let ret_ty = match &sig.ret {
+                                        Some(t) => self.ty_to_semty(t, collector),
+                                        None => SemTy::Unit,
+                                    };
+                                    return ret_ty;
+                                }
+                            }
+                        }
+                        {
+                            if !bounds.is_empty() {
+                                collector.emit(Diagnostic::error(
+                                    format!(
+                                        "method `{}` not found on any trait bound of `{}` (bounds: {})",
+                                        method_name,
+                                        gname,
+                                        bounds.join(", ")
+                                    ),
+                                    expr.span,
+                                ));
+                            } else {
+                                collector.emit(Diagnostic::error(
+                                    format!(
+                                        "method call `{}` on generic type `{}` requires trait bounds",
+                                        method_name, gname
+                                    ),
+                                    expr.span,
+                                ));
+                            }
+                            return SemTy::Error;
+                        }
+                    }
+                }
+                let callee_ty = self.check_expr(callee, collector);
+                let mut arg_tys = Vec::with_capacity(args.len());
+                for a in args {
+                    arg_tys.push(self.check_expr(a, collector));
+                }
+                // D-4x: mark moved args (Call-site move tracking)
+                // Skip builtin print-family (borrows, doesn't consume)
+                let is_builtin_borrow = if let ExprKind::Path(segs) = &callee.kind {
+                    segs.len() == 1 && matches!(
+                        segs[0].as_str(),
+                        "print" | "println" | "print_int" | "print_str"
+                        | "print_bool" | "print_float" | "print_char"
+                        | "dbg" | "len" | "strlen"
+                    )
+                } else {
+                    false
+                };
+                let args_to_check: &[Expr] = if is_builtin_borrow { &[] } else { args };
+                for (arg, arg_ty) in args_to_check.iter().zip(arg_tys.iter()) {
+                    if arg_ty.is_copy_type() { continue; }
+                    if let ExprKind::Path(segs) = &arg.kind {
+                        if segs.len() == 1 {
+                            let name = segs[0].clone();
+                            // Phase T1-3: skip self-reassign args (s = f(s) in loop)
+                            if self.reassign_target.as_deref() == Some(name.as_str()) {
+                                continue;
+                            }
+                            if self.in_loop > 0 {
+                                if let Some(depth) = self.scopes.depth_of(&name) {
+                                    if depth < self.scopes.current_depth() {
+                                        collector.emit(Diagnostic::error(
+                                            format!("cannot move `{}` inside loop: declared outside loop", name),
+                                            arg.span,
+                                        ));
+                                    }
+                                }
+                            }
+                            if let Some(info) = self.scopes.lookup_mut(&name) {
+                                if info.state == OwnershipState::Moved {
+                                    collector.emit(Diagnostic::error(
+                                        format!("use of moved value `{}`", name),
+                                        arg.span,
+                                    ));
+                                } else {
+                                    info.state = OwnershipState::Moved;
+                                }
+                            }
+                        }
+                    }
+                }
+                self.call_ty(&callee_ty, &arg_tys, expr.span, collector)
+            }
+            ExprKind::Paren(inner) => self.check_expr(inner, collector),
+            ExprKind::Await { inner } => self.check_expr(inner, collector),
+            ExprKind::Field { object, name } => {
+                let obj_ty = self.check_expr(object, collector);
+                match obj_ty {
+                    SemTy::Struct(sname) => {
+                        let result = self
+                            .structs
+                            .get(&sname)
+                            .and_then(|fields| fields.get(name).cloned());
+                        match result {
+                            Some(fty) => fty,
+                            None => {
+                                collector.emit(Diagnostic::error(
+                                    format!("struct `{}` has no field `{}`", sname, name),
+                                    expr.span,
+                                ));
+                                SemTy::Error
+                            }
+                        }
+                    }
+                    SemTy::Ref(inner) => {
+                        // P5-p9c: auto-deref &T / &mut T for field access
+                        match inner.as_ref() {
+                            SemTy::Struct(sname) => {
+                                let result = self.structs.get(sname.as_str())
+                                    .and_then(|fields| fields.get(name).cloned());
+                                match result {
+                                    Some(fty) => fty,
+                                    None => {
+                                        collector.emit(Diagnostic::error(
+                                            format!("struct `{}` has no field `{}`", sname, name),
+                                            expr.span));
+                                        SemTy::Error
+                                    }
+                                }
+                            }
+                            other => {
+                                collector.emit(Diagnostic::error(
+                                    format!("cannot access field `{}` on type &{}", name, other),
+                                    expr.span));
+                                SemTy::Error
+                            }
+                        }
+                    }
+            SemTy::Error => SemTy::Error,
+                    other => {
+                        collector.emit(Diagnostic::error(
+                            format!("cannot access field `{}` on type {}", name, other),
+                            expr.span,
+                        ));
+                        SemTy::Error
+                    }
+                }
+            }
+            ExprKind::StructLit { name, fields } => {
+                let field_types = self.structs.get(name).cloned();
+                match field_types {
+                    None => {
+                        collector.emit(Diagnostic::error(
+                            format!("unknown struct `{}`", name),
+                            expr.span,
+                        ));
+                        SemTy::Error
+                    }
+                    Some(types) => {
+                        for (fname, fexpr) in fields {
+                            let fty = self.check_expr(fexpr, collector);
+                            match types.get(fname) {
+                                Some(expected) => {
+                                    if fty != SemTy::Error
+                                        && *expected != SemTy::Error
+                                        && fty != *expected
+                                    {
+                                        collector.emit(Diagnostic::error(
+                                            format!(
+                                                "struct `{}` field `{}` type mismatch: expected {}, got {}",
+                                                name, fname, expected, fty
+                                            ),
+                                            fexpr.span,
+                                        ));
+                                    }
+                                    // P3b-p2-b: `&'static` field requires literal promotion
+                                    let field_is_static = self
+                                        .struct_field_static
+                                        .get(name)
+                                        .and_then(|m| m.get(fname))
+                                        .copied()
+                                        .unwrap_or(false);
+                                    if field_is_static {
+                                        if let ExprKind::Unary {
+                                            op: UnOp::Ref | UnOp::RefMut,
+                                            expr: inner,
+                                        } = &fexpr.kind
+                                        {
+                                            if !is_literal_expr(inner) {
+                                                collector.emit(Diagnostic::error(
+                                                    format!(
+                                                        "struct `{}` field `{}` expects `&'static T`; cannot promote `&{:?}` (use `&42` or true static)",
+                                                        name, fname, inner.kind
+                                                    ),
+                                                    fexpr.span,
+                                                ));
+                                            }
+                                        }
+                                    }
+                                }
+                                None => {
+                                    collector.emit(Diagnostic::error(
+                                        format!("struct `{}` has no field `{}`", name, fname),
+                                        fexpr.span,
+                                    ));
+                                }
+                            }
+                        }
+                        SemTy::Struct(name.clone())
+                    }
+                }
+            }
+            ExprKind::Index { object, index } => {
+                let _obj_ty = self.check_expr(object, collector);
+                let idx_ty = self.check_expr(index, collector);
+                if idx_ty != SemTy::Int && idx_ty != SemTy::Error {
+                    collector.emit(Diagnostic::error("index must be int", expr.span));
+                }
+                // MVP: array elements default to Int type
+                SemTy::Int
+            }
+            ExprKind::Tuple(_) => {
+                collector.emit(Diagnostic::error(
+                    "tuple literals are not yet supported (arrays are OK)",
+                    expr.span,
+                ));
+                SemTy::Error
+            }
+            ExprKind::Array(elems) => {
+                let mut elem_ty: SemTy = SemTy::Int;
+                for (i, e) in elems.iter().enumerate() {
+                    let t = self.check_expr(e, collector);
+                    if i == 0 && t != SemTy::Error {
+                        elem_ty = t;
+                    }
+                }
+                elem_ty
+            }
+            ExprKind::Block(b) => self.check_block(b, collector),
+            ExprKind::Closure { params, ret, body } => {
+                // Phase 2c (closures MVP): infer body type when ret omitted
+                let param_tys: Vec<SemTy> = params
+                    .iter()
+                    .map(|(_, ty)| self.ty_to_semty(ty, collector))
+                    .collect();
+                let ret_ty: Box<SemTy> = match ret {
+                    Some(t) => Box::new(self.ty_to_semty(t, collector)),
+                    None => {
+                        self.scopes.push();
+                        for ((pname, _), pty) in params.iter().zip(param_tys.iter()) {
+                            self.scopes.insert(
+                                pname.clone(),
+                                VarInfo {
+                                    ty: pty.clone(),
+                                    mutable: false,
+                                    state: OwnershipState::Owned,
+                                    borrows: Vec::new(),
+                                    is_ref: false,
+                                    ref_target: None,
+                                },
+                            );
+                        }
+                        let body_ty = self.check_expr(body, collector);
+                        // P5-polish-4 (sema): body `{ return e; }` has block-type
+                        // Unit (no tail expr) — recover ret from last `return` stmt's
+                        // expr while closure params are still in scope. Mirrors the
+                        // codegen fix in c.rs::collect_closures_in_expr.
+                        let ret_ty = match &body.kind {
+                            ExprKind::Block(b) if b.tail.is_none() => {
+                                let recovered = b.stmts.last().and_then(|s| match &s.kind {
+                                    StmtKind::Return(Some(e)) => Some(e),
+                                    _ => None,
+                                });
+                                if let Some(e) = recovered {
+                                    self.check_expr(e, collector)
+                                } else {
+                                    body_ty
+                                }
+                            }
+                            _ => body_ty,
+                        };
+                        self.scopes.pop();
+                        Box::new(ret_ty)
+                    }
+                };
+                SemTy::Fn(param_tys, ret_ty)
+            }
+            ExprKind::Match { scrutinee, arms } => {
+                let s_ty = self.check_expr(scrutinee, collector);
+                let mut result_ty: Option<SemTy> = None;
+                let mut has_wildcard = false;
+                let mut wildcard_idx: Option<usize> = None;
+                let mut covered_variants: std::collections::HashSet<String> = std::collections::HashSet::new();
+                for (i, arm) in arms.iter().enumerate() {
+                    self.scopes.push();
+                    match &arm.pattern {
+                        Pattern::Lit(lit) => {
+                            let p_ty = self.lit_ty(lit);
+                            if p_ty != SemTy::Error && s_ty != SemTy::Error && p_ty != s_ty {
+                                collector.emit(Diagnostic::error(
+                                    format!(
+                                        "match pattern type {} does not match scrutinee type {}",
+                                        p_ty, s_ty
+                                    ),
+                                    arm.span,
+                                ));
+                            }
+                        }
+                        Pattern::Wildcard => {}
+                        Pattern::Bind(name) => {
+                            self.scopes.insert(
+                                name.clone(),
+                                VarInfo {
+                                    ty: s_ty.clone(),
+                                    mutable: false,
+                                    state: OwnershipState::Owned,
+                                    borrows: Vec::new(),
+                                    is_ref: false,
+                                    ref_target: None,
+                                },
+                            );
+                        }
+                        Pattern::EnumVariant { enum_name, variant_name, payload_binds } => {
+                            if let SemTy::Enum(sname) = &s_ty {
+                                if sname != enum_name {
+                                    collector.emit(Diagnostic::error(
+                                        format!("pattern enum `{}` does not match scrutinee enum `{}`", enum_name, sname),
+                                        arm.span,
+                                    ));
+                                }
+                            } else if s_ty != SemTy::Error {
+                                collector.emit(Diagnostic::error(
+                                    format!("enum pattern expects enum scrutinee, got {}", s_ty),
+                                    arm.span,
+                                ));
+                            }
+                            if let Some(variants) = self.enums.get(enum_name) {
+                                if !variants.contains(variant_name) {
+                                    collector.emit(Diagnostic::error(
+                                        format!("unknown variant `{}::{}`", enum_name, variant_name),
+                                        arm.span,
+                                    ));
+                                }
+                            } else {
+                                collector.emit(Diagnostic::error(
+                                    format!("unknown enum `{}`", enum_name),
+                                    arm.span,
+                                ));
+                            }
+                            // Stage 3B: bind payload(s) -- multi-payload aware
+                            if !payload_binds.is_empty() {
+                                let ptys_opt = self
+                                    .enum_payloads
+                                    .get(enum_name)
+                                    .and_then(|v| v.get(variant_name))
+                                    .cloned();
+                                match ptys_opt {
+                                    Some(ptys) if ptys.len() == payload_binds.len() => {
+                                        for (bind_name, pty) in
+                                            payload_binds.iter().zip(ptys.iter())
+                                        {
+                                            self.scopes.insert(
+                                                bind_name.clone(),
+                                                VarInfo {
+                                                    ty: pty.clone(),
+                                                    mutable: false,
+                                                    state: OwnershipState::Owned,
+                                                    borrows: Vec::new(),
+                                                    is_ref: false,
+                                                    ref_target: None,
+                                                },
+                                            );
+                                        }
+                                    }
+                                    Some(ptys) if ptys.is_empty() => {
+                                        collector.emit(Diagnostic::error(
+                                            format!(
+                                                "`{}::{}` has no payload but pattern binds identifier(s)",
+                                                enum_name, variant_name
+                                            ),
+                                            arm.span,
+                                        ));
+                                    }
+                                    Some(ptys) => {
+                                        collector.emit(Diagnostic::error(
+                                            format!(
+                                                "`{}::{}` pattern binding count mismatch: expected {}, got {}",
+                                                enum_name,
+                                                variant_name,
+                                                ptys.len(),
+                                                payload_binds.len()
+                                            ),
+                                            arm.span,
+                                        ));
+                                    }
+                                    None => {}
+                                }
+                            }
+                            covered_variants.insert(variant_name.clone());
+                        }
+                    }
+                    if let Some(g) = &arm.guard {
+                        let g_ty = self.check_expr(g, collector);
+                        if g_ty != SemTy::Bool && g_ty != SemTy::Error {
+                            collector.emit(Diagnostic::error(
+                                format!("match guard must be bool, got {}", g_ty),
+                                g.span,
+                            ));
+                        }
+                    }
+                    let body_ty = self.check_expr(&arm.body, collector);
+                    match &result_ty {
+                        None => result_ty = Some(body_ty),
+                        Some(t) => {
+                            if t != &body_ty && t != &SemTy::Error && body_ty != SemTy::Error {
+                                collector.emit(Diagnostic::error(
+                                    format!("match arm type mismatch: {} vs {}", t, body_ty),
+                                    arm.span,
+                                ));
+                            }
+                        }
+                    }
+                    if arm.guard.is_none()
+                        && matches!(arm.pattern, Pattern::Wildcard | Pattern::Bind(_))
+                    {
+                        has_wildcard = true;
+                        wildcard_idx = Some(i);
+                    }
+                    self.scopes.pop();
+                }
+                if !has_wildcard {
+                    if let SemTy::Enum(en) = &s_ty {
+                        if let Some(all) = self.enums.get(en) {
+                            let missing: Vec<String> = all.iter().filter(|v| !covered_variants.contains(*v)).cloned().collect();
+                            if !missing.is_empty() {
+                                collector.emit(Diagnostic::error(
+                                    format!("non-exhaustive match: missing variants {}", missing.join(", ")),
+                                    expr.span,
+                                ));
+                            }
+                        }
+                    } else {
+                        collector.emit(Diagnostic::error(
+                            "match must be exhaustive (add a `_` arm or `n =>` catch-all)".to_string(),
+                            expr.span,
+                        ));
+                    }
+                } else if let Some(widx) = wildcard_idx {
+                    if widx != arms.len() - 1 {
+                        collector.emit(Diagnostic::error(
+                            "catch-all arm (wildcard or binding) must be last".to_string(),
+                            arms[widx].span,
+                        ));
+                    }
+                }
+                result_ty.unwrap_or(SemTy::Error)
+            }
+            ExprKind::If {
+                cond,
+                then_block,
+                else_branch,
+            } => {
+                let c = self.check_expr(cond, collector);
+                if c != SemTy::Bool && c != SemTy::Error {
+                    collector.emit(Diagnostic::error(
+                        format!("`if` condition must be bool, got {}", c),
+                        cond.span,
+                    ));
+                }
+                let then_ty = self.check_block(then_block, collector);
+                match else_branch {
+                    Some(e) => {
+                        let else_ty = self.check_expr(e, collector);
+                        if then_ty != SemTy::Error && else_ty != SemTy::Error && then_ty != else_ty
+                        {
+                            collector.emit(Diagnostic::error(
+                                format!(
+                                    "`if` branch type mismatch: then {}, else {}",
+                                    then_ty, else_ty
+                                ),
+                                expr.span,
+                            ));
+                        }
+                        then_ty
+                    }
+                    None => SemTy::Unit,
+                }
+            }
+        }
+    }
+
+    /// P5-borrow-nested: recursively extract (base_var, field_path) from
+    /// `x`, `x.f`, `x.f.g`, ... Returns None if base isn't a single-segment Path.
+    fn extract_field_path(e: &Expr) -> Option<(String, Vec<String>)> {
+        match &e.kind {
+            ExprKind::Path(segs) if segs.len() == 1 => {
+                Some((segs[0].clone(), Vec::new()))
+            }
+            ExprKind::Field { object, name } => {
+                let (base, mut path) = Self::extract_field_path(object)?;
+                path.push(name.clone());
+                Some((base, path))
+            }
+            _ => None,
+        }
+    }
+
+    fn lit_ty(&self, l: &Lit) -> SemTy {
+        match l {
+            Lit::Int(_) => SemTy::Int,
+            Lit::Float(_) => SemTy::Float,
+            Lit::Str(_) => SemTy::String,
+            Lit::Char(_) => SemTy::Char,
+            Lit::Bool(_) => SemTy::Bool,
+            Lit::Unit => SemTy::Unit,
+        }
+    }
+
+    fn path_ty(&mut self, segs: &[String], span: Span, collector: &mut Collector) -> SemTy {
+        if segs.len() == 1 {
+            let name = &segs[0];
+            if let Some(info) = self.scopes.lookup(name) {
+                if info.state == OwnershipState::Moved {
+                    collector.emit(Diagnostic::error(
+                        format!("use of moved value `{}`", name),
+                        span,
+                    ));
+                    return SemTy::Error;
+                }
+                return info.ty.clone();
+            }
+            if let Some(ty) = self.globals.get(name).cloned() {
+                return ty;
+            }
+            collector.emit(Diagnostic::error(
+                format!("undefined name `{}`", name),
+                span,
+            ));
+            SemTy::Error
+        } else if segs.len() == 2 {
+            let enum_name = segs[0].clone();
+            let variant_name = segs[1].clone();
+            if let Some(variants) = self.enums.get(&enum_name) {
+                if variants.contains(&variant_name) {
+                    SemTy::Enum(enum_name)
+                } else {
+                    collector.emit(Diagnostic::error(
+                        format!("unknown variant `{}::{}`", enum_name, variant_name),
+                        span,
+                    ));
+                    SemTy::Error
+                }
+            } else if self.structs.contains_key(&enum_name) {
+                collector.emit(Diagnostic::error(
+                    "qualified struct paths are not yet supported",
+                    span,
+                ));
+                SemTy::Error
+            } else {
+                collector.emit(Diagnostic::error(
+                    format!("unknown enum `{}`", enum_name),
+                    span,
+                ));
+                SemTy::Error
+            }
+        } else {
+            collector.emit(Diagnostic::error(
+                "qualified paths are not yet supported",
+                span,
+            ));
+            SemTy::Error
+        }
+    }
+
+    fn unary_ty(&mut self, op: UnOp, inner: &Expr, span: Span, collector: &mut Collector) -> SemTy {
+        let t = self.check_expr(inner, collector);
+        match op {
+            UnOp::Neg => {
+                if t.is_numeric() || t == SemTy::Error {
+                    t
+                } else {
+                    collector.emit(Diagnostic::error(
+                        format!("unary `-` requires numeric, got {}", t),
+                        span,
+                    ));
+                    SemTy::Error
+                }
+            }
+            UnOp::Not => {
+                if t == SemTy::Bool || t == SemTy::Error {
+                    SemTy::Bool
+                } else {
+                    collector.emit(Diagnostic::error(
+                        format!("unary `!` requires bool, got {}", t),
+                        span,
+                    ));
+                    SemTy::Error
+                }
+            }
+            UnOp::Ref | UnOp::RefMut => SemTy::Ref(Box::new(t)),
+            UnOp::Deref => {
+                if let SemTy::Ref(inner) = t {
+                    (*inner).clone()
+                } else if t == SemTy::Error {
+                    SemTy::Error
+                } else {
+                    collector.emit(Diagnostic::error(
+                        format!("cannot dereference non-reference type `{}`", t),
+                        span,
+                    ));
+                    SemTy::Error
+                }
+            }
+        }
+    }
+
+    fn binary_ty(
+        &self,
+        op: BinOp,
+        l: &SemTy,
+        r: &SemTy,
+        span: Span,
+        collector: &mut Collector,
+    ) -> SemTy {
+        if l.is_error() || r.is_error() {
+            return SemTy::Error;
+        }
+        match op {
+            BinOp::Add => {
+                // Phase T1-5: String + String -> String (concatenation)
+                if l == &SemTy::String && r == &SemTy::String {
+                    SemTy::String
+                } else if l == r && l.is_numeric() {
+                    l.clone()
+                } else {
+                    collector.emit(Diagnostic::error(
+                        format!("arithmetic between {} and {} (only String+String for concat)", l, r),
+                        span,
+                    ));
+                    SemTy::Error
+                }
+            }
+            BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Rem => {
+                if l == r && l.is_numeric() {
+                    l.clone()
+                } else {
+                    collector.emit(Diagnostic::error(
+                        format!("arithmetic between {} and {}", l, r),
+                        span,
+                    ));
+                    SemTy::Error
+                }
+            }
+            BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
+                if l == r {
+                    SemTy::Bool
+                } else {
+                    collector.emit(Diagnostic::error(
+                        format!("comparison between {} and {}", l, r),
+                        span,
+                    ));
+                    SemTy::Error
+                }
+            }
+            BinOp::And | BinOp::Or => {
+                if *l == SemTy::Bool && *r == SemTy::Bool {
+                    SemTy::Bool
+                } else {
+                    collector.emit(Diagnostic::error(
+                        format!("logical operator requires bool, got {} and {}", l, r),
+                        span,
+                    ));
+                    SemTy::Error
+                }
+            }
+            BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor | BinOp::Shl | BinOp::Shr => {
+                if *l == SemTy::Int && *r == SemTy::Int {
+                    SemTy::Int
+                } else {
+                    collector.emit(Diagnostic::error(
+                        format!("bitwise operator requires int, got {} and {}", l, r),
+                        span,
+                    ));
+                    SemTy::Error
+                }
+            }
+        }
+    }
+
+    fn call_ty(
+        &self,
+        callee: &SemTy,
+        args: &[SemTy],
+        span: Span,
+        collector: &mut Collector,
+    ) -> SemTy {
+        match callee {
+            SemTy::Fn(params, ret) => {
+                if params.len() != args.len() {
+                    collector.emit(Diagnostic::error(
+                        format!("expected {} arguments, got {}", params.len(), args.len()),
+                        span,
+                    ));
+                    return SemTy::Error;
+                }
+                for (i, (p, a)) in params.iter().zip(args.iter()).enumerate() {
+                    // D-4b: generic parameter accepts any concrete type (trait-bound
+                    // checking deferred to real D-4). Prevents confusing type
+                    // errors for `apply(twice)` where p=Generic("F"), a=Fn.
+                    if matches!(p, SemTy::Generic(_)) {
+                        continue;
+                    }
+                    if !p.is_error() && !a.is_error() && p != a {
+                        collector.emit(Diagnostic::error(
+                            format!("argument {} has type {}, expected {}", i + 1, a, p),
+                            span,
+                        ));
+                    }
+                }
+                (**ret).clone()
+            }
+            SemTy::Ref(_) => SemTy::Error,
+            SemTy::Error => SemTy::Error,
+            other => {
+                collector.emit(Diagnostic::error(
+                    format!("cannot call value of type {}", other),
+                    span,
+                ));
+                SemTy::Error
+            }
+        }
+    }
+}
+
+// ============================================================
+// NLL helper functions (Step 3)
+// ============================================================
+
+fn block_uses_var(block: &Block, name: &str) -> bool {
+    block.stmts.iter().any(|s| stmt_uses_var(s, name))
+        || block.tail.as_ref().is_some_and(|t| expr_uses_var(t, name))
+}
+
+fn block_uses_var_from(block: &Block, from_idx: usize, name: &str) -> bool {
+    let rest_stmts: &[Stmt] = if from_idx < block.stmts.len() {
+        &block.stmts[from_idx..]
+    } else {
+        &[]
+    };
+    rest_stmts.iter().any(|s| stmt_uses_var(s, name))
+        || block.tail.as_ref().is_some_and(|t| expr_uses_var(t, name))
+}
+
+fn stmt_uses_var(stmt: &Stmt, name: &str) -> bool {
+    match &stmt.kind {
+        StmtKind::Let { init, .. } => init.as_ref().is_some_and(|e| expr_uses_var(e, name)),
+        StmtKind::Assign { target, value } => {
+            expr_uses_var(target, name) || expr_uses_var(value, name)
+        }
+        StmtKind::Expr(e) => expr_uses_var(e, name),
+        StmtKind::Return(Some(e)) | StmtKind::Break(Some(e)) => expr_uses_var(e, name),
+        StmtKind::Return(None) | StmtKind::Break(None) | StmtKind::Continue => false,
+        StmtKind::While { cond, body } => {
+            expr_uses_var(cond, name) || block_uses_var(body, name)
+        }
+        // Conservative: unknown StmtKind variant => assume may use
+        _ => true,
+    }
+}
+
+fn expr_uses_var(e: &Expr, name: &str) -> bool {
+    match &e.kind {
+        ExprKind::Lit(_) => false,
+        ExprKind::Path(segs) => segs.first().is_some_and(|s| s == name),
+        ExprKind::Unary { expr, .. } => expr_uses_var(expr, name),
+        ExprKind::Binary { left, right, .. } => {
+            expr_uses_var(left, name) || expr_uses_var(right, name)
+        }
+        ExprKind::Call { callee, args } => {
+            expr_uses_var(callee, name) || args.iter().any(|a| expr_uses_var(a, name))
+        }
+        ExprKind::Paren(inner) => expr_uses_var(inner, name),
+        ExprKind::Field { object, .. } => expr_uses_var(object, name),
+        ExprKind::Index { object, index } => {
+            expr_uses_var(object, name) || expr_uses_var(index, name)
+        }
+        ExprKind::Tuple(items) => items.iter().any(|i| expr_uses_var(i, name)),
+        ExprKind::Array(items) => items.iter().any(|i| expr_uses_var(i, name)),
+        ExprKind::Block(b) => block_uses_var(b, name),
+        // Conservative: unknown ExprKind variant => assume may use
+        _ => true,
+    }
+}
+
+
+// ============================================================================
+// Polonius-lite: divergence analysis
+// ============================================================================
+
+/// True if a block is guaranteed to terminate via return/break, so its
+/// tail-type need not match the declared return type.
+fn block_diverges(block: &Block) -> bool {
+    if let Some(tail) = &block.tail {
+        return expr_diverges(tail);
+    }
+    if let Some(last) = block.stmts.last() {
+        return stmt_diverges(last);
+    }
+    false
+}
+
+fn stmt_diverges(stmt: &Stmt) -> bool {
+    match &stmt.kind {
+        StmtKind::Return(_) | StmtKind::Break(_) => true,
+        StmtKind::Expr(e) => expr_diverges(e),
+        _ => false,
+    }
+}
+
+fn expr_diverges(e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::If { then_block, else_branch, .. } => match else_branch {
+            Some(else_expr) => block_diverges(then_block) && expr_diverges(else_expr),
+            None => false,
+        },
+        ExprKind::Block(b) => block_diverges(b),
+        // P5-p10-L3b: match diverges iff all arms diverge.
+        ExprKind::Match { arms, .. } => {
+            !arms.is_empty() && arms.iter().all(|a| expr_diverges(&a.body))
+        }
+        _ => false,
+    }
+}

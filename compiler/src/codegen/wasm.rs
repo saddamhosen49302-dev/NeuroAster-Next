@@ -1,0 +1,913 @@
+﻿//! WebAssembly Text (WAT) code generation (MVP: int + bool + float).
+#![allow(missing_docs)]
+
+use crate::ast::{BinOp, Expr, ExprKind, File, FnSig, ItemKind, Lit, MatchArm, Pattern, Stmt, StmtKind, Ty, TyKind, UnOp};
+use crate::diagnostics::Diagnostic;
+use crate::lexer::Span;
+use std::collections::HashMap;
+use std::fmt::Write;
+
+pub fn emit_wasm(file: &File) -> Result<String, Vec<Diagnostic>> {
+    let mut e = WasmEmitter::new();
+    e.emit_file(file);
+    if e.errors.is_empty() { Ok(e.out) } else { Err(e.errors) }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WasmTy { I32, I64, F64, Void }
+
+impl WasmTy {
+    fn wat(self) -> &'static str {
+        match self {
+            WasmTy::I32 => "i32",
+            WasmTy::I64 => "i64",
+            WasmTy::F64 => "f64",
+            WasmTy::Void => "void",
+        }
+    }
+    fn size(self) -> u32 {
+        match self {
+            WasmTy::I32 => 4,
+            WasmTy::I64 => 8,
+            WasmTy::F64 => 8,
+            WasmTy::Void => 0,
+        }
+    }
+    fn load_op(self) -> &'static str {
+        match self {
+            WasmTy::I32 => "i32.load",
+            WasmTy::I64 => "i64.load",
+            WasmTy::F64 => "f64.load",
+            WasmTy::Void => "i32.load",
+        }
+    }
+    fn store_op(self) -> &'static str {
+        match self {
+            WasmTy::I32 => "i32.store",
+            WasmTy::I64 => "i64.store",
+            WasmTy::F64 => "f64.store",
+            WasmTy::Void => "i32.store",
+        }
+    }
+    fn zero_const(self) -> &'static str {
+        match self {
+            WasmTy::I32 => "i32.const 0",
+            WasmTy::I64 => "i64.const 0",
+            WasmTy::F64 => "f64.const 0",
+            WasmTy::Void => "i32.const 0",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+struct EnumInfo {
+    variants: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+struct StructInfo {
+    fields: Vec<(String, WasmTy, u32)>,
+    size: u32,
+}
+
+struct WasmEmitter {
+    out: String,
+    errors: Vec<Diagnostic>,
+    indent: usize,
+    locals: Vec<HashMap<String, WasmTy>>,
+    label_counter: usize,
+    string_offsets: HashMap<String, u32>,
+    next_offset: u32,
+    structs: HashMap<String, StructInfo>,
+    struct_vars: Vec<HashMap<String, String>>,
+    next_struct_tmp: usize,
+    enums: HashMap<String, EnumInfo>,
+}
+
+impl WasmEmitter {
+    fn new() -> Self {
+        Self {
+            out: String::new(),
+            errors: Vec::new(),
+            indent: 0,
+            locals: Vec::new(),
+            label_counter: 0,
+            string_offsets: HashMap::new(),
+            next_offset: 0,
+            structs: HashMap::new(),
+            struct_vars: Vec::new(),
+            next_struct_tmp: 0,
+            enums: HashMap::new(),
+        }
+    }
+
+    fn error(&mut self, msg: impl Into<String>, span: Span) {
+        self.errors.push(Diagnostic::error(msg, span));
+    }
+
+    fn ind(&mut self) {
+        for _ in 0..self.indent { self.out.push_str("  "); }
+    }
+
+    fn collect_strings(&mut self, file: &File) {
+        for item in &file.items {
+            if let ItemKind::Fn(sig) = &item.kind {
+                self.collect_strings_in_block(&sig.body);
+            }
+        }
+    }
+
+    fn collect_strings_in_block(&mut self, block: &crate::ast::Block) {
+        for stmt in &block.stmts {
+            self.collect_strings_in_stmt(stmt);
+        }
+        if let Some(tail) = &block.tail {
+            self.collect_strings_in_expr(tail);
+        }
+    }
+
+    fn collect_strings_in_stmt(&mut self, stmt: &Stmt) {
+        match &stmt.kind {
+            StmtKind::Let { init: Some(e), .. } => self.collect_strings_in_expr(e),
+            StmtKind::Assign { target, value } => {
+                self.collect_strings_in_expr(target);
+                self.collect_strings_in_expr(value);
+            }
+            StmtKind::Expr(e) => self.collect_strings_in_expr(e),
+            StmtKind::Return(Some(e)) => self.collect_strings_in_expr(e),
+            StmtKind::While { cond, body } => {
+                self.collect_strings_in_expr(cond);
+                self.collect_strings_in_block(body);
+            }
+            _ => {}
+        }
+    }
+
+    fn collect_strings_in_expr(&mut self, e: &Expr) {
+        match &e.kind {
+            ExprKind::Lit(Lit::Str(s)) => {
+                if !self.string_offsets.contains_key(s) {
+                    let bytes = s.len() + 1;
+                    self.string_offsets.insert(s.clone(), self.next_offset);
+                    self.next_offset += bytes as u32;
+                }
+            }
+            ExprKind::Unary { expr, .. } => self.collect_strings_in_expr(expr),
+            ExprKind::Binary { left, right, .. } => {
+                self.collect_strings_in_expr(left);
+                self.collect_strings_in_expr(right);
+            }
+            ExprKind::Call { callee, args } => {
+                self.collect_strings_in_expr(callee);
+                for a in args { self.collect_strings_in_expr(a); }
+            }
+            ExprKind::Paren(inner) => self.collect_strings_in_expr(inner),
+            ExprKind::If { cond, then_block, else_branch } => {
+                self.collect_strings_in_expr(cond);
+                self.collect_strings_in_block(then_block);
+                if let Some(eb) = else_branch { self.collect_strings_in_expr(eb); }
+            }
+            ExprKind::Block(b) => self.collect_strings_in_block(b),
+            _ => {}
+        }
+    }
+
+    fn escape_wat_string(s: &str) -> String {
+        let mut out = String::new();
+        for &b in s.as_bytes() {
+            match b {
+                b'"' => out.push_str("\\\""),
+                b'\\' => out.push_str("\\\\"),
+                b'\n' => out.push_str("\\n"),
+                b'\t' => out.push_str("\\t"),
+                b'\r' => out.push_str("\\r"),
+                0x20..=0x7E => out.push(b as char),
+                _ => { let _ = write!(out, "\\{:02x}", b); }
+            }
+        }
+        out
+    }
+
+    fn register_enums(&mut self, file: &File) {
+        for item in &file.items {
+            if let ItemKind::Enum(ed) = &item.kind {
+                let has_payload = ed.variants.iter().any(|v| !v.payload.is_empty());
+                if has_payload {
+                    self.error(
+                        format!(
+                            "enum `{}` has payload variants (not yet supported in WASM backend; only unit enums work)",
+                            ed.name
+                        ),
+                        item.span,
+                    );
+                    continue;
+                }
+                let variants: Vec<String> = ed.variants.iter().map(|v| v.name.clone()).collect();
+                self.enums.insert(ed.name.clone(), EnumInfo { variants });
+            }
+        }
+    }
+
+    fn register_structs(&mut self, file: &File) {
+        for item in &file.items {
+            if let ItemKind::Struct(sd) = &item.kind {
+                let mut fields = Vec::new();
+                let mut offset: u32 = 0;
+                let mut has_string = false;
+                for f in &sd.fields {
+                    let fty = match &f.ty.kind {
+                        TyKind::Path(segs) if segs.len() == 1 => match segs[0].as_str() {
+                            "int" => WasmTy::I64,
+                            "bool" => WasmTy::I32,
+                            "float" => WasmTy::F64,
+                            "string" | "char" => { has_string = true; WasmTy::I32 }
+                            _ => WasmTy::I64,
+                        },
+                        _ => WasmTy::I64,
+                    };
+                    let align = fty.size().max(1);
+                    offset = (offset + align - 1) & !(align - 1);
+                    fields.push((f.name.clone(), fty, offset));
+                    offset += fty.size();
+                }
+                if has_string {
+                    self.error(
+                        format!("struct `{}` has String fields (not yet supported in WASM backend)", sd.name),
+                        item.span,
+                    );
+                    continue;
+                }
+                let size = (offset + 7) & !7;
+                self.structs.insert(sd.name.clone(), StructInfo { fields, size });
+            }
+        }
+    }
+
+    fn count_struct_lits_in_block(b: &crate::ast::Block) -> usize {
+        let mut n = 0;
+        for s in &b.stmts { n += Self::count_struct_lits_in_stmt(s); }
+        if let Some(t) = &b.tail { n += Self::count_struct_lits_in_expr(t); }
+        n
+    }
+
+    fn count_struct_lits_in_stmt(s: &Stmt) -> usize {
+        match &s.kind {
+            StmtKind::Let { init, .. } => init.as_ref().map_or(0, Self::count_struct_lits_in_expr),
+            StmtKind::Assign { target, value } => {
+                Self::count_struct_lits_in_expr(target) + Self::count_struct_lits_in_expr(value)
+            }
+            StmtKind::Expr(e) => Self::count_struct_lits_in_expr(e),
+            StmtKind::Return(Some(e)) => Self::count_struct_lits_in_expr(e),
+            StmtKind::While { cond, body } => {
+                Self::count_struct_lits_in_expr(cond) + Self::count_struct_lits_in_block(body)
+            }
+            _ => 0,
+        }
+    }
+
+    fn count_struct_lits_in_expr(e: &Expr) -> usize {
+        match &e.kind {
+            ExprKind::StructLit { fields, .. } => {
+                1 + fields.iter().map(|(_, v)| Self::count_struct_lits_in_expr(v)).sum::<usize>()
+            }
+            ExprKind::Unary { expr, .. } => Self::count_struct_lits_in_expr(expr),
+            ExprKind::Binary { left, right, .. } => {
+                Self::count_struct_lits_in_expr(left) + Self::count_struct_lits_in_expr(right)
+            }
+            ExprKind::Call { callee, args } => {
+                Self::count_struct_lits_in_expr(callee)
+                    + args.iter().map(Self::count_struct_lits_in_expr).sum::<usize>()
+            }
+            ExprKind::Paren(inner) => Self::count_struct_lits_in_expr(inner),
+            ExprKind::Field { object, .. } => Self::count_struct_lits_in_expr(object),
+            ExprKind::If { cond, then_block, else_branch } => {
+                Self::count_struct_lits_in_expr(cond)
+                    + Self::count_struct_lits_in_block(then_block)
+                    + else_branch.as_ref().map_or(0, |e| Self::count_struct_lits_in_expr(e))
+            }
+            ExprKind::Block(b) => Self::count_struct_lits_in_block(b),
+            _ => 0,
+        }
+    }
+
+    fn lookup_struct_var(&self, name: &str) -> Option<String> {
+        for scope in self.struct_vars.iter().rev() {
+            if let Some(s) = scope.get(name) {
+                return Some(s.clone());
+            }
+        }
+        None
+    }
+
+    fn emit_file(&mut self, file: &File) {
+        self.register_structs(file);
+        self.register_enums(file);
+        self.collect_strings(file);
+        writeln!(self.out, "(module").ok();
+        self.indent = 1;
+        self.ind();
+        writeln!(self.out, "(import \"env\" \"print_str\" (func $print_str (param i32)))").ok();
+        self.ind();
+        writeln!(self.out, "(import \"env\" \"print_int\" (func $print_int (param i64)))").ok();
+        self.ind();
+        writeln!(self.out, "(memory 1)").ok();
+        if !self.structs.is_empty() {
+            let heap_start = (self.next_offset + 7) & !7;
+            self.ind();
+            writeln!(self.out, "(global $heap_top (mut i32) (i32.const {}))", heap_start).ok();
+            self.ind();
+            writeln!(self.out, "(func $bump_malloc (param $size i32) (result i32)").ok();
+            self.ind();
+            writeln!(self.out, "  (local $ptr i32)").ok();
+            self.ind();
+            writeln!(self.out, "  global.get $heap_top").ok();
+            self.ind();
+            writeln!(self.out, "  local.set $ptr").ok();
+            self.ind();
+            writeln!(self.out, "  global.get $heap_top").ok();
+            self.ind();
+            writeln!(self.out, "  local.get $size").ok();
+            self.ind();
+            writeln!(self.out, "  i32.add").ok();
+            self.ind();
+            writeln!(self.out, "  global.set $heap_top").ok();
+            self.ind();
+            writeln!(self.out, "  local.get $ptr").ok();
+            self.ind();
+            writeln!(self.out, ")").ok();
+        }
+        let mut strings: Vec<(String, u32)> = self.string_offsets.iter().map(|(k, v)| (k.clone(), *v)).collect();
+        strings.sort_by_key(|(_, off)| *off);
+        for (content, offset) in &strings {
+            self.ind();
+            let escaped = Self::escape_wat_string(content);
+            writeln!(self.out, "(data (i32.const {}) \"{}\")", offset, escaped).ok();
+        }
+        for item in &file.items {
+            if let ItemKind::Fn(sig) = &item.kind {
+                self.emit_fn(sig);
+            }
+        }
+        self.indent = 0;
+        writeln!(self.out, ")").ok();
+    }
+
+    fn ty_to_wasm(&self, ty: &Ty) -> WasmTy {
+        match &ty.kind {
+            TyKind::Unit => WasmTy::Void,
+            TyKind::Path(segs) if segs.len() == 1 => match segs[0].as_str() {
+                "int" => WasmTy::I64,
+                "bool" => WasmTy::I32,
+                "float" => WasmTy::F64,
+                "unit" => WasmTy::Void,
+                "string" => WasmTy::I32,
+                other => {
+                    if self.structs.contains_key(other) || self.enums.contains_key(other) {
+                        WasmTy::I32
+                    } else {
+                        WasmTy::I64
+                    }
+                }
+            },
+            _ => WasmTy::I64,
+        }
+    }
+
+    fn emit_fn(&mut self, sig: &FnSig) {
+        let ret = match &sig.ret { Some(t) => self.ty_to_wasm(t), None => WasmTy::Void };
+        self.ind();
+        write!(self.out, "(func ${}", sig.name).ok();
+        let params = sig.params.clone();
+        for (pname, pty) in &params {
+            let pt = self.ty_to_wasm(pty);
+            write!(self.out, " (param ${} {})", pname, pt.wat()).ok();
+        }
+        if ret != WasmTy::Void {
+            write!(self.out, " (result {})", ret.wat()).ok();
+        }
+        self.out.push('\n');
+
+        self.locals.push(HashMap::new());
+        self.struct_vars.push(HashMap::new());
+        for (pname, pty) in &params {
+            let pt = self.ty_to_wasm(pty);
+            self.locals.last_mut().unwrap().insert(pname.clone(), pt);
+            if let TyKind::Path(segs) = &pty.kind {
+                if segs.len() == 1 && self.structs.contains_key(&segs[0]) {
+                    self.struct_vars
+                        .last_mut()
+                        .unwrap()
+                        .insert(pname.clone(), segs[0].clone());
+                }
+            }
+        }
+        self.indent += 1;
+
+        for stmt in &sig.body.stmts {
+            if let StmtKind::Let { name, ty, init, .. } = &stmt.kind {
+                if self.locals.last().unwrap().contains_key(name) { continue; }
+                let lty = match ty {
+                    Some(t) => self.ty_to_wasm(t),
+                    None => init.as_ref().and_then(|e| self.infer_ty(e)).unwrap_or(WasmTy::I64),
+                };
+                self.ind();
+                write!(self.out, "(local ${} {})", name, lty.wat()).ok();
+                self.out.push('\n');
+                self.locals.last_mut().unwrap().insert(name.clone(), lty);
+                // Track struct vars
+                let struct_name_opt: Option<String> = match ty {
+                    Some(t) => match &t.kind {
+                        TyKind::Path(segs) if segs.len() == 1 && self.structs.contains_key(&segs[0]) => {
+                            Some(segs[0].clone())
+                        }
+                        _ => None,
+                    },
+                    None => init.as_ref().and_then(|e| {
+                        if let ExprKind::StructLit { name: sn, .. } = &e.kind {
+                            if self.structs.contains_key(sn) { Some(sn.clone()) } else { None }
+                        } else { None }
+                    }),
+                };
+                if let Some(sn) = struct_name_opt {
+                    self.struct_vars.last_mut().unwrap().insert(name.clone(), sn);
+                }
+            }
+        }
+
+        // Temp locals for struct literal construction
+        let num_tmps: usize = sig.body.stmts.iter().map(Self::count_struct_lits_in_stmt).sum::<usize>()
+            + sig.body.tail.as_ref().map_or(0, |t| Self::count_struct_lits_in_expr(t));
+        for i in 0..num_tmps {
+            self.ind();
+            writeln!(self.out, "(local $tmp_struct_{} i32)", i).ok();
+        }
+        self.next_struct_tmp = 0;
+
+        for stmt in &sig.body.stmts { self.emit_stmt(stmt); }
+
+        if let Some(tail) = &sig.body.tail {
+            self.emit_expr(tail);
+            if ret == WasmTy::Void {
+                self.ind();
+                writeln!(self.out, "drop").ok();
+            }
+        } else if ret != WasmTy::Void {
+            let has_return = sig
+                .body
+                .stmts
+                .iter()
+                .any(|s| matches!(s.kind, StmtKind::Return(_)));
+            if has_return {
+                self.ind();
+                writeln!(self.out, "unreachable").ok();
+            } else {
+                self.error("function has non-void return type but no tail expression", sig.body.span);
+            }
+        }
+
+        self.locals.pop();
+        self.struct_vars.pop();
+        self.indent -= 1;
+        self.ind();
+        writeln!(self.out, ")").ok();
+    }
+
+    fn emit_stmt(&mut self, stmt: &Stmt) {
+        match &stmt.kind {
+            StmtKind::Let { name, init, .. } => {
+                match init {
+                    Some(e) => {
+                        self.emit_expr(e);
+                        self.ind();
+                        writeln!(self.out, "local.set ${}", name).ok();
+                    }
+                    None => self.error("`let` without init not supported in WASM MVP", stmt.span),
+                }
+            }
+            StmtKind::Assign { target, value } => {
+                if let ExprKind::Path(segs) = &target.kind {
+                    if segs.len() == 1 {
+                        self.emit_expr(value);
+                        self.ind();
+                        writeln!(self.out, "local.set ${}", segs[0]).ok();
+                    } else {
+                        self.error("complex assignment target not supported in WASM", target.span);
+                    }
+                } else {
+                    self.error("complex assignment target not supported in WASM", target.span);
+                }
+            }
+            StmtKind::Expr(e) => {
+                self.emit_expr(e);
+                if self.infer_ty(e).is_some() && self.infer_ty(e) != Some(WasmTy::Void) {
+                    self.ind();
+                    writeln!(self.out, "drop").ok();
+                }
+            }
+            StmtKind::Return(Some(e)) => {
+                self.emit_expr(e);
+                self.ind();
+                writeln!(self.out, "return").ok();
+            }
+            StmtKind::Return(None) => {
+                self.ind();
+                writeln!(self.out, "return").ok();
+            }
+            StmtKind::While { cond, body } => {
+                let n = self.label_counter;
+                self.label_counter += 1;
+                self.ind();
+                writeln!(self.out, "block $break_{}", n).ok();
+                self.indent += 1;
+                self.ind();
+                writeln!(self.out, "loop $continue_{}", n).ok();
+                self.indent += 1;
+                self.emit_expr(cond);
+                self.ind();
+                writeln!(self.out, "i32.eqz").ok();
+                self.ind();
+                writeln!(self.out, "br_if $break_{}", n).ok();
+                for st in &body.stmts { self.emit_stmt(st); }
+                if let Some(t) = &body.tail { self.emit_expr(t); }
+                self.ind();
+                writeln!(self.out, "br $continue_{}", n).ok();
+                self.indent -= 1;
+                self.ind();
+                writeln!(self.out, "end").ok();
+                self.indent -= 1;
+                self.ind();
+                writeln!(self.out, "end").ok();
+            }
+            _ => self.error("unsupported statement in WASM backend", stmt.span),
+        }
+    }
+
+    fn emit_expr(&mut self, e: &Expr) {
+        match &e.kind {
+            ExprKind::Lit(l) => self.emit_lit(l),
+            ExprKind::Path(segs) if segs.len() == 1 => {
+                self.ind();
+                writeln!(self.out, "local.get ${}", segs[0]).ok();
+            }
+            ExprKind::Paren(inner) => self.emit_expr(inner),
+            ExprKind::Unary { op, expr } => match op {
+                UnOp::Neg => {
+                    self.ind();
+                    writeln!(self.out, "i64.const 0").ok();
+                    self.emit_expr(expr);
+                    self.ind();
+                    writeln!(self.out, "i64.sub").ok();
+                }
+                UnOp::Not => {
+                    self.emit_expr(expr);
+                    self.ind();
+                    writeln!(self.out, "i32.eqz").ok();
+                }
+                _ => self.error("unsupported unary op in WASM", e.span),
+            },
+            ExprKind::Binary { op, left, right } => {
+                self.emit_expr(left);
+                self.emit_expr(right);
+                let op_str = match op {
+                    BinOp::Add => "i64.add",
+                    BinOp::Sub => "i64.sub",
+                    BinOp::Mul => "i64.mul",
+                    BinOp::Div => "i64.div_s",
+                    BinOp::Eq => "i64.eq",
+                    BinOp::Ne => "i64.ne",
+                    BinOp::Lt => "i64.lt_s",
+                    BinOp::Le => "i64.le_s",
+                    BinOp::Gt => "i64.gt_s",
+                    BinOp::Ge => "i64.ge_s",
+                    _ => { self.error("unsupported binop in WASM", e.span); "i64.const 0" }
+                };
+                self.ind();
+                writeln!(self.out, "{}", op_str).ok();
+            }
+            ExprKind::Call { callee, args } => {
+                let name = match &callee.kind {
+                    ExprKind::Path(segs) if segs.len() == 1 => segs[0].clone(),
+                    _ => { self.error("only direct calls supported in WASM", callee.span); return; }
+                };
+                match name.as_str() {
+                    "print" => {
+                        if args.len() == 1 {
+                            self.emit_expr(&args[0]);
+                            self.ind();
+                            writeln!(self.out, "call $print_str").ok();
+                        } else {
+                            self.error("print expects 1 arg", callee.span);
+                        }
+                        return;
+                    }
+                    "print_int" => {
+                        if args.len() == 1 {
+                            self.emit_expr(&args[0]);
+                            self.ind();
+                            writeln!(self.out, "call $print_int").ok();
+                        } else {
+                            self.error("print_int expects 1 arg", callee.span);
+                        }
+                        return;
+                    }
+                    _ => {}
+                }
+                for a in args { self.emit_expr(a); }
+                self.ind();
+                writeln!(self.out, "call ${}", name).ok();
+            }
+            ExprKind::If { cond, then_block, else_branch } => {
+                let result_ty = then_block.tail.as_ref().and_then(|t| self.infer_ty(t)).unwrap_or(WasmTy::Void);
+                self.emit_expr(cond);
+                self.ind();
+                if result_ty != WasmTy::Void {
+                    writeln!(self.out, "if (result {})", result_ty.wat()).ok();
+                } else {
+                    writeln!(self.out, "if").ok();
+                }
+                self.indent += 1;
+                for st in &then_block.stmts { self.emit_stmt(st); }
+                if let Some(t) = &then_block.tail { self.emit_expr(t); }
+                self.indent -= 1;
+                if let Some(eb) = else_branch {
+                    self.ind();
+                    writeln!(self.out, "else").ok();
+                    self.indent += 1;
+                    if let ExprKind::Block(b) = &eb.kind {
+                        for st in &b.stmts { self.emit_stmt(st); }
+                        if let Some(t) = &b.tail { self.emit_expr(t); }
+                    } else {
+                        self.emit_expr(eb);
+                    }
+                    self.indent -= 1;
+                }
+                self.ind();
+                writeln!(self.out, "end").ok();
+            }
+            ExprKind::StructLit { name, fields } => {
+                let info = match self.structs.get(name) {
+                    Some(i) => i.clone(),
+                    None => {
+                        self.error(format!("unknown struct `{}`", name), e.span);
+                        return;
+                    }
+                };
+                let tmp = format!("$tmp_struct_{}", self.next_struct_tmp);
+                self.next_struct_tmp += 1;
+
+                self.ind();
+                writeln!(self.out, "i32.const {}", info.size).ok();
+                self.ind();
+                writeln!(self.out, "call $bump_malloc").ok();
+                self.ind();
+                writeln!(self.out, "local.set {}", tmp).ok();
+
+                for (fname, fty, offset) in &info.fields {
+                    let val_opt = fields.iter().find(|(n, _)| n == fname).map(|(_, v)| v);
+                    self.ind();
+                    writeln!(self.out, "local.get {}", tmp).ok();
+                    match val_opt {
+                        Some(v) => self.emit_expr(v),
+                        None => {
+                            self.ind();
+                            writeln!(self.out, "{}", fty.zero_const()).ok();
+                        }
+                    }
+                    self.ind();
+                    writeln!(self.out, "{} offset={}", fty.store_op(), offset).ok();
+                }
+                self.ind();
+                writeln!(self.out, "local.get {}", tmp).ok();
+            }
+            ExprKind::Field { object, name } => {
+                let sname_opt: Option<String> = if let ExprKind::Path(segs) = &object.kind {
+                    if segs.len() == 1 {
+                        self.lookup_struct_var(&segs[0])
+                    } else { None }
+                } else { None };
+                match sname_opt {
+                    Some(sname) => {
+                        let info_opt = self.structs.get(&sname).cloned();
+                        match info_opt {
+                            Some(info) => match info.fields.iter().find(|(n, _, _)| n == name) {
+                                Some((_, fty, offset)) => {
+                                    self.emit_expr(object);
+                                    self.ind();
+                                    writeln!(self.out, "{} offset={}", fty.load_op(), offset).ok();
+                                }
+                                None => self.error(
+                                    format!("struct `{}` has no field `{}`", sname, name),
+                                    e.span,
+                                ),
+                            },
+                            None => self.error(format!("unknown struct `{}`", sname), e.span),
+                        }
+                    }
+                    None => self.error("cannot access field on non-struct value", e.span),
+                }
+            }
+            ExprKind::Path(segs) if segs.len() == 2 => {
+                if let Some(info) = self.enums.get(&segs[0]) {
+                    if let Some(idx) = info.variants.iter().position(|v| v == &segs[1]) {
+                        self.ind();
+                        writeln!(self.out, "i32.const {}", idx).ok();
+                    } else {
+                        self.error(
+                            format!("unknown variant `{}::{}`", segs[0], segs[1]),
+                            e.span,
+                        );
+                    }
+                } else {
+                    self.error(format!("unknown enum `{}`", segs[0]), e.span);
+                }
+            }
+            ExprKind::Match { scrutinee, arms } => {
+                let result_ty = arms
+                    .first()
+                    .and_then(|a| self.infer_ty(&a.body))
+                    .unwrap_or(WasmTy::Void);
+                self.emit_match_chain(scrutinee, arms, result_ty);
+            }
+            _ => self.error("unsupported expression in WASM backend", e.span),
+        }
+    }
+
+    fn emit_match_chain(&mut self, scrutinee: &Expr, arms: &[MatchArm], result_ty: WasmTy) {
+        if arms.is_empty() {
+            return;
+        }
+        // Last arm is the default -- emit body unconditionally (sema validates exhaustiveness)
+        if arms.len() == 1 {
+            self.emit_expr(&arms[0].body);
+            return;
+        }
+        let arm = &arms[0];
+        // Guards not yet supported in WASM
+        if arm.guard.is_some() {
+            self.error("match guards not yet supported in WASM backend", arm.span);
+            return;
+        }
+        // Emit pattern condition
+        let has_condition = match &arm.pattern {
+            Pattern::Lit(lit) => {
+                self.ind();
+                self.emit_expr(scrutinee);
+                self.emit_lit(lit);
+                self.ind();
+                let op = match self.infer_ty(scrutinee) {
+                    Some(WasmTy::I32) => "i32.eq",
+                    Some(WasmTy::F64) => "f64.eq",
+                    _ => "i64.eq",
+                };
+                writeln!(self.out, "{}", op).ok();
+                true
+            }
+            Pattern::EnumVariant {
+                enum_name,
+                variant_name,
+                ..
+            } => {
+                let idx_opt = self
+                    .enums
+                    .get(enum_name)
+                    .and_then(|info| info.variants.iter().position(|v| v == variant_name));
+                match idx_opt {
+                    Some(idx) => {
+                        self.ind();
+                        self.emit_expr(scrutinee);
+                        self.ind();
+                        writeln!(self.out, "i32.const {}", idx).ok();
+                        self.ind();
+                        writeln!(self.out, "i32.eq").ok();
+                        true
+                    }
+                    None => {
+                        self.error(
+                            format!("unknown variant `{}::{}`", enum_name, variant_name),
+                            arm.span,
+                        );
+                        false
+                    }
+                }
+            }
+            Pattern::Bind(_) => {
+                self.error(
+                    "pattern bindings not yet supported in WASM backend",
+                    arm.span,
+                );
+                false
+            }
+            Pattern::Wildcard => false,
+        };
+        if !has_condition {
+            // Wildcard without guard -- matches unconditionally; emit body and stop
+            self.emit_expr(&arm.body);
+            return;
+        }
+        // Emit: if (result T) <arm-body> else <rest> end
+        self.ind();
+        if result_ty != WasmTy::Void {
+            writeln!(self.out, "if (result {})", result_ty.wat()).ok();
+        } else {
+            writeln!(self.out, "if").ok();
+        }
+        self.indent += 1;
+        self.emit_expr(&arm.body);
+        self.indent -= 1;
+        self.ind();
+        writeln!(self.out, "else").ok();
+        self.indent += 1;
+        self.emit_match_chain(scrutinee, &arms[1..], result_ty);
+        self.indent -= 1;
+        self.ind();
+        writeln!(self.out, "end").ok();
+    }
+
+    fn emit_lit(&mut self, l: &Lit) {
+        match l {
+            Lit::Int(s) => {
+                self.ind();
+                writeln!(self.out, "i64.const {}", s).ok();
+            }
+            Lit::Bool(b) => {
+                self.ind();
+                writeln!(self.out, "i32.const {}", if *b { 1 } else { 0 }).ok();
+            }
+            Lit::Float(s) => {
+                self.ind();
+                writeln!(self.out, "f64.const {}", s).ok();
+            }
+            Lit::Str(s) => {
+                let offset_opt: Option<u32> = self.string_offsets.get(s).copied();
+                if let Some(offset) = offset_opt {
+                    self.ind();
+                    writeln!(self.out, "i32.const {}", offset).ok();
+                } else {
+                    self.error("string literal not collected (internal error)", Span::dummy());
+                }
+            }
+            Lit::Char(_) => self.error("char literals not yet supported in WASM backend", Span::dummy()),
+            Lit::Unit => self.error("unit literals not supported in WASM MVP", Span::dummy()),
+        }
+    }
+
+    fn infer_ty(&self, e: &Expr) -> Option<WasmTy> {
+        match &e.kind {
+            ExprKind::Lit(Lit::Int(_)) => Some(WasmTy::I64),
+            ExprKind::Lit(Lit::Bool(_)) => Some(WasmTy::I32),
+            ExprKind::Lit(Lit::Float(_)) => Some(WasmTy::F64),
+            ExprKind::Lit(Lit::Str(_)) => Some(WasmTy::I32),
+            ExprKind::Lit(_) => Some(WasmTy::Void),
+            ExprKind::Path(segs) if segs.len() == 2 => {
+                if self.enums.contains_key(&segs[0]) {
+                    Some(WasmTy::I32)
+                } else {
+                    None
+                }
+            }
+            ExprKind::Path(segs) if segs.len() == 1 => {
+                self.locals.iter().rev().find_map(|m| m.get(&segs[0]).cloned())
+            }
+            ExprKind::Paren(inner) => self.infer_ty(inner),
+            ExprKind::Unary { op, .. } => match op {
+                UnOp::Not => Some(WasmTy::I32),
+                UnOp::Neg => Some(WasmTy::I64),
+                _ => None,
+            },
+            ExprKind::Binary { op, .. } => match op {
+                BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => Some(WasmTy::I32),
+                _ => Some(WasmTy::I64),
+            },
+            ExprKind::If { then_block, .. } => then_block.tail.as_ref().and_then(|t| self.infer_ty(t)),
+            ExprKind::Call { callee, .. } => {
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 1 {
+                        match segs[0].as_str() {
+                            "print" | "print_int" => return Some(WasmTy::Void),
+                            _ => {}
+                        }
+                    }
+                }
+                None
+            }
+            ExprKind::StructLit { name, .. } => {
+                if self.structs.contains_key(name) { Some(WasmTy::I32) } else { None }
+            }
+            ExprKind::Field { object, name } => {
+                if let ExprKind::Path(segs) = &object.kind {
+                    if segs.len() == 1 {
+                        if let Some(sname) = self.lookup_struct_var(&segs[0]) {
+                            if let Some(info) = self.structs.get(&sname) {
+                                if let Some((_, fty, _)) = info.fields.iter().find(|(n, _, _)| n == name) {
+                                    return Some(*fty);
+                                }
+                            }
+                        }
+                    }
+                }
+                None
+            }
+            _ => None,
+        }
+    }
+}

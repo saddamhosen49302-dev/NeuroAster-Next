@@ -1,0 +1,14 @@
+﻿fn main() -> int {
+    let mut count = 0;
+    let mut i = 0;
+    while i < 10000000 {
+        if i > 10 && i < 1000 && i != 500 {
+            count = count + 1;
+        }
+        if i == 0 || i == 500000 || i == 9999999 {
+            count = count + 10;
+        }
+        i = i + 1;
+    }
+    return count;
+}

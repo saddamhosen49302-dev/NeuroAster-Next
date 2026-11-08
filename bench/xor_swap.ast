@@ -1,0 +1,12 @@
+﻿fn main() -> int {
+    let mut a = 12345;
+    let mut b = 67890;
+    let mut i = 0;
+    while i < 5000000 {
+        a = a ^ b;
+        b = a ^ b;
+        a = a ^ b;
+        i = i + 1;
+    }
+    return a + b;
+}

@@ -1,0 +1,18 @@
+﻿trait Show {
+    fn show(self) -> int;
+}
+
+struct P {
+    n: int,
+}
+
+impl Show for P {
+    fn show(self) -> int {
+        return self.n;
+    }
+}
+
+fn main() -> int {
+    let p = P { n: 7 };
+    return p.show();
+}

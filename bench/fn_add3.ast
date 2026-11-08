@@ -1,0 +1,7 @@
+﻿fn add3(a: int, b: int, c: int) -> int { return a + b + c; }
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 10000000 { sum = sum + add3(i, 1, 2); i = i + 1; }
+    return sum;
+}

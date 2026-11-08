@@ -1,0 +1,10 @@
+﻿fn inc(x: int) -> int { return x + 1; }
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 10000000 {
+        sum = inc(sum);
+        i = i + 1;
+    }
+    return sum;
+}

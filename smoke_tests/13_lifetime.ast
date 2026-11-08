@@ -1,0 +1,6 @@
+﻿fn id<'a>(x: &'a int) -> &'a int { x }
+fn main() -> int {
+    let n = 5;
+    let r = id(&n);
+    return *r;
+}

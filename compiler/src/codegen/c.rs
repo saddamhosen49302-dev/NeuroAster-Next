@@ -1,0 +1,3523 @@
+﻿//! The C emitter.
+
+use crate::ast::{Pattern,
+    BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, StructDef, Ty, TyKind, UnOp,
+};
+use crate::diagnostics::Diagnostic;
+use crate::lexer::Span;
+use std::collections::HashMap;
+use std::fmt::Write;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum CType {
+    Int,
+    Float,
+    Bool,
+    String,
+    Char,
+    Unit,
+    Struct(String),
+    #[allow(dead_code)]
+    Ptr(Box<CType>),
+}
+
+impl CType {
+    fn to_c(&self) -> String {
+        match self {
+            CType::Int => "int64_t".to_string(),
+            CType::Float => "double".to_string(),
+            CType::Bool => "bool".to_string(),
+            CType::String => "char*".to_string(),
+            CType::Char => "char".to_string(),
+            CType::Unit => "void".to_string(),
+            CType::Struct(name) => name.clone(),
+            CType::Ptr(inner) => format!("{}*", inner.to_c()),
+        }
+    }
+}
+
+pub fn emit_c(file: &File) -> Result<String, Vec<Diagnostic>> {
+    let mut e = CEmitter::new();
+    e.emit_file(file);
+    if e.errors.is_empty() {
+        Ok(e.out)
+    } else {
+        Err(e.errors)
+    }
+}
+
+struct CEmitter {
+    out: String,
+    errors: Vec<Diagnostic>,
+    fn_sigs: HashMap<String, (Vec<CType>, CType)>,
+    closure_ids: HashMap<(usize, usize), String>,
+    closure_counter: usize,
+    closure_defs: Vec<(String, Vec<(String, CType)>, Option<CType>, Expr, Vec<(String, CType)>)>,
+    // P5-polish-5: closure-bound local name -> closure return type.
+    // Populated in emit_stmt(Let) for `let f = |...| {...};`; consulted in
+    // infer_ty(Call) so `f()` resolves to the closure ret type.
+    closure_locals: HashMap<String, CType>,
+    // P5-alpha6-slice2: async fns with a trivial poll fn emitted (await new path)
+    trivial_async_fns: HashMap<String, ()>,
+    // P5-alpha6-slice4: inside emit_stmt(Return), if true, rewrite to
+    // `__self_->value_ = e; __self_->done_ = 1; return __self_->value_;`
+    // (used during poll emission so body stmts can be emitted verbatim).
+    in_async_poll: bool,
+    current_enclosing_params: Option<Vec<(String, CType)>>,
+    env_vars: HashMap<String, String>,
+    struct_defs: HashMap<String, Vec<(String, CType)>>,
+    enums: HashMap<String, Vec<String>>,
+    enum_payloads: HashMap<String, HashMap<String, Vec<CType>>>,
+    impl_self_ref: HashMap<(String, String), bool>,
+    /// P5-polish: (type_name, method_name) -> return CType. Populated in
+    /// impl processing; used by infer_ty to resolve method call return types.
+    impl_method_returns: HashMap<(String, String), CType>,
+    locals: Vec<HashMap<String, CType>>,
+    helpers_emitted: bool,
+    string_scopes: Vec<Vec<String>>,    struct_scopes: Vec<Vec<String>>,
+    enum_string_scopes: Vec<Vec<(String, String)>>,
+    indent: usize,
+    /// D-4b-v3c: generic fn/method names skipped during emit (they need
+    /// monomorphization). Caller-side reference -> clear codegen error.
+    skipped_generics: std::collections::HashSet<String>,
+}
+
+impl CEmitter {
+    fn new() -> Self {
+        Self {
+            out: String::new(),
+            errors: Vec::new(),
+            fn_sigs: HashMap::new(),
+            closure_ids: HashMap::new(),
+            closure_defs: Vec::new(),
+            closure_locals: HashMap::new(),
+            trivial_async_fns: HashMap::new(),
+            in_async_poll: false,
+            current_enclosing_params: None,
+            env_vars: HashMap::new(),
+            closure_counter: 0,
+            struct_defs: HashMap::new(),
+            enums: HashMap::new(),
+            enum_payloads: HashMap::new(),
+            impl_self_ref: HashMap::new(),
+            impl_method_returns: HashMap::new(),
+            locals: Vec::new(),            helpers_emitted: false,
+            string_scopes: Vec::new(),            struct_scopes: Vec::new(),
+            enum_string_scopes: Vec::new(),
+            skipped_generics: std::collections::HashSet::new(),
+            indent: 0,
+        }
+    }
+
+    fn error(&mut self, msg: impl Into<String>, span: Span) {
+        self.errors.push(Diagnostic::error(msg, span));
+    }
+
+    fn write_indent(&mut self) {
+        for _ in 0..self.indent {
+            self.out.push_str("    ");
+        }
+    }
+
+    fn collect_closures_in_block(&mut self, block: &Block) {
+        // Phase 3b-2: accumulate let-bound vars into enclosing scope for capture typing
+        let saved = self.current_enclosing_params.clone();
+        let mut current = saved.clone().unwrap_or_default();
+        for stmt in &block.stmts {
+            if let StmtKind::Let { name, ty, init, .. } = &stmt.kind {
+                let inferred: Option<CType> = if let Some(t) = ty {
+                    Some(self.ty_to_ctype(t, stmt.span))
+                } else if let Some(e) = init {
+                    self.infer_ty(e)
+                } else {
+                    None
+                };
+                if let Some(t) = inferred {
+                    current.push((name.clone(), t));
+                }
+            }
+            self.current_enclosing_params = Some(current.clone());
+            self.collect_closures_in_stmt(stmt);
+        }
+        if let Some(tail) = &block.tail {
+            self.current_enclosing_params = Some(current);
+            self.collect_closures_in_expr(tail);
+        }
+        self.current_enclosing_params = saved;
+    }
+
+    fn collect_closures_in_stmt(&mut self, stmt: &Stmt) {
+        match &stmt.kind {
+            StmtKind::Let { init: Some(e), .. } => self.collect_closures_in_expr(e),
+            StmtKind::Assign { target, value } => {
+                self.collect_closures_in_expr(target);
+                self.collect_closures_in_expr(value);
+            }
+            StmtKind::Expr(e) => self.collect_closures_in_expr(e),
+            StmtKind::Return(Some(e)) | StmtKind::Break(Some(e)) => self.collect_closures_in_expr(e),
+            StmtKind::While { cond, body } => {
+                self.collect_closures_in_expr(cond);
+                self.collect_closures_in_block(body);
+            }
+            _ => {}
+        }
+    }
+
+    fn collect_closures_in_expr(&mut self, e: &Expr) {
+        if let ExprKind::Closure { params, ret, body } = &e.kind {
+            let key = (e.span.start, e.span.end);
+            if !self.closure_ids.contains_key(&key) {
+                let id = format!("__closure_{}", self.closure_counter);
+                self.closure_counter += 1;
+                self.closure_ids.insert(key, id.clone());
+                let param_cts: Vec<(String, CType)> = params.iter()
+                    .map(|(pn, pt)| (pn.clone(), self.ty_to_ctype(pt, Span::dummy())))
+                    .collect();
+                let ret_ct = ret.as_ref().map(|t| self.ty_to_ctype(t, Span::dummy()));
+                // Phase 3b-2-i: capture detection + store in closure_defs
+                let mut bound: std::collections::HashSet<String> = std::collections::HashSet::new();
+                for (pn, _) in params { bound.insert(pn.clone()); }
+                let builtins: [&str; 10] = ["print", "println", "print_int", "print_str", "print_bool", "print_float", "print_char", "drop", "len", "strlen"];
+                let mut known_fns: std::collections::HashSet<String> = self.fn_sigs.keys().cloned().collect();
+                for b in builtins.iter() { known_fns.insert(b.to_string()); }
+                let known_types: std::collections::HashSet<String> = self.struct_defs.keys().cloned()
+                    .chain(self.enums.keys().cloned()).collect();
+                let mut free_names: std::collections::HashSet<String> = std::collections::HashSet::new();
+                Self::walk_free_vars_expr(body, &bound, &known_fns, &known_types, &mut free_names);
+                let mut captures_list: Vec<String> = free_names.into_iter().collect();
+                captures_list.sort();
+                let enclosing = self.current_enclosing_params.clone().unwrap_or_default();
+                let mut captures_typed: Vec<(String, CType)> = Vec::new();
+                for cap in &captures_list {
+                    if let Some((n, t)) = enclosing.iter().find(|(n, _)| n == cap) {
+                        captures_typed.push((n.clone(), t.clone()));
+                    }
+                }
+                self.closure_defs.push((id, param_cts, ret_ct, (**body).clone(), captures_typed.clone()));
+                // Phase 3b-2: captures now allowed (env struct + shadow decls handle them)
+                self.collect_closures_in_expr(body);
+            }
+            return;
+        }
+        match &e.kind {
+            ExprKind::Call { callee, args } => {
+                self.collect_closures_in_expr(callee);
+                for a in args { self.collect_closures_in_expr(a); }
+            }
+            ExprKind::Unary { expr, .. } => self.collect_closures_in_expr(expr),
+            ExprKind::Binary { left, right, .. } => {
+                self.collect_closures_in_expr(left);
+                self.collect_closures_in_expr(right);
+            }
+            ExprKind::Paren(i) => self.collect_closures_in_expr(i),
+            ExprKind::Await { inner } => self.collect_closures_in_expr(inner),
+            ExprKind::Field { object, .. } => self.collect_closures_in_expr(object),
+            ExprKind::Index { object, index } => {
+                self.collect_closures_in_expr(object);
+                self.collect_closures_in_expr(index);
+            }
+            ExprKind::Tuple(ts) | ExprKind::Array(ts) => {
+                for t in ts { self.collect_closures_in_expr(t); }
+            }
+            ExprKind::Block(b) => self.collect_closures_in_block(b),
+            ExprKind::If { cond, then_block, else_branch } => {
+                self.collect_closures_in_expr(cond);
+                self.collect_closures_in_block(then_block);
+                if let Some(e) = else_branch { self.collect_closures_in_expr(e); }
+            }
+            ExprKind::StructLit { fields, .. } => {
+                for (_, v) in fields { self.collect_closures_in_expr(v); }
+            }
+            ExprKind::Match { scrutinee, arms } => {
+                self.collect_closures_in_expr(scrutinee);
+                for arm in arms {
+                    self.collect_closures_in_expr(&arm.body);
+                    if let Some(g) = &arm.guard { self.collect_closures_in_expr(g); }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    // Phase 3b-1: free variable detection (static helpers)
+    fn walk_free_vars_expr(
+        e: &Expr,
+        bound: &std::collections::HashSet<String>,
+        known_fns: &std::collections::HashSet<String>,
+        known_types: &std::collections::HashSet<String>,
+        out: &mut std::collections::HashSet<String>,
+    ) {
+        match &e.kind {
+            ExprKind::Lit(_) => {}
+            ExprKind::Path(segs) => {
+                if segs.len() == 1 {
+                    let n = &segs[0];
+                    if !bound.contains(n) && !known_fns.contains(n) && !known_types.contains(n) {
+                        out.insert(n.clone());
+                    }
+                }
+            }
+            ExprKind::Unary { expr, .. } => Self::walk_free_vars_expr(expr, bound, known_fns, known_types, out),
+            ExprKind::Binary { left, right, .. } => {
+                Self::walk_free_vars_expr(left, bound, known_fns, known_types, out);
+                Self::walk_free_vars_expr(right, bound, known_fns, known_types, out);
+            }
+            ExprKind::Call { callee, args } => {
+                Self::walk_free_vars_expr(callee, bound, known_fns, known_types, out);
+                for a in args { Self::walk_free_vars_expr(a, bound, known_fns, known_types, out); }
+            }
+            ExprKind::Paren(i) => Self::walk_free_vars_expr(i, bound, known_fns, known_types, out),
+            ExprKind::Await { inner } => Self::walk_free_vars_expr(inner, bound, known_fns, known_types, out),
+            ExprKind::Field { object, .. } => Self::walk_free_vars_expr(object, bound, known_fns, known_types, out),
+            ExprKind::Index { object, index } => {
+                Self::walk_free_vars_expr(object, bound, known_fns, known_types, out);
+                Self::walk_free_vars_expr(index, bound, known_fns, known_types, out);
+            }
+            ExprKind::Tuple(ts) | ExprKind::Array(ts) => {
+                for t in ts { Self::walk_free_vars_expr(t, bound, known_fns, known_types, out); }
+            }
+            ExprKind::Block(b) => Self::walk_free_vars_block(b, bound, known_fns, known_types, out),
+            ExprKind::If { cond, then_block, else_branch } => {
+                Self::walk_free_vars_expr(cond, bound, known_fns, known_types, out);
+                Self::walk_free_vars_block(then_block, bound, known_fns, known_types, out);
+                if let Some(eb) = else_branch { Self::walk_free_vars_expr(eb, bound, known_fns, known_types, out); }
+            }
+            ExprKind::StructLit { fields, .. } => {
+                for (_, v) in fields { Self::walk_free_vars_expr(v, bound, known_fns, known_types, out); }
+            }
+            ExprKind::Match { scrutinee, arms } => {
+                Self::walk_free_vars_expr(scrutinee, bound, known_fns, known_types, out);
+                for arm in arms {
+                    Self::walk_free_vars_expr(&arm.body, bound, known_fns, known_types, out);
+                    if let Some(g) = &arm.guard { Self::walk_free_vars_expr(g, bound, known_fns, known_types, out); }
+                }
+            }
+            ExprKind::Closure { .. } => {
+                // Nested closures: captures via inner closure deferred to future
+            }
+        }
+    }
+
+    fn walk_free_vars_block(
+        block: &Block,
+        bound: &std::collections::HashSet<String>,
+        known_fns: &std::collections::HashSet<String>,
+        known_types: &std::collections::HashSet<String>,
+        out: &mut std::collections::HashSet<String>,
+    ) {
+        let mut local_bound = bound.clone();
+        for stmt in &block.stmts {
+            match &stmt.kind {
+                StmtKind::Let { name, init, .. } => {
+                    if let Some(e) = init {
+                        Self::walk_free_vars_expr(e, &local_bound, known_fns, known_types, out);
+                    }
+                    local_bound.insert(name.clone());
+                }
+                StmtKind::Assign { target, value } => {
+                    Self::walk_free_vars_expr(target, &local_bound, known_fns, known_types, out);
+                    Self::walk_free_vars_expr(value, &local_bound, known_fns, known_types, out);
+                }
+                StmtKind::Expr(e) => Self::walk_free_vars_expr(e, &local_bound, known_fns, known_types, out),
+                StmtKind::Return(Some(e)) | StmtKind::Break(Some(e)) => Self::walk_free_vars_expr(e, &local_bound, known_fns, known_types, out),
+                StmtKind::While { cond, body } => {
+                    Self::walk_free_vars_expr(cond, &local_bound, known_fns, known_types, out);
+                    Self::walk_free_vars_block(body, &local_bound, known_fns, known_types, out);
+                }
+                _ => {}
+            }
+        }
+        if let Some(tail) = &block.tail {
+            Self::walk_free_vars_expr(tail, &local_bound, known_fns, known_types, out);
+        }
+    }
+
+    fn emit_closure_fn(&mut self, id: &str, params: &[(String, CType)], ret: &Option<CType>, body: &Expr, captures: &[(String, CType)]) {
+        let has_env = !captures.is_empty();
+        self.locals.push(HashMap::new());
+        for (pname, pct) in params {
+            self.locals.last_mut().unwrap().insert(pname.clone(), pct.clone());
+        }
+        for (cname, ctype) in captures {
+            self.locals.last_mut().unwrap().insert(cname.clone(), ctype.clone());
+        }
+        let ret_ct: CType = match ret {
+            Some(t) => t.clone(),
+            None => {
+                let inferred = match &body.kind {
+                    ExprKind::Block(b) => {
+                        // P5-polish-4: if no tail, check last Return stmt's
+                        // expr (fixes `async || { return 42; }` inferring () ).
+                        b.tail.as_ref().and_then(|t| self.infer_ty(t))
+                            .or_else(|| {
+                                if let Some(StmtKind::Return(Some(e))) = b.stmts.last().map(|s| &s.kind) {
+                                    self.infer_ty(e)
+                                } else {
+                                    None
+                                }
+                            })
+                    }
+                    _ => self.infer_ty(body),
+                };
+                inferred.unwrap_or(CType::Unit)
+            }
+        };
+        let ret_is_unit = matches!(ret_ct, CType::Unit);
+        self.out.push_str(&ret_ct.to_c());
+        self.out.push(' ');
+        self.out.push_str(id);
+        self.out.push('(');
+        let mut first = true;
+        if !params.is_empty() {
+            for (pname, pct) in params {
+                if !first { self.out.push_str(", "); }
+                first = false;
+                self.out.push_str(&pct.to_c());
+                self.out.push(' ');
+                self.out.push_str(pname);
+            }
+        }
+        if has_env {
+            if !first { self.out.push_str(", "); }
+            write!(self.out, "{}_env_t* __env", id).ok();
+            first = false;
+        }
+        if first { self.out.push_str("void"); }
+        self.out.push_str(") {\n");
+        if has_env {
+            for (cname, ctype) in captures {
+                write!(self.out, "    {} {} = __env->{};\n", ctype.to_c(), cname, cname).ok();
+            }
+        }
+        self.indent = 1;
+        self.push_string_scope();
+        match &body.kind {
+            ExprKind::Block(b) => {
+                for st in &b.stmts { self.emit_stmt(st); }
+                if let Some(t) = &b.tail {
+                    self.write_indent();
+                    if ret_is_unit {
+                        self.emit_expr(t);
+                        self.out.push_str(";\n");
+                    } else {
+                        self.out.push_str("return ");
+                        self.emit_expr(t);
+                        self.out.push_str(";\n");
+                    }
+                }
+            }
+            _ => {
+                self.write_indent();
+                if ret_is_unit {
+                    self.emit_expr(body);
+                    self.out.push_str(";\n");
+                } else {
+                    self.out.push_str("return ");
+                    self.emit_expr(body);
+                    self.out.push_str(";\n");
+                }
+            }
+        }
+        self.pop_string_scope_and_emit_frees();
+        self.indent = 0;
+        self.locals.pop();
+        self.out.push_str("}\n\n");
+    }
+
+    fn emit_file(&mut self, file: &File) {
+        // Stage D-2a: monomorphize generic fns (identity case)
+        let monomorphized = crate::codegen::monomorph::specialize_generic_fns(file);
+        let file = &monomorphized;
+        // Pass 1: register struct names (placeholder)
+        for item in &file.items {
+            if let ItemKind::Struct(sd) = &item.kind {
+                self.struct_defs.insert(sd.name.clone(), Vec::new());
+            }
+        }
+        // Pass 2: resolve struct field types
+        for item in &file.items {
+            if let ItemKind::Struct(sd) = &item.kind {
+                let mut fields = Vec::new();
+                for f in &sd.fields {
+                    let cty = self.ty_to_ctype(&f.ty, f.span);
+                    fields.push((f.name.clone(), cty));
+                }
+                self.struct_defs.insert(sd.name.clone(), fields);
+            }
+        }
+        // Pass 2.5: register enums
+        for item in &file.items {
+            if let ItemKind::Enum(ed) = &item.kind {
+                let variants: Vec<String> = ed.variants.iter().map(|v| v.name.clone()).collect();
+                let mut payloads: HashMap<String, Vec<CType>> = HashMap::new();
+                let ed_variants = ed.variants.clone();
+                for v in &ed_variants {
+                    let ctys: Vec<CType> = v
+                        .payload
+                        .iter()
+                        .map(|t| self.ty_to_ctype(t, v.span))
+                        .collect();
+                    payloads.insert(v.name.clone(), ctys);
+                }
+                self.enums.insert(ed.name.clone(), variants);
+                self.enum_payloads.insert(ed.name.clone(), payloads);
+            }
+        }
+        // Traits-1A-ii: record impl self-receiver kind
+        for item in &file.items {
+            if let ItemKind::Impl(ib) = &item.kind {
+                let tname = ib.type_name.clone();
+                let methods = ib.methods.clone();
+                for m in &methods {
+                    let is_ref = matches!(m.params.first(), Some((_, ty)) if matches!(&ty.kind, TyKind::Ref { .. }));
+                    self.impl_self_ref.insert((tname.clone(), m.name.clone()), is_ref);
+                    // P5-polish: track return type for infer_ty method call resolution
+                    let ret_ct = match &m.ret {
+                        Some(t) => self.ty_to_ctype(t, m.body.span),
+                        None => CType::Unit,
+                    };
+                    self.impl_method_returns.insert((tname.clone(), m.name.clone()), ret_ct);
+                }
+            }
+        }
+
+        // Pass 3: collect fn signatures
+        let sigs: Vec<(String, Vec<CType>, CType)> = file
+            .items
+            .iter()
+            .filter_map(|item| match &item.kind {
+                // D-4b-v3: skip unspecialized generics (codegen emit already
+                // skips them; this prevents ty_to_ctype from hitting generic
+                // param types like `F` -> "unknown type F").
+                ItemKind::Fn(sig) if sig.generic_params.is_empty() => Some(sig),
+                _ => None,
+            })
+            .map(|sig| {
+                let params: Vec<CType> = sig
+                    .params
+                    .iter()
+                    .map(|(_, t)| self.ty_to_ctype(t, sig.body.span))
+                    .collect();
+                let ret = match &sig.ret {
+                    Some(t) => self.ty_to_ctype(t, sig.body.span),
+                    None => CType::Unit,
+                };
+                (sig.name.clone(), params, ret)
+            })
+            .collect();
+        for (name, params, ret) in sigs {
+            self.fn_sigs.insert(name, (params, ret));
+        }
+        // D-4b-v3: remove any generics that slipped through (their params
+        // include SemTy::Generic via ty_to_ctype fallback -> stale entry)
+        // Caller will get "undefined" at gcc level if it references them.
+        // Closures Shot 2c: collect closures from all fn bodies
+        // Phase 3b-2: per-fn collection with enclosing params (for capture typing)
+        for item in &file.items {
+            if let ItemKind::Fn(sig) = &item.kind {
+                // D-4b-v3: skip unspecialized generics (their params include
+                // `F` types -> "unknown type F" from ty_to_ctype).
+                if !sig.generic_params.is_empty() {
+                    continue;
+                }
+                let enclosing: Vec<(String, CType)> = sig.params.iter()
+                    .map(|(n, t)| (n.clone(), self.ty_to_ctype(t, sig.body.span)))
+                    .collect();
+                self.current_enclosing_params = Some(enclosing);
+                self.collect_closures_in_block(&sig.body);
+                self.current_enclosing_params = None;
+            }
+        }
+
+        writeln!(self.out, "#include <stdint.h>").ok();
+        writeln!(self.out, "#include <stdbool.h>").ok();
+        writeln!(self.out, "#include <stdio.h>").ok();
+        writeln!(self.out).ok();
+
+        // Emit enum typedefs
+        let enum_snapshot: Vec<(String, Vec<String>)> = self.enums.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        for (ename, variants) in &enum_snapshot {
+            let has_payload = self
+                .enum_payloads
+                .get(ename)
+                .map(|vs| vs.values().any(|p| !p.is_empty()))
+                .unwrap_or(false);
+            if has_payload {
+                let max = self.max_payloads_for(ename);
+                write!(self.out, "typedef struct {{ int64_t tag;").ok();
+                if max <= 1 {
+                    self.out.push_str(" int64_t payload;");
+                } else {
+                    for i in 0..max {
+                        write!(self.out, " int64_t payload{};", i).ok();
+                    }
+                }
+                writeln!(self.out, " }} {};", ename).ok();
+            } else {
+                write!(self.out, "typedef enum {{ ").ok();
+                for (i, v) in variants.iter().enumerate() {
+                    if i > 0 { self.out.push_str(", "); }
+                    write!(self.out, "{}_{}", ename, v).ok();
+                }
+                writeln!(self.out, " }} {};", ename).ok();
+            }
+        }
+        if !enum_snapshot.is_empty() {
+            writeln!(self.out).ok();
+        }
+
+        // Emit struct typedefs
+        for item in &file.items {
+            if let ItemKind::Struct(sd) = &item.kind {
+                self.emit_struct_typedef(sd);
+            }
+        }
+
+        // P5-alpha6-slice1: future struct typedefs for async fns (infrastructure
+        // only — poll function NOT emitted yet, await still eager-identity).
+        let async_fns_snap: Vec<FnSig> = file.items.iter().filter_map(|it| match &it.kind {
+            ItemKind::Fn(sig) if sig.is_async && sig.generic_params.is_empty() => Some(sig.clone()),
+            _ => None,
+        }).collect();
+        // P5-alpha6-slice4: classify async fns whose body has NO tail and
+        // DIVERGES (last stmt Return, or If-else with both arms returning).
+        // Multi-stmt bodies (fact, `let a = g().await; return a;`) now eligible.
+        // Await allowed anywhere — poll body rewrites Return via in_async_poll.
+        for sig in &async_fns_snap {
+            if sig.body.tail.is_some() { continue; }
+            if !c_block_diverges(&sig.body) { continue; }
+            let ret_ct = match &sig.ret {
+                Some(t) => self.ty_to_ctype(t, sig.body.span),
+                None => CType::Unit,
+            };
+            if ret_ct == CType::Unit { continue; }
+            if sig.params.iter().any(|(n, _)| n == "__self_") { continue; }
+            self.trivial_async_fns.insert(sig.name.clone(), ());
+        }
+
+        for sig in &async_fns_snap {
+            let fname = format!("F_{}", sig.name);
+            let ret_ct = match &sig.ret {
+                Some(t) => self.ty_to_ctype(t, sig.body.span),
+                None => CType::Unit,
+            };
+            writeln!(self.out, "typedef struct {{").ok();
+            for (pname, pty) in &sig.params {
+                let ct = self.ty_to_ctype(pty, sig.body.span);
+                writeln!(self.out, "    {} {};", ct.to_c(), pname).ok();
+            }
+            writeln!(self.out, "    int64_t done_;").ok();
+            if ret_ct != CType::Unit {
+                writeln!(self.out, "    {} value_;", ret_ct.to_c()).ok();
+            }
+            writeln!(self.out, "}} {};", fname).ok();
+            writeln!(self.out).ok();
+        }
+
+        // P5-alpha6-slice2-fix2: prototypes for init + poll (definitions come
+        // after fn bodies; C needs forward declaration for main's use).
+        for sig in &async_fns_snap {
+            let fname = format!("F_{}", sig.name);
+            let mut param_str = String::new();
+            for (i, (pname, pty)) in sig.params.iter().enumerate() {
+                if i > 0 { param_str.push_str(", "); }
+                let ct = self.ty_to_ctype(pty, sig.body.span);
+                param_str.push_str(&format!("{} {}", ct.to_c(), pname));
+            }
+            if param_str.is_empty() { param_str.push_str("void"); }
+            writeln!(self.out, "static {} {}_init({});", fname, sig.name, param_str).ok();
+            if self.trivial_async_fns.contains_key(&sig.name) {
+                if let Some(t) = &sig.ret {
+                    let ret_ct = self.ty_to_ctype(t, sig.body.span);
+                    if ret_ct != CType::Unit {
+                        writeln!(self.out, "static {} {}_poll({}*);", ret_ct.to_c(), sig.name, fname).ok();
+                    }
+                }
+            }
+        }
+        writeln!(self.out).ok();
+
+        // Emit fn decls
+        for item in &file.items {
+            if let ItemKind::Fn(sig) = &item.kind {
+                self.emit_fn_decl(sig);
+            }
+        }
+        // Closures Shot 2c: emit closure fn definitions (before bodies)
+        let closures_snapshot: Vec<(String, Vec<(String, CType)>, Option<CType>, Expr, Vec<(String, CType)>)> = self.closure_defs.clone();
+        for (id, _params, _ret, _body, captures) in &closures_snapshot {
+            if !captures.is_empty() {
+                write!(self.out, "typedef struct {{").ok();
+                for (cname, ctype) in captures {
+                    write!(self.out, " {} {};", ctype.to_c(), cname).ok();
+                }
+                writeln!(self.out, " }} {}_env_t;", id).ok();
+            }
+        }
+        for (id, params, ret, body, captures) in &closures_snapshot {
+            self.emit_closure_fn(id, params, ret, body, captures);
+        }
+        // Traits-1A: impl method decls
+        for item in &file.items {
+            if let ItemKind::Impl(ib) = &item.kind {
+                let tname = ib.type_name.clone();
+                let methods = ib.methods.clone();
+                for m in &methods {
+                    let mut renamed = m.clone();
+                    renamed.name = format!("{}_{}", tname, m.name);
+                    self.emit_fn_decl(&renamed);
+                }
+            }
+        }
+        writeln!(self.out).ok();
+
+        // Emit fn bodies
+        for item in &file.items {
+            if let ItemKind::Fn(sig) = &item.kind {
+                self.emit_fn_body(sig);
+            }
+        }
+
+        // Traits-1A: emit impl method bodies as TypeName_methodname
+        for item in &file.items {
+            if let ItemKind::Impl(ib) = &item.kind {
+                let tname = ib.type_name.clone();
+                let methods = ib.methods.clone();
+                for m in &methods {
+                    let mut renamed = m.clone();
+                    renamed.name = format!("{}_{}", tname, m.name);
+                    self.emit_fn_body(&renamed);
+                }
+            }
+        }
+
+        // P5-alpha6-slice1: emit _init functions for async fns (infrastructure).
+        for sig in &async_fns_snap {
+            let fname = format!("F_{}", sig.name);
+            let mut param_str = String::new();
+            for (i, (pname, pty)) in sig.params.iter().enumerate() {
+                if i > 0 { param_str.push_str(", "); }
+                let ct = self.ty_to_ctype(pty, sig.body.span);
+                param_str.push_str(&format!("{} {}", ct.to_c(), pname));
+            }
+            if param_str.is_empty() { param_str.push_str("void"); }
+            writeln!(self.out, "__attribute__((unused)) static {} {}_init({}) {{", fname, sig.name, param_str).ok();
+            writeln!(self.out, "    {} s = ({}){{0}};", fname, fname).ok();
+            for (pname, _) in &sig.params {
+                writeln!(self.out, "    s.{} = {};", pname, pname).ok();
+            }
+            writeln!(self.out, "    return s;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out).ok();
+        }
+
+        // P5-alpha6-slice4: poll for trivial async fns (multi-stmt body).
+        // Body stmts emitted verbatim; Return statements rewritten via
+        // in_async_poll flag (see emit_stmt) to set __self_->value_/done_
+        // and return from poll. Locals pushed so body Let-bindings track type.
+        for sig in &async_fns_snap {
+            if !self.trivial_async_fns.contains_key(&sig.name) { continue; }
+            let ret_ct = match &sig.ret {
+                Some(t) => self.ty_to_ctype(t, sig.body.span),
+                None => CType::Unit,
+            };
+            let fname = format!("F_{}", sig.name);
+            writeln!(self.out, "__attribute__((unused)) static {} {}_poll({}* __self_) {{", ret_ct.to_c(), sig.name, fname).ok();
+            writeln!(self.out, "    if (__self_->done_) return __self_->value_;").ok();
+            self.locals.push(HashMap::new());
+            for (pname, pty) in &sig.params {
+                let ct = self.ty_to_ctype(pty, sig.body.span);
+                writeln!(self.out, "    {} {} = __self_->{};", ct.to_c(), pname, pname).ok();
+                self.locals.last_mut().unwrap().insert(pname.clone(), ct);
+            }
+            self.in_async_poll = true;
+            for stmt in &sig.body.stmts {
+                self.emit_stmt(stmt);
+            }
+            self.in_async_poll = false;
+            self.locals.pop();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out).ok();
+        }
+    }
+
+    fn emit_struct_typedef(&mut self, sd: &StructDef) {
+        writeln!(self.out, "typedef struct {{").ok();
+        let fields = sd.fields.clone();
+        for f in &fields {
+            let ct = self.ty_to_ctype(&f.ty, f.span);
+            let ty_str = ct.to_c().to_string();
+            writeln!(self.out, "    {} {};", ty_str, f.name).ok();
+        }
+        writeln!(self.out, "}} {};", sd.name).ok();
+        writeln!(self.out).ok();
+    }
+
+    fn ty_to_ctype(&mut self, ty: &Ty, span: Span) -> CType {
+        match &ty.kind {
+            TyKind::Unit => CType::Unit,
+            TyKind::Path(segs) if segs.len() == 1 => {
+                let name = segs[0].clone();
+                match name.as_str() {
+                    "int" => CType::Int,
+                    "float" => CType::Float,
+                    "bool" => CType::Bool,
+                    "string" => CType::String,
+                    "char" => CType::Char,
+                    "unit" => CType::Unit,
+                    _ => {
+                        if self.struct_defs.contains_key(&name) {
+                            CType::Struct(name)
+                        } else if self.enums.contains_key(&name) {
+                            let has_payload = self
+                                .enum_payloads
+                                .get(&name)
+                                .map(|vs| vs.values().any(|p| !p.is_empty()))
+                                .unwrap_or(false);
+                            if has_payload {
+                                CType::Struct(name)
+                            } else {
+                                CType::Int
+                            }
+                        } else {
+                            self.error(format!("unknown type `{}`", name), span);
+                            CType::Int
+                        }
+                    }
+                }
+            }
+            TyKind::Ref { inner, .. } => CType::Ptr(Box::new(self.ty_to_ctype(inner, span))),
+            TyKind::Ptr(inner) => CType::Ptr(Box::new(self.ty_to_ctype(inner, span))),
+            _ => {
+                self.error("unsupported type", span);
+                CType::Int
+            }
+        }
+    }
+
+    fn is_main(sig: &FnSig) -> bool {
+        sig.name == "main"
+    }
+
+    /// P3b-p5: mangle user fn names that collide with C reserved words.
+    /// `fn double()` -> `aster_double` so the emitted C is valid.
+    /// Exempt: `main`, and any name already prefixed with `aster_` (system helpers).
+    fn c_ident(name: &str) -> String {
+        if name == "main" || name.starts_with("aster_") {
+            return name.to_string();
+        }
+        const C_KEYWORDS: &[&str] = &[
+            "auto", "break", "case", "char", "const", "continue", "default",
+            "do", "double", "else", "enum", "extern", "float", "for", "goto",
+            "if", "inline", "int", "long", "register", "restrict", "return",
+            "short", "signed", "sizeof", "static", "struct", "switch",
+            "typedef", "union", "unsigned", "void", "volatile", "while",
+        ];
+        if C_KEYWORDS.contains(&name) {
+            format!("aster_{}", name)
+        } else {
+            name.to_string()
+        }
+    }
+
+    fn emit_fn_decl(&mut self, sig: &FnSig) {
+        // D-4a: generic fns/methods that monomorph didn't specialize (unused
+        // generics, or impl methods with trait-bound generics like `<F: for<'a>
+        // Fn(...)>`) are skipped to avoid "unknown type F" codegen errors.
+        // Real trait-bound monomorph is deferred to D-4.
+        // D-4b-v3c: record name so call sites can emit a clear error.
+        if !sig.generic_params.is_empty() {
+            self.skipped_generics.insert(sig.name.clone());
+            return;
+        }
+        if Self::is_main(sig) && sig.params.is_empty() {
+            writeln!(self.out, "int main(void);").ok();
+            return;
+        }
+        let ret = match &sig.ret {
+            Some(t) => self.ty_to_ctype(t, sig.body.span),
+            None => CType::Unit,
+        };
+        let ret_str = if ret == CType::Unit { "void".to_string() } else { ret.to_c().to_string() };
+        self.out.push_str(&ret_str);
+        self.out.push(' ');
+        self.out.push_str(&Self::c_ident(&sig.name));
+        self.out.push('(');
+        if sig.params.is_empty() {
+            self.out.push_str("void");
+        } else {
+            let params = sig.params.clone();
+            for (i, (pname, pty)) in params.iter().enumerate() {
+                if i > 0 { self.out.push_str(", "); }
+                let pt = self.ty_to_ctype(pty, sig.body.span);
+                let pt_str = pt.to_c().to_string();
+                write!(self.out, "{} {}", pt_str, pname).ok();
+            }
+        }
+        self.out.push_str(");\n");
+    }
+
+    fn push_string_scope(&mut self) {
+        self.string_scopes.push(Vec::new());
+        self.struct_scopes.push(Vec::new());
+        self.enum_string_scopes.push(Vec::new());
+    }
+
+    /// P3b-p9b: emit frees for CURRENT scope without popping. Enables
+    /// emitting frees before early returns (nested in if/while blocks) while
+    /// keeping scope intact so subsequent statements still track vars.
+    /// Multiple free sites are safe: `free(x); x = NULL;` is idempotent.
+    fn emit_frees_for_scope_no_pop(&mut self) {
+        // P3b-p9b-v2: iterate ALL scopes (innermost first). A return unwinds
+        // everything, so all in-scope cleanup vars need freeing (the returned
+        // var is skipped at call-site via expr_refs_cleanup). Fixes nested
+        // returns inside while/for bodies that push their own scopes.
+        let struct_scopes: Vec<Vec<String>> = self.struct_scopes.clone();
+        for scope in struct_scopes.iter().rev() {
+            for vname in scope.iter().rev() {
+                if let Some(CType::Struct(sname)) =
+                    self.locals.iter().rev().find_map(|m| m.get(vname).cloned())
+                {
+                    let paths = self.string_field_paths_of(&sname);
+                    for path in paths {
+                        let accessor = format!("{}.{}", vname, path.join("."));
+                        self.write_indent();
+                        writeln!(self.out, "free({}); {} = NULL;", accessor, accessor).ok();
+                    }
+                }
+            }
+        }
+        let enum_scopes: Vec<Vec<(String, String)>> = self.enum_string_scopes.clone();
+        for scope in enum_scopes.iter().rev() {
+            for (vname, ename) in scope.iter().rev() {
+                self.emit_enum_string_frees(vname, ename);
+            }
+        }
+        let string_scopes: Vec<Vec<String>> = self.string_scopes.clone();
+        for scope in string_scopes.iter().rev() {
+            for name in scope.iter().rev() {
+                self.write_indent();
+                writeln!(self.out, "free({}); {} = NULL;", name, name).ok();
+            }
+        }
+    }
+
+    fn pop_string_scope_and_emit_frees(&mut self) {
+        // Pop struct scope (String-field frees)
+        if let Some(scope) = self.struct_scopes.pop() {
+            for vname in scope.iter().rev() {
+                if let Some(CType::Struct(sname)) = self.locals.iter().rev().find_map(|m| m.get(vname).cloned()) {
+                    let paths = self.string_field_paths_of(&sname);
+                    for path in paths {
+                        let accessor = format!("{}.{}", vname, path.join("."));
+                        self.write_indent();
+                        writeln!(self.out, "free({}); {} = NULL;", accessor, accessor).ok();
+                    }
+                }
+            }
+        }
+        // Pop enum-string scope (String-payload variant frees)
+        if let Some(scope) = self.enum_string_scopes.pop() {
+            for (vname, ename) in scope.iter().rev() {
+                self.emit_enum_string_frees(vname, ename);
+            }
+        }
+        // Pop String scope
+        if let Some(scope) = self.string_scopes.pop() {
+            for name in scope.iter().rev() {
+                self.write_indent();
+                writeln!(self.out, "free({}); {} = NULL;", name, name).ok();
+            }
+        }
+    }
+
+    fn add_string_to_scope(&mut self, name: &str) {
+        if let Some(scope) = self.string_scopes.last_mut() {
+            scope.push(name.to_string());
+        }
+    }
+
+    fn remove_string_from_scope(&mut self, name: &str) -> bool {
+        for scope in self.string_scopes.iter_mut().rev() {
+            if let Some(pos) = scope.iter().position(|n| n == name) {
+                scope.remove(pos);
+                return true;
+            }
+        }
+        false
+    }
+
+    fn is_enum_string_var(&self, name: &str) -> Option<String> {
+        for scope in self.enum_string_scopes.iter().rev() {
+            for (vname, ename) in scope.iter().rev() {
+                if vname == name {
+                    return Some(ename.clone());
+                }
+            }
+        }
+        None
+    }
+
+    fn add_enum_string_to_scope(&mut self, name: &str, ename: &str) {
+        if let Some(scope) = self.enum_string_scopes.last_mut() {
+            scope.push((name.to_string(), ename.to_string()));
+        }
+    }
+
+    fn remove_enum_string_from_scope(&mut self, name: &str) -> bool {
+        for scope in self.enum_string_scopes.iter_mut().rev() {
+            if let Some(pos) = scope.iter().position(|(n, _)| n == name) {
+                scope.remove(pos);
+                return true;
+            }
+        }
+        false
+    }
+
+    fn enum_has_string_payload(&self, ename: &str) -> bool {
+        // Any String payload OR any struct payload (POD boxed too, or String-struct deep-freed)
+        // triggers scope-end tracking.
+        self.enum_payloads
+            .get(ename)
+            .map(|vs| {
+                vs.values().any(|p| {
+                    p.iter().any(|t| {
+                        *t == CType::String || matches!(t, CType::Struct(_))
+                    })
+                })
+            })
+            .unwrap_or(false)
+    }
+
+    fn emit_enum_string_frees(&mut self, vname: &str, ename: &str) {
+        let variants: Vec<String> = self.enums.get(ename).cloned().unwrap_or_default();
+        let max = self.max_payloads_for(ename);
+        for (i, vn) in variants.iter().enumerate() {
+            let payload_cts: Vec<CType> = self
+                .enum_payloads
+                .get(ename)
+                .and_then(|vs| vs.get(vn))
+                .cloned()
+                .unwrap_or_default();
+            let string_indices: Vec<usize> = payload_cts
+                .iter()
+                .enumerate()
+                .filter_map(|(j, t)| if *t == CType::String { Some(j) } else { None })
+                .collect();
+            let struct_indices: Vec<usize> = payload_cts
+                .iter()
+                .enumerate()
+                .filter_map(|(j, t)| {
+                    if let CType::Struct(sname) = t {
+                        if self.string_field_paths_of(sname).is_empty() {
+                            Some(j)
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            let string_struct_indices: Vec<(usize, String)> = payload_cts
+                .iter()
+                .enumerate()
+                .filter_map(|(j, t)| {
+                    if let CType::Struct(sname) = t {
+                        if !self.string_field_paths_of(sname).is_empty() {
+                            Some((j, sname.clone()))
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            if string_indices.is_empty() && struct_indices.is_empty() && string_struct_indices.is_empty() {
+                continue;
+            }
+            self.write_indent();
+            write!(self.out, "if ({} .tag == {}) {{ ", vname, i).ok();
+            // remove accidental space
+            let _ = i;
+            let _ = max;
+            for (k, j) in string_indices.iter().enumerate() {
+                if k > 0 { self.out.push(' '); }
+                let field = if max <= 1 {
+                    "payload".to_string()
+                } else {
+                    format!("payload{}", j)
+                };
+                write!(
+                    self.out,
+                    "free(aster_enum_str({}.{})); {}.{} = 0;",
+                    vname, field, vname, field
+                ).ok();
+            }
+            for j in struct_indices.iter() {
+                let field = if max <= 1 {
+                    "payload".to_string()
+                } else {
+                    format!("payload{}", j)
+                };
+                write!(
+                    self.out,
+                    " free((void*)(intptr_t){}.{}); {}.{} = 0;",
+                    vname, field, vname, field
+                ).ok();
+            }
+            for (j, sname) in string_struct_indices.iter() {
+                let field = if max <= 1 {
+                    "payload".to_string()
+                } else {
+                    format!("payload{}", j)
+                };
+                let paths = self.string_field_paths_of(sname.as_str());
+                write!(self.out, " {{ {}* _etmp = aster_enum_unbox_{}_ptr({}.{});", sname, sname, vname, field).ok();
+                for path in &paths {
+                    let mut access = String::from("(*_etmp)");
+                    for f in path {
+                        access.push_str(&format!(".{}", f));
+                    }
+                    write!(self.out, " free({}); {} = NULL;", access, access).ok();
+                }
+                write!(self.out, " free((void*)_etmp); {}.{} = 0; }}", vname, field).ok();
+            }
+            self.out.push_str(" }\n");
+        }
+    }
+
+    fn is_string_var(&self, name: &str) -> bool {
+        self.locals
+            .iter()
+            .rev()
+            .find_map(|m| m.get(name).cloned())
+            .is_some_and(|t| t == CType::String)
+    }
+
+    fn add_struct_to_scope(&mut self, name: &str) {
+        if let Some(scope) = self.struct_scopes.last_mut() {
+            scope.push(name.to_string());
+        }
+    }
+
+    fn remove_struct_from_scope(&mut self, name: &str) -> bool {
+        for scope in self.struct_scopes.iter_mut().rev() {
+            if let Some(pos) = scope.iter().position(|n| n == name) {
+                scope.remove(pos);
+                return true;
+            }
+        }
+        false
+    }
+
+    fn string_field_paths_of(&self, sname: &str) -> Vec<Vec<String>> {
+        let mut out = Vec::new();
+        if let Some(fields) = self.struct_defs.get(sname) {
+            for (fname, fty) in fields {
+                match fty {
+                    CType::String => out.push(vec![fname.clone()]),
+                    CType::Struct(inner) => {
+                        for sub in self.string_field_paths_of(inner) {
+                            let mut full = vec![fname.clone()];
+                            full.extend(sub);
+                            out.push(full);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        out
+    }
+
+    fn string_fields_of(&self, struct_name: &str) -> Vec<String> {
+        self.struct_defs
+            .get(struct_name)
+            .map(|fs| {
+                fs.iter()
+                    .filter(|(_, t)| *t == CType::String)
+                    .map(|(n, _)| n.clone())
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    fn substitute_binding(&self, e: &Expr, name: &str, sub: &Expr) -> Expr {
+        match &e.kind {
+            ExprKind::Path(segs) if segs.len() == 1 && segs[0] == name => sub.clone(),
+            ExprKind::Paren(inner) => Expr::new(
+                ExprKind::Paren(Box::new(self.substitute_binding(inner, name, sub))),
+                e.span,
+            ),
+            ExprKind::Unary { op, expr } => Expr::new(
+                ExprKind::Unary {
+                    op: *op,
+                    expr: Box::new(self.substitute_binding(expr, name, sub)),
+                },
+                e.span,
+            ),
+            ExprKind::Binary { op, left, right } => Expr::new(
+                ExprKind::Binary {
+                    op: *op,
+                    left: Box::new(self.substitute_binding(left, name, sub)),
+                    right: Box::new(self.substitute_binding(right, name, sub)),
+                },
+                e.span,
+            ),
+            ExprKind::Call { callee, args } => Expr::new(
+                ExprKind::Call {
+                    callee: Box::new(self.substitute_binding(callee, name, sub)),
+                    args: args.iter().map(|a| self.substitute_binding(a, name, sub)).collect(),
+                },
+                e.span,
+            ),
+            ExprKind::Field { object, name: fname } => Expr::new(
+                ExprKind::Field {
+                    object: Box::new(self.substitute_binding(object, name, sub)),
+                    name: fname.clone(),
+                },
+                e.span,
+            ),
+            ExprKind::Index { object, index } => Expr::new(
+                ExprKind::Index {
+                    object: Box::new(self.substitute_binding(object, name, sub)),
+                    index: Box::new(self.substitute_binding(index, name, sub)),
+                },
+                e.span,
+            ),
+            ExprKind::Block(b) => {
+                let mut new_b = b.clone();
+                for stmt in &mut new_b.stmts {
+                    if let StmtKind::Let { init: Some(e2), .. } = &mut stmt.kind {
+                        *e2 = self.substitute_binding(e2, name, sub);
+                    } else if let StmtKind::Expr(e2) = &mut stmt.kind {
+                        *e2 = self.substitute_binding(e2, name, sub);
+                    } else if let StmtKind::Return(Some(e2)) | StmtKind::Break(Some(e2)) = &mut stmt.kind {
+                        *e2 = self.substitute_binding(e2, name, sub);
+                    } else if let StmtKind::Assign { target, value } = &mut stmt.kind {
+                        // P5-p10-L4b: descend into assignment inside blocks (V5 case)
+                        *target = self.substitute_binding(target, name, sub);
+                        *value = self.substitute_binding(value, name, sub);
+                    }
+                }
+                if let Some(tail) = &mut new_b.tail {
+                    **tail = self.substitute_binding(tail, name, sub);
+                }
+                Expr::new(ExprKind::Block(new_b), e.span)
+            }
+            _ => e.clone(),
+        }
+    }
+
+    fn max_payloads_for(&self, enum_name: &str) -> usize {
+        self.enum_payloads
+            .get(enum_name)
+            .map(|vs| vs.values().map(|p| p.len()).max().unwrap_or(0))
+            .unwrap_or(0)
+    }
+
+    /// P3b-p9: does this expression reference any var scheduled for cleanup
+    /// at scope exit? If yes, must NOT hoist frees before the return.
+    fn expr_refs_cleanup(&self, e: &Expr) -> bool {
+        match &e.kind {
+            ExprKind::Lit(_) => false,
+            ExprKind::Path(segs) if segs.len() == 1 => {
+                let name = &segs[0];
+                for scope in &self.string_scopes {
+                    if scope.iter().any(|n| n == name) { return true; }
+                }
+                for scope in &self.struct_scopes {
+                    if scope.iter().any(|n| n == name) { return true; }
+                }
+                for scope in &self.enum_string_scopes {
+                    if scope.iter().any(|(n, _)| n == name) { return true; }
+                }
+                false
+            }
+            ExprKind::Paren(inner) => self.expr_refs_cleanup(inner),
+            ExprKind::Binary { left, right, .. } => {
+                self.expr_refs_cleanup(left) || self.expr_refs_cleanup(right)
+            }
+            ExprKind::Unary { expr, .. } => self.expr_refs_cleanup(expr),
+            _ => true, // conservative: can't prove safe, don't hoist
+        }
+    }
+
+    fn emit_fn_body(&mut self, sig: &FnSig) {
+        // D-4a: same skip as emit_fn_decl (see comment there).
+        if !sig.generic_params.is_empty() {
+            return;
+        }
+        if !self.helpers_emitted {
+            self.out.push_str("#include <stdlib.h>\n");
+            self.out.push_str("#include <string.h>\n\n");
+            self.out.push_str("__attribute__((unused)) static char* aster_strdup(const char* s) {\n");
+            self.out.push_str("    size_t n = strlen(s) + 1;\n");
+            self.out.push_str("    char* p = (char*)malloc(n);\n");
+            self.out.push_str("    if (p) memcpy(p, s, n);\n");
+            self.out.push_str("    return p;\n");
+            self.out.push_str("}\n\n");
+            self.out.push_str("__attribute__((unused)) static char* aster_strcat(const char* a, const char* b) {\n");
+            self.out.push_str("    size_t al = strlen(a);\n");
+            self.out.push_str("    size_t bl = strlen(b);\n");
+            self.out.push_str("    char* r = (char*)malloc(al + bl + 1);\n");
+            self.out.push_str("    if (r) { memcpy(r, a, al); memcpy(r + al, b, bl + 1); }\n");
+            self.out.push_str("    return r;\n");
+            self.out.push_str("}\n\n");
+            // M12: in-place string append (realloc). Caller must reassign target.
+            self.out.push_str("__attribute__((unused)) static char* aster_strcat_inplace(char* a, const char* b) {\n");
+            self.out.push_str("    size_t al = a ? strlen(a) : 0;\n");
+            self.out.push_str("    size_t bl = strlen(b);\n");
+            self.out.push_str("    char* r = (char*)realloc(a, al + bl + 1);\n");
+            self.out.push_str("    if (!r) return a;\n");
+            self.out.push_str("    memcpy(r + al, b, bl + 1);\n");
+            self.out.push_str("    return r;\n");
+            self.out.push_str("}\n\n");
+            self.out.push_str("__attribute__((unused)) static char* aster_enum_str(int64_t v) {\n");
+            self.out.push_str("    return (char*)(intptr_t)v;\n");
+            self.out.push_str("}\n\n");
+            // P5-async-MVP: eager await helpers (identity — assumes Ready).
+            self.out.push_str("__attribute__((unused)) static int64_t aster_await_int(int64_t v) { return v; }\n");
+            self.out.push_str("__attribute__((unused)) static double aster_await_float(double v) { return v; }\n");
+            self.out.push_str("__attribute__((unused)) static bool aster_await_bool(bool v) { return v; }\n");
+            self.out.push_str("__attribute__((unused)) static char aster_await_char(char v) { return v; }\n");
+            self.out.push_str("__attribute__((unused)) static char* aster_await_string(char* v) { return v; }\n");
+            self.out.push_str("__attribute__((unused)) static void aster_await_unit(void) { }\n\n");
+            // Enum-5: box/unbox helpers for POD struct payloads
+            let mut struct_payloads: Vec<String> = Vec::new();
+            for variants in self.enum_payloads.values() {
+                for ptys in variants.values() {
+                    for pty in ptys {
+                        if let CType::Struct(sname) = pty {
+                            if !struct_payloads.contains(sname) {
+                                struct_payloads.push(sname.clone());
+                            }
+                        }
+                    }
+                }
+            }
+            for sname in &struct_payloads {
+                writeln!(self.out, "__attribute__((unused)) static int64_t aster_enum_box_{}({} p) {{", sname, sname).ok();
+                writeln!(self.out, "    {}* ptr = ({}*)malloc(sizeof({}));", sname, sname, sname).ok();
+                writeln!(self.out, "    if (ptr) *ptr = p;").ok();
+                writeln!(self.out, "    return (int64_t)(intptr_t)ptr;").ok();
+                writeln!(self.out, "}}").ok();
+                if self.string_field_paths_of(sname).is_empty() {
+                    writeln!(self.out, "__attribute__((unused)) static {} aster_enum_unbox_{}(int64_t v) {{", sname, sname).ok();
+                    writeln!(self.out, "    {}* ptr = ({}*)(intptr_t)v;", sname, sname).ok();
+                    writeln!(self.out, "    return ptr ? *ptr : ({}){{0}};", sname).ok();
+                    writeln!(self.out, "}}").ok();
+                } else {
+                    writeln!(self.out, "__attribute__((unused)) static {}* aster_enum_unbox_{}_ptr(int64_t v) {{", sname, sname).ok();
+                    writeln!(self.out, "    return ({}*)(intptr_t)v;", sname).ok();
+                    writeln!(self.out, "}}").ok();
+                }
+                writeln!(self.out).ok();
+            }
+            self.helpers_emitted = true;
+        }
+        let ret = match &sig.ret {
+            Some(t) => self.ty_to_ctype(t, sig.body.span),
+            None => CType::Unit,
+        };
+        let is_main = Self::is_main(sig) && sig.params.is_empty();
+
+        if is_main {
+            self.out.push_str("int main(void) {\n");
+        } else {
+            let ret_str = if ret == CType::Unit { "void".to_string() } else { ret.to_c().to_string() };
+            self.out.push_str(&ret_str);
+            self.out.push(' ');
+            self.out.push_str(&Self::c_ident(&sig.name));
+            self.out.push('(');
+            if sig.params.is_empty() {
+                self.out.push_str("void");
+            } else {
+                let params = sig.params.clone();
+                for (i, (pname, pty)) in params.iter().enumerate() {
+                    if i > 0 { self.out.push_str(", "); }
+                    let pt = self.ty_to_ctype(pty, sig.body.span);
+                    let pt_str = pt.to_c().to_string();
+                    write!(self.out, "{} {}", pt_str, pname).ok();
+                }
+            }
+            self.out.push_str(") {\n");
+        }
+
+        self.locals.push(HashMap::new());
+        let params = sig.params.clone();
+        for (pname, pty) in &params {
+            let ct = self.ty_to_ctype(pty, sig.body.span);
+            self.locals.last_mut().unwrap().insert(pname.clone(), ct);
+        }
+        self.push_string_scope();
+
+        self.indent = 1;
+        // P3b-p9: hoist cleanup before a safe last-return (fixes `free(s)` after `return`)
+        let mut hoisted_cleanup = false;
+        let n_stmts = sig.body.stmts.len();
+        for (i, stmt) in sig.body.stmts.iter().enumerate() {
+            let is_last = i == n_stmts - 1;
+            if is_last {
+                if let StmtKind::Return(ret_expr_opt) = &stmt.kind {
+                    let safe = match ret_expr_opt {
+                        None => true,
+                        Some(e) => !self.expr_refs_cleanup(e),
+                    };
+                    if safe {
+                        self.pop_string_scope_and_emit_frees();
+                        hoisted_cleanup = true;
+                    }
+                }
+            }
+            self.emit_stmt(stmt);
+        }
+
+        // Step 6b/6d: tail Path(s) String or Struct => transfer ownership
+        if let Some(tail) = &sig.body.tail {
+            if let ExprKind::Path(segs) = &tail.kind {
+                if segs.len() == 1 {
+                    if self.is_string_var(&segs[0]) {
+                        self.remove_string_from_scope(&segs[0]);
+                    }
+                    self.remove_struct_from_scope(&segs[0]);
+                }
+            }
+        }
+
+        match &sig.body.tail {
+            Some(tail) => {
+                if ret == CType::Unit {
+                    if let ExprKind::Block(b) = &tail.kind {
+                        // Step 6b: Block-as-tail — emit as statement with scope
+                        self.write_indent();
+                        self.out.push_str("{\n");
+                        self.indent += 1;
+                        self.locals.push(HashMap::new());
+                        self.push_string_scope();
+                        for st in &b.stmts { self.emit_stmt(st); }
+                        if let Some(t) = &b.tail {
+                            self.write_indent();
+                            self.emit_expr(t);
+                            self.out.push_str(";\n");
+                        }
+                        self.pop_string_scope_and_emit_frees();
+                        self.locals.pop();
+                        self.indent -= 1;
+                        self.write_indent();
+                        self.out.push_str("}\n");
+                    } else {
+                        self.write_indent();
+                        self.emit_expr(tail);
+                        self.out.push_str(";\n");
+                    }
+                } else {
+                    self.write_indent();
+                    if c_expr_diverges(tail) {
+                        self.emit_expr(tail);
+                        self.out.push('\n');
+                    } else {
+                        self.out.push_str("return ");
+                        // P5-async-polish: same strdup wrap for tail-return case.
+                        if let ExprKind::Lit(Lit::Str(_)) = &tail.kind {
+                            self.out.push_str("aster_strdup(");
+                            self.emit_expr(tail);
+                            self.out.push(')');
+                        } else {
+                            self.emit_expr(tail);
+                        }
+                        self.out.push_str(";\n");
+                    }
+                }
+            }
+            None => {
+                if is_main && ret == CType::Unit {
+                    self.write_indent();
+                    self.out.push_str("return 0;\n");
+                }
+            }
+        }
+
+        if !hoisted_cleanup {
+            self.pop_string_scope_and_emit_frees();
+        }
+        self.locals.pop();
+        self.indent = 0;
+        self.out.push_str("}\n\n");
+    }
+
+    fn emit_stmt(&mut self, s: &Stmt) {
+        // P3b-p9b: emit frees for in-scope cleanup vars BEFORE any return.
+        // Handles nested returns (inside if/while blocks). The existing
+        // p9 hoist + fn-end pop still cover the normal path (double emission
+        // is safe since `free(NULL)` is a no-op).
+        // Skip if return expression references a cleanup var (ownership transfer).
+        if let StmtKind::Return(ret_expr_opt) = &s.kind {
+            let safe = match ret_expr_opt {
+                None => true,
+                Some(e) => !self.expr_refs_cleanup(e),
+            };
+            if safe {
+                self.emit_frees_for_scope_no_pop();
+            }
+        }
+        match &s.kind {
+            StmtKind::Let { mutable: _, name, ty, init } => {
+                // Phase T1-1: array literal special case
+                if let Some(init_expr) = &init {
+                    if let ExprKind::Array(elems) = &init_expr.kind {
+                        let elem_ct: CType = elems
+                            .first()
+                            .and_then(|e| self.infer_ty(e))
+                            .unwrap_or(CType::Int);
+                        let elem_ct_str = elem_ct.to_c();
+                        self.write_indent();
+                        self.out.push_str(&elem_ct_str);
+                        self.out.push(' ');
+                        self.out.push_str(name);
+                        self.out.push('[');
+                        self.out.push_str(&elems.len().to_string());
+                        self.out.push_str("] = ");
+                        // M12: `{0}` is C-standard zero-init (gcc optimizes to memset).
+                        // `{0,0,...,0}` blocks gcc loop optimization (~2x slower).
+                        let all_zero = !elems.is_empty()
+                            && elems.iter().all(|e| {
+                                matches!(&e.kind, ExprKind::Lit(Lit::Int(s)) if s == "0")
+                            });
+                        if all_zero {
+                            self.out.push_str("{0}");
+                        } else {
+                            self.out.push('{');
+                            for (i, e) in elems.iter().enumerate() {
+                                if i > 0 { self.out.push_str(", "); }
+                                self.emit_expr(e);
+                            }
+                            self.out.push('}');
+                        }
+                        self.out.push_str(";\n");
+                        self.locals.last_mut().unwrap().insert(
+                            name.clone(),
+                            CType::Ptr(Box::new(elem_ct)),
+                        );
+                        return;
+                    }
+                }
+                // Phase 3a+3b-2: closure-let with env support
+                if let Some(init_expr) = &init {
+                    if let ExprKind::Closure { params, ret, .. } = &init_expr.kind {
+                        let param_cts: Vec<CType> = params.iter()
+                            .map(|(_, t)| self.ty_to_ctype(t, s.span))
+                            .collect();
+                        let ret_ct: CType = ret.as_ref()
+                            .map(|t| self.ty_to_ctype(t, s.span))
+                            .unwrap_or(CType::Int);
+                        let key = (init_expr.span.start, init_expr.span.end);
+                        let id_opt = self.closure_ids.get(&key).cloned();
+                        if let Some(id) = id_opt {
+                            let captures: Vec<(String, CType)> = self.closure_defs.iter()
+                                .find(|(cid, _, _, _, _)| cid == &id)
+                                .map(|(_, _, _, _, caps)| caps.clone())
+                                .unwrap_or_default();
+                            let has_env = !captures.is_empty();
+                            if has_env {
+                                let env_t = format!("{}_env_t", id);
+                                let env_var = format!("{}_env", name);
+                                self.write_indent();
+                                write!(self.out, "{} {} = {{", env_t, env_var).ok();
+                                for (i, (cname, _)) in captures.iter().enumerate() {
+                                    if i > 0 { self.out.push_str(", "); }
+                                    self.out.push_str(cname);
+                                }
+                                self.out.push_str("};\n");
+                                self.env_vars.insert(name.clone(), env_var);
+                            }
+                            self.write_indent();
+                            self.out.push_str(&ret_ct.to_c());
+                            self.out.push_str(" (*");
+                            self.out.push_str(name);
+                            self.out.push_str(")(");
+                            let mut first = true;
+                            for pt in &param_cts {
+                                if !first { self.out.push_str(", "); }
+                                first = false;
+                                self.out.push_str(&pt.to_c());
+                            }
+                            if has_env {
+                                if !first { self.out.push_str(", "); }
+                                write!(self.out, "{}_env_t*", id).ok();
+                                first = false;
+                            }
+                            if first { self.out.push_str("void"); }
+                            self.out.push_str(") = ");
+                            self.out.push_str(&id);
+                            self.out.push_str(";\n");
+                        } else {
+                            self.error("internal: closure not collected for let", s.span);
+                        }
+                        // P5-polish-5: remember closure ret for `f()` inference.
+                        self.closure_locals.insert(name.clone(), ret_ct.clone());
+                        self.locals.last_mut().unwrap().insert(name.clone(), CType::Int);
+                        return;
+                    }
+                }
+                // P3c-p4: block-init special case.
+                // `let v = { stmts; tail };` -> declare v = 0;
+                //   { stmts; v = tail; }
+                // Only Copy types for MVP (String/Ptr needs scope/ownership work).
+                if let Some(ExprKind::Block(b)) = init.as_ref().map(|e| &e.kind) {
+                    // Aster's parse_block may put the trailing expr into `stmts`
+                    // as `StmtKind::Expr` instead of `tail` when preceded by
+                    // certain stmt forms (e.g. deref-assign). Loosen: also treat
+                    // the last Expr stmt as the block's value.
+                    let last_is_expr = matches!(b.stmts.last().map(|s| &s.kind),
+                        Some(StmtKind::Expr(_)));
+                    let (tail_expr_owned, stmts_end) = if b.tail.is_some() {
+                        (b.tail.clone(), b.stmts.len())
+                    } else if last_is_expr {
+                        // extract tail from last stmt
+                        match &b.stmts.last().unwrap().kind {
+                            StmtKind::Expr(e) => (Some(Box::new(e.clone())), b.stmts.len() - 1),
+                            _ => (None, b.stmts.len()),
+                        }
+                    } else {
+                        (None, b.stmts.len())
+                    };
+                    let tail_ref = tail_expr_owned.as_ref();
+                    // P3c-p4-v3: pre-register block's own `let` bindings for
+                    // type inference. Without this, `infer_ty(tail)` can't see
+                    // block-local vars (e.g. `let r = &mut x; ...; *r`).
+                    self.locals.push(HashMap::new());
+                    for st in &b.stmts[..stmts_end] {
+                        if let StmtKind::Let { name: n, ty: t, init: i, .. } = &st.kind {
+                            let t_ct = if let Some(t) = t {
+                                self.ty_to_ctype(t, s.span)
+                            } else if let Some(i) = i {
+                                self.infer_ty(i).unwrap_or(CType::Int)
+                            } else {
+                                CType::Int
+                            };
+                            self.locals.last_mut().unwrap().insert(n.clone(), t_ct);
+                        }
+                    }
+                    // P3c-p4-v4: pre-register block's own `let` bindings so
+                    // tail type inference can see them (e.g. `let r = &mut x;
+                    // ...; *r`). Pop after inference; fresh scope for emit.
+                    self.locals.push(HashMap::new());
+                    for st in &b.stmts[..stmts_end] {
+                        if let StmtKind::Let { name: n, ty: t, init: i, .. } = &st.kind {
+                            let t_ct = if let Some(t) = t {
+                                self.ty_to_ctype(t, s.span)
+                            } else if let Some(i) = i {
+                                self.infer_ty(i).unwrap_or(CType::Int)
+                            } else {
+                                CType::Int
+                            };
+                            self.locals.last_mut().unwrap().insert(n.clone(), t_ct);
+                        }
+                    }
+                    let ct = match ty {
+                        Some(t) => self.ty_to_ctype(t, s.span),
+                        None => match tail_ref.and_then(|t| self.infer_ty(t)) {
+                            Some(t) => t,
+                            None => CType::Int,
+                        },
+                    };
+                    self.locals.pop();  // pop pre-registration
+                    if !matches!(ct, CType::Int | CType::Float | CType::Bool | CType::Char | CType::Unit) {
+                        self.error("block-as-value with non-Copy type not yet supported", s.span);
+                        return;
+                    }
+                    self.write_indent();
+                    self.out.push_str(&ct.to_c());
+                    self.out.push(' ');
+                    self.out.push_str(name);
+                    self.out.push_str(" = 0;\n");
+                    self.write_indent();
+                    self.out.push_str("{\n");
+                    self.indent += 1;
+                    self.locals.push(HashMap::new());
+                    self.push_string_scope();
+                    for st in &b.stmts[..stmts_end] { self.emit_stmt(st); }
+                    if let Some(tail) = tail_ref {
+                        self.write_indent();
+                        self.out.push_str(name);
+                        self.out.push_str(" = ");
+                        self.emit_expr(tail);
+                        self.out.push_str(";\n");
+                    }
+                    self.pop_string_scope_and_emit_frees();
+                    self.locals.pop();
+                    self.indent -= 1;
+                    self.write_indent();
+                    self.out.push_str("}\n");
+                    self.locals.last_mut().unwrap().insert(name.clone(), ct);
+                    return;
+                }
+                let ct = match ty {
+                    Some(t) => self.ty_to_ctype(t, s.span),
+                    None => match init {
+                        Some(e) => match self.infer_ty(e) {
+                            Some(t) => t,
+                            None => {
+                                self.error("cannot infer type for let", s.span);
+                                CType::Int
+                            }
+                        },
+                        None => {
+                            self.error(format!("`let {}` needs type/init", name), s.span);
+                            CType::Int
+                        }
+                    },
+                };
+                let ct_str = ct.to_c().to_string();
+                self.write_indent();
+                self.out.push_str(&ct_str);
+                self.out.push(' ');
+                self.out.push_str(name);
+                let mut move_from: Option<String> = None;
+                let mut move_from_struct: Option<String> = None;
+                // Step 6d: detect struct move (transfer ownership from src)
+                if let Some(e) = &init {
+                    if let ExprKind::Path(segs) = &e.kind {
+                        if segs.len() == 1 {
+                            for scope in self.struct_scopes.iter().rev() {
+                                if scope.contains(&segs[0]) {
+                                    move_from_struct = Some(segs[0].clone());
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                match init {
+                    Some(e) => {
+                        self.out.push_str(" = ");
+                        if ct == CType::String {
+                            if let ExprKind::Lit(Lit::Str(_)) = &e.kind {
+                                self.out.push_str("aster_strdup(");
+                                self.emit_expr(e);
+                                self.out.push(')');
+                            } else if let ExprKind::Path(segs) = &e.kind {
+                                if segs.len() == 1 && self.is_string_var(&segs[0]) {
+                                    move_from = Some(segs[0].clone());
+                                }
+                                self.emit_expr(e);
+                            } else {
+                                self.emit_expr(e);
+                            }
+                        } else {
+                            self.emit_expr(e);
+                        }
+                        self.out.push_str(";\n");
+                        if let Some(src) = &move_from {
+                            self.write_indent();
+                            writeln!(self.out, "{} = NULL;", src).ok();
+                            self.remove_string_from_scope(src);
+                        }
+                        // Step 6d: struct move -> zero source
+                        if let Some(src) = &move_from_struct {
+                            self.write_indent();
+                            if let CType::Struct(sname) = &ct {
+                                writeln!(self.out, "memset(&{}, 0, sizeof({}));", src, sname).ok();
+                            }
+                            self.remove_struct_from_scope(src);
+                        }
+                        // Step 7: struct field move -- let x = p.name (String field)
+                        if ct == CType::String {
+                            if let ExprKind::Field { .. } = &e.kind {
+                                if let Some(accessor) = self.field_accessor_string(e) {
+                                    self.write_indent();
+                                    writeln!(self.out, "{} = NULL;", accessor).ok();
+                                }
+                            }
+                        }
+                    }
+                    None => match ct {
+                        CType::String => self.out.push_str(" = \"\";\n"),
+                        CType::Float => self.out.push_str(" = 0.0;\n"),
+                        CType::Bool => self.out.push_str(" = false;\n"),
+                        _ => self.out.push_str(" = 0;\n"),
+                    },
+                }
+                let should_track_string = ct == CType::String;
+                let should_track_struct = if let CType::Struct(sname) = &ct {
+                    !self.string_field_paths_of(sname).is_empty()
+                } else {
+                    false
+                };
+                let should_track_enum_string = if let CType::Struct(sname) = &ct {
+                    self.enum_has_string_payload(sname)
+                } else {
+                    false
+                };
+                let enum_ename: Option<String> = if should_track_enum_string {
+                    if let CType::Struct(sname) = &ct { Some(sname.clone()) } else { None }
+                } else { None };
+
+                self.locals.last_mut().unwrap().insert(name.clone(), ct);
+                if should_track_string {
+                    self.add_string_to_scope(name);
+                }
+                if should_track_struct {
+                    self.add_struct_to_scope(name);
+                }
+                if let Some(en) = &enum_ename {
+                    self.add_enum_string_to_scope(name, en);
+                    // move detection: `let q = m` where m is enum-string var
+                    if let Some(e) = &init {
+                        if let ExprKind::Path(segs) = &e.kind {
+                            if segs.len() == 1 {
+                                let src = segs[0].clone();
+                                let src_ename_opt = self.is_enum_string_var(&src);
+                                if let Some(src_en) = src_ename_opt {
+                                    self.write_indent();
+                                    writeln!(self.out, "memset(&{}, 0, sizeof({}));", src, src_en).ok();
+                                    self.remove_enum_string_from_scope(&src);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            StmtKind::Assign { target, value } => {
+                self.write_indent();
+                self.emit_expr(target);
+                self.out.push_str(" = ");
+                self.emit_expr(value);
+                self.out.push_str(";\n");
+            }
+            StmtKind::Expr(e) => match &e.kind {
+
+            ExprKind::Match { scrutinee, arms } => {
+                if !arms.is_empty() && (
+                    arms.iter().all(|a| c_expr_diverges(&a.body))
+                    || arms.iter().any(|a| matches!(&a.body.kind, ExprKind::Block(b) if !b.stmts.is_empty()))
+                ) {
+                    self.emit_match_diverging(scrutinee, arms);
+                    return;
+                }
+                self.out.push('(');
+                for (i, arm) in arms.iter().enumerate() {
+                    if i > 0 { self.out.push_str(" : "); }
+                    let (body_eff, guard_eff): (Expr, Option<Expr>) = match &arm.pattern {
+                        Pattern::Bind(n) => (
+                            self.substitute_binding(&arm.body, n, scrutinee),
+                            arm.guard.as_ref().map(|g| self.substitute_binding(g, n, scrutinee)),
+                        ),
+                        _ => (arm.body.clone(), arm.guard.clone()),
+                    };
+                    match &arm.pattern {
+                        Pattern::Lit(lit) => match &guard_eff {
+                            None => {
+                                self.emit_expr(scrutinee);
+                                self.out.push_str(" == ");
+                                self.emit_lit(lit);
+                                self.out.push_str(" ? ");
+                                self.emit_expr(&body_eff);
+                            }
+                            Some(g) => {
+                                self.out.push('(');
+                                self.emit_expr(scrutinee);
+                                self.out.push_str(" == ");
+                                self.emit_lit(lit);
+                                self.out.push_str(" && ");
+                                self.emit_expr(g);
+                                self.out.push_str(") ? ");
+                                self.emit_expr(&body_eff);
+                            }
+                        },
+                        Pattern::EnumVariant { enum_name, variant_name, payload_binds } => {
+                            let has_payload = self
+                                .enum_payloads
+                                .get(enum_name)
+                                .map(|vs| vs.values().any(|p| !p.is_empty()))
+                                .unwrap_or(false);
+                            let variant_idx = self
+                                .enums
+                                .get(enum_name)
+                                .and_then(|vs| vs.iter().position(|v| v == variant_name))
+                                .unwrap_or(0);
+                            let (body_eff2, guard_eff2): (Expr, Option<Expr>) = if !payload_binds.is_empty() {
+                                let max = self.max_payloads_for(enum_name);
+                                let payload_cts: Vec<CType> = self
+                                    .enum_payloads
+                                    .get(enum_name)
+                                    .and_then(|vs| vs.get(variant_name))
+                                    .cloned()
+                                    .unwrap_or_default();
+                                let mut body2 = body_eff.clone();
+                                let mut guard2 = guard_eff.clone();
+                                for (i, bind) in payload_binds.iter().enumerate() {
+                                    let field = if max <= 1 {
+                                        "payload".to_string()
+                                    } else {
+                                        format!("payload{}", i)
+                                    };
+                                    let field_expr = Expr::new(
+                                        ExprKind::Field {
+                                            object: scrutinee.clone(),
+                                            name: field,
+                                        },
+                                        scrutinee.span,
+                                    );
+                                    let pty_opt = payload_cts.get(i).cloned();
+                                    let is_string = matches!(pty_opt, Some(CType::String));
+                                    let _is_struct = matches!(pty_opt, Some(CType::Struct(_)));
+                                    let sub = if is_string {
+                                        Expr::new(
+                                            ExprKind::Call {
+                                                callee: Box::new(Expr::new(
+                                                    ExprKind::Path(vec!["aster_enum_str".to_string()]),
+                                                    scrutinee.span,
+                                                )),
+                                                args: vec![field_expr],
+                                            },
+                                            scrutinee.span,
+                                        )
+                                    } else if let Some(CType::Struct(sname)) = &pty_opt {
+                                        if self.string_field_paths_of(sname).is_empty() {
+                                            Expr::new(
+                                                ExprKind::Call {
+                                                    callee: Box::new(Expr::new(
+                                                        ExprKind::Path(vec![format!("aster_enum_unbox_{}", sname)]),
+                                                        scrutinee.span,
+                                                    )),
+                                                    args: vec![field_expr],
+                                                },
+                                                scrutinee.span,
+                                            )
+                                        } else {
+                                            Expr::new(
+                                                ExprKind::Unary {
+                                                    op: UnOp::Deref,
+                                                    expr: Box::new(Expr::new(
+                                                        ExprKind::Call {
+                                                            callee: Box::new(Expr::new(
+                                                                ExprKind::Path(vec![format!("aster_enum_unbox_{}_ptr", sname)]),
+                                                                scrutinee.span,
+                                                            )),
+                                                            args: vec![field_expr],
+                                                        },
+                                                        scrutinee.span,
+                                                    )),
+                                                },
+                                                scrutinee.span,
+                                            )
+                                        }
+                                    } else {
+                                        field_expr
+                                    };
+                                    body2 = self.substitute_binding(&body2, bind, &sub);
+                                    guard2 = guard2.as_ref().map(|g| self.substitute_binding(g, bind, &sub));
+                                }
+                                (body2, guard2)
+                            } else {
+                                (body_eff.clone(), guard_eff.clone())
+                            };
+                            match &guard_eff2 {
+                                None => {
+                                    self.emit_expr(scrutinee);
+                                    if has_payload {
+                                        write!(self.out, ".tag == {}", variant_idx).ok();
+                                    } else {
+                                        write!(self.out, " == {}_{}", enum_name, variant_name).ok();
+                                    }
+                                    self.out.push_str(" ? ");
+                                    self.emit_expr(&body_eff2);
+                                }
+                                Some(g) => {
+                                    self.out.push('(');
+                                    self.emit_expr(scrutinee);
+                                    if has_payload {
+                                        write!(self.out, ".tag == {}", variant_idx).ok();
+                                    } else {
+                                        write!(self.out, " == {}_{}", enum_name, variant_name).ok();
+                                    }
+                                    self.out.push_str(" && ");
+                                    self.emit_expr(g);
+                                    self.out.push_str(") ? ");
+                                    self.emit_expr(&body_eff2);
+                                }
+                            }
+                        }
+                        Pattern::Wildcard | Pattern::Bind(_) => match &guard_eff {
+                            None => self.emit_expr(&body_eff),
+                            Some(g) => {
+                                self.emit_expr(g);
+                                self.out.push_str(" ? ");
+                                self.emit_expr(&body_eff);
+                            }
+                        },
+                    }
+                }
+                self.out.push(')');
+            }
+            ExprKind::If { cond, then_block, else_branch } => {
+                    self.emit_if_stmt(cond, then_block, else_branch.as_deref());
+                }
+                ExprKind::Block(b) => {
+                    self.write_indent();
+                    self.out.push_str("{\n");
+                    self.indent += 1;
+                    self.locals.push(HashMap::new());
+                    self.push_string_scope();
+                    for st in &b.stmts { self.emit_stmt(st); }
+                    if let Some(tail) = &b.tail {
+                        self.write_indent();
+                        self.emit_expr(tail);
+                        self.out.push_str(";\n");
+                    }
+                    self.pop_string_scope_and_emit_frees();
+                    self.locals.pop();
+                    self.indent -= 1;
+                    self.write_indent();
+                    self.out.push_str("}\n");
+                }
+                _ => {
+                    self.write_indent();
+                    self.emit_expr(e);
+                    self.out.push_str(";\n");
+                }
+            },
+            StmtKind::Return(Some(e)) => {
+                if self.in_async_poll {
+                    // P5-alpha6-slice4: rewrite return to poll-success semantics.
+                    self.write_indent();
+                    self.out.push_str("__self_->value_ = ");
+                    if let ExprKind::Lit(Lit::Str(_)) = &e.kind {
+                        self.out.push_str("aster_strdup(");
+                        self.emit_expr(e);
+                        self.out.push(')');
+                    } else {
+                        self.emit_expr(e);
+                    }
+                    self.out.push_str(";\n");
+                    self.write_indent();
+                    self.out.push_str("__self_->done_ = 1;\n");
+                    self.write_indent();
+                    self.out.push_str("return __self_->value_;\n");
+                    return;
+                }
+                self.write_indent();
+                self.out.push_str("return ");
+                // P5-async-polish: `return "literal"` must strdup so caller owns
+                // heap memory (was: return raw literal -> caller free() crashes).
+                if let ExprKind::Lit(Lit::Str(_)) = &e.kind {
+                    self.out.push_str("aster_strdup(");
+                    self.emit_expr(e);
+                    self.out.push(')');
+                } else {
+                    self.emit_expr(e);
+                }
+                self.out.push_str(";\n");
+                // Step 6c: transfer ownership on explicit return
+                if let ExprKind::Path(segs) = &e.kind {
+                    if segs.len() == 1 {
+                        let sname = segs[0].clone();
+                        self.remove_string_from_scope(&sname);
+                        self.remove_struct_from_scope(&sname);
+                        self.remove_enum_string_from_scope(&sname);
+                    }
+                }
+            }
+            StmtKind::Return(None) => {
+                self.write_indent();
+                self.out.push_str("return;\n");
+            }
+            StmtKind::Break(_) => {
+                self.write_indent();
+                self.out.push_str("break;\n");
+            }
+            StmtKind::Continue => {
+                self.write_indent();
+                self.out.push_str("continue;\n");
+            }
+            StmtKind::While { cond, body } => {
+                self.write_indent();
+                self.out.push_str("while (");
+                self.emit_expr(cond);
+                self.out.push_str(") {\n");
+                self.indent += 1;
+                self.locals.push(HashMap::new());
+                self.push_string_scope();
+                for st in &body.stmts { self.emit_stmt(st); }
+                if let Some(tail) = &body.tail {
+                    self.write_indent();
+                    self.emit_expr(tail);
+                    self.out.push_str(";\n");
+                }
+                self.pop_string_scope_and_emit_frees();
+                self.locals.pop();
+                self.indent -= 1;
+                self.write_indent();
+                self.out.push_str("}\n");
+            }
+            StmtKind::ForRange { name, start, end, body } => {
+                self.write_indent();
+                self.out.push_str("for (int64_t ");
+                self.out.push_str(name);
+                self.out.push_str(" = ");
+                self.emit_expr(start);
+                self.out.push_str("; ");
+                self.out.push_str(name);
+                self.out.push_str(" < ");
+                self.emit_expr(end);
+                self.out.push_str("; ");
+                self.out.push_str(name);
+                self.out.push_str("++) {\n");
+                self.indent += 1;
+                self.locals.push(HashMap::new());
+                self.locals.last_mut().unwrap().insert(name.clone(), CType::Int);
+                for st in &body.stmts { self.emit_stmt(st); }
+                if let Some(tail) = &body.tail {
+                    self.write_indent();
+                    self.emit_expr(tail);
+                    self.out.push_str(";\n");
+                }
+                self.locals.pop();
+                self.indent -= 1;
+                self.write_indent();
+                self.out.push_str("}\n");
+            }
+        }
+    }
+
+    fn emit_if_stmt(&mut self, cond: &Expr, then_b: &Block, else_b: Option<&Expr>) {
+        self.write_indent();
+        self.out.push_str("if (");
+        self.emit_expr(cond);
+        self.out.push_str(") {\n");
+        self.indent += 1;
+        self.locals.push(HashMap::new());
+        for st in &then_b.stmts { self.emit_stmt(st); }
+        if let Some(tail) = &then_b.tail {
+            self.write_indent();
+            self.emit_expr(tail);
+            self.out.push_str(";\n");
+        }
+        self.locals.pop();
+        self.indent -= 1;
+        self.write_indent();
+        self.out.push('}');
+        if let Some(eb) = else_b {
+            self.out.push_str(" else ");
+            match &eb.kind {
+
+            ExprKind::Match { scrutinee, arms } => {
+                if !arms.is_empty() && (
+                    arms.iter().all(|a| c_expr_diverges(&a.body))
+                    || arms.iter().any(|a| matches!(&a.body.kind, ExprKind::Block(b) if !b.stmts.is_empty()))
+                ) {
+                    self.emit_match_diverging(scrutinee, arms);
+                    return;
+                }
+                self.out.push('(');
+                for (i, arm) in arms.iter().enumerate() {
+                    if i > 0 { self.out.push_str(" : "); }
+                    let (body_eff, guard_eff): (Expr, Option<Expr>) = match &arm.pattern {
+                        Pattern::Bind(n) => (
+                            self.substitute_binding(&arm.body, n, scrutinee),
+                            arm.guard.as_ref().map(|g| self.substitute_binding(g, n, scrutinee)),
+                        ),
+                        _ => (arm.body.clone(), arm.guard.clone()),
+                    };
+                    match &arm.pattern {
+                        Pattern::Lit(lit) => match &guard_eff {
+                            None => {
+                                self.emit_expr(scrutinee);
+                                self.out.push_str(" == ");
+                                self.emit_lit(lit);
+                                self.out.push_str(" ? ");
+                                self.emit_expr(&body_eff);
+                            }
+                            Some(g) => {
+                                self.out.push('(');
+                                self.emit_expr(scrutinee);
+                                self.out.push_str(" == ");
+                                self.emit_lit(lit);
+                                self.out.push_str(" && ");
+                                self.emit_expr(g);
+                                self.out.push_str(") ? ");
+                                self.emit_expr(&body_eff);
+                            }
+                        },
+                        Pattern::EnumVariant { enum_name, variant_name, payload_binds } => {
+                            let has_payload = self
+                                .enum_payloads
+                                .get(enum_name)
+                                .map(|vs| vs.values().any(|p| !p.is_empty()))
+                                .unwrap_or(false);
+                            let variant_idx = self
+                                .enums
+                                .get(enum_name)
+                                .and_then(|vs| vs.iter().position(|v| v == variant_name))
+                                .unwrap_or(0);
+                            let (body_eff2, guard_eff2): (Expr, Option<Expr>) = if !payload_binds.is_empty() {
+                                let max = self.max_payloads_for(enum_name);
+                                let payload_cts: Vec<CType> = self
+                                    .enum_payloads
+                                    .get(enum_name)
+                                    .and_then(|vs| vs.get(variant_name))
+                                    .cloned()
+                                    .unwrap_or_default();
+                                let mut body2 = body_eff.clone();
+                                let mut guard2 = guard_eff.clone();
+                                for (i, bind) in payload_binds.iter().enumerate() {
+                                    let field = if max <= 1 {
+                                        "payload".to_string()
+                                    } else {
+                                        format!("payload{}", i)
+                                    };
+                                    let field_expr = Expr::new(
+                                        ExprKind::Field {
+                                            object: scrutinee.clone(),
+                                            name: field,
+                                        },
+                                        scrutinee.span,
+                                    );
+                                    let pty_opt = payload_cts.get(i).cloned();
+                                    let is_string = matches!(pty_opt, Some(CType::String));
+                                    let _is_struct = matches!(pty_opt, Some(CType::Struct(_)));
+                                    let sub = if is_string {
+                                        Expr::new(
+                                            ExprKind::Call {
+                                                callee: Box::new(Expr::new(
+                                                    ExprKind::Path(vec!["aster_enum_str".to_string()]),
+                                                    scrutinee.span,
+                                                )),
+                                                args: vec![field_expr],
+                                            },
+                                            scrutinee.span,
+                                        )
+                                    } else if let Some(CType::Struct(sname)) = &pty_opt {
+                                        if self.string_field_paths_of(sname).is_empty() {
+                                            Expr::new(
+                                                ExprKind::Call {
+                                                    callee: Box::new(Expr::new(
+                                                        ExprKind::Path(vec![format!("aster_enum_unbox_{}", sname)]),
+                                                        scrutinee.span,
+                                                    )),
+                                                    args: vec![field_expr],
+                                                },
+                                                scrutinee.span,
+                                            )
+                                        } else {
+                                            Expr::new(
+                                                ExprKind::Unary {
+                                                    op: UnOp::Deref,
+                                                    expr: Box::new(Expr::new(
+                                                        ExprKind::Call {
+                                                            callee: Box::new(Expr::new(
+                                                                ExprKind::Path(vec![format!("aster_enum_unbox_{}_ptr", sname)]),
+                                                                scrutinee.span,
+                                                            )),
+                                                            args: vec![field_expr],
+                                                        },
+                                                        scrutinee.span,
+                                                    )),
+                                                },
+                                                scrutinee.span,
+                                            )
+                                        }
+                                    } else {
+                                        field_expr
+                                    };
+                                    body2 = self.substitute_binding(&body2, bind, &sub);
+                                    guard2 = guard2.as_ref().map(|g| self.substitute_binding(g, bind, &sub));
+                                }
+                                (body2, guard2)
+                            } else {
+                                (body_eff.clone(), guard_eff.clone())
+                            };
+                            match &guard_eff2 {
+                                None => {
+                                    self.emit_expr(scrutinee);
+                                    if has_payload {
+                                        write!(self.out, ".tag == {}", variant_idx).ok();
+                                    } else {
+                                        write!(self.out, " == {}_{}", enum_name, variant_name).ok();
+                                    }
+                                    self.out.push_str(" ? ");
+                                    self.emit_expr(&body_eff2);
+                                }
+                                Some(g) => {
+                                    self.out.push('(');
+                                    self.emit_expr(scrutinee);
+                                    if has_payload {
+                                        write!(self.out, ".tag == {}", variant_idx).ok();
+                                    } else {
+                                        write!(self.out, " == {}_{}", enum_name, variant_name).ok();
+                                    }
+                                    self.out.push_str(" && ");
+                                    self.emit_expr(g);
+                                    self.out.push_str(") ? ");
+                                    self.emit_expr(&body_eff2);
+                                }
+                            }
+                        }
+                        Pattern::Wildcard | Pattern::Bind(_) => match &guard_eff {
+                            None => self.emit_expr(&body_eff),
+                            Some(g) => {
+                                self.emit_expr(g);
+                                self.out.push_str(" ? ");
+                                self.emit_expr(&body_eff);
+                            }
+                        },
+                    }
+                }
+                self.out.push(')');
+            }
+            ExprKind::If { cond, then_block, else_branch } => {
+                    self.out.push('\n');
+                    self.emit_if_stmt(cond, then_block, else_branch.as_deref());
+                }
+                ExprKind::Block(b) => {
+                    self.out.push_str("{\n");
+                    self.indent += 1;
+                    self.locals.push(HashMap::new());
+                    self.push_string_scope();
+                    for st in &b.stmts { self.emit_stmt(st); }
+                    if let Some(tail) = &b.tail {
+                        self.write_indent();
+                        self.emit_expr(tail);
+                        self.out.push_str(";\n");
+                    }
+                    self.pop_string_scope_and_emit_frees();
+                    self.locals.pop();
+                    self.indent -= 1;
+                    self.write_indent();
+                    self.out.push_str("}\n");
+                }
+                _ => {
+                    self.error("unsupported else-branch", eb.span);
+                    self.out.push_str("{ }\n");
+                }
+            }
+        } else {
+            self.out.push('\n');
+        }
+    }
+
+    fn emit_expr(&mut self, e: &Expr) {
+        match &e.kind {
+            ExprKind::Closure { .. } => {
+                let key = (e.span.start, e.span.end);
+                if let Some(id) = self.closure_ids.get(&key).cloned() {
+                    self.out.push_str(&id);
+                } else {
+                    self.error("internal: closure not collected", e.span);
+                    self.out.push_str("__err_closure");
+                }
+            }
+            ExprKind::Lit(l) => self.emit_lit(l),
+            ExprKind::Path(segs) if segs.len() == 1 => {
+                self.out.push_str(&segs[0]);
+            }
+            ExprKind::Path(segs) if segs.len() == 2 => {
+                let ename = segs[0].clone();
+                let vname = segs[1].clone();
+                let has_payload = self
+                    .enum_payloads
+                    .get(&ename)
+                    .map(|vs| vs.values().any(|p| !p.is_empty()))
+                    .unwrap_or(false);
+                if has_payload {
+                    let variant_idx = self
+                        .enums
+                        .get(&ename)
+                        .and_then(|vs| vs.iter().position(|v| v == &vname))
+                        .unwrap_or(0);
+                    let max = self.max_payloads_for(&ename);
+                    write!(self.out, "(({}){{ .tag = {}", ename, variant_idx).ok();
+                    if max <= 1 {
+                        self.out.push_str(", .payload = 0");
+                    } else {
+                        for i in 0..max {
+                            write!(self.out, ", .payload{} = 0", i).ok();
+                        }
+                    }
+                    self.out.push_str(" })");
+                } else {
+                    write!(self.out, "{}_{}", ename, vname).ok();
+                }
+            }
+            ExprKind::Path(_) => {
+                self.error("qualified paths not supported", e.span);
+            }
+            ExprKind::Paren(inner) => {
+                self.out.push('(');
+                self.emit_expr(inner);
+                self.out.push(')');
+            }
+            ExprKind::Await { inner } => {
+                // P5-alpha6-slice3: new pipeline for trivial async fn (any params).
+                if let ExprKind::Call { callee, args } = &inner.kind {
+                    if let ExprKind::Path(segs) = &callee.kind {
+                        if segs.len() == 1 && self.trivial_async_fns.contains_key(&segs[0]) {
+                            let name = &segs[0];
+                            let fname = format!("F_{}", name);
+                            write!(self.out, "(({{ {} __fut = {}_init(", fname, name).ok();
+                            for (i, a) in args.iter().enumerate() {
+                                if i > 0 { self.out.push_str(", "); }
+                                self.emit_expr(a);
+                            }
+                            write!(self.out, "); {}_poll(&__fut); __fut.value_; }}))", name).ok();
+                            return;
+                        }
+                    }
+                }
+                // P5-async-MVP: eager await — identity helper call.
+                let inner_ct = self.infer_ty(inner).unwrap_or(CType::Int);
+                // P5-polish-3: struct/pointer types have no matching aster_await_*
+                // helper. Since eager await is identity, emit inner directly.
+                if matches!(inner_ct, CType::Struct(_) | CType::Ptr(_)) {
+                    self.emit_expr(inner);
+                    return;
+                }
+                let suffix = match &inner_ct {
+                    CType::Int => "int",
+                    CType::Float => "float",
+                    CType::Bool => "bool",
+                    CType::Char => "char",
+                    CType::String => "string",
+                    CType::Unit => "unit",
+                    _ => "int",
+                };
+                write!(self.out, "aster_await_{}(", suffix).ok();
+                self.emit_expr(inner);
+                self.out.push(')');
+            }
+            ExprKind::Unary { op, expr } => {
+                self.out.push('(');
+                self.out.push_str(unop_to_c(*op));
+                self.emit_expr(expr);
+                self.out.push(')');
+            }
+            ExprKind::Binary { op, left, right } => {
+                // Phase T1-5: string concatenation special case
+                let is_string_concat = *op == BinOp::Add
+                    && self.infer_ty(left) == Some(CType::String)
+                    && self.infer_ty(right) == Some(CType::String);
+                if is_string_concat {
+                    // M12: use in-place realloc when left is a plain variable
+                    // (safe: caller reassigns ownership). Literals/complex -> fresh malloc.
+                    let inplace = matches!(&left.kind, ExprKind::Path(_));
+                    self.out.push_str(if inplace {
+                        "aster_strcat_inplace("
+                    } else {
+                        "aster_strcat("
+                    });
+                    self.emit_expr(left);
+                    self.out.push_str(", ");
+                    self.emit_expr(right);
+                    self.out.push(')');
+                } else {
+                    self.out.push('(');
+                    self.emit_expr(left);
+                    self.out.push(' ');
+                    self.out.push_str(binop_to_c(*op));
+                    self.out.push(' ');
+                    self.emit_expr(right);
+                    self.out.push(')');
+                }
+            }
+            ExprKind::Call { callee, args } => {
+                // Phase 3b-2-v: call to env-capturing fn var — pass &env
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 1 {
+                        if let Some(env_var) = self.env_vars.get(&segs[0]).cloned() {
+                            self.out.push_str(&segs[0]);
+                            self.out.push('(');
+                            for (i, a) in args.iter().enumerate() {
+                                if i > 0 { self.out.push_str(", "); }
+                                self.emit_expr(a);
+                            }
+                            if !args.is_empty() { self.out.push_str(", "); }
+                            write!(self.out, "&{}", env_var).ok();
+                            self.out.push(')');
+                            return;
+                        }
+                    }
+                }
+                // Closures Shot 2c: direct invocation `(|x: int| x + 1)(3)`
+                let closure_key: Option<(usize, usize)> = match &callee.kind {
+                    ExprKind::Closure { .. } => Some((callee.span.start, callee.span.end)),
+                    ExprKind::Paren(inner) if matches!(&inner.kind, ExprKind::Closure { .. }) => {
+                        Some((inner.span.start, inner.span.end))
+                    }
+                    _ => None,
+                };
+                if let Some(key) = closure_key {
+                    if let Some(id) = self.closure_ids.get(&key).cloned() {
+                        write!(self.out, "{}(", id).ok();
+                        for (i, a) in args.iter().enumerate() {
+                            if i > 0 { self.out.push_str(", "); }
+                            self.emit_expr(a);
+                        }
+                        self.out.push(')');
+                        return;
+                    } else {
+                        self.error("internal: closure not collected", callee.span);
+                        self.out.push_str("__err_closure");
+                        return;
+                    }
+                }
+                // Stage 2C-1e: enum payload construction `Option::Some(5)`
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 2 {
+                        let ename = segs[0].clone();
+                        let vname = segs[1].clone();
+                        let has_any_payload = self
+                            .enum_payloads
+                            .get(&ename)
+                            .map(|vs| vs.values().any(|p| !p.is_empty()))
+                            .unwrap_or(false);
+                        let known_variant = self
+                            .enum_payloads
+                            .get(&ename)
+                            .map(|vs| vs.contains_key(&vname))
+                            .unwrap_or(false);
+                        if has_any_payload && known_variant {
+                            let variant_idx = self
+                                .enums
+                                .get(&ename)
+                                .and_then(|vs| vs.iter().position(|v| v == &vname))
+                                .unwrap_or(0);
+                            let expected = self
+                                .enum_payloads
+                                .get(&ename)
+                                .and_then(|vs| vs.get(&vname))
+                                .map(|p| p.len())
+                                .unwrap_or(0);
+                            if args.len() == expected {
+                                let max = self.max_payloads_for(&ename);
+                                let payload_cts: Vec<CType> = self
+                                    .enum_payloads
+                                    .get(&ename)
+                                    .and_then(|vs| vs.get(&vname))
+                                    .cloned()
+                                    .unwrap_or_default();
+                                write!(self.out, "(({}){{ .tag = {}", ename, variant_idx).ok();
+                                for (i, arg) in args.iter().enumerate() {
+                                    let field = if max <= 1 {
+                                        "payload".to_string()
+                                    } else {
+                                        format!("payload{}", i)
+                                    };
+                                    let pty_opt = payload_cts.get(i).cloned();
+                                    let is_string = matches!(pty_opt, Some(CType::String));
+                                    let _is_struct = matches!(pty_opt, Some(CType::Struct(_)));
+                                    if is_string {
+                                        write!(self.out, ", .{} = (int64_t)(intptr_t)(", field).ok();
+                                        if let ExprKind::Lit(Lit::Str(_)) = &arg.kind {
+                                            self.out.push_str("aster_strdup(");
+                                            self.emit_expr(arg);
+                                            self.out.push(')');
+                                        } else {
+                                            self.emit_expr(arg);
+                                        }
+                                        self.out.push(')');
+                                    } else if let Some(CType::Struct(sname)) = &pty_opt {
+                                        let has_string_fields = !self.string_field_paths_of(sname).is_empty();
+                                        let is_path_arg = matches!(&arg.kind, ExprKind::Path(segs) if segs.len() == 1);
+                                        if has_string_fields && is_path_arg {
+                                            self.error(
+                                                "String-struct payload construction from variable not supported (use a literal value; deferred to Enum-6b)",
+                                                callee.span,
+                                            );
+                                            write!(self.out, ", .{} = 0", field).ok();
+                                        } else {
+                                            write!(self.out, ", .{} = aster_enum_box_{}(", field, sname).ok();
+                                            self.emit_expr(arg);
+                                            self.out.push(')');
+                                        }
+                                    } else {
+                                        write!(self.out, ", .{} = (int64_t)(", field).ok();
+                                        self.emit_expr(arg);
+                                        self.out.push(')');
+                                    }
+                                }
+                                for i in args.len()..max {
+                                    write!(self.out, ", .payload{} = 0", i).ok();
+                                }
+                                self.out.push_str(" })");
+                            } else {
+                                self.error(
+                                    format!(
+                                        "`{}::{}` expects {} payload arg(s), got {}",
+                                        ename, vname, expected, args.len()
+                                    ),
+                                    callee.span,
+                                );
+                                self.out.push_str("__error");
+                            }
+                            return;
+                        }
+                    }
+                }
+                // Traits-1A: method call -- obj.method(args) -> TypeName_method(obj, args)
+                if let ExprKind::Field { object, name: method_name } = &callee.kind {
+                    let obj_ty_raw = self.infer_ty(object);
+                    // P5-alpha5: receiver may be `&mut T`/`&T` (CType::Ptr).
+                    // Unwrap for method lookup; track `is_ptr` so we don't
+                    // re-apply `&` at emit (already a pointer).
+                    let recv_is_ptr = matches!(obj_ty_raw, Some(CType::Ptr(_)));
+                    let obj_ty = match obj_ty_raw {
+                        Some(CType::Ptr(inner)) => Some(*inner),
+                        t => t,
+                    };
+                    let recv_name: Option<String> = match obj_ty {
+                        Some(CType::Struct(t)) => Some(t),
+                        Some(CType::Int) => Some("int".to_string()),
+                        Some(CType::Bool) => Some("bool".to_string()),
+                        Some(CType::Float) => Some("float".to_string()),
+                        Some(CType::String) => Some("string".to_string()),
+                        Some(CType::Char) => Some("char".to_string()),
+                        _ => None,
+                    };
+                    if let Some(tname) = recv_name {
+                        let is_self_ref = self.impl_self_ref.get(&(tname.clone(), method_name.clone())).copied().unwrap_or(false);
+                        write!(self.out, "{}_{}(", tname, method_name).ok();
+                        // Skip `&` when the receiver is already a pointer (e.g.
+                        // `f: &mut F; f.poll()` — f is F* already).
+                        if is_self_ref && !recv_is_ptr {
+                            self.out.push('&');
+                        }
+                        self.emit_expr(object);
+                        for a in args.iter() {
+                            self.out.push_str(", ");
+                            self.emit_expr(a);
+                        }
+                        self.out.push(')');
+                        return;
+                    } else {
+                        self.error(
+                            "method call on non-struct type in C backend",
+                            callee.span,
+                        );
+                        self.out.push_str("__error");
+                        return;
+                    }
+                }
+                // Phase 3e codegen: qualified module::fn call
+                // Disambiguate: if segs[0] is not an enum name, treat as module
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 2
+                        && !self.enums.contains_key(&segs[0])
+                        && !self.enum_payloads.contains_key(&segs[0])
+                    {
+                        // Flat namespace: emit plain fn name, drop module prefix
+                        write!(self.out, "{}(", Self::c_ident(&segs[1])).ok();
+                        for (i, a) in args.iter().enumerate() {
+                            if i > 0 {
+                                self.out.push_str(", ");
+                            }
+                            self.emit_expr(a);
+                        }
+                        self.out.push(')');
+                        return;
+                    }
+                }
+                let name = match &callee.kind {
+                    ExprKind::Path(segs) if segs.len() == 1 => segs[0].clone(),
+                    _ => {
+                        self.error("only direct calls supported", callee.span);
+                        self.out.push_str("__error");
+                        return;
+                    }
+                };
+                // D-4b-v3c: clear error if callee is a skipped generic fn.
+                if self.skipped_generics.contains(&name) {
+                    self.error(
+                        format!(
+                            "cannot call generic fn `{}` (needs monomorphization) with concrete arg types (fn-pointer/closure args deferred to D-4)",
+                            name
+                        ),
+                        callee.span,
+                    );
+                    self.out.push_str("__error");
+                    return;
+                }
+                // D-4b: if the callee is a skipped generic fn (emit_fn_decl/body
+                // returned early), report a clear error at the call site.
+                if let Some(sig) = self.fn_sigs.get(&name).cloned() {
+                    // fn_sigs stores (params, ret); we need the FnSig's generics.
+                    // Simpler: check if any original fn had generics — but we don't
+                    // have that here. Use fn_param_static presence as proxy:
+                    // generic fns were not registered with fn_sigs (only specialized
+                    // ones are). So if `apply` is in fn_sigs, it's OK; if it's the
+                    // original with generics, codegen will hit "unknown type" later.
+                    // For D-4b: just let normal path continue; sema already passed.
+                }
+                if args.len() == 1 {
+                    if name == "drop" {
+                        if let ExprKind::Path(segs) = &args[0].kind {
+                            if segs.len() == 1 {
+                                let vname = segs[0].clone();
+                                let is_string = self
+                                    .locals
+                                    .iter()
+                                    .rev()
+                                    .find_map(|m| m.get(&vname).cloned())
+                                    .is_some_and(|t| t == CType::String);
+                                if is_string {
+                                    write!(self.out, "free({}); {} = NULL", vname, vname).ok();
+                                    self.remove_string_from_scope(&vname);
+                                } else if let Some(CType::Struct(sname)) =
+                                    self.locals.iter().rev().find_map(|m| m.get(&vname).cloned())
+                                {
+                                    let paths = self.string_field_paths_of(&sname);
+                                    if !paths.is_empty() {
+                                        for (i, path) in paths.iter().enumerate() {
+                                            if i > 0 { self.out.push_str("; "); }
+                                            let accessor = format!("{}.{}", vname, path.join("."));
+                                            write!(self.out, "free({}); {} = NULL", accessor, accessor).ok();
+                                        }
+                                        self.remove_struct_from_scope(&vname);
+                                        return;
+                                    }
+                                    self.out.push_str("(void)0");
+                                } else {
+                                    self.out.push_str("(void)0");
+                                }
+                                return;
+                            }
+                        }
+                    }
+                    match name.as_str() {
+                        "print" => {
+                            self.out.push_str("printf(\"%s\\n\", (const char*)(");
+                            self.emit_expr(&args[0]);
+                            self.out.push_str("))");
+                            return;
+                        }
+                        "print_int" => {
+                            self.out.push_str("printf(\"%ld\\n\", (long)(int64_t)(");
+                            self.emit_expr(&args[0]);
+                            self.out.push_str("))");
+                            return;
+                        }
+                        "print_float" => {
+                            self.out.push_str("printf(\"%f\\n\", (double)(");
+                            self.emit_expr(&args[0]);
+                            self.out.push_str("))");
+                            return;
+                        }
+                        "print_bool" => {
+                            self.out.push_str("printf(\"%s\\n\", (");
+                            self.emit_expr(&args[0]);
+                            self.out.push_str(") ? \"true\" : \"false\")");
+                            return;
+                        }
+                        "print_char" => {
+                            self.out.push_str("printf(\"%c\\n\", (char)(");
+                            self.emit_expr(&args[0]);
+                            self.out.push_str("))");
+                            return;
+                        }
+                        _ => {}
+                    }
+                }
+                self.out.push_str(&Self::c_ident(&name));
+                self.out.push('(');
+                for (i, a) in args.iter().enumerate() {
+                    if i > 0 { self.out.push_str(", "); }
+                    self.emit_expr(a);
+                }
+                self.out.push(')');
+            }
+            ExprKind::Field { object, name } => {
+                // P5-p9c: auto-deref Ptr-typed field access. Covers `self: &mut Self`,
+                // `c: &mut T` fn params, and Ptr-typed struct fields. Emits `(*obj).name`
+                // when the object's C type is a pointer — matches the pre-existing
+                // `self` special case (generalized to any Ptr-typed object).
+                let obj_ty = self.infer_ty(object);
+                if matches!(obj_ty, Some(CType::Ptr(_))) {
+                    self.out.push_str("(*");
+                    self.emit_expr(object);
+                    self.out.push_str(").");
+                    self.out.push_str(name);
+                    return;
+                }
+                self.emit_expr(object);
+                self.out.push('.');
+                self.out.push_str(name);
+            }
+            ExprKind::StructLit { name, fields } => {
+                write!(self.out, "({}){{ ", name).ok();
+                let string_fields = self.string_fields_of(name);
+                for (i, (fname, fval)) in fields.iter().enumerate() {
+                    if i > 0 { self.out.push_str(", "); }
+                    write!(self.out, ".{} = ", fname).ok();
+                    if string_fields.contains(fname) {
+                        if let ExprKind::Lit(Lit::Str(_)) = &fval.kind {
+                            self.out.push_str("aster_strdup(");
+                            self.emit_expr(fval);
+                            self.out.push(')');
+                        } else {
+                            self.emit_expr(fval);
+                        }
+                    } else {
+                        self.emit_expr(fval);
+                    }
+                }
+                self.out.push_str(" }");
+            }
+            
+            ExprKind::Match { scrutinee, arms } => {
+                if !arms.is_empty() && (
+                    arms.iter().all(|a| c_expr_diverges(&a.body))
+                    || arms.iter().any(|a| matches!(&a.body.kind, ExprKind::Block(b) if !b.stmts.is_empty()))
+                ) {
+                    self.emit_match_diverging(scrutinee, arms);
+                    return;
+                }
+                self.out.push('(');
+                for (i, arm) in arms.iter().enumerate() {
+                    if i > 0 { self.out.push_str(" : "); }
+                    let (body_eff, guard_eff): (Expr, Option<Expr>) = match &arm.pattern {
+                        Pattern::Bind(n) => (
+                            self.substitute_binding(&arm.body, n, scrutinee),
+                            arm.guard.as_ref().map(|g| self.substitute_binding(g, n, scrutinee)),
+                        ),
+                        _ => (arm.body.clone(), arm.guard.clone()),
+                    };
+                    match &arm.pattern {
+                        Pattern::Lit(lit) => match &guard_eff {
+                            None => {
+                                self.emit_expr(scrutinee);
+                                self.out.push_str(" == ");
+                                self.emit_lit(lit);
+                                self.out.push_str(" ? ");
+                                self.emit_expr(&body_eff);
+                            }
+                            Some(g) => {
+                                self.out.push('(');
+                                self.emit_expr(scrutinee);
+                                self.out.push_str(" == ");
+                                self.emit_lit(lit);
+                                self.out.push_str(" && ");
+                                self.emit_expr(g);
+                                self.out.push_str(") ? ");
+                                self.emit_expr(&body_eff);
+                            }
+                        },
+                        Pattern::EnumVariant { enum_name, variant_name, payload_binds } => {
+                            let has_payload = self
+                                .enum_payloads
+                                .get(enum_name)
+                                .map(|vs| vs.values().any(|p| !p.is_empty()))
+                                .unwrap_or(false);
+                            let variant_idx = self
+                                .enums
+                                .get(enum_name)
+                                .and_then(|vs| vs.iter().position(|v| v == variant_name))
+                                .unwrap_or(0);
+                            let (body_eff2, guard_eff2): (Expr, Option<Expr>) = if !payload_binds.is_empty() {
+                                let max = self.max_payloads_for(enum_name);
+                                let payload_cts: Vec<CType> = self
+                                    .enum_payloads
+                                    .get(enum_name)
+                                    .and_then(|vs| vs.get(variant_name))
+                                    .cloned()
+                                    .unwrap_or_default();
+                                let mut body2 = body_eff.clone();
+                                let mut guard2 = guard_eff.clone();
+                                for (i, bind) in payload_binds.iter().enumerate() {
+                                    let field = if max <= 1 {
+                                        "payload".to_string()
+                                    } else {
+                                        format!("payload{}", i)
+                                    };
+                                    let field_expr = Expr::new(
+                                        ExprKind::Field {
+                                            object: scrutinee.clone(),
+                                            name: field,
+                                        },
+                                        scrutinee.span,
+                                    );
+                                    let pty_opt = payload_cts.get(i).cloned();
+                                    let is_string = matches!(pty_opt, Some(CType::String));
+                                    let _is_struct = matches!(pty_opt, Some(CType::Struct(_)));
+                                    let sub = if is_string {
+                                        Expr::new(
+                                            ExprKind::Call {
+                                                callee: Box::new(Expr::new(
+                                                    ExprKind::Path(vec!["aster_enum_str".to_string()]),
+                                                    scrutinee.span,
+                                                )),
+                                                args: vec![field_expr],
+                                            },
+                                            scrutinee.span,
+                                        )
+                                    } else if let Some(CType::Struct(sname)) = &pty_opt {
+                                        if self.string_field_paths_of(sname).is_empty() {
+                                            Expr::new(
+                                                ExprKind::Call {
+                                                    callee: Box::new(Expr::new(
+                                                        ExprKind::Path(vec![format!("aster_enum_unbox_{}", sname)]),
+                                                        scrutinee.span,
+                                                    )),
+                                                    args: vec![field_expr],
+                                                },
+                                                scrutinee.span,
+                                            )
+                                        } else {
+                                            Expr::new(
+                                                ExprKind::Unary {
+                                                    op: UnOp::Deref,
+                                                    expr: Box::new(Expr::new(
+                                                        ExprKind::Call {
+                                                            callee: Box::new(Expr::new(
+                                                                ExprKind::Path(vec![format!("aster_enum_unbox_{}_ptr", sname)]),
+                                                                scrutinee.span,
+                                                            )),
+                                                            args: vec![field_expr],
+                                                        },
+                                                        scrutinee.span,
+                                                    )),
+                                                },
+                                                scrutinee.span,
+                                            )
+                                        }
+                                    } else {
+                                        field_expr
+                                    };
+                                    body2 = self.substitute_binding(&body2, bind, &sub);
+                                    guard2 = guard2.as_ref().map(|g| self.substitute_binding(g, bind, &sub));
+                                }
+                                (body2, guard2)
+                            } else {
+                                (body_eff.clone(), guard_eff.clone())
+                            };
+                            match &guard_eff2 {
+                                None => {
+                                    self.emit_expr(scrutinee);
+                                    if has_payload {
+                                        write!(self.out, ".tag == {}", variant_idx).ok();
+                                    } else {
+                                        write!(self.out, " == {}_{}", enum_name, variant_name).ok();
+                                    }
+                                    self.out.push_str(" ? ");
+                                    self.emit_expr(&body_eff2);
+                                }
+                                Some(g) => {
+                                    self.out.push('(');
+                                    self.emit_expr(scrutinee);
+                                    if has_payload {
+                                        write!(self.out, ".tag == {}", variant_idx).ok();
+                                    } else {
+                                        write!(self.out, " == {}_{}", enum_name, variant_name).ok();
+                                    }
+                                    self.out.push_str(" && ");
+                                    self.emit_expr(g);
+                                    self.out.push_str(") ? ");
+                                    self.emit_expr(&body_eff2);
+                                }
+                            }
+                        }
+                        Pattern::Wildcard | Pattern::Bind(_) => match &guard_eff {
+                            None => self.emit_expr(&body_eff),
+                            Some(g) => {
+                                self.emit_expr(g);
+                                self.out.push_str(" ? ");
+                                self.emit_expr(&body_eff);
+                            }
+                        },
+                    }
+                }
+                // Phase T2-1b: exhaustive match without wildcard -> first arm body as C default
+                let has_wildcard = arms.iter().any(|a| {
+                    matches!(&a.pattern, Pattern::Wildcard | Pattern::Bind(_))
+                });
+                if !has_wildcard && !arms.is_empty() {
+                    if let Some(first) = arms.first() {
+                        let body_unwrapped = match &first.body.kind {
+                            ExprKind::Block(b) if b.stmts.is_empty() => {
+                                b.tail.as_ref().map(|t| (**t).clone()).unwrap_or_else(|| first.body.clone())
+                            }
+                            _ => first.body.clone(),
+                        };
+                        self.out.push_str(" : ");
+                        self.emit_expr(&body_unwrapped);
+                    }
+                }
+                self.out.push(')');
+            }
+            ExprKind::If { cond, then_block, else_branch } => {
+                if then_block.stmts.is_empty() {
+                    if let Some(t_tail) = &then_block.tail {
+                        if let Some(eb) = else_branch {
+                            if let ExprKind::Block(else_b) = &eb.kind {
+                                if else_b.stmts.is_empty() {
+                                    if let Some(e_tail) = &else_b.tail {
+                                        self.out.push('(');
+                                        self.emit_expr(cond);
+                                        self.out.push_str(" ? ");
+                                        self.emit_expr(t_tail);
+                                        self.out.push_str(" : ");
+                                        self.emit_expr(e_tail);
+                                        self.out.push(')');
+                                        return;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                // Fallback: statement-style if-else for block branches
+                self.out.push_str("if (");
+                self.emit_expr(cond);
+                self.out.push_str(") {\n");
+                self.indent += 1;
+                self.locals.push(HashMap::new());
+                self.push_string_scope();
+                for st in &then_block.stmts { self.emit_stmt(st); }
+                if let Some(t) = &then_block.tail {
+                    self.write_indent();
+                    let is_nested_stmt = matches!(t.kind, ExprKind::If { .. } | ExprKind::Block(_));
+                    if is_nested_stmt || c_expr_diverges(t) {
+                        self.emit_expr(t);
+                        self.out.push('\n');
+                    } else {
+                        self.out.push_str("return ");
+                        self.emit_expr(t);
+                        self.out.push_str(";\n");
+                    }
+                }
+                self.pop_string_scope_and_emit_frees();
+                self.locals.pop();
+                self.indent -= 1;
+                self.write_indent();
+                self.out.push('}');
+                if let Some(eb) = else_branch {
+                    self.out.push_str(" else ");
+                    match &eb.kind {
+                        ExprKind::Block(b) => {
+                            self.out.push_str("{\n");
+                            self.indent += 1;
+                            self.locals.push(HashMap::new());
+                            self.push_string_scope();
+                            for st in &b.stmts { self.emit_stmt(st); }
+                            if let Some(t) = &b.tail {
+                                self.write_indent();
+                                let is_nested_stmt = matches!(t.kind, ExprKind::If { .. } | ExprKind::Block(_));
+                                if is_nested_stmt || c_expr_diverges(t) {
+                                    self.emit_expr(t);
+                                    self.out.push('\n');
+                                } else {
+                                    self.out.push_str("return ");
+                                    self.emit_expr(t);
+                                    self.out.push_str(";\n");
+                                }
+                            }
+                            self.pop_string_scope_and_emit_frees();
+                            self.locals.pop();
+                            self.indent -= 1;
+                            self.write_indent();
+                            self.out.push('}');
+                        }
+                        _ => self.emit_expr(eb),
+                    }
+                }
+            }
+            ExprKind::Block(b) => {
+                // Handle block-as-value: only when block is just a tail expr `{ expr }`
+                // Common in match arms like `State::X => { State::Y(0) }`
+                if b.stmts.is_empty() {
+                    if let Some(tail) = &b.tail {
+                        self.emit_expr(tail);
+                    } else {
+                        self.error("empty block cannot be a value", e.span);
+                        self.out.push_str("__err");
+                    }
+                } else if b.tail.is_none() && c_block_diverges(b) {
+                    // P5-p10-L3a: diverging block `{ ...; return x; }` in expression
+                    // position (e.g. match arm `pat => return v`). Emit statements
+                    // inline — control flow leaves function before a value is needed.
+                    for stmt in &b.stmts {
+                        self.emit_stmt(stmt);
+                    }
+                } else {
+                    self.error("block with statements cannot be a value in C backend", e.span);
+                    self.out.push_str("__err");
+                }
+            }
+            ExprKind::Index { object, index } => {
+                self.emit_expr(object);
+                self.out.push('[');
+                self.emit_expr(index);
+                self.out.push(']');
+            }
+            ExprKind::Array(_) => {
+                self.error("array literal in expression position (use as let-binding)", e.span);
+                self.out.push_str("{ }");
+            }
+            ExprKind::Tuple(_) => {
+                self.error("tuple literal not supported", e.span);
+                self.out.push_str("__error");
+            }
+        }
+    }
+
+    fn emit_lit(&mut self, l: &Lit) {
+        match l {
+            Lit::Int(s) => self.out.push_str(s),
+            Lit::Float(s) => self.out.push_str(s),
+            Lit::Str(s) => self.escape_c_string(s),
+            Lit::Char(c) => {
+                if !c.is_ascii() {
+                    self.error("non-ASCII char literal not supported", Span::dummy());
+                }
+                self.escape_c_char(*c);
+            }
+            Lit::Bool(b) => self.out.push_str(if *b { "true" } else { "false" }),
+            Lit::Unit => self.out.push('0'),
+        }
+    }
+
+    fn escape_c_string(&mut self, s: &str) {
+        self.out.push('"');
+        for ch in s.chars() {
+            match ch {
+                '"' => self.out.push_str("\\\""),
+                '\\' => self.out.push_str("\\\\"),
+                '\n' => self.out.push_str("\\n"),
+                '\t' => self.out.push_str("\\t"),
+                '\r' => self.out.push_str("\\r"),
+                '\0' => self.out.push_str("\\0"),
+                c if c.is_ascii() && !c.is_control() => self.out.push(c),
+                c => {
+                    let mut buf = [0u8; 4];
+                    for &b in c.encode_utf8(&mut buf).as_bytes() {
+                        write!(self.out, "\\{:03o}", b).ok();
+                    }
+                }
+            }
+        }
+        self.out.push('"');
+    }
+
+    fn escape_c_char(&mut self, ch: char) {
+        self.out.push('\'');
+        match ch {
+            '\'' => self.out.push_str("\\'"),
+            '\\' => self.out.push_str("\\\\"),
+            '\n' => self.out.push_str("\\n"),
+            '\t' => self.out.push_str("\\t"),
+            '\r' => self.out.push_str("\\r"),
+            '\0' => self.out.push_str("\\0"),
+            c => self.out.push(c),
+        }
+        self.out.push('\'');
+    }
+
+    fn field_accessor_string(&self, e: &Expr) -> Option<String> {
+        match &e.kind {
+            ExprKind::Field { object, name } => {
+                let base = self
+                    .field_accessor_string(object)
+                    .or_else(|| match &object.kind {
+                        ExprKind::Path(segs) if segs.len() == 1 => Some(segs[0].clone()),
+                        _ => None,
+                    })?;
+                Some(format!("{}.{}", base, name))
+            }
+            ExprKind::Path(segs) if segs.len() == 1 => Some(segs[0].clone()),
+            _ => None,
+        }
+    }
+
+
+    fn emit_match_diverging(&mut self, scrutinee: &Expr, arms: &[crate::ast::MatchArm]) {
+        // P5-p10-L3a-v2d: if/else chain when all arms diverge, with payload-bind
+        // substitution so `Ready(v) => return v` gets `v -> p.payload`.
+        // P5-enums-switch: prefer switch for no-payload enum matches without
+        // guards (single scrutinee eval + compact C + better gcc codegen).
+        if self.match_can_be_switch(arms) {
+            self.emit_match_switch(scrutinee, arms);
+            return;
+        }
+        for (i, arm) in arms.iter().enumerate() {
+            if i == 0 { self.out.push_str("if ( "); }
+            else { self.out.push_str("else if ( "); }
+            let mut body_eff = arm.body.clone();
+            let mut guard_eff = arm.guard.clone();
+            match &arm.pattern {
+                Pattern::Wildcard => self.out.push('1'),
+                Pattern::Bind(n) => {
+                    self.out.push('1');
+                    body_eff = self.substitute_binding(&body_eff, n, scrutinee);
+                    guard_eff = guard_eff.as_ref().map(|g| self.substitute_binding(g, n, scrutinee));
+                }
+                Pattern::Lit(lit) => {
+                    self.emit_expr(scrutinee);
+                    self.out.push_str(" == ");
+                    self.emit_lit(lit);
+                }
+                Pattern::EnumVariant { enum_name, variant_name, payload_binds } => {
+                    let has_payload = self.enum_payloads.get(enum_name)
+                        .map(|vs| vs.values().any(|p| !p.is_empty())).unwrap_or(false);
+                    let idx = self.enums.get(enum_name)
+                        .and_then(|vs| vs.iter().position(|v| v == variant_name))
+                        .unwrap_or(0);
+                    self.emit_expr(scrutinee);
+                    if has_payload {
+                        self.out.push_str(&format!(".tag == {}", idx));
+                    } else {
+                        self.out.push_str(&format!(" == {}_{}", enum_name, variant_name));
+                    }
+                    if !payload_binds.is_empty() {
+                        let max = self.max_payloads_for(enum_name);
+                        let payload_cts: Vec<CType> = self.enum_payloads.get(enum_name)
+                            .and_then(|vs| vs.get(variant_name)).cloned().unwrap_or_default();
+                        for (bi, bind) in payload_binds.iter().enumerate() {
+                            let field = if max <= 1 { "payload".to_string() } else { format!("payload{}", bi) };
+                            let field_expr = Expr::new(
+                                ExprKind::Field { object: Box::new(scrutinee.clone()), name: field },
+                                scrutinee.span);
+                            let pty = payload_cts.get(bi).cloned();
+                            let sub = if matches!(pty, Some(CType::String)) {
+                                Expr::new(ExprKind::Call {
+                                    callee: Box::new(Expr::new(ExprKind::Path(vec!["aster_enum_str".to_string()]), scrutinee.span)),
+                                    args: vec![field_expr],
+                                }, scrutinee.span)
+                            } else if let Some(CType::Struct(sname)) = &pty {
+                                if self.string_field_paths_of(sname).is_empty() {
+                                    Expr::new(ExprKind::Call {
+                                        callee: Box::new(Expr::new(ExprKind::Path(vec![format!("aster_enum_unbox_{}", sname)]), scrutinee.span)),
+                                        args: vec![field_expr],
+                                    }, scrutinee.span)
+                                } else {
+                                    Expr::new(ExprKind::Unary {
+                                        op: UnOp::Deref,
+                                        expr: Box::new(Expr::new(ExprKind::Call {
+                                            callee: Box::new(Expr::new(ExprKind::Path(vec![format!("aster_enum_unbox_{}_ptr", sname)]), scrutinee.span)),
+                                            args: vec![field_expr],
+                                        }, scrutinee.span)),
+                                    }, scrutinee.span)
+                                }
+                            } else {
+                                field_expr
+                            };
+                            body_eff = self.substitute_binding(&body_eff, bind, &sub);
+                            guard_eff = guard_eff.as_ref().map(|g| self.substitute_binding(g, bind, &sub));
+                        }
+                    }
+                }
+                _ => self.out.push('1'),
+            }
+            if let Some(g) = &guard_eff {
+                self.out.push_str(" && ");
+                self.emit_expr(g);
+            }
+            self.out.push_str(" ) { ");
+            // P5-p10-L4: handle stmt-block arm bodies (V5 pattern `{ r = v; }`)
+            if let ExprKind::Block(b) = &body_eff.kind {
+                if !b.stmts.is_empty() {
+                    for st in &b.stmts { self.emit_stmt(st); }
+                    if let Some(t) = &b.tail {
+                        self.write_indent();
+                        self.emit_expr(t);
+                        self.out.push_str(";\n");
+                    }
+                } else if let Some(t) = &b.tail {
+                    self.emit_expr(t);
+                }
+            } else {
+                self.emit_expr(&body_eff);
+            }
+            self.out.push_str(" } ");
+        }
+    }
+
+    // P5-enums-switch: emit a match as C `switch` when possible.
+    // Conservative conditions:
+    // - all arms are no-payload EnumVariant patterns of the same enum,
+    //   optionally followed by a Wildcard/Bind catch-all
+    // - no arm has a guard
+    // - no duplicate variant labels
+    fn match_can_be_switch(&self, arms: &[crate::ast::MatchArm]) -> bool {
+        if arms.is_empty() { return false; }
+        let mut first_enum: Option<String> = None;
+        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let mut catchall_seen = false;
+        for arm in arms {
+            if arm.guard.is_some() { return false; }
+            match &arm.pattern {
+                Pattern::Wildcard | Pattern::Bind(_) => {
+                    if catchall_seen { return false; }
+                    catchall_seen = true;
+                }
+                Pattern::EnumVariant { enum_name, variant_name, payload_binds } => {
+                    if catchall_seen { return false; }
+                    if !payload_binds.is_empty() { return false; }
+                    let has_payload = self.enum_payloads.get(enum_name)
+                        .map(|vs| vs.values().any(|p| !p.is_empty())).unwrap_or(false);
+                    if has_payload { return false; }
+                    match &first_enum {
+                        None => first_enum = Some(enum_name.clone()),
+                        Some(fe) if fe == enum_name => {},
+                        _ => return false,
+                    }
+                    if !seen.insert(variant_name.clone()) { return false; }
+                }
+                _ => return false,
+            }
+        }
+        first_enum.is_some()
+    }
+
+    fn emit_match_switch(&mut self, scrutinee: &Expr, arms: &[crate::ast::MatchArm]) {
+        self.out.push_str("switch (");
+        self.emit_expr(scrutinee);
+        self.out.push_str(") { ");
+        for arm in arms {
+            let mut body_eff = arm.body.clone();
+            match &arm.pattern {
+                Pattern::EnumVariant { enum_name, variant_name, .. } => {
+                    self.out.push_str(&format!("case {}_{}: ", enum_name, variant_name));
+                }
+                Pattern::Wildcard => {
+                    self.out.push_str("default: ");
+                }
+                Pattern::Bind(n) => {
+                    body_eff = self.substitute_binding(&body_eff, n, scrutinee);
+                    self.out.push_str("default: ");
+                }
+                _ => { /* unreachable given match_can_be_switch */ }
+            }
+            self.emit_arm_body(&body_eff);
+            self.out.push_str(" break; ");
+        }
+        self.out.push_str("} ");
+    }
+
+    fn emit_arm_body(&mut self, body: &Expr) {
+        if let ExprKind::Block(b) = &body.kind {
+            if !b.stmts.is_empty() {
+                for st in &b.stmts { self.emit_stmt(st); }
+                if let Some(t) = &b.tail {
+                    self.write_indent();
+                    self.emit_expr(t);
+                    self.out.push_str(";\n");
+                }
+            } else if let Some(t) = &b.tail {
+                self.emit_expr(t);
+            }
+        } else {
+            self.emit_expr(body);
+        }
+    }
+
+    fn infer_ty(&self, e: &Expr) -> Option<CType> {
+        // Step 6b: Path to local var resolves via locals
+        if let ExprKind::Path(segs) = &e.kind {
+            if segs.len() == 1 {
+                if let Some(t) = self.locals.iter().rev().find_map(|m| m.get(&segs[0]).cloned()) {
+                    return Some(t);
+                }
+            }
+        }
+        match &e.kind {
+            ExprKind::Lit(l) => Some(match l {
+                Lit::Int(_) => CType::Int,
+                Lit::Float(_) => CType::Float,
+                Lit::Str(_) => CType::String,
+                Lit::Char(_) => CType::Char,
+                Lit::Bool(_) => CType::Bool,
+                Lit::Unit => CType::Unit,
+            }),
+            ExprKind::Path(segs) if segs.len() == 1 => {
+                let name = &segs[0];
+                for scope in self.locals.iter().rev() {
+                    if let Some(t) = scope.get(name) {
+                        return Some(t.clone());
+                    }
+                }
+                self.fn_sigs.get(name).map(|(_, ret)| ret.clone())
+            }
+            ExprKind::Paren(inner) => self.infer_ty(inner),
+            ExprKind::Await { inner } => self.infer_ty(inner),
+            ExprKind::Block(b) => {
+                // P3c-p4: block-as-value — type inferred from tail expression.
+                match &b.tail {
+                    Some(t) => self.infer_ty(t),
+                    None => Some(CType::Unit),
+                }
+            }
+            ExprKind::Unary { op, expr } => match op {
+                UnOp::Neg => self.infer_ty(expr),
+                UnOp::Not => Some(CType::Bool),
+                UnOp::Ref | UnOp::RefMut => {
+                    self.infer_ty(expr).map(|t| CType::Ptr(Box::new(t)))
+                }
+                UnOp::Deref => match self.infer_ty(expr)? {
+                    CType::Ptr(inner) => Some(*inner),
+                    _ => None,
+                },
+            },
+            ExprKind::Binary { op, left, .. } => match op {
+                BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Rem => self.infer_ty(left),
+                BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge
+                | BinOp::And | BinOp::Or => Some(CType::Bool),
+                BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor | BinOp::Shl | BinOp::Shr => Some(CType::Int),
+            },
+            ExprKind::Call { callee, .. } => {
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 2 {
+                        // Enum payload construction: Option::Some(5)
+                        let has_payload = self
+                            .enum_payloads
+                            .get(&segs[0])
+                            .map(|vs| vs.values().any(|p| !p.is_empty()))
+                            .unwrap_or(false);
+                        if has_payload {
+                            return Some(CType::Struct(segs[0].clone()));
+                        }
+                    }
+                    if segs.len() == 1 {
+                        if let Some((_, ret)) = self.fn_sigs.get(&segs[0]) {
+                            return Some(ret.clone());
+                        }
+                        // P5-polish-5: closure-bound local — `f()` where
+                        // `f` is `let f = |...| {...};`. Type = closure ret.
+                        if let Some(rt) = self.closure_locals.get(&segs[0]) {
+                            return Some(rt.clone());
+                        }
+                    }
+                }
+                // P5-polish: method call `obj.method(...)` — lookup return type
+                // from impl_method_returns registry.
+                if let ExprKind::Field { object, name: method_name } = &callee.kind {
+                    let obj_ty = self.infer_ty(object);
+                    // P5-alpha5: unwrap Ptr receiver (mirrors sema Ref unwrap).
+                    let obj_ty = match obj_ty {
+                        Some(CType::Ptr(inner)) => Some(*inner),
+                        t => t,
+                    };
+                    let tname: Option<String> = match obj_ty {
+                        Some(CType::Struct(t)) => Some(t),
+                        Some(CType::Int) => Some("int".to_string()),
+                        Some(CType::Bool) => Some("bool".to_string()),
+                        Some(CType::Float) => Some("float".to_string()),
+                        Some(CType::String) => Some("string".to_string()),
+                        Some(CType::Char) => Some("char".to_string()),
+                        _ => None,
+                    };
+                    if let Some(t) = tname {
+                        if let Some(ret) = self.impl_method_returns.get(&(t.clone(), method_name.clone())) {
+                            return Some(ret.clone());
+                        }
+                        // Trait default? Check any impl registered under this type
+                        // (already covered by impl_method_returns for concrete impls)
+                    }
+                }
+                None
+            }
+            ExprKind::Field { object, name } => {
+                let obj_ty = self.infer_ty(object)?;
+                match obj_ty {
+                    CType::Struct(sname) => self
+                        .struct_defs
+                        .get(&sname)?
+                        .iter()
+                        .find(|(fname, _)| fname == name)
+                        .map(|(_, fty)| fty.clone()),
+                    _ => None,
+                }
+            }
+            ExprKind::StructLit { name, .. } => Some(CType::Struct(name.clone())),
+            ExprKind::Path(segs) if segs.len() == 2 => {
+                let has_payload = self
+                    .enum_payloads
+                    .get(&segs[0])
+                    .map(|vs| vs.values().any(|p| !p.is_empty()))
+                    .unwrap_or(false);
+                if has_payload {
+                    Some(CType::Struct(segs[0].clone()))
+                } else {
+                    Some(CType::Int)
+                }
+            }
+            ExprKind::Match { arms, .. } => arms.first().and_then(|a| self.infer_ty(&a.body)),
+
+            ExprKind::If { then_block, .. } => match &then_block.tail {
+                Some(t) => self.infer_ty(t),
+                None => Some(CType::Unit),
+            },
+            ExprKind::Block(b) => match &b.tail {
+                Some(t) => self.infer_ty(t),
+                None => Some(CType::Unit),
+            },
+            _ => None,
+        }
+    }
+}
+
+fn binop_to_c(op: BinOp) -> &'static str {
+    match op {
+        BinOp::Add => "+", BinOp::Sub => "-", BinOp::Mul => "*", BinOp::Div => "/",
+        BinOp::Rem => "%", BinOp::Eq => "==", BinOp::Ne => "!=",
+        BinOp::Lt => "<", BinOp::Le => "<=", BinOp::Gt => ">", BinOp::Ge => ">=",
+        BinOp::And => "&&", BinOp::Or => "||",
+        BinOp::BitAnd => "&", BinOp::BitOr => "|", BinOp::BitXor => "^",
+        BinOp::Shl => "<<", BinOp::Shr => ">>",
+    }
+}
+
+fn unop_to_c(op: UnOp) -> &'static str {
+    match op {
+        UnOp::Neg => "-", UnOp::Not => "!", UnOp::Deref => "*",
+        UnOp::Ref => "&", UnOp::RefMut => "&",
+    }
+}
+
+
+// ============================================================================
+// Divergence detection for C emission
+// ============================================================================
+
+// P5-alpha6-slice4: helper kept (currently unused; will gate Pending-aware
+// state-machine detection in future S5 work).
+#[allow(dead_code)]
+fn expr_has_await(e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::Await { .. } => true,
+        ExprKind::Paren(inner) => expr_has_await(inner),
+        ExprKind::Unary { expr, .. } => expr_has_await(expr),
+        ExprKind::Binary { left, right, .. } => expr_has_await(left) || expr_has_await(right),
+        ExprKind::Call { callee, args } => expr_has_await(callee) || args.iter().any(expr_has_await),
+        ExprKind::Field { object, .. } => expr_has_await(object),
+        ExprKind::Index { object, index } => expr_has_await(object) || expr_has_await(index),
+        _ => false,
+    }
+}
+
+fn c_expr_diverges(e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::If { then_block, else_branch, .. } => match else_branch {
+            Some(eb) => c_block_diverges(then_block) && c_expr_diverges(eb),
+            None => false,
+        },
+        ExprKind::Block(b) => c_block_diverges(b),
+        // P5-p10-L3b-cg: match diverges iff all arms diverge (mirrors sema).
+        ExprKind::Match { arms, .. } => {
+            !arms.is_empty() && arms.iter().all(|a| c_expr_diverges(&a.body))
+        }
+        _ => false,
+    }
+}
+
+fn c_block_diverges(b: &Block) -> bool {
+    if let Some(tail) = &b.tail {
+        return c_expr_diverges(tail);
+    }
+    match b.stmts.last().map(|s| &s.kind) {
+        Some(StmtKind::Return(_)) | Some(StmtKind::Break(_)) => true,
+        Some(StmtKind::Expr(e)) => c_expr_diverges(e),
+        _ => false,
+    }
+}

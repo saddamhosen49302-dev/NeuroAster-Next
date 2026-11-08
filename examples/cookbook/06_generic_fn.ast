@@ -1,0 +1,13 @@
+﻿fn id<T>(x: T) -> T {
+    x
+}
+
+fn add<T>(x: T, y: T) -> T {
+    x + y
+}
+
+fn main() -> int {
+    let a = id(5);
+    let b = add(3, 4);
+    return a + b;
+}

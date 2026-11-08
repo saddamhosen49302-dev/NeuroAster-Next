@@ -1,0 +1,7 @@
+﻿fn my_abs(x: int) -> int { if x < 0 { return 0 - x; } return x; }
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 10000000 { sum = sum + my_abs(i - 5000000); i = i + 1; }
+    return sum;
+}

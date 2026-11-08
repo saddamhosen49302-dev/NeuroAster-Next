@@ -1,0 +1,12 @@
+﻿fn main() -> int {
+    let mut x = 0;
+    let mut i = 0;
+    while i < 10000000 {
+        x = x + i;
+        x = x - (i / 2);
+        x = x * 2;
+        x = x / 2;
+        i = i + 1;
+    }
+    return x;
+}

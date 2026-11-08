@@ -1,0 +1,7 @@
+﻿struct A { v: int }
+fn main() -> int {
+    let mut a = A { v: 0 };
+    let mut i = 0;
+    while i < 10000000 { a.v = a.v + i; i = i + 1; }
+    return a.v;
+}

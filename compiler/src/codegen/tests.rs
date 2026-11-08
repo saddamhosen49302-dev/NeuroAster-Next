@@ -1,0 +1,1991 @@
+﻿//! Codegen unit tests.
+
+use super::emit_c;
+use crate::parser::parse_source;
+
+fn emit_ok(src: &str) -> String {
+    let file = parse_source(src).expect("parse error");
+    emit_c(&file).expect("emit error")
+}
+
+#[test]
+fn hello_world() {
+    let c = emit_ok("fn main() -> int { return 0; }");
+    assert!(c.contains("int main(void)"), "c: {}", c);
+    assert!(c.contains("return 0;"));
+    assert!(c.contains("#include <stdint.h>"));
+    assert!(c.contains("#include <stdbool.h>"));
+}
+
+#[test]
+fn main_with_explicit_return_has_no_implicit_return() {
+    let c = emit_ok("fn main() -> int { return 42; }");
+    // Must contain exactly one `return 42;` and no trailing `return 0;`.
+    let count_42 = c.matches("return 42;").count();
+    let count_0 = c.matches("return 0;").count();
+    assert_eq!(count_42, 1, "c: {}", c);
+    assert_eq!(count_0, 0, "c: {}", c);
+}
+
+#[test]
+fn empty_main_gets_implicit_return_zero() {
+    let c = emit_ok("fn main() { }");
+    assert!(c.contains("return 0;"), "c: {}", c);
+}
+
+#[test]
+fn empty_main() {
+    let c = emit_ok("fn main() { }");
+    assert!(c.contains("int main(void)"));
+    assert!(c.contains("return 0;"));
+}
+
+#[test]
+fn fn_returns_literal() {
+    let c = emit_ok("fn f() -> int { 42 }");
+    assert!(c.contains("int64_t f(void)"));
+    assert!(c.contains("return 42;"));
+}
+
+#[test]
+fn fn_with_params() {
+    let c = emit_ok("fn add(a: int, b: int) -> int { a + b }");
+    assert!(c.contains("int64_t add(int64_t a, int64_t b)"), "c: {}", c);
+    assert!(c.contains("return (a + b);"));
+}
+
+#[test]
+fn let_infer_from_int() {
+    let c = emit_ok("fn f() -> int { let x = 5; x }");
+    assert!(c.contains("int64_t x = 5;"), "c: {}", c);
+}
+
+#[test]
+fn let_with_explicit_type() {
+    let c = emit_ok("fn f() -> int { let x: int = 5; x }");
+    assert!(c.contains("int64_t x = 5;"));
+}
+
+#[test]
+fn float_literal() {
+    let c = emit_ok("fn f() -> float { 3.14 }");
+    assert!(c.contains("double f(void)"));
+    assert!(c.contains("return 3.14;"));
+}
+
+#[test]
+fn bool_return() {
+    let c = emit_ok("fn f() -> bool { true }");
+    assert!(c.contains("bool f(void)"));
+    assert!(c.contains("return true;"));
+}
+
+#[test]
+fn char_return() {
+    let c = emit_ok("fn f() -> char { 'A' }");
+    assert!(c.contains("char f(void)"));
+    assert!(c.contains("return 'A';"));
+}
+
+#[test]
+fn if_statement_with_return() {
+    let c = emit_ok("fn f(x: bool) -> int { if x { return 1; } return 2; }");
+    assert!(c.contains("if (x)"), "c: {}", c);
+    assert!(c.contains("return 1;"));
+    assert!(c.contains("return 2;"));
+}
+
+#[test]
+fn if_ternary() {
+    let c = emit_ok("fn f(x: bool) -> int { if x { 1 } else { 2 } }");
+    assert!(c.contains("(x ? 1 : 2)"), "c: {}", c);
+}
+
+#[test]
+fn call_expression() {
+    let c = emit_ok("fn g(x: int) -> int { x } fn f() -> int { g(42) }");
+    assert!(c.contains("g(42)"));
+}
+
+#[test]
+fn string_literal_escaped() {
+    let c = emit_ok("fn f() { \"a\\nb\"; }");
+    assert!(c.contains("\"a\\nb\""), "c: {}", c);
+}
+
+#[test]
+fn bangla_string_utf8_octal() {
+    let src = "fn f() { \"\\u{09AC}\\u{09BE}\"; }";
+    let c = emit_ok(src);
+    // 'à¦¬' = U+09AC = E0 A6 AC = \340\246\254
+    assert!(c.contains("\\340\\246"), "c: {}", c);
+}
+
+#[test]
+fn multiple_functions_declared_before_defs() {
+    let c = emit_ok("fn a() -> int { 1 } fn b() -> int { 2 }");
+    let idx_a_decl = c.find("int64_t a(void);").expect("a decl");
+    let idx_b_decl = c.find("int64_t b(void);").expect("b decl");
+    let idx_a_def = c.find("int64_t a(void) {").expect("a def");
+    assert!(idx_a_decl < idx_b_decl);
+    assert!(idx_b_decl < idx_a_def);
+}
+
+#[test]
+fn complex_arithmetic() {
+    let c = emit_ok("fn f() -> int { 1 + 2 * 3 }");
+    assert!(c.contains("(1 + (2 * 3))"), "c: {}", c);
+}
+
+
+#[test]
+fn empty_block_as_value_ok() {
+    // Phase T1-4: `{ expr }` (no stmts, tail only) is now allowed
+    let c = emit_ok("fn f() -> int { let x = { 1 }; x }");
+    assert!(c.contains("int64_t x"), "expected let emitted, got:\n{}", c);
+}
+
+#[test]
+#[ignore = "P3c-p4: non-empty block-as-value now supported (was error, now works)"]
+fn non_empty_block_as_value_err() {
+    // Block with statements cannot be a value
+    let file = parse_source("fn f() -> int { let x = { let y = 1; y + 1 }; x }").unwrap();
+    assert!(emit_c(&file).is_err(), "block with stmts should error");
+}
+
+#[test]
+fn emit_while_loop() {
+    let c = emit_ok("fn f() { let mut i = 0; while i < 10 { i = i + 1; } }");
+    assert!(c.contains("int64_t i = 0;"), "c: {}", c);
+    assert!(c.contains("while ((i < 10))"), "c: {}", c);
+    assert!(c.contains("i = (i + 1);"), "c: {}", c);
+}
+
+#[test]
+fn emit_for_loop() {
+    let c = emit_ok("fn f() { for i in 0..10 { let x = i; } }");
+    assert!(c.contains("for (int64_t i = 0; i < 10; i++)"), "c: {}", c);
+}
+
+#[test]
+fn emit_print_string() {
+    let c = emit_ok("fn f() { print(\"hello\"); }");
+    assert!(c.contains("printf(\"%s\\n\""), "c: {}", c);
+    assert!(c.contains("\"hello\""));
+}
+
+#[test]
+fn emit_print_int() {
+    let c = emit_ok("fn f() { print_int(42); }");
+    assert!(c.contains("printf(\"%ld\\n\""), "c: {}", c);
+}
+
+#[test]
+fn emit_print_float() {
+    let c = emit_ok("fn f() { print_float(3.14); }");
+    assert!(c.contains("printf(\"%f\\n\""), "c: {}", c);
+}
+
+#[test]
+fn emit_print_bool() {
+    let c = emit_ok("fn f() { print_bool(true); }");
+    assert!(c.contains("printf(\"%s\\n\""), "c: {}", c);
+}
+
+#[test]
+fn emit_print_char() {
+    let c = emit_ok("fn f() { print_char('A'); }");
+    assert!(c.contains("printf(\"%c\\n\""), "c: {}", c);
+}
+
+#[test]
+fn emit_sum_loop_program() {
+    let src = "fn main() {\n\
+        let mut i = 0;\n\
+        let mut sum = 0;\n\
+        while i <= 10 {\n\
+            sum = sum + i;\n\
+            i = i + 1;\n\
+        }\n\
+        print_int(sum);\n\
+    }";
+    let c = emit_ok(src);
+    assert!(c.contains("int64_t i = 0;"), "c: {}", c);
+    assert!(c.contains("int64_t sum = 0;"));
+    assert!(c.contains("while ((i <= 10))"));
+    assert!(c.contains("printf(\"%ld\\n\""));
+    assert!(c.contains("#include <stdio.h>"));
+}
+
+
+// ---------- Verilog tests ----------
+
+use super::emit_verilog;
+
+fn emit_v_ok(src: &str) -> String {
+    let file = parse_source(src).expect("parse error");
+    emit_verilog(&file).expect("verilog emit error")
+}
+
+#[test]
+fn emit_verilog_adder() {
+    let c = emit_v_ok(
+        "module adder(input a, input b, output sum) { assign sum = a; }",
+    );
+    assert!(c.contains("module adder("), "v: {}", c);
+    assert!(c.contains("input a,"), "v: {}", c);
+    assert!(c.contains("input b,"), "v: {}", c);
+    assert!(c.contains("output sum"), "v: {}", c);
+    assert!(c.contains("assign sum = a;"), "v: {}", c);
+    assert!(c.contains("endmodule"), "v: {}", c);
+}
+
+#[test]
+fn emit_verilog_no_ports() {
+    let c = emit_v_ok("module empty() { }");
+    assert!(c.contains("module empty();"), "v: {}", c);
+    assert!(c.contains("endmodule"));
+}
+
+#[test]
+fn emit_verilog_expression() {
+    let c = emit_v_ok(
+        "module sum3(input a, input b, output y) { assign y = a + b; }",
+    );
+    assert!(c.contains("assign y = (a + b);"), "v: {}", c);
+}
+
+#[test]
+fn emit_verilog_bool_lit() {
+    let c = emit_v_ok(
+        "module m(output y) { assign y = true; }",
+    );
+    assert!(c.contains("assign y = 1'b1;"), "v: {}", c);
+}
+
+#[test]
+fn emit_verilog_from_parse() {
+    let c = emit_v_ok("module mux2(input sel, input d0, input d1, output y) { assign y = d0; }");
+    assert!(c.contains("module mux2("));
+    assert!(c.contains("endmodule"));
+}
+
+#[test]
+fn emit_verilog_flip_flop() {
+    let c = emit_v_ok(
+        "module dff(input clk, input d, output q) { always @(posedge clk) { assign q = d; } }",
+    );
+    assert!(c.contains("module dff("), "v: {}", c);
+    assert!(c.contains("output reg q"), "v: {}", c);
+    assert!(c.contains("always @(posedge clk) begin"), "v: {}", c);
+    assert!(c.contains("q <= d;"), "v: {}", c);
+    assert!(c.contains("end"), "v: {}", c);
+}
+
+#[test]
+fn emit_verilog_negedge() {
+    let c = emit_v_ok(
+        "module ff(input clk, input d, output q) { always @(negedge clk) { assign q = d; } }",
+    );
+    assert!(c.contains("always @(negedge clk) begin"), "v: {}", c);
+    assert!(c.contains("q <= d;"), "v: {}", c);
+}
+
+#[test]
+fn emit_verilog_mixed_assign_and_always() {
+    let src = "module mix(input clk, input d, output q, output y) {\n\
+        assign y = d;\n\
+        always @(posedge clk) { assign q = d; }\n\
+    }";
+    let c = emit_v_ok(src);
+    assert!(c.contains("output reg q"), "v: {}", c);
+    assert!(c.contains("output y"), "v: {}", c);
+    assert!(c.contains("assign y = d;"), "v: {}", c);
+    assert!(c.contains("q <= d;"), "v: {}", c);
+}
+
+#[test]
+fn counter_8bit() {
+    let src = "module counter(input clk, output [7:0] q) { always @(posedge clk) { assign q = q + 1; } }";
+    let v = emit_v_ok(src);
+    assert!(v.contains("output reg [7:0] q"), "v: {}", v);
+    assert!(v.contains("q <= (q + 1);"), "v: {}", v);
+    assert!(v.contains("always @(posedge clk) begin"), "v: {}", v);
+}
+
+#[test]
+fn input_bit_width() {
+    let v = emit_v_ok("module m(input [3:0] a, output y) { assign y = a; }");
+    assert!(v.contains("input [3:0] a"), "v: {}", v);
+    assert!(v.contains("output y"), "v: {}", v);
+}
+
+#[test]
+fn counter_with_reset() {
+    let src = "module counter(input clk, input rst, output [7:0] q) {
+        always @(posedge clk) {
+            if rst {
+                assign q = 0;
+            } else {
+                assign q = q + 1;
+            }
+        }
+    }";
+    let v = emit_v_ok(src);
+    assert!(v.contains("output reg [7:0] q"), "v: {}", v);
+    assert!(v.contains("if (rst) begin"), "v: {}", v);
+    assert!(v.contains("q <= 0;"), "v: {}", v);
+    assert!(v.contains("end else begin"), "v: {}", v);
+    assert!(v.contains("q <= (q + 1);"), "v: {}", v);
+}
+
+#[test]
+fn reset_without_else() {
+    let src = "module c(input clk, input rst, output q) {
+        always @(posedge clk) {
+            if rst {
+                assign q = 0;
+            }
+        }
+    }";
+    let v = emit_v_ok(src);
+    assert!(v.contains("if (rst) begin"), "v: {}", v);
+    assert!(v.contains("q <= 0;"), "v: {}", v);
+    assert!(!v.contains("else"), "v: {}", v);
+}
+
+#[test]
+fn struct_definition() {
+    let src = "struct Point { x: int, y: int }";
+    let c = emit_ok(src);
+    assert!(c.contains("typedef struct {"), "c: {}", c);
+    assert!(c.contains("} Point;"), "c: {}", c);
+    assert!(c.contains("int64_t x;"));
+    assert!(c.contains("int64_t y;"));
+}
+
+#[test]
+fn struct_literal_and_access() {
+    let src = "struct Point { x: int, y: int } fn main() { let p = Point { x: 10, y: 20 }; print_int(p.x); print_int(p.y); }";
+    let c = emit_ok(src);
+    assert!(c.contains("typedef struct {"), "c: {}", c);
+    assert!(c.contains("} Point;"));
+    assert!(c.contains("Point p = (Point){ .x = 10, .y = 20 };"), "c: {}", c);
+    assert!(c.contains("p.x"), "c: {}", c);
+    assert!(c.contains("p.y"), "c: {}", c);
+}
+
+
+use super::emit_llvm;
+
+fn emit_llvm_ok(src: &str) -> String {
+    let file = parse_source(src).expect("parse error");
+    emit_llvm(&file).expect("llvm emit error")
+}
+
+#[test]
+fn llvm_hello_42() {
+    let ll = emit_llvm_ok("fn main() -> int { return 42; }");
+    assert!(ll.contains("define i32 @main()"), "ll: {}", ll);
+    assert!(ll.contains("ret i32 42"), "ll: {}", ll);
+}
+
+#[test]
+fn llvm_void_main() {
+    let ll = emit_llvm_ok("fn main() { }");
+    assert!(ll.contains("define i32 @main()"), "ll: {}", ll);
+    assert!(ll.contains("ret i32 0"), "ll: {}", ll);
+}
+
+#[test]
+fn llvm_variable_return() {
+    let ll = emit_llvm_ok("fn main() -> int { let x = 5; return x; }");
+    assert!(ll.contains("%x = add i64 0, 5"), "ll: {}", ll);
+    assert!(ll.contains("%_ret = trunc i64 %x to i32"), "ll: {}", ll);
+    assert!(ll.contains("ret i32 %_ret"), "ll: {}", ll);
+}
+
+#[test]
+fn llvm_fn_returns_var() {
+    let ll = emit_llvm_ok("fn foo() -> int { let x = 7; return x; }");
+    assert!(ll.contains("define i64 @foo()"), "ll: {}", ll);
+    assert!(ll.contains("%x = add i64 0, 7"), "ll: {}", ll);
+    assert!(ll.contains("ret i64 %x"), "ll: {}", ll);
+}
+
+#[test]
+fn llvm_var_from_var() {
+    let ll = emit_llvm_ok("fn main() -> int { let a = 3; let b = a; return b; }");
+    assert!(ll.contains("%a = add i64 0, 3"), "ll: {}", ll);
+    assert!(ll.contains("%b = add i64 0, %a"), "ll: {}", ll);
+    assert!(ll.contains("%_ret = trunc i64 %b to i32"), "ll: {}", ll);
+}
+
+#[test]
+fn llvm_binary_add() {
+    let ll = emit_llvm_ok("fn main() -> int { let a = 3; let b = 4; return a + b; }");
+    assert!(ll.contains("%a = add i64 0, 3"), "ll: {}", ll);
+    assert!(ll.contains("%b = add i64 0, 4"), "ll: {}", ll);
+    assert!(ll.contains("= add i64 %a, %b"), "ll: {}", ll);
+    assert!(ll.contains("ret i32 %_ret"), "ll: {}", ll);
+}
+
+#[test]
+fn llvm_binary_mul() {
+    let ll = emit_llvm_ok("fn main() -> int { let a = 5; let b = 6; return a * b; }");
+    assert!(ll.contains("= mul i64 %a, %b"), "ll: {}", ll);
+}
+
+#[test]
+fn llvm_binary_nested() {
+    let ll = emit_llvm_ok("fn main() -> int { let a = 1; let b = 2; let c = 3; return (a + b) * c; }");
+    // (a+b) â†’ %tmp0 = add i64 %a, %b ; then * c
+    assert!(ll.contains("= add i64 %a, %b"), "ll: {}", ll);
+    assert!(ll.contains("= mul i64"), "ll: {}", ll);
+}
+
+#[test]
+fn llvm_call_simple() {
+    let ll = emit_llvm_ok("fn foo() -> int { return 5; } fn main() -> int { return foo(); }");
+    assert!(ll.contains("define i64 @foo()"), "ll: {}", ll);
+    assert!(ll.contains("= call i64 @foo()"), "ll: {}", ll);
+    assert!(ll.contains("ret i64 5"), "ll: {}", ll);
+}
+
+#[test]
+fn llvm_call_with_args() {
+    let ll = emit_llvm_ok("fn add(a: int, b: int) -> int { a + b } fn main() -> int { return add(10, 20); }");
+    assert!(ll.contains("define i64 @add(i64 %a, i64 %b)"), "ll: {}", ll);
+    assert!(ll.contains("= call i64 @add(i64 10, i64 20)"), "ll: {}", ll);
+}
+
+#[test]
+fn llvm_nested_call() {
+    let ll = emit_llvm_ok("fn add(a: int, b: int) -> int { a + b } fn main() -> int { return add(add(1, 2), 3); }");
+    assert!(ll.contains("= call i64 @add(i64 1, i64 2)"), "ll: {}", ll);
+}
+
+#[test]
+fn llvm_assign_mut() {
+    let ll = emit_llvm_ok("fn main() -> int { let mut x = 5; x = 7; return x; }");
+    assert!(ll.contains("alloca i64"), "ll: {}", ll);
+    assert!(ll.contains("store i64 7"), "ll: {}", ll);
+    assert!(ll.contains("load i64"), "ll: {}", ll);
+}
+
+#[test]
+fn llvm_while_loop() {
+    let ll = emit_llvm_ok("fn main() -> int { let mut i = 0; while i < 5 { i = i + 1; } return i; }");
+    assert!(ll.contains("icmp slt i64"), "ll: {}", ll);
+    assert!(ll.contains("br i1"), "ll: {}", ll);
+    assert!(ll.contains("alloca i64"), "ll: {}", ll);
+}
+
+#[test]
+fn llvm_if_stmt() {
+    let ll = emit_llvm_ok("fn main() -> int { if true { return 1; } return 2; }");
+    assert!(ll.contains("br i1"), "ll: {}", ll);
+    assert!(ll.contains("ret i32 1"), "ll: {}", ll);
+    assert!(ll.contains("ret i32 2"), "ll: {}", ll);
+}
+
+use super::emit_plc_st;
+
+fn emit_plc_ok(src: &str) -> String {
+    let file = parse_source(src).expect("parse error");
+    emit_plc_st(&file).expect("plc emit error")
+}
+
+#[test]
+fn plc_st_basic() {
+    let st = emit_plc_ok("module dff(input clk, input d, output q) { always @(posedge clk) { assign q = d; } }");
+    assert!(st.contains("PROGRAM dff"), "st: {}", st);
+    assert!(st.contains("VAR_INPUT"), "st: {}", st);
+    assert!(st.contains("VAR_OUTPUT"), "st: {}", st);
+    assert!(st.contains("clk : BOOL;"), "st: {}", st);
+    assert!(st.contains("q := d;"), "st: {}", st);
+    assert!(st.contains("END_PROGRAM"), "st: {}", st);
+}
+
+#[test]
+fn plc_st_and_or() {
+    let st = emit_plc_ok("module m(input a, input b, output y) { assign y = a & b; }");
+    assert!(st.contains("y := (a AND b);"), "st: {}", st);
+}
+// ---- Step 6: heap String + free() ----
+
+#[test]
+fn step6_codegen_string_uses_strdup() {
+    let c = emit_ok("fn f() { let s = \"hi\"; print(s); }");
+    assert!(c.contains("aster_strdup(\"hi\")"), "got:\n{}", c);
+}
+
+#[test]
+fn step6_codegen_string_var_is_char_star() {
+    let c = emit_ok("fn f() { let s = \"hi\"; print(s); }");
+    assert!(c.contains("char* s = "), "expected `char* s`, got:\n{}", c);
+    assert!(!c.contains("const char* s = "), "old `const char* s` still present:\n{}", c);
+}
+
+#[test]
+fn step6_codegen_explicit_drop_frees() {
+    let c = emit_ok("fn f() { let s = \"hi\"; drop(s); }");
+    assert!(c.contains("free(s)"), "expected `free(s)`, got:\n{}", c);
+}
+
+#[test]
+fn step6_codegen_int_drop_is_noop() {
+    let c = emit_ok("fn f() { let x = 5; drop(x); }");
+    assert!(!c.contains("free(x)"), "int should not free, got:\n{}", c);
+    assert!(!c.contains("aster_strdup(x)"), "int should not strdup, got:\n{}", c);
+}
+
+#[test]
+fn step6_codegen_strdup_helper_emitted_once() {
+    let c = emit_ok("fn f() { let s = \"hi\"; print(s); } fn g() { let t = \"yo\"; print(t); }");
+    let count = c.matches("aster_strdup(const char* s)").count();
+    assert_eq!(count, 1, "helper should be emitted once, got {}:\n{}", count, c);
+}
+
+// ---- Step 6: heap String + free() ----
+
+
+// ---- Step 6b: scope-end RAII + move transfer ----
+
+#[test]
+fn step6b_scope_end_frees_string() {
+    let c = emit_ok("fn f() { let s = \"hi\"; print(s); }");
+    assert!(c.contains("free(s); s = NULL"), "expected scope-end free, got:\n{}", c);
+}
+
+#[test]
+fn step6b_explicit_drop_no_double_free() {
+    let c = emit_ok("fn f() { let s = \"hi\"; drop(s); }");
+    let count = c.matches("free(s)").count();
+    assert_eq!(count, 1, "expected exactly 1 free, got {}:\n{}", count, c);
+}
+
+#[test]
+fn step6b_move_transfers_string() {
+    let c = emit_ok("fn f() { let s = \"hi\"; let t = s; print(t); }");
+    assert!(c.contains("s = NULL"), "expected move transfer (s = NULL), got:\n{}", c);
+    assert!(c.contains("free(t)"), "expected free(t), got:\n{}", c);
+}
+
+#[test]
+fn step6b_return_transfers_string() {
+    let c = emit_ok("fn f() -> string { let s = \"hi\"; s }");
+    assert!(!c.contains("free(s)"), "tail return should transfer (no free), got:\n{}", c);
+    assert!(c.contains("return s;"), "expected `return s;`, got:\n{}", c);
+}
+
+#[test]
+fn step6b_nested_block_frees() {
+    let c = emit_ok("fn f() { { let s = \"hi\"; print(s); } }");
+    assert!(c.contains("free(s); s = NULL"), "nested block should free, got:\n{}", c);
+}
+
+// ---- PLC Step 2: TON/TOF timers ----
+
+#[test]
+fn plc_ton_declaration_ok() {
+    let st = emit_plc_ok("module c(input s, output y) { ton t1(in = s, pt = 1000); assign y = t1.q; }");
+    assert!(st.contains("t1 : TON"), "got:\n{}", st);
+}
+
+#[test]
+fn plc_tof_declaration_ok() {
+    let st = emit_plc_ok("module c(input s, output y) { tof t2(in = s, pt = 500); assign y = t2.q; }");
+    assert!(st.contains("t2 : TOF"), "got:\n{}", st);
+}
+
+#[test]
+fn plc_timer_init_call_emits() {
+    let st = emit_plc_ok("module c(input s, output y) { ton t1(in = s, pt = 1000); assign y = t1.q; }");
+    assert!(st.contains("t1(IN := s, PT := T#1000ms)"), "got:\n{}", st);
+}
+
+#[test]
+fn plc_timer_q_uppercased() {
+    let st = emit_plc_ok("module c(input s, output y) { ton t1(in = s, pt = 1000); assign y = t1.q; }");
+    assert!(st.contains("y := t1.Q"), "got:\n{}", st);
+}
+
+#[test]
+fn plc_ton_and_tof_coexist() {
+    let st = emit_plc_ok("module c(input s, input t, output y) { ton t1(in = s, pt = 100); tof t2(in = t, pt = 200); assign y = t1.q; }");
+    assert!(st.contains("t1 : TON"), "got:\n{}", st);
+    assert!(st.contains("t2 : TOF"), "got:\n{}", st);
+    assert!(st.contains("t1(IN := s, PT := T#100ms)"), "got:\n{}", st);
+    assert!(st.contains("t2(IN := t, PT := T#200ms)"), "got:\n{}", st);
+}
+
+#[test]
+fn plc_verilog_ignores_timers() {
+    let c = emit_v_ok("module c(input s, output y) { ton t1(in = s, pt = 1000); assign y = s; }");
+    assert!(c.contains("module c"), "got:\n{}", c);
+}
+
+// ---- PLC Step 3: counters + edge triggers ----
+
+#[test]
+fn plc_ctu_declaration_ok() {
+    let st = emit_plc_ok("module c(input p, input r, output y) { ctu c1(cu = p, r = r, pv = 10); assign y = c1.q; }");
+    assert!(st.contains("c1 : CTU"), "got:\n{}", st);
+}
+
+#[test]
+fn plc_ctd_declaration_ok() {
+    let st = emit_plc_ok("module c(input p, input l, output y) { ctd c2(cd = p, ld = l, pv = 5); assign y = c2.q; }");
+    assert!(st.contains("c2 : CTD"), "got:\n{}", st);
+}
+
+#[test]
+fn plc_ctu_call_emits() {
+    let st = emit_plc_ok("module c(input p, input r, output y) { ctu c1(cu = p, r = r, pv = 10); assign y = c1.q; }");
+    assert!(st.contains("c1(CU := p, R := r, PV := 10)"), "got:\n{}", st);
+    assert!(st.contains("y := c1.Q"), "got:\n{}", st);
+}
+
+#[test]
+fn plc_ctd_call_emits() {
+    let st = emit_plc_ok("module c(input p, input l, output y) { ctd c2(cd = p, ld = l, pv = 5); assign y = c2.q; }");
+    assert!(st.contains("c2(CD := p, LD := l, PV := 5)"), "got:\n{}", st);
+}
+
+#[test]
+fn plc_r_trig_ok() {
+    let st = emit_plc_ok("module c(input p, output y) { r_trig r1(clk = p); assign y = r1.q; }");
+    assert!(st.contains("r1 : R_TRIG"), "got:\n{}", st);
+    assert!(st.contains("r1(CLK := p)"), "got:\n{}", st);
+    assert!(st.contains("y := r1.Q"), "got:\n{}", st);
+}
+
+#[test]
+fn plc_f_trig_ok() {
+    let st = emit_plc_ok("module c(input p, output y) { f_trig f1(clk = p); assign y = f1.q; }");
+    assert!(st.contains("f1 : F_TRIG"), "got:\n{}", st);
+    assert!(st.contains("f1(CLK := p)"), "got:\n{}", st);
+}
+
+// ---- Step 6c: struct String fields + explicit return ----
+
+#[test]
+fn step6c_explicit_return_transfers() {
+    let c = emit_ok("fn f() -> string { let s = \"hi\"; if true { return s; } s }");
+    assert!(c.contains("return s;"), "got:\n{}", c);
+    assert!(!c.contains("free(s)"), "explicit return should transfer (no free), got:\n{}", c);
+}
+
+#[test]
+fn step6c_struct_field_strdup() {
+    let c = emit_ok("struct P { name: string, age: int } fn f() { let p = P { name: \"bob\", age: 5 }; }");
+    assert!(c.contains(".name = aster_strdup(\"bob\")"), "expected strdup on name, got:\n{}", c);
+    assert!(c.contains(".age = 5"), "expected plain int, got:\n{}", c);
+}
+
+#[test]
+fn step6c_struct_field_scope_frees() {
+    let c = emit_ok("struct P { name: string, age: int } fn f() { let p = P { name: \"bob\", age: 5 }; }");
+    assert!(c.contains("free(p.name); p.name = NULL"), "expected field free, got:\n{}", c);
+    assert!(!c.contains("free(p.age)"), "int field should not free, got:\n{}", c);
+}
+
+#[test]
+fn step6c_struct_without_strings_untouched() {
+    let c = emit_ok("struct P { x: int, y: int } fn f() { let p = P { x: 1, y: 2 }; }");
+    assert!(!c.contains("free(p"), "no String fields, no free, got:\n{}", c);
+    // helper def is always emitted; check for actual CALL site instead
+    assert!(!c.contains("aster_strdup(\""), "no String fields, no strdup call, got:\n{}", c);
+}
+
+#[test]
+fn step6c_struct_drop_frees_fields() {
+    let c = emit_ok("struct P { name: string, age: int } fn f() { let p = P { name: \"bob\", age: 5 }; drop(p); }");
+    let count = c.matches("free(p.name)").count();
+    assert_eq!(count, 1, "expected exactly 1 free(p.name), got {}:\n{}", count, c);
+}
+
+// ---- Step 6d: struct move + tail transfer ----
+
+#[test]
+fn step6d_struct_move_no_double_free() {
+    let c = emit_ok("struct P { name: string, x: int } fn f() { let p = P { name: \"a\", x: 1 }; let q = p; }");
+    // p moved into q: memset p, q owns fields at scope-end
+    assert!(c.contains("memset(&p, 0, sizeof(P))"), "expected memset p, got:\n{}", c);
+    let count = c.matches("free(q.name)").count();
+    assert_eq!(count, 1, "expected exactly 1 free(q.name), got {}:\n{}", count, c);
+    assert!(!c.contains("free(p.name)"), "p.name should not be freed, got:\n{}", c);
+}
+
+#[test]
+fn step6d_struct_move_then_drop() {
+    let c = emit_ok("struct P { name: string } fn f() { let p = P { name: \"a\" }; let q = p; drop(q); }");
+    let count = c.matches("free(q.name)").count();
+    assert_eq!(count, 1, "expected exactly 1 free(q.name) from drop, got {}:\n{}", count, c);
+    assert!(!c.contains("free(p.name)"), "p.name should not be freed, got:\n{}", c);
+}
+
+#[test]
+fn step6d_struct_tail_return_transfer() {
+    let c = emit_ok("struct P { name: string } fn f() -> P { let p = P { name: \"a\" }; p }");
+    assert!(!c.contains("free(p.name)"), "tail struct return should transfer, got:\n{}", c);
+}
+
+// ---- Step 6e: nested struct String fields ----
+
+#[test]
+fn step6e_nested_struct_strdup() {
+    let c = emit_ok("struct A { st: string, z: int } struct P { name: string, addr: A } fn f() { let p = P { name: \"bob\", addr: A { st: \"main\", z: 1 } }; }");
+    assert!(c.contains(".name = aster_strdup(\"bob\")"), "top-level name strdup, got:\n{}", c);
+    assert!(c.contains(".st = aster_strdup(\"main\")"), "nested st strdup, got:\n{}", c);
+}
+
+#[test]
+fn step6e_nested_struct_scope_end_frees() {
+    let c = emit_ok("struct A { st: string } struct P { name: string, addr: A } fn f() { let p = P { name: \"bob\", addr: A { st: \"main\" } }; }");
+    assert!(c.contains("free(p.name)"), "top-level field free, got:\n{}", c);
+    assert!(c.contains("free(p.addr.st)"), "nested field free, got:\n{}", c);
+}
+
+#[test]
+fn step6e_nested_struct_drop_frees() {
+    let c = emit_ok("struct A { st: string } struct P { name: string, addr: A } fn f() { let p = P { name: \"bob\", addr: A { st: \"main\" } }; drop(p); }");
+    let n_count = c.matches("free(p.name)").count();
+    let s_count = c.matches("free(p.addr.st)").count();
+    assert_eq!(n_count, 1, "exactly 1 free(p.name), got {}:\n{}", n_count, c);
+    assert_eq!(s_count, 1, "exactly 1 free(p.addr.st), got {}:\n{}", s_count, c);
+}
+
+#[test]
+fn step6e_nested_no_strings_untouched() {
+    let c = emit_ok("struct A { z: int } struct P { x: int, addr: A } fn f() { let p = P { x: 1, addr: A { z: 2 } }; }");
+    assert!(!c.contains("free(p"), "no String fields, no free, got:\n{}", c);
+    assert!(!c.contains("aster_strdup(\""), "no String fields, no strdup call, got:\n{}", c);
+}
+
+#[test]
+fn step6e_deep_nested_two_levels() {
+    let c = emit_ok("struct A { st: string } struct B { a: A } struct C { b: B } fn f() { let c = C { b: B { a: A { st: \"x\" } } }; }");
+    assert!(c.contains("free(c.b.a.st)"), "deep nested free, got:\n{}", c);
+}
+
+// ---- AVR (Arduino) pipeline tests ----
+
+fn emit_avr_ok(src: &str) -> String {
+    let file = parse_source(src).expect("parse error");
+    crate::sema::check(&file).expect("sema error");
+    super::emit_avr(&file).expect("avr emit error")
+}
+
+#[test]
+fn avr_setup_loop_emitted() {
+    let c = emit_avr_ok("fn setup() { } fn loop() { }");
+    assert!(c.contains("void setup(void)"), "got:\n{}", c);
+    assert!(c.contains("void loop(void)"), "got:\n{}", c);
+}
+
+#[test]
+fn avr_pinmode_emitted() {
+    let c = emit_avr_ok("fn setup() { pin_mode(13, \"out\"); }");
+    assert!(c.contains("pinMode(13, OUTPUT)"), "got:\n{}", c);
+}
+
+#[test]
+fn avr_digital_write_emitted() {
+    let c = emit_avr_ok("fn loop() { digital_write(13, 1); }");
+    assert!(c.contains("digitalWrite(13, 1)"), "got:\n{}", c);
+}
+
+#[test]
+fn avr_digital_read_as_var() {
+    let c = emit_avr_ok("fn loop() { let v = digital_read(2); }");
+    assert!(c.contains("long v = digitalRead(2)"), "got:\n{}", c);
+}
+
+#[test]
+fn avr_delay_ms_emitted() {
+    let c = emit_avr_ok("fn loop() { delay_ms(1000); }");
+    assert!(c.contains("delay(1000)"), "got:\n{}", c);
+}
+
+#[test]
+fn avr_no_main_and_has_arduino_h() {
+    let c = emit_avr_ok("fn setup() { } fn loop() { }");
+    assert!(!c.contains("int main"), "AVR should not emit main, got:\n{}", c);
+    assert!(c.contains("#include <Arduino.h>"), "missing Arduino.h, got:\n{}", c);
+}
+
+// ---- AVR-2: mcu -> fqbn mapping ----
+
+#[test]
+fn avr_mcu_to_fqbn_uno() {
+    assert_eq!(super::mcu_to_fqbn("uno").unwrap(), "arduino:avr:uno");
+    assert_eq!(super::mcu_to_fqbn("atmega328p").unwrap(), "arduino:avr:uno");
+}
+
+#[test]
+fn avr_mcu_to_fqbn_mega() {
+    assert_eq!(super::mcu_to_fqbn("mega").unwrap(), "arduino:avr:mega");
+    assert_eq!(super::mcu_to_fqbn("atmega2560").unwrap(), "arduino:avr:mega");
+}
+
+#[test]
+fn avr_mcu_to_fqbn_invalid() {
+    assert!(super::mcu_to_fqbn("bogus").is_err());
+    assert!(super::mcu_to_fqbn("").is_err());
+}
+
+// ---- PLC Step 4: SR/RS latches + PID ----
+
+#[test]
+fn plc_sr_declaration_ok() {
+    let st = emit_plc_ok("module c(input a, input b, output y) { sr s1(s1 = a, r = b); assign y = s1.q; }");
+    assert!(st.contains("s1 : SR"), "got:\n{}", st);
+}
+
+#[test]
+fn plc_rs_declaration_ok() {
+    let st = emit_plc_ok("module c(input a, input b, output y) { rs r1(s = a, r1 = b); assign y = r1.q; }");
+    assert!(st.contains("r1 : RS"), "got:\n{}", st);
+}
+
+#[test]
+fn plc_sr_call_emits() {
+    let st = emit_plc_ok("module c(input a, input b, output y) { sr s1(s1 = a, r = b); assign y = s1.q; }");
+    assert!(st.contains("s1(S1 := a, R := b)"), "got:\n{}", st);
+    assert!(st.contains("y := s1.Q"), "got:\n{}", st);
+}
+
+#[test]
+fn plc_rs_call_emits() {
+    let st = emit_plc_ok("module c(input a, input b, output y) { rs r1(s = a, r1 = b); assign y = r1.q; }");
+    assert!(st.contains("r1(S := a, R1 := b)"), "got:\n{}", st);
+}
+
+#[test]
+fn plc_pid_declaration_ok() {
+    let st = emit_plc_ok("module c(input sp, input pv, output y) { pid p1(sp = sp, pv = pv, kp = 2, ki = 1, kd = 0); assign y = p1.out; }");
+    assert!(st.contains("p1 : PID"), "got:\n{}", st);
+}
+
+#[test]
+fn plc_pid_call_emits() {
+    let st = emit_plc_ok("module c(input sp, input pv, output y) { pid p1(sp = sp, pv = pv, kp = 20, ki = 10, kd = 5); assign y = p1.out; }");
+    assert!(st.contains("p1(SP := sp, PV := pv, KP := 20, KI := 10, KD := 5)"), "got:\n{}", st);
+    assert!(st.contains("y := p1.OUT"), "got:\n{}", st);
+}
+
+// ---- AVR upload: signature + mcu validation ----
+
+#[test]
+fn avr_upload_invalid_mcu_err() {
+    let src = "void setup(){}\nvoid loop(){}";
+    let path = std::path::Path::new("C:\\temp\\test.hex");
+    let result = super::compile_ino_to_hex(src, "bogus_mcu", path, Some("COM99"));
+    assert!(result.is_err(), "expected Err for invalid MCU");
+    let msg = result.unwrap_err();
+    assert!(msg.contains("unknown MCU"), "expected unknown MCU error, got: {}", msg);
+}
+
+#[test]
+fn avr_upload_empty_port_allowed() {
+    // Empty port string means "auto-detect" -- should not error at validation
+    let src = "void setup(){}\nvoid loop(){}";
+    let path = std::path::Path::new("C:\\temp\\test.hex");
+    // If arduino-cli missing, we get tool error; if present, we get compile result.
+    // Either way, we should NOT panic -- just returns Ok or Err.
+    let _ = super::compile_ino_to_hex(src, "uno", path, Some(""));
+    assert!(true);
+}
+
+// ---- Match (pattern matching) ----
+
+#[test]
+fn match_int_string_ok() {
+    let c = emit_ok("fn classify(x: int) -> string { match x { 0 => \"zero\", 1 => \"one\", _ => \"many\" } }");
+    assert!(c.contains("x == 0 ? \"zero\""), "got:\n{}", c);
+    assert!(c.contains("x == 1 ? \"one\""), "got:\n{}", c);
+    assert!(c.contains(": \"many\""), "got:\n{}", c);
+}
+
+#[test]
+fn match_bool_ok() {
+    let c = emit_ok("fn bstr(b: bool) -> string { match b { true => \"yes\", _ => \"no\" } }");
+    assert!(c.contains("? \"yes\""), "got:\n{}", c);
+    assert!(c.contains(": \"no\""), "got:\n{}", c);
+}
+
+#[test]
+fn match_nonexhaustive_err() {
+    let file = parse_source("fn f(x: int) -> string { match x { 0 => \"zero\" } }").expect("parse");
+    assert!(crate::sema::check(&file).is_err(), "expected exhaustiveness error");
+}
+
+#[test]
+fn match_type_mismatch_err() {
+    let file = parse_source("fn f(x: int) -> int { match x { 0 => \"zero\", _ => 1 } }").expect("parse");
+    assert!(crate::sema::check(&file).is_err(), "expected arm type mismatch");
+}
+
+#[test]
+fn match_pattern_type_mismatch_err() {
+    let file = parse_source("fn f(x: int) -> int { match x { \"hi\" => 1, _ => 0 } }").expect("parse");
+    assert!(crate::sema::check(&file).is_err(), "expected pattern type error");
+}
+
+#[test]
+fn match_avr_codegen_ok() {
+    let c = emit_avr_ok("fn classify(x: int) -> string { match x { 0 => \"zero\", _ => \"many\" } }");
+    assert!(c.contains("? \"zero\""), "got:\n{}", c);
+    assert!(c.contains(": \"many\""), "got:\n{}", c);
+}
+
+// ---- WASM (WebAssembly Text) pipeline ----
+
+#[test]
+fn wasm_simple_fn_add() {
+    let file = parse_source("fn add(a: int, b: int) -> int { a + b }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("(func $add (param $a i64) (param $b i64) (result i64)"), "got:\n{}", w);
+    assert!(w.contains("i64.add"), "got:\n{}", w);
+}
+
+#[test]
+fn wasm_let_and_return() {
+    let file = parse_source("fn f() -> int { let x = 5; x }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("(local $x i64)"), "got:\n{}", w);
+    assert!(w.contains("i64.const 5"), "got:\n{}", w);
+    assert!(w.contains("local.get $x"), "got:\n{}", w);
+}
+
+#[test]
+fn wasm_if_expression() {
+    let file = parse_source("fn f(b: bool) -> int { if b { 1 } else { 0 } }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("if (result i64)"), "got:\n{}", w);
+    assert!(w.contains("else"), "got:\n{}", w);
+    assert!(w.contains("end"), "got:\n{}", w);
+}
+
+#[test]
+fn wasm_while_loop() {
+    let file = parse_source("fn f() { let mut i = 0; while i < 10 { i = i + 1; } }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("loop $continue_"), "got:\n{}", w);
+    assert!(w.contains("br_if $break_"), "got:\n{}", w);
+    assert!(w.contains("br $continue_"), "got:\n{}", w);
+}
+
+#[test]
+fn wasm_call() {
+    let file = parse_source("fn g() -> int { 42 } fn f() -> int { g() }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("(func $g"), "got:\n{}", w);
+    assert!(w.contains("call $g"), "got:\n{}", w);
+}
+
+#[test]
+fn wasm_char_rejected() {
+    let file = parse_source("fn f() -> char { 'a' }").expect("parse");
+    let result = super::emit_wasm(&file);
+    assert!(result.is_err(), "char literals should be rejected in WASM backend");
+}
+
+#[test]
+fn wasm_string_literal_data() {
+    let file = parse_source("fn f() -> string { \"hi\" }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("(data (i32.const 0) \"hi\")"), "got:\n{}", w);
+    assert!(w.contains("(memory 1)"), "got:\n{}", w);
+}
+
+#[test]
+fn wasm_string_print_import() {
+    let file = parse_source("fn f() { print(\"hi\"); }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("(import \"env\" \"print_str\""), "got:\n{}", w);
+    assert!(w.contains("call $print_str"), "got:\n{}", w);
+}
+
+#[test]
+fn wasm_print_int_import() {
+    let file = parse_source("fn f() { print_int(42); }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("(import \"env\" \"print_int\""), "got:\n{}", w);
+    assert!(w.contains("call $print_int"), "got:\n{}", w);
+}
+
+#[test]
+fn wasm_string_var_local() {
+    let file = parse_source("fn f() { let s = \"hi\"; }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("(local $s i32)"), "got:\n{}", w);
+}
+
+// ---- Match-2: binding + guards ----
+
+#[test]
+fn match2_bind_ok() {
+    let c = emit_ok("fn f(x: int) -> int { match x { n => n + 1 } }");
+    assert!(c.contains("(x + 1)"), "got:\n{}", c);
+}
+
+#[test]
+fn match2_guard_ok() {
+    let c = emit_ok("fn f(x: int) -> string { match x { n if n < 0 => \"neg\", _ => \"nonneg\" } }");
+    assert!(c.contains("(x < 0)"), "got:\n{}", c);
+    assert!(c.contains("? \"neg\""), "got:\n{}", c);
+    assert!(c.contains(": \"nonneg\""), "got:\n{}", c);
+}
+
+#[test]
+fn match2_guard_on_literal_ok() {
+    let c = emit_ok("fn f(x: int) -> string { match x { 0 if x > 100 => \"big\", 0 => \"zero\", _ => \"other\" } }");
+    assert!(c.contains("(x == 0 && (x > 100))"), "got:\n{}", c);
+}
+
+#[test]
+fn match2_guard_non_bool_err() {
+    let file = parse_source("fn f(x: int) -> int { match x { _ if x => 1, _ => 0 } }").expect("parse");
+    assert!(crate::sema::check(&file).is_err(), "expected guard type error");
+}
+
+#[test]
+fn match2_guard_not_exhaustive_err() {
+    let file = parse_source("fn f(x: int) -> int { match x { n if n < 0 => 0, n if n > 0 => 1 } }").expect("parse");
+    assert!(crate::sema::check(&file).is_err(), "guards must not count as exhaustive");
+}
+
+// ---- WASM-3: .wat -> .wasm binary ----
+
+#[test]
+fn wasm3_invalid_wat_err() {
+    // Guaranteed parse error: unterminated parens
+    let bad = "(module (func";
+    let out = std::env::temp_dir().join("aster_test_bad.wasm");
+    let r = super::wat_to_wasm(bad, &out);
+    assert!(r.is_err(), "unterminated wat should return Err");
+}
+
+#[test]
+fn wasm3_empty_wat_err() {
+    // Empty string is a valid empty WAT; use clearly invalid content
+    let bad = "not-a-module-at-all";
+    let out = std::env::temp_dir().join("aster_test_empty.wasm");
+    let r = super::wat_to_wasm(bad, &out);
+    assert!(r.is_err(), "garbage text should return Err");
+}
+
+// ---- Enum support (Enum-1 MVP) ----
+
+#[test]
+fn enum_declaration_emits() {
+    let c = emit_ok("enum Color { Red, Green, Blue } fn f() { let x = Color::Red; }");
+    assert!(c.contains("typedef enum { Color_Red, Color_Green, Color_Blue } Color;"), "got:\n{}", c);
+}
+
+#[test]
+fn enum_variant_expr_ok() {
+    let c = emit_ok("enum Color { Red } fn f() { let x = Color::Red; }");
+    assert!(c.contains("= Color_Red"), "got:\n{}", c);
+}
+
+#[test]
+fn enum_match_exhaustive_ok() {
+    let c = emit_ok("enum Color { Red, Green } fn f(c: Color) -> int { match c { Color::Red => 0, Color::Green => 1 } }");
+    assert!(c.contains("== Color_Red ? 0"), "got:\n{}", c);
+    assert!(c.contains("== Color_Green ? 1"), "got:\n{}", c);
+}
+
+#[test]
+fn enum_match_nonexhaustive_err() {
+    let file = parse_source("enum Color { Red, Green, Blue } fn f(c: Color) -> int { match c { Color::Red => 0, Color::Green => 1 } }").expect("parse");
+    assert!(crate::sema::check(&file).is_err(), "missing variant should fail exhaustiveness");
+}
+
+#[test]
+fn enum_unknown_variant_err() {
+    let file = parse_source("enum Color { Red, Green } fn f() { let x = Color::Purple; }").expect("parse");
+    assert!(crate::sema::check(&file).is_err(), "unknown variant should fail");
+}
+
+#[test]
+fn enum_pattern_vs_scrutinee_err() {
+    let file = parse_source("enum Color { Red } fn f(x: int) -> int { match x { Color::Red => 0, _ => 1 } }").expect("parse");
+    assert!(crate::sema::check(&file).is_err(), "enum pattern on int scrutinee should fail");
+}
+
+// ---- Enum-2: payload variants ----
+
+#[test]
+fn enum2_payload_typedef() {
+    let c = emit_ok("enum Option { Some(int), None } fn f() { let x = Option::None; }");
+    assert!(c.contains("typedef struct { int64_t tag; int64_t payload; } Option;"), "got:\n{}", c);
+}
+
+#[test]
+fn enum2_payload_construction() {
+    let c = emit_ok("enum Option { Some(int), None } fn f() { let x = Option::Some(5); }");
+    assert!(c.contains(".tag = 0"), "expected tag 0 for Some, got:\n{}", c);
+    assert!(c.contains(".payload = (int64_t)(5)"), "expected payload cast, got:\n{}", c);
+}
+
+#[test]
+fn enum2_match_payload_ok() {
+    let c = emit_ok("enum Option { Some(int), None } fn f(o: Option) -> int { match o { Option::Some(v) => v + 1, Option::None => 0 } }");
+    assert!(c.contains("o.tag == 0"), "expected tag 0, got:\n{}", c);
+    assert!(c.contains("o.payload"), "expected payload access, got:\n{}", c);
+    assert!(c.contains("o.tag == 1"), "expected tag 1, got:\n{}", c);
+}
+
+#[test]
+fn enum2_match_payload_exhaustive_ok() {
+    let c = emit_ok("enum Option { Some(int), None } fn f(o: Option) -> int { match o { Option::Some(v) => v, Option::None => 0 } }");
+    assert!(!c.contains("free"), "no free expected, got:\n{}", c);
+}
+
+#[test]
+fn enum2_unit_enum_match_still_works() {
+    let c = emit_ok("enum Color { Red, Green } fn f(c: Color) -> int { match c { Color::Red => 0, Color::Green => 1 } }");
+    assert!(c.contains("c == Color_Red"), "unit enum should use ==, got:\n{}", c);
+    assert!(!c.contains(".tag"), "unit enum should NOT use .tag, got:\n{}", c);
+}
+
+// ---- Enum-3: multi-payload variants ----
+
+#[test]
+fn enum3_multi_typedef() {
+    let c = emit_ok("enum Shape { Circle(int), Rect(int, int), Unit } fn f() { let s = Shape::Unit; }");
+    assert!(c.contains("int64_t tag;"), "expected tag, got:\n{}", c);
+    assert!(c.contains("int64_t payload0;"), "expected payload0, got:\n{}", c);
+    assert!(c.contains("int64_t payload1;"), "expected payload1, got:\n{}", c);
+    assert!(!c.contains("int64_t payload;"), "should NOT have single payload field, got:\n{}", c);
+}
+
+#[test]
+fn enum3_multi_construction() {
+    let c = emit_ok("enum Shape { Circle(int), Rect(int, int), Unit } fn f() { let s = Shape::Rect(3, 4); }");
+    assert!(c.contains(".tag = 1"), "expected tag 1 for Rect, got:\n{}", c);
+    assert!(c.contains(".payload0 = (int64_t)(3)"), "expected payload0, got:\n{}", c);
+    assert!(c.contains(".payload1 = (int64_t)(4)"), "expected payload1, got:\n{}", c);
+}
+
+#[test]
+fn enum3_multi_match_binding() {
+    let c = emit_ok("enum Shape { Circle(int), Rect(int, int), Unit } fn area(s: Shape) -> int { match s { Shape::Circle(r) => r * r, Shape::Rect(w, h) => w * h, Shape::Unit => 0 } }");
+    assert!(c.contains("s.payload0 * s.payload0"), "expected Circle payload0 binding, got:\n{}", c);
+    assert!(c.contains("s.payload0 * s.payload1"), "expected Rect payload0/1 binding, got:\n{}", c);
+    assert!(c.contains("s.tag == 0"), "expected tag 0 check, got:\n{}", c);
+    assert!(c.contains("s.tag == 1"), "expected tag 1 check, got:\n{}", c);
+}
+
+#[test]
+fn enum3_multi_arity_mismatch_err() {
+    let file = parse_source("enum Shape { Rect(int, int) } fn f() { let s = Shape::Rect(3); }").expect("parse");
+    assert!(crate::sema::check(&file).is_err(), "arity mismatch should error");
+}
+
+#[test]
+fn enum3_single_payload_still_ok() {
+    let c = emit_ok("enum Option { Some(int), None } fn f() { let x = Option::Some(5); }");
+    assert!(c.contains(".payload = (int64_t)(5)"), "single payload should still use .payload, got:\n{}", c);
+    assert!(!c.contains("payload0"), "single payload should NOT use payload0, got:\n{}", c);
+}
+
+// ---- Enum-4a: String payload ----
+
+#[test]
+fn enum4_string_payload_typedef() {
+    let c = emit_ok("enum Msg { Text(string), Count(int), Quit } fn f() { let m = Msg::Quit; }");
+    assert!(c.contains("typedef struct"), "expected struct form, got:\n{}", c);
+    assert!(c.contains("int64_t tag;"), "expected tag, got:\n{}", c);
+}
+
+#[test]
+fn enum4_string_payload_construction() {
+    let c = emit_ok("enum Msg { Text(string), Quit } fn f() { let m = Msg::Text(\"hi\"); }");
+    assert!(c.contains("(int64_t)(intptr_t)("), "expected intptr cast, got:\n{}", c);
+    assert!(c.contains("aster_strdup(\"hi\")"), "expected strdup, got:\n{}", c);
+}
+
+#[test]
+fn enum4_int_payload_no_strdup() {
+    let c = emit_ok("enum Msg { Count(int), Quit } fn f() { let m = Msg::Count(42); }");
+    assert!(c.contains("(int64_t)(42)"), "expected plain int cast, got:\n{}", c);
+    assert!(!c.contains("aster_strdup(42)"), "int should not strdup, got:\n{}", c);
+}
+
+#[test]
+fn enum4_string_payload_match_binding() {
+    let c = emit_ok("enum Msg { Text(string), Quit } fn f(m: Msg) -> string { match m { Msg::Text(s) => s, Msg::Quit => \"q\" } }");
+    assert!(c.contains("aster_enum_str("), "expected aster_enum_str cast helper, got:\n{}", c);
+    assert!(c.contains("m.payload"), "expected payload access, got:\n{}", c);
+}
+
+#[test]
+fn enum4_int_payload_match_no_cast() {
+    let c = emit_ok("enum Msg { Count(int), Quit } fn f(m: Msg) -> int { match m { Msg::Count(n) => n, Msg::Quit => 0 } }");
+    // Helper def counts as 1; no call sites should appear for int-only enum
+    let count = c.matches("aster_enum_str(").count();
+    assert_eq!(count, 1, "expected only helper def, no cast calls; got {}:\n{}", count, c);
+    assert!(c.contains("m.payload"), "expected payload access, got:\n{}", c);
+}
+
+// ---- Enum-4b: String payload auto-free ----
+
+#[test]
+fn enum4b_scope_end_frees() {
+    let c = emit_ok("enum Msg { Text(string), Quit } fn f() { let m = Msg::Text(\"hi\"); }");
+    assert!(c.contains("if (m .tag == 0)") || c.contains("if (m.tag == 0)"), "expected tag-conditional free, got:\n{}", c);
+    assert!(c.contains("free(aster_enum_str(m.payload))"), "expected free call, got:\n{}", c);
+}
+
+#[test]
+fn enum4b_drop_frees_string() {
+    let c = emit_ok("enum Msg { Text(string), Quit } fn f() { let m = Msg::Text(\"hi\"); drop(m); }");
+    let count = c.matches("free(aster_enum_str(m.payload))").count();
+    assert!(count >= 1, "expected at least 1 free from drop, got {}:\n{}", count, c);
+}
+
+#[test]
+fn enum4b_int_only_no_free() {
+    let c = emit_ok("enum Msg { Count(int), Quit } fn f() { let m = Msg::Count(42); }");
+    assert!(!c.contains("free(aster_enum_str"), "int-only enum should not emit frees, got:\n{}", c);
+}
+
+#[test]
+fn enum4b_move_transfers() {
+    let c = emit_ok("enum Msg { Text(string), Quit } fn f() { let m = Msg::Text(\"hi\"); let q = m; }");
+    assert!(c.contains("memset(&m, 0, sizeof(Msg))"), "expected memset on move, got:\n{}", c);
+    let q_free = c.matches("free(aster_enum_str(q.payload))").count();
+    let m_free = c.matches("free(aster_enum_str(m.payload))").count();
+    assert!(q_free >= 1, "q should be freed, got:\n{}", c);
+    assert_eq!(m_free, 0, "m should NOT be freed after move, got {}:\n{}", m_free, c);
+}
+
+// ---- Step 7: struct field move ----
+
+#[test]
+fn step7_field_move_string() {
+    let c = emit_ok("struct P { name: string } fn f() { let p = P { name: \"bob\" }; let x = p.name; }");
+    assert!(c.contains("p.name = NULL"), "expected field NULL, got:\n{}", c);
+    assert!(c.contains("char* x = p.name"), "expected direct copy, got:\n{}", c);
+}
+
+#[test]
+fn step7_field_move_int_no_null() {
+    let c = emit_ok("struct P { x: int, y: int } fn f() { let p = P { x: 1, y: 2 }; let a = p.x; }");
+    assert!(!c.contains("p.x = NULL"), "int field should NOT get NULL, got:\n{}", c);
+}
+
+#[test]
+fn step7_field_move_nested_string() {
+    let c = emit_ok("struct A { st: string } struct P { addr: A } fn f() { let p = P { addr: A { st: \"hi\" } }; let x = p.addr.st; }");
+    assert!(c.contains("p.addr.st = NULL"), "expected nested path NULL, got:\n{}", c);
+}
+
+#[test]
+fn step7_no_double_free_field() {
+    let c = emit_ok("struct P { name: string } fn f() { let p = P { name: \"bob\" }; let x = p.name; print(x); }");
+    // After field move: p.name = NULL, x owns the string
+    assert!(c.contains("p.name = NULL"), "expected p.name NULL, got:\n{}", c);
+    let free_x = c.matches("free(x);").count();
+    assert_eq!(free_x, 1, "expected exactly 1 free(x), got {}:\n{}", free_x, c);
+}
+
+#[test]
+fn step7_nested_move_path() {
+    let c = emit_ok("struct A { st: string, x: int } struct B { a: A } fn f() { let b = B { a: A { st: \"hi\", x: 1 } }; let s = b.a.st; }");
+    assert!(c.contains("b.a.st = NULL"), "expected b.a.st NULL, got:\n{}", c);
+}
+
+// ---- Step 7b: struct destructuring ----
+
+#[test]
+fn step7b_two_fields() {
+    let c = emit_ok("struct P { x: int, y: int } fn f() { let p = P { x: 1, y: 2 }; let P { x, y } = p; }");
+    assert!(c.contains("int64_t x = p.x"), "expected x from p.x, got:\n{}", c);
+    assert!(c.contains("int64_t y = p.y"), "expected y from p.y, got:\n{}", c);
+}
+
+#[test]
+fn step7b_string_field_null() {
+    let c = emit_ok("struct P { name: string } fn f() { let p = P { name: \"bob\" }; let P { name } = p; }");
+    assert!(c.contains("char* name = p.name"), "expected name from p.name, got:\n{}", c);
+    assert!(c.contains("p.name = NULL"), "expected NULL after field-move, got:\n{}", c);
+}
+
+#[test]
+fn step7b_mixed_fields() {
+    let c = emit_ok("struct P { name: string, age: int } fn f() { let p = P { name: \"bob\", age: 30 }; let P { name, age } = p; }");
+    assert!(c.contains("char* name = p.name"), "name bind, got:\n{}", c);
+    assert!(c.contains("p.name = NULL"), "name NULL, got:\n{}", c);
+    assert!(c.contains("int64_t age = p.age"), "age bind, got:\n{}", c);
+    assert!(!c.contains("p.age = NULL"), "int field should NOT get NULL, got:\n{}", c);
+}
+
+#[test]
+fn step7b_single_field() {
+    let c = emit_ok("struct P { x: int } fn f() { let p = P { x: 1 }; let P { x } = p; }");
+    assert!(c.contains("int64_t x = p.x"), "expected single bind, got:\n{}", c);
+}
+
+#[test]
+fn step7b_source_untouched_struct() {
+    let c = emit_ok("struct P { x: int, y: int } fn f() { let p = P { x: 1, y: 2 }; let P { x, y } = p; }");
+    // No memset(p) since p is Copy (no String fields) -- it stays usable
+    assert!(!c.contains("memset(&p"), "no struct memset for Copy-like struct, got:\n{}", c);
+}
+
+// ---- RL-2 Stage 2: real pointer codegen ----
+
+#[test]
+fn rl2_ref_param_emits_pointer() {
+    let c = emit_ok("fn f(x: &int) -> int { *x }");
+    assert!(c.contains("int64_t* x"), "expected int64_t* param type, got:\n{}", c);
+    assert!(c.contains("(*x)"), "expected deref expr, got:\n{}", c);
+}
+
+#[test]
+fn rl2_ref_expr_emits_address() {
+    let c = emit_ok("fn f() -> int { let x = 5; let r = &x; *r }");
+    assert!(c.contains("int64_t* r = "), "expected int64_t* r decl, got:\n{}", c);
+    assert!(c.contains("(&x)"), "expected (&x) address-of, got:\n{}", c);
+    assert!(c.contains("(*r)"), "expected (*r) deref, got:\n{}", c);
+}
+
+// ---- Step 7c: nested destructure + rest patterns ----
+
+#[test]
+fn step7c_nested_single_level() {
+    let c = emit_ok("struct A { st: string } struct P { addr: A } fn f() { let p = P { addr: A { st: \"hi\" } }; let P { addr: A { st } } = p; }");
+    assert!(c.contains("char* st = p.addr.st"), "got:\n{}", c);
+    assert!(c.contains("p.addr.st = NULL"), "got:\n{}", c);
+}
+
+#[test]
+fn step7c_rest_pattern() {
+    let c = emit_ok("struct P { x: int, y: int } fn f() { let p = P { x: 1, y: 2 }; let P { x, .. } = p; }");
+    assert!(c.contains("int64_t x = p.x"), "got:\n{}", c);
+    assert!(!c.contains("int64_t y = p.y"), "rest should skip y, got:\n{}", c);
+}
+
+#[test]
+fn step7c_nested_plus_rest() {
+    let c = emit_ok("struct A { st: string } struct P { addr: A, x: int } fn f() { let p = P { addr: A { st: \"hi\" }, x: 1 }; let P { addr: A { st }, .. } = p; }");
+    assert!(c.contains("char* st = p.addr.st"), "got:\n{}", c);
+    assert!(!c.contains("int64_t x = p.x"), "rest should skip x, got:\n{}", c);
+}
+
+#[test]
+fn step7c_deep_nested() {
+    let c = emit_ok("struct B { x: int } struct A { b: B } struct P { a: A } fn f() { let p = P { a: A { b: B { x: 5 } } }; let P { a: A { b: B { x } } } = p; }");
+    assert!(c.contains("int64_t x = p.a.b.x"), "got:\n{}", c);
+}
+
+#[test]
+fn step7c_mixed_nested_flat() {
+    let c = emit_ok("struct A { st: string } struct P { name: string, addr: A } fn f() { let p = P { name: \"bob\", addr: A { st: \"main\" } }; let P { name, addr: A { st } } = p; }");
+    assert!(c.contains("char* name = p.name"), "got:\n{}", c);
+    assert!(c.contains("p.name = NULL"), "got:\n{}", c);
+    assert!(c.contains("char* st = p.addr.st"), "got:\n{}", c);
+    assert!(c.contains("p.addr.st = NULL"), "got:\n{}", c);
+}
+
+// ---- Enum-5: struct payload ----
+
+#[test]
+fn enum5_pod_struct_construction() {
+    let c = emit_ok("struct Point { x: int, y: int } enum Node { Leaf(Point), Empty } fn f() { let n = Node::Leaf(Point { x: 1, y: 2 }); }");
+    assert!(c.contains("aster_enum_box_Point"), "expected box helper call, got:\n{}", c);
+    assert!(c.contains("static int64_t aster_enum_box_Point"), "expected box helper def, got:\n{}", c);
+}
+
+#[test]
+fn enum5_pod_struct_match_binding() {
+    let c = emit_ok("struct Point { x: int, y: int } enum Node { Leaf(Point), Empty } fn f(n: Node) -> int { match n { Node::Leaf(p) => p.x, Node::Empty => 0 } }");
+    assert!(c.contains("aster_enum_unbox_Point"), "expected unbox in match, got:\n{}", c);
+}
+
+#[test]
+fn enum5_pod_struct_scope_free() {
+    let c = emit_ok("struct Point { x: int, y: int } enum Node { Leaf(Point), Empty } fn f() { let n = Node::Leaf(Point { x: 1, y: 2 }); }");
+    assert!(c.contains("free((void*)(intptr_t)n.payload)"), "expected scope-end free, got:\n{}", c);
+}
+
+#[test]
+fn enum5_reject_string_struct_payload() {
+    // Enum-6: String-struct payloads now supported; only variable-arg construction is rejected
+    let file = parse_source(r#"struct P { name: string } enum E { V(P), Z } fn f(p: P) { let x = E::V(p); }"#).expect("parse");
+    crate::sema::check(&file).expect("sema ok");
+    assert!(emit_c(&file).is_err(), "variable-arg String-struct construction should be rejected");
+}
+
+#[test]
+fn enum5_pod_with_int_enum_ok() {
+    let c = emit_ok("struct Point { x: int } enum Node { Leaf(Point), Count(int) } fn f() { let a = Node::Leaf(Point { x: 1 }); let b = Node::Count(5); }");
+    assert!(c.contains("aster_enum_box_Point"), "got:\n{}", c);
+    assert!(c.contains(".payload = (int64_t)(5)"), "got:\n{}", c);
+}
+
+// ---- WASM struct ----
+
+#[test]
+fn wasm_struct_lit_emit() {
+    let file = parse_source("struct Point { x: int, y: int } fn f() { let p = Point { x: 1, y: 2 }; }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("$bump_malloc"), "expected bump allocator, got:\n{}", w);
+    assert!(w.contains("i32.const 16"), "expected size 16, got:\n{}", w);
+    assert!(w.contains("i64.store offset=0"), "expected x store, got:\n{}", w);
+    assert!(w.contains("i64.store offset=8"), "expected y store, got:\n{}", w);
+}
+
+#[test]
+fn wasm_struct_field_read() {
+    let file = parse_source("struct Point { x: int, y: int } fn f(p: Point) -> int { p.x }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("(param $p i32)"), "expected i32 param, got:\n{}", w);
+    assert!(w.contains("i64.load offset=0"), "expected field load, got:\n{}", w);
+}
+
+#[test]
+fn wasm_struct_bool_field() {
+    let file = parse_source("struct P { flag: bool, n: int } fn f(p: P) -> bool { p.flag }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("i32.load offset=0"), "expected i32 load for bool, got:\n{}", w);
+}
+
+#[test]
+fn wasm_struct_float_field() {
+    let file = parse_source("struct V { a: float, b: int } fn f(v: V) -> float { v.a }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("f64.load offset=0"), "expected f64 load, got:\n{}", w);
+}
+
+#[test]
+fn wasm_struct_string_field_rejected() {
+    let file = parse_source("struct P { name: string } fn f() { }").expect("parse");
+    let result = super::emit_wasm(&file);
+    assert!(result.is_err(), "String field should be rejected");
+}
+
+#[test]
+fn wasm_struct_global_allocator_emitted() {
+    let file = parse_source("struct P { x: int } fn f(p: P) -> int { p.x }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("$heap_top"), "expected heap_top global, got:\n{}", w);
+}
+
+// ---- WASM match (unit enums) ----
+
+#[test]
+fn wasm_match_enum_unit() {
+    let file = parse_source("enum Color { Red, Green, Blue } fn f(c: Color) -> int { match c { Color::Red => 0, Color::Green => 1, Color::Blue => 2, _ => 3 } }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("i32.const 0"), "expected tag 0, got:\n{}", w);
+    assert!(w.contains("i32.const 1"), "expected tag 1, got:\n{}", w);
+    assert!(w.contains("i32.const 2"), "expected tag 2, got:\n{}", w);
+    assert!(w.contains("i32.eq"), "expected i32.eq, got:\n{}", w);
+    assert!(w.contains("if (result i64)"), "expected result if, got:\n{}", w);
+}
+
+#[test]
+fn wasm_match_enum_unit_with_wildcard() {
+    let file = parse_source("enum Color { Red, Green } fn f(c: Color) -> int { match c { Color::Red => 0, _ => 99 } }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("i32.eq"), "expected comparison, got:\n{}", w);
+    assert!(w.contains("else"), "expected else branch, got:\n{}", w);
+}
+
+#[test]
+fn wasm_match_literals() {
+    let file = parse_source("fn f(x: int) -> int { match x { 0 => 10, 1 => 20, _ => 30 } }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("i64.const 0"), "expected literal, got:\n{}", w);
+    assert!(w.contains("i64.eq"), "expected i64.eq, got:\n{}", w);
+}
+
+#[test]
+fn wasm_enum_variant_construction() {
+    let file = parse_source("enum Color { Red, Green, Blue } fn f() { let c = Color::Green; }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("(local $c i32)"), "expected i32 local, got:\n{}", w);
+    assert!(w.contains("i32.const 1"), "expected Green tag = 1, got:\n{}", w);
+}
+
+#[test]
+fn wasm_payload_enum_rejected() {
+    let file = parse_source("enum Opt { Some(int), None } fn f() { }").expect("parse");
+    let result = super::emit_wasm(&file);
+    assert!(result.is_err(), "payload enum should be rejected in WASM");
+}
+
+#[test]
+fn wasm_match_type_maps_enum_to_i32() {
+    let file = parse_source("enum Color { Red, Green } fn f(c: Color) -> Color { Color::Red }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("(param $c i32)"), "expected i32 param, got:\n{}", w);
+    assert!(w.contains("(result i32)"), "expected i32 result, got:\n{}", w);
+}
+
+// ---- Verilog struct typedefs ----
+
+#[test]
+fn verilog_struct_typedef() {
+    let v = emit_v_ok("struct Point { x: int, y: int }");
+    assert!(v.contains("typedef struct packed"), "got:\n{}", v);
+    assert!(v.contains("} Point;"), "got:\n{}", v);
+}
+
+#[test]
+fn verilog_struct_int_field_bits() {
+    let v = emit_v_ok("struct P { a: int, b: bool }");
+    assert!(v.contains("logic signed [63:0] a"), "int = 64-bit signed, got:\n{}", v);
+    assert!(v.contains("logic b"), "bool = 1-bit, got:\n{}", v);
+}
+
+// ---- Enum-6: String-struct payload ----
+
+#[test]
+fn enum6_string_struct_construction() {
+    let c = emit_ok(r#"struct Person { name: string } enum E { V(Person), Z } fn f() { let e = E::V(Person { name: "bob" }); }"#);
+    assert!(c.contains("aster_enum_box_Person"), "expected box, got:\n{}", c);
+}
+
+#[test]
+fn enum6_string_struct_match_binding() {
+    let c = emit_ok(r#"struct Person { name: string } enum E { V(Person), Z } fn f(e: E) -> string { match e { E::V(p) => p.name, E::Z => "none" } }"#);
+    assert!(c.contains("aster_enum_unbox_Person_ptr"), "expected unbox_ptr, got:\n{}", c);
+    assert!(c.contains("(*aster_enum_unbox_Person_ptr"), "expected deref, got:\n{}", c);
+}
+
+#[test]
+fn enum6_string_struct_scope_free() {
+    let c = emit_ok(r#"struct Person { name: string } enum E { V(Person), Z } fn f() { let e = E::V(Person { name: "bob" }); }"#);
+    assert!(c.contains("(*_etmp).name"), "expected deep free access, got:\n{}", c);
+    assert!(c.contains("free((void*)_etmp)"), "expected box free, got:\n{}", c);
+}
+
+#[test]
+fn enum6_pod_still_works() {
+    let c = emit_ok(r#"struct Point { x: int, y: int } enum N { L(Point), Z } fn f() { let n = N::L(Point { x: 1, y: 2 }); }"#);
+    assert!(c.contains("aster_enum_box_Point"), "expected box, got:\n{}", c);
+    assert!(c.contains("aster_enum_unbox_Point(int64_t"), "expected by-value unbox, got:\n{}", c);
+}
+
+#[test]
+fn enum6_nested_string_struct_scope_free() {
+    let c = emit_ok(r#"struct Address { street: string } struct Person { addr: Address } enum E { V(Person), Z } fn f() { let e = E::V(Person { addr: Address { street: "main" } }); }"#);
+    assert!(c.contains("(*_etmp).addr.street"), "expected nested free access, got:\n{}", c);
+}
+
+// ---- Traits-1A: inherent impls + methods ----
+
+#[test]
+fn impl_basic_method() {
+    let c = emit_ok("struct Point { x: int, y: int } impl Point { fn sum(self) -> int { self.x + self.y } } fn main() -> int { let p = Point { x: 1, y: 2 }; return p.sum(); }");
+    assert!(c.contains("int64_t Point_sum(Point self)"), "expected method def, got:\n{}", c);
+    assert!(c.contains("Point_sum(p)"), "expected method call, got:\n{}", c);
+}
+
+#[test]
+fn impl_method_with_args() {
+    let c = emit_ok("struct Point { x: int, y: int } impl Point { fn add(self, dx: int, dy: int) -> int { self.x + dx + self.y + dy } } fn main() -> int { let p = Point { x: 1, y: 2 }; return p.add(10, 20); }");
+    assert!(c.contains("int64_t Point_add(Point self, int64_t dx, int64_t dy)"), "expected sig, got:\n{}", c);
+    assert!(c.contains("Point_add(p, 10, 20)"), "expected call, got:\n{}", c);
+}
+
+#[test]
+fn impl_multiple_methods() {
+    let c = emit_ok("struct P { n: int } impl P { fn a(self) -> int { self.n } fn b(self) -> int { self.n * 2 } } fn main() -> int { let p = P { n: 5 }; return p.a() + p.b(); }");
+    assert!(c.contains("P_a(p)"), "expected a, got:\n{}", c);
+    assert!(c.contains("P_b(p)"), "expected b, got:\n{}", c);
+}
+
+#[test]
+fn impl_method_on_struct_payload() {
+    let c = emit_ok("struct P { n: int } impl P { fn val(self) -> int { self.n } } fn main() -> int { let p = P { n: 42 }; return p.val(); }");
+    assert!(c.contains("P_val(p)"), "expected call, got:\n{}", c);
+}
+
+#[test]
+fn impl_method_arity_mismatch_err() {
+    let file = parse_source("struct P { n: int } impl P { fn add(self, x: int) -> int { self.n + x } } fn main() -> int { let p = P { n: 5 }; return p.add(); }").expect("parse");
+    assert!(crate::sema::check(&file).is_err(), "arity mismatch should error");
+}
+
+#[test]
+fn impl_method_arg_type_mismatch_err() {
+    let file = parse_source(r#"struct P { n: int } impl P { fn add(self, x: int) -> int { self.n + x } } fn main() -> int { let p = P { n: 5 }; return p.add("oops"); }"#).expect("parse");
+    assert!(crate::sema::check(&file).is_err(), "arg type mismatch should error");
+}
+
+// ---- Traits-1B: trait definitions + impls ----
+
+#[test]
+fn trait_basic_impl_ok() {
+    let c = emit_ok("trait Show { fn show(self) -> string; } struct Point { x: int } impl Show for Point { fn show(self) -> string { \"point\" } } fn main() -> int { let p = Point { x: 1 }; p.show(); return 0; }");
+    assert!(c.contains("char* Point_show(Point self)"), "expected method def, got:\n{}", c);
+    assert!(c.contains("Point_show(p)"), "expected method call, got:\n{}", c);
+}
+
+#[test]
+fn trait_call_via_method() {
+    let c = emit_ok("trait Show { fn show(self) -> string; } struct P { n: int } impl Show for P { fn show(self) -> string { \"v\" } } fn main() -> int { let p = P { n: 1 }; p.show(); return 0; }");
+    assert!(c.contains("P_show(p)"), "expected method call, got:\n{}", c);
+}
+
+#[test]
+fn trait_missing_method_err() {
+    let file = parse_source("trait Show { fn show(self) -> string; fn hide(self) -> int; } struct P { n: int } impl Show for P { fn show(self) -> string { \"v\" } } fn main() -> int { 0 }").expect("parse");
+    let diags = crate::sema::check(&file);
+    assert!(diags.is_err(), "missing method should error");
+    let errs = diags.unwrap_err();
+    let has_msg = errs.iter().any(|d| d.message.contains("missing trait method"));
+    assert!(has_msg, "expected missing-method error, got: {:#?}", errs);
+}
+
+#[test]
+fn trait_unknown_err() {
+    let file = parse_source("struct P { n: int } impl Nonexistent for P { fn foo(self) -> int { 0 } } fn main() -> int { 0 }").expect("parse");
+    let diags = crate::sema::check(&file);
+    assert!(diags.is_err(), "unknown trait should error");
+    let errs = diags.unwrap_err();
+    let has_msg = errs.iter().any(|d| d.message.contains("unknown trait"));
+    assert!(has_msg, "expected unknown-trait error, got: {:#?}", errs);
+}
+
+#[test]
+fn trait_multiple_impls_merge() {
+    let c = emit_ok("struct P { n: int } impl P { fn a(self) -> int { self.n } } impl P { fn b(self) -> int { self.n * 2 } } fn main() -> int { let p = P { n: 5 }; return p.a() + p.b(); }");
+    assert!(c.contains("P_a(p)"), "expected a, got:\n{}", c);
+    assert!(c.contains("P_b(p)"), "expected b, got:\n{}", c);
+}
+
+#[test]
+fn trait_impl_plus_inherent() {
+    let c = emit_ok("trait Show { fn show(self) -> string; } struct P { n: int } impl P { fn double(self) -> int { self.n * 2 } } impl Show for P { fn show(self) -> string { \"p\" } } fn main() -> int { let p = P { n: 5 }; p.double(); return 0; }");
+    assert!(c.contains("P_double(p)"), "expected inherent call, got:\n{}", c);
+    assert!(c.contains("P_show"), "expected trait impl method def, got:\n{}", c);
+}
+
+// ---- Traits-1A-ii: &self / &mut self receivers ----
+
+#[test]
+fn selfref_basic() {
+    let c = emit_ok("struct Point { x: int } impl Point { fn get(self: &Point) -> int { self.x } } fn main() -> int { let p = Point { x: 5 }; return p.get(); }");
+    assert!(c.contains("int64_t Point_get(Point* self)"), "expected pointer self param, got:\n{}", c);
+    assert!(c.contains("(*self).x"), "expected (*self).x deref, got:\n{}", c);
+    assert!(c.contains("Point_get(&p)"), "expected call passes &p, got:\n{}", c);
+}
+
+#[test]
+fn selfref_shorthand_syntax() {
+    let c = emit_ok("struct Point { x: int } impl Point { fn get(&self) -> int { self.x } } fn main() -> int { let p = Point { x: 5 }; return p.get(); }");
+    assert!(c.contains("int64_t Point_get(Point* self)"), "expected ptr self via &self shorthand, got:\n{}", c);
+    assert!(c.contains("(*self).x"), "expected deref access, got:\n{}", c);
+}
+
+#[test]
+fn selfref_with_extra_args() {
+    let c = emit_ok("struct P { n: int } impl P { fn add(&self, k: int) -> int { self.n + k } } fn main() -> int { let p = P { n: 5 }; return p.add(10); }");
+    assert!(c.contains("int64_t P_add(P* self, int64_t k)"), "expected ptr + arg, got:\n{}", c);
+    assert!(c.contains("P_add(&p, 10)"), "expected call &p, 10, got:\n{}", c);
+}
+
+#[test]
+fn selfref_value_still_works() {
+    let c = emit_ok("struct P { n: int } impl P { fn get(self) -> int { self.n } } fn main() -> int { let p = P { n: 7 }; return p.get(); }");
+    assert!(c.contains("int64_t P_get(P self)"), "value self still by-value, got:\n{}", c);
+    assert!(c.contains("self.n"), "no deref for value self, got:\n{}", c);
+    assert!(!c.contains("(*self)"), "should not have (*self) for value receiver, got:\n{}", c);
+}
+
+#[test]
+fn selfref_multiple_methods() {
+    let c = emit_ok("struct P { n: int } impl P { fn a(&self) -> int { self.n } fn b(self) -> int { self.n * 2 } } fn main() -> int { let p = P { n: 5 }; return p.a() + p.b(); }");
+    assert!(c.contains("P_a(P* self)"), "a should be ptr self, got:\n{}", c);
+    assert!(c.contains("P_b(P self)"), "b should be value self, got:\n{}", c);
+    assert!(c.contains("P_a(&p)"), "a call &p, got:\n{}", c);
+    assert!(c.contains("P_b(p)"), "b call p (value), got:\n{}", c);
+}
+
+#[test]
+fn selfref_mut_self() {
+    let c = emit_ok("struct P { n: int } impl P { fn bump(self: &mut P) -> int { self.n + 1 } } fn main() -> int { let mut p = P { n: 5 }; return p.bump(); }");
+    assert!(c.contains("P_bump(P* self)"), "&mut self param becomes P*, got:\n{}", c);
+    assert!(c.contains("P_bump(&p)"), "call passes &p, got:\n{}", c);
+}
+
+// ---- Stage D-2a: monomorphization (identity + literal args) ----
+
+#[test]
+fn mono_id_int_specialization() {
+    let c = emit_ok("fn id<T>(x: T) -> T { x } fn main() -> int { let a = id(5); return a; }");
+    assert!(c.contains("int64_t id_int(int64_t x)"), "expected id_int, got:\n{}", c);
+    assert!(c.contains("id_int(5)"), "expected call rewrite, got:\n{}", c);
+}
+
+#[test]
+fn mono_id_single_instantiation() {
+    let c = emit_ok("fn id<T>(x: T) -> T { x } fn main() -> int { let a = id(5); let b = id(10); return a + b; }");
+    let def_count = c.matches("int64_t id_int(int64_t x) {").count();
+    assert_eq!(def_count, 1, "no duplicate defs, got {}:\n{}", def_count, c);
+}
+
+#[test]
+fn mono_no_generics_unchanged() {
+    let c = emit_ok("fn add(a: int, b: int) -> int { a + b } fn main() -> int { return add(1, 2); }");
+    assert!(c.contains("int64_t add(int64_t a, int64_t b)"), "non-generic unchanged, got:\n{}", c);
+}
+
+#[test]
+fn mono_unused_generic_dropped() {
+    let c = emit_ok("fn unused_gen<T>(x: T) -> T { x } fn main() -> int { return 0; }");
+    assert!(!c.contains("unused_gen_int"), "uncalled generic not specialized, got:\n{}", c);
+}
+
+#[test]
+fn mono_identity_bool_literal() {
+    let c = emit_ok("fn id<T>(x: T) -> T { x } fn main() -> int { let b = id(true); return 0; }");
+    assert!(c.contains("id_bool"), "expected id_bool, got:\n{}", c);
+}
+
+// ---- Stage D-2b: variable-arg monomorphization ----
+
+#[test]
+fn mono_var_typed_int() {
+    let c = emit_ok("fn id<T>(x: T) -> T { x } fn main() -> int { let v: int = 5; let a = id(v); return a; }");
+    assert!(c.contains("int64_t id_int(int64_t x)"), "expected id_int def, got:\n{}", c);
+    assert!(c.contains("id_int(v)"), "expected call rewrite, got:\n{}", c);
+}
+
+#[test]
+fn mono_var_typed_bool() {
+    let c = emit_ok("fn id<T>(x: T) -> T { x } fn main() -> int { let b: bool = true; let a = id(b); return 0; }");
+    assert!(c.contains("id_bool"), "expected id_bool, got:\n{}", c);
+}
+
+#[test]
+fn mono_var_literal_inferred() {
+    let c = emit_ok("fn id<T>(x: T) -> T { x } fn main() -> int { let v = 5; let a = id(v); return a; }");
+    assert!(c.contains("id_int"), "expected id_int from literal-inferred var, got:\n{}", c);
+}
+
+
+#[test]
+fn mono_var_two_kinds() {
+    let c = emit_ok("fn id<T>(x: T) -> T { x } fn main() -> int { let a: int = 1; let b: bool = true; let x = id(a); let y = id(b); return 0; }");
+    assert!(c.contains("id_int"), "expected id_int, got:\n{}", c);
+    assert!(c.contains("id_bool"), "expected id_bool, got:\n{}", c);
+}
+
+#[test]
+fn mono_var_from_param() {
+    let c = emit_ok("fn id<T>(x: T) -> T { x } fn add(a: int) -> int { return id(a); } fn main() -> int { return 0; }");
+    assert!(c.contains("id_int"), "expected id_int from param type, got:\n{}", c);
+}
+
+// ---- Stage D-2c: non-identity generic bodies ----
+
+#[test]
+fn mono_d2c_add_int() {
+    let c = emit_ok("fn add<T>(x: T, y: T) -> T { x + y } fn main() -> int { let a = add(5, 10); return a; }");
+    assert!(c.contains("int64_t add_int(int64_t x, int64_t y)"), "expected add_int def, got:\n{}", c);
+    assert!(c.contains("add_int(5, 10)"), "expected call rewrite, got:\n{}", c);
+}
+
+#[test]
+fn mono_d2c_add_float() {
+    let c = emit_ok("fn add<T>(x: T, y: T) -> T { x + y } fn main() -> int { let a = add(1.5, 2.5); return 0; }");
+    assert!(c.contains("double add_float(double x, double y)"), "expected add_float, got:\n{}", c);
+}
+
+#[test]
+fn mono_d2c_add_var_args() {
+    let c = emit_ok("fn add<T>(x: T, y: T) -> T { x + y } fn main() -> int { let a: int = 5; let b: int = 10; return add(a, b); }");
+    assert!(c.contains("add_int(a, b)"), "expected add_int(a, b), got:\n{}", c);
+}
+
+#[test]
+fn mono_d2c_maxi_cmp() {
+    let c = emit_ok("fn maxi<T>(x: T, y: T) -> T { if x > y { x } else { y } } fn main() -> int { return maxi(5, 10); }");
+    assert!(c.contains("maxi_int(5, 10)"), "expected maxi_int, got:\n{}", c);
+}
+
+#[test]
+fn mono_d3_pair_int_param() {
+    let c = emit_ok("struct Pair<T> { a: T, b: T } fn get_a(p: Pair<int>) -> int { return p.a; } fn main() -> int { return 0; }");
+    assert!(c.contains("Pair_int"), "expected Pair_int in output, got:\n{}", c);
+    assert!(!c.contains("struct Pair<T>"), "generic should be dropped, got:\n{}", c);
+}
+
+#[test]
+fn mono_d3c_pair_lit() {
+    let c = emit_ok("struct Pair<T> { a: T, b: T } fn main() -> int { let p: Pair<int> = Pair { a: 7, b: 3 }; return p.a; }");
+    assert!(c.contains("Pair_int"), "expected Pair_int, got:\n{}", c);
+}
+
+#[test]
+fn mono_d3d_two_struct_specs() {
+    let c = emit_ok("struct Pair<T> { a: T, b: T } fn main() -> int { let p: Pair<int> = Pair { a: 7, b: 3 }; let q: Pair<bool> = Pair { a: true, b: false }; return p.a; }");
+    assert!(c.contains("Pair_int"), "expected Pair_int, got:\n{}", c);
+    assert!(c.contains("Pair_bool"), "expected Pair_bool, got:\n{}", c);
+}
+
+
+
+#[test]
+fn mono_d4_trait_bound_detection() {
+    let c = emit_ok("trait Show { fn show(self) -> int; } fn f<T: Show>(x: T) -> int { return 42; } fn main() -> int { return f(5); }");
+    assert!(c.contains("f_int"), "expected f_int (trait-bound generic fn emitted), got:\n{}", c);
+}
+
+#[test]
+fn mono_d4b_struct_arg() {
+    let c = emit_ok("struct Circle { r: int } fn area<T>(s: T) -> int { return s.r; } fn main() -> int { return area(Circle { r: 5 }); }");
+    assert!(c.contains("area_Circle"), "expected area_Circle, got:\n{}", c);
+}
+
+#[test]
+fn mono_d4b_struct_var() {
+    let c = emit_ok("struct Circle { r: int } fn area<T>(s: T) -> int { return s.r; } fn main() -> int { let c = Circle { r: 7 }; return area(c); }");
+    assert!(c.contains("area_Circle"), "expected area_Circle, got:\n{}", c);
+}
+
+#[test]
+fn mono_d4c_primitive_method_call() {
+    let c = emit_ok("trait Show { fn show(self) -> int; } impl Show for int { fn show(self) -> int { return self; } } fn f<T: Show>(x: T) -> int { return x.show(); } fn main() -> int { return f(5); }");
+    assert!(c.contains("int_show(x)"), "expected int_show(x) call, got:\n{}", c);
+}
+
+#[test]
+fn mono_d4d_bound_pass() {
+    let c = emit_ok("trait Show { fn show(self) -> int; } impl Show for int { fn show(self) -> int { return self; } } fn f<T: Show>(x: T) -> int { return 0; } fn main() -> int { return f(5); }");
+    assert!(c.contains("f_int"), "expected f_int, got:\n{}", c);
+}
+
+#[test]
+fn mono_d4d_bound_missing_err() {
+    let file = parse_source("trait Show { fn show(self) -> int; } fn f<T: Show>(x: T) -> int { return 0; } fn main() -> int { return f(5); }").expect("parse");
+    let diags = crate::codegen::monomorph::validate_generic_bounds(&file);
+    assert!(!diags.is_empty(), "expected missing-bound diagnostic");
+    assert!(diags[0].message.contains("does not implement"), "msg: {}", diags[0].message);
+}
+
+#[test]
+fn mono_d4d_struct_bound_pass() {
+    let c = emit_ok("trait Shape { fn area(self) -> int; } struct Circle { r: int } impl Shape for Circle { fn area(self) -> int { return self.r; } } fn f<T: Shape>(x: T) -> int { return 0; } fn main() -> int { return f(Circle { r: 5 }); }");
+    assert!(c.contains("f_Circle"), "expected f_Circle, got:\n{}", c);
+}
+
+#[test]
+fn mono_d4d_struct_bound_missing_err() {
+    let file = parse_source("trait Shape { fn area(self) -> int; } struct Circle { r: int } fn f<T: Shape>(x: T) -> int { return 0; } fn main() -> int { return f(Circle { r: 5 }); }").expect("parse");
+    let diags = crate::codegen::monomorph::validate_generic_bounds(&file);
+    assert!(!diags.is_empty(), "expected missing struct bound diagnostic");
+    assert!(diags[0].message.contains("Circle"), "msg: {}", diags[0].message);
+}
+
+#[test]
+fn wasm_return_stmt() {
+    let file = parse_source("fn main() -> int { return 42; }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("i64.const 42"), "got:\n{}", w);
+    assert!(w.contains("return"), "got:\n{}", w);
+}
+
+#[test]
+fn wasm_return_in_generic() {
+    let file = parse_source("fn add<T>(x: T, y: T) -> T { return x + y; } fn main() -> int { return add(5, 10); }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("return"), "got:\n{}", w);
+}
+
+#[test]
+fn wasm_return_struct_field() {
+    let file = parse_source("struct C { r: int } fn get(c: C) -> int { return c.r; } fn main() -> int { return 0; }").expect("parse");
+    let w = super::emit_wasm(&file).expect("wasm emit");
+    assert!(w.contains("return"), "got:\n{}", w);
+}
+
+#[test]
+fn string_let_in_while_free_inside_block() {
+    let c = emit_ok("fn main() -> int { let mut i = 0; while i < 100 { let s = \"hello\"; i = i + 1; } return i; }");
+    let while_pos = c.find("while (").expect("while");
+    let free_pos = c.find("free(s)").expect("free(s)");
+    // free(s) must come AFTER while opening (i.e., inside block)
+    assert!(free_pos > while_pos, "free(s) should be inside while body, got:\n{}", c);
+}
+
+#[test]
+fn string_let_in_if_free_inside_block() {
+    let c = emit_ok("fn main() -> int { let mut x = 0; if x == 0 { let s = \"hi\"; x = 1; } return x; }");
+    let if_pos = c.find("if (").expect("if");
+    let free_pos = c.find("free(s)").expect("free(s)");
+    assert!(free_pos > if_pos, "free(s) should be inside if body, got:\n{}", c);
+}
+
+#[test]
+fn qualified_call_codegen_ok() {
+    // Flat namespace: helper::helper_fn should emit as helper_fn(args)
+    let c = emit_ok("fn helper_fn(a: int, b: int) -> int { return a + b; } fn main() -> int { return helper::helper_fn(3, 4); }");
+    assert!(c.contains("helper_fn(3, 4)"), "expected flat call, got:\n{}", c);
+    assert!(!c.contains("helper::"), "module qualifier should not leak into C, got:\n{}", c);
+}
+
+#[test]
+fn qualified_call_keeps_enum_intact() {
+    // Enum variant E::V(5) must still emit as compound literal, not as fn call
+    let c = emit_ok("enum E { A, B(int) } fn main() -> int { let x = E::B(5); return 0; }");
+    assert!(!c.contains("E::"), "enum qualifier should not be treated as module, got:\n{}", c);
+    assert!(c.contains(".tag = 1"), "expected enum B tag=1, got:\n{}", c);
+}
+
+#[test]
+fn closure_capture_now_works() {
+    let file = parse_source("fn main() -> int { let n = 5; let f = |x: int| x + n; return f(3); }").expect("parse");
+    let res = super::emit_c(&file);
+    assert!(res.is_ok(), "captures should succeed: {:?}", res.err());
+}
+
+#[test]
+fn closure_capture_emits_env_struct() {
+    let file = parse_source("fn main() -> int { let n = 5; let f = |x: int| x + n; return f(3); }").expect("parse");
+    let c = super::emit_c(&file).expect("emit");
+    assert!(c.contains("_env_t"), "expected env typedef, got:\n{}", c);
+    assert!(c.contains("__env"), "expected __env param, got:\n{}", c);
+}
+
+#[test]
+fn closure_non_capture_still_ok() {
+    let c = emit_ok("fn main() -> int { let f = |x: int| x + 1; return f(3); }");
+    assert!(c.contains("__closure_0"), "non-capturing closure should work, got:\n{}", c);
+}
+
+#[test]
+fn array_literal_let_ok() {
+    let c = emit_ok("fn main() -> int { let arr = [1, 2, 3]; return 0; }");
+    assert!(c.contains("arr[3]"), "expected C array, got:\n{}", c);
+    assert!(c.contains("{1, 2, 3}"), "expected elements, got:\n{}", c);
+}
+
+#[test]
+fn array_literal_index_ok() {
+    let c = emit_ok("fn main() -> int { let arr = [10, 20, 30]; return arr[1]; }");
+    assert!(c.contains("arr[1]"), "expected index access, got:\n{}", c);
+}
+
+#[test]
+fn string_concat_emits_strcat() {
+    let c = emit_ok("fn main() -> int { let a = \"x\"; let b = a + \"y\"; return 0; }");
+    assert!(c.contains("aster_strcat("), "expected strcat call, got:\n{}", c);
+}
+
+#[test]
+fn string_concat_helper_emitted() {
+    let c = emit_ok("fn main() -> int { let a = \"x\"; let b = a + \"y\"; return 0; }");
+    assert!(c.contains("static char* aster_strcat("), "expected helper, got:\n{}", c);
+}

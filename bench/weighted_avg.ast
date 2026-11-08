@@ -1,0 +1,11 @@
+﻿fn main() -> int {
+    let mut weighted = 0;
+    let mut total = 0;
+    let mut i = 0;
+    while i < 5000000 {
+        weighted = weighted + i * 3;
+        total = total + 3;
+        i = i + 1;
+    }
+    return weighted / total;
+}

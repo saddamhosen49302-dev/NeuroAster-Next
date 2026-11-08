@@ -1,0 +1,12 @@
+﻿fn h(x: int) -> int { return x + 1; }
+fn g(x: int) -> int { return x * 2; }
+fn f(x: int) -> int { return x - 3; }
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 5000000 {
+        sum = f(g(h(sum)));
+        i = i + 1;
+    }
+    return sum;
+}

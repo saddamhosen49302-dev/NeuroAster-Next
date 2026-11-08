@@ -1,0 +1,6 @@
+﻿fn main() -> int {
+    let s = "hi";
+    let t = s;
+    print(t);
+    return 0;
+}

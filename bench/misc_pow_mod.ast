@@ -1,0 +1,17 @@
+﻿fn powmod(base: int, exp: int, m: int) -> int {
+    let mut r = 1;
+    let mut b = base % m;
+    let mut e = exp;
+    while e > 0 {
+        if e % 2 == 1 { r = (r * b) % m; }
+        b = (b * b) % m;
+        e = e / 2;
+    }
+    return r;
+}
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 100000 { sum = sum + powmod(2, i, 1000003); i = i + 1; }
+    return sum % 1000003;
+}

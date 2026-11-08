@@ -1,0 +1,12 @@
+﻿fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 5000000 {
+        let x = i; let y = 0 - i;
+        let ax = if x > 0 { x } else { 0 - x };
+        let ay = if y > 0 { y } else { 0 - y };
+        sum = sum + ax + ay;
+        i = i + 1;
+    }
+    return sum;
+}

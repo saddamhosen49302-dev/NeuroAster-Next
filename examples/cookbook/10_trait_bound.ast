@@ -1,0 +1,17 @@
+﻿trait Show {
+    fn show(self) -> int;
+}
+
+impl Show for int {
+    fn show(self) -> int {
+        return self;
+    }
+}
+
+fn show_val<T: Show>(x: T) -> int {
+    return x.show();
+}
+
+fn main() -> int {
+    return show_val(42);
+}

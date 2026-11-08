@@ -1,0 +1,7 @@
+﻿fn mul_sub(a: int, b: int) -> int { return a * b - a; }
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 10000000 { sum = sum + mul_sub(i, 3); i = i + 1; }
+    return sum;
+}

@@ -1,0 +1,14 @@
+﻿fn clamp(x: int, lo: int, hi: int) -> int {
+    if x < lo { return lo; }
+    if x > hi { return hi; }
+    return x;
+}
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 5000000 {
+        sum = sum + clamp(i % 200 - 100, 0, 50);
+        i = i + 1;
+    }
+    return sum;
+}

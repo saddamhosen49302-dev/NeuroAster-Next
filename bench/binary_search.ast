@@ -1,0 +1,19 @@
+﻿fn search(target: int, size: int) -> int {
+    let mut lo = 0;
+    let mut hi = size - 1;
+    while lo <= hi {
+        let mid = (lo + hi) / 2;
+        if mid == target { return mid; }
+        if mid < target { lo = mid + 1; } else { hi = mid - 1; }
+    }
+    return -1;
+}
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 1000000 {
+        sum = sum + search(i % 1000, 1000);
+        i = i + 1;
+    }
+    return sum;
+}

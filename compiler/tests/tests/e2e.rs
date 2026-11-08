@@ -1,0 +1,319 @@
+﻿//! End-to-end integration tests.
+//!
+//! These run the FULL pipeline: parse -> sema -> codegen.
+//! Unlike `src/codegen/tests.rs` (parse + emit only), these catch
+//! semantic bugs that unit tests miss (e.g., unknown type registration,
+//! path resolution issues, return-type mismatches).
+
+use aster_compiler::codegen::{
+    emit_avr, emit_c, emit_llvm, emit_plc_st, emit_verilog, emit_wasm,
+};
+use aster_compiler::parser::parse_source;
+use aster_compiler::sema::check;
+
+fn full_c(src: &str) -> String {
+    let file = parse_source(src).expect("parse error");
+    check(&file).unwrap_or_else(|d| panic!("sema errors: {:#?}", d));
+    emit_c(&file).unwrap_or_else(|d| panic!("C codegen errors: {:#?}", d))
+}
+
+fn full_verilog(src: &str) -> String {
+    let file = parse_source(src).expect("parse error");
+    check(&file).unwrap_or_else(|d| panic!("sema errors: {:#?}", d));
+    emit_verilog(&file).unwrap_or_else(|d| panic!("verilog errors: {:#?}", d))
+}
+
+fn full_llvm(src: &str) -> String {
+    let file = parse_source(src).expect("parse error");
+    check(&file).unwrap_or_else(|d| panic!("sema errors: {:#?}", d));
+    emit_llvm(&file).unwrap_or_else(|d| panic!("llvm errors: {:#?}", d))
+}
+
+fn full_plc(src: &str) -> String {
+    let file = parse_source(src).expect("parse error");
+    check(&file).unwrap_or_else(|d| panic!("sema errors: {:#?}", d));
+    emit_plc_st(&file).unwrap_or_else(|d| panic!("plc errors: {:#?}", d))
+}
+
+fn full_avr(src: &str) -> String {
+    let file = parse_source(src).expect("parse error");
+    check(&file).unwrap_or_else(|d| panic!("sema errors: {:#?}", d));
+    emit_avr(&file).unwrap_or_else(|d| panic!("avr errors: {:#?}", d))
+}
+
+fn full_wasm(src: &str) -> String {
+    let file = parse_source(src).expect("parse error");
+    check(&file).unwrap_or_else(|d| panic!("sema errors: {:#?}", d));
+    emit_wasm(&file).unwrap_or_else(|d| panic!("wasm errors: {:#?}", d))
+}
+
+fn sema_err(src: &str) -> bool {
+    let file = match parse_source(src) {
+        Ok(f) => f,
+        Err(_) => return true,
+    };
+    check(&file).is_err()
+}
+
+// ================================================================
+// C backend — full pipeline
+// ================================================================
+
+#[test]
+fn e2e_c_hello_world() {
+    let c = full_c(r#"fn main() -> int { return 0; }"#);
+    assert!(c.contains("int main"), "got:\n{}", c);
+    assert!(c.contains("return 0;"), "got:\n{}", c);
+}
+
+#[test]
+fn e2e_c_struct() {
+    let c = full_c(r#"
+        struct Point { x: int, y: int }
+        fn main() -> int {
+            let p = Point { x: 1, y: 2 };
+            return p.x + p.y;
+        }
+    "#);
+    assert!(c.contains("typedef struct"), "got:\n{}", c);
+    assert!(c.contains("p.x"), "got:\n{}", c);
+}
+
+#[test]
+fn e2e_c_enum_match() {
+    let c = full_c(r#"
+        enum Color { Red, Green, Blue }
+        fn f(c: Color) -> int {
+            match c {
+                Color::Red => 0,
+                Color::Green => 1,
+                Color::Blue => 2
+            }
+        }
+        fn main() -> int { return 0; }
+    "#);
+    assert!(c.contains("Color_Red"), "got:\n{}", c);
+    assert!(c.contains("Color_Green"), "got:\n{}", c);
+    assert!(c.contains("Color_Blue"), "got:\n{}", c);
+}
+
+#[test]
+fn e2e_c_match_binding_guard() {
+    let c = full_c(r#"
+        fn f(x: int) -> string {
+            match x {
+                n if n < 0 => "neg",
+                n if n > 0 => "pos",
+                _ => "zero"
+            }
+        }
+    "#);
+    assert!(c.contains("(x < 0)"), "got:\n{}", c);
+    assert!(c.contains("(x > 0)"), "got:\n{}", c);
+}
+
+#[test]
+fn e2e_c_string_heap_raii() {
+    let c = full_c(r#"
+        fn main() -> int {
+            let s = "hello";
+            print(s);
+            return 0;
+        }
+    "#);
+    assert!(c.contains("aster_strdup"), "got:\n{}", c);
+    assert!(c.contains("free(s)"), "got:\n{}", c);
+}
+
+#[test]
+fn e2e_c_struct_field_move() {
+    let c = full_c(r#"
+        struct P { name: string }
+        fn main() -> int {
+            let p = P { name: "bob" };
+            let n = p.name;
+            print(n);
+            return 0;
+        }
+    "#);
+    assert!(c.contains("p.name = NULL"), "got:\n{}", c);
+    assert!(c.contains("free(n)"), "got:\n{}", c);
+}
+
+#[test]
+fn e2e_c_nested_destructure() {
+    let c = full_c(r#"
+        struct A { st: string }
+        struct P { addr: A }
+        fn main() -> int {
+            let p = P { addr: A { st: "main" } };
+            let P { addr: A { st } } = p;
+            print(st);
+            return 0;
+        }
+    "#);
+    assert!(c.contains("p.addr.st = NULL"), "got:\n{}", c);
+}
+
+#[test]
+fn e2e_c_real_pointer() {
+    let c = full_c(r#"
+        fn double(x: &int) -> int { *x * 2 }
+        fn main() -> int {
+            let n = 21;
+            return double(&n);
+        }
+    "#);
+    assert!(c.contains("int64_t*"), "got:\n{}", c);
+    assert!(c.contains("(&n)"), "got:\n{}", c);
+    assert!(c.contains("(*x)"), "got:\n{}", c);
+}
+
+#[test]
+fn e2e_c_explicit_lifetime() {
+    let c = full_c(r#"
+        fn id<'a>(x: &'a int) -> &'a int { x }
+        fn main() -> int {
+            let n = 5;
+            let r = id(&n);
+            return *r;
+        }
+    "#);
+    assert!(c.contains("int64_t*"), "got:\n{}", c);
+}
+
+// ================================================================
+// Sema rejections — full pipeline catches what unit tests miss
+// ================================================================
+
+#[test]
+fn e2e_sema_reject_unknown_type() {
+    assert!(
+        sema_err(r#"struct P { x: Unknown } fn main() -> int { 0 }"#),
+        "expected unknown type error"
+    );
+}
+
+#[test]
+fn e2e_sema_reject_use_after_move() {
+    assert!(
+        sema_err(r#"fn main() -> int { let s = "hi"; let t = s; print(s); return 0; }"#),
+        "expected use-after-move error"
+    );
+}
+
+#[test]
+fn e2e_sema_reject_double_drop() {
+    assert!(
+        sema_err(r#"fn main() -> int { let s = "hi"; drop(s); drop(s); return 0; }"#),
+        "expected double-drop error"
+    );
+}
+
+#[test]
+fn e2e_sema_reject_nonexhaustive_match() {
+    assert!(
+        sema_err(r#"
+            enum Color { Red, Green, Blue }
+            fn f(c: Color) -> int { match c { Color::Red => 0 } }
+            fn main() -> int { 0 }
+        "#),
+        "expected non-exhaustive match error"
+    );
+}
+
+#[test]
+fn e2e_sema_reject_ref_return_mismatch() {
+    assert!(
+        sema_err(r#"fn f(x: &int) -> int { x } fn main() -> int { 0 }"#),
+        "expected ref/return type mismatch"
+    );
+}
+
+// ================================================================
+// Verilog backend
+// ================================================================
+
+#[test]
+fn e2e_verilog_basic_module() {
+    let v = full_verilog(r#"
+        module counter(input clk, output q) {
+            always @(posedge clk) {
+                assign q = 1;
+            }
+        }
+    "#);
+    assert!(v.contains("module counter"), "got:\n{}", v);
+    assert!(v.contains("always"), "got:\n{}", v);
+}
+
+// ================================================================
+// LLVM backend — non-empty output (maturity varies)
+// ================================================================
+
+#[test]
+fn e2e_llvm_add_produces_ir() {
+    let ll = full_llvm(r#"fn add(a: int, b: int) -> int { a + b }"#);
+    assert!(!ll.is_empty(), "expected non-empty LLVM IR");
+}
+
+// ================================================================
+// PLC backend
+// ================================================================
+
+#[test]
+fn e2e_plc_ton_timer() {
+    let st = full_plc(r#"
+        module ctrl(input start, output motor) {
+            ton t1(in = start, pt = 1000);
+            assign motor = t1.q;
+        }
+    "#);
+    assert!(st.contains("t1 : TON"), "got:\n{}", st);
+    assert!(st.contains("t1.Q"), "got:\n{}", st);
+}
+
+#[test]
+fn e2e_plc_sr_latch() {
+    let st = full_plc(r#"
+        module ctrl(input s, input r, output q) {
+            sr m1(s1 = s, r = r);
+            assign q = m1.q;
+        }
+    "#);
+    assert!(st.contains("m1 : SR"), "got:\n{}", st);
+    assert!(st.contains("m1.Q"), "got:\n{}", st);
+}
+
+// ================================================================
+// AVR backend
+// ================================================================
+
+#[test]
+fn e2e_avr_blink() {
+    let ino = full_avr(r#"
+        fn setup() { pin_mode(13, "out"); }
+        fn loop() { digital_write(13, 1); delay_ms(1000); digital_write(13, 0); }
+    "#);
+    assert!(ino.contains("void setup"), "got:\n{}", ino);
+    assert!(ino.contains("void loop"), "got:\n{}", ino);
+    assert!(ino.contains("pinMode(13, OUTPUT)"), "got:\n{}", ino);
+}
+
+// ================================================================
+// WASM backend
+// ================================================================
+
+#[test]
+fn e2e_wasm_add() {
+    let w = full_wasm(r#"fn add(a: int, b: int) -> int { a + b }"#);
+    assert!(w.contains("(func $add"), "got:\n{}", w);
+    assert!(w.contains("i64.add"), "got:\n{}", w);
+}
+
+#[test]
+fn e2e_wasm_string_data() {
+    let w = full_wasm(r#"fn f() { print("hi"); }"#);
+    assert!(w.contains("(data"), "got:\n{}", w);
+    assert!(w.contains("print_str"), "got:\n{}", w);
+}

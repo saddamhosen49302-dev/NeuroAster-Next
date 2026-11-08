@@ -1,0 +1,17 @@
+﻿enum State { Start, Running(int), Done }
+fn step(s: State) -> State {
+    match s {
+        State::Start => { State::Running(0) },
+        State::Running(n) => { State::Running(n + 1) },
+        State::Done => { State::Done },
+    }
+}
+fn main() -> int {
+    let mut s = State::Start;
+    let mut i = 0;
+    while i < 1000000 {
+        s = step(s);
+        i = i + 1;
+    }
+    return 0;
+}

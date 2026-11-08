@@ -1,0 +1,22 @@
+﻿fn sqrt_int(n: int) -> int {
+    if n == 0 { return 0; }
+    let mut x = n;
+    let mut prev = 0;
+    let mut guard = 0;
+    while x != prev {
+        prev = x;
+        x = (x + n / x) / 2;
+        guard = guard + 1;
+        if guard > 100 { return x; }
+    }
+    return x;
+}
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 1;
+    while i < 100000 {
+        sum = sum + sqrt_int(i * 100);
+        i = i + 1;
+    }
+    return sum;
+}

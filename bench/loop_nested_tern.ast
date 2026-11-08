@@ -1,0 +1,9 @@
+﻿fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 10000000 {
+        let c = if i > 100 { if i < 200 { 10 } else { 5 } } else { 1 }; sum = sum + c;
+        i = i + 1;
+    }
+    return sum;
+}

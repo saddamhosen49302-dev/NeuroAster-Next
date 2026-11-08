@@ -1,0 +1,5 @@
+﻿fn double(x: &int) -> int { *x * 2 }
+fn main() -> int {
+    let n = 21;
+    return double(&n);
+}

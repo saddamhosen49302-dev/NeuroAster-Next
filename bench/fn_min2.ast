@@ -1,0 +1,7 @@
+﻿fn min2(a: int, b: int) -> int { if a < b { return a; } return b; }
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 10000000 { sum = sum + min2(i, 100000); i = i + 1; }
+    return sum;
+}

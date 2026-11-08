@@ -1,0 +1,15 @@
+[package]
+name = "asterc"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "asterc"
+path = "src/main.rs"
+
+[dependencies]
+aster_compiler = { path = "../../compiler" }

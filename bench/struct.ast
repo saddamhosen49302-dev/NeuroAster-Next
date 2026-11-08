@@ -1,0 +1,11 @@
+﻿struct P { x: int, y: int }
+fn main() -> int {
+    let mut p = P { x: 0, y: 0 };
+    let mut i = 0;
+    while i < 5000000 {
+        p.x = p.x + 1;
+        p.y = p.y + 2;
+        i = i + 1;
+    }
+    return p.x + p.y;
+}

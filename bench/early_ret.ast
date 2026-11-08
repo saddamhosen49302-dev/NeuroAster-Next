@@ -1,0 +1,16 @@
+﻿fn classify(x: int) -> int {
+    if x < 0 { return -1; }
+    if x == 0 { return 0; }
+    if x < 10 { return 1; }
+    if x < 100 { return 2; }
+    return 3;
+}
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 5000000 {
+        sum = sum + classify(i % 200);
+        i = i + 1;
+    }
+    return sum;
+}

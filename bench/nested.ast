@@ -1,0 +1,15 @@
+﻿struct Inner { a: int, b: int }
+struct Outer { i1: Inner, i2: Inner }
+fn main() -> int {
+    let mut o = Outer {
+        i1: Inner { a: 0, b: 0 },
+        i2: Inner { a: 0, b: 0 },
+    };
+    let mut n = 0;
+    while n < 5000000 {
+        o.i1.a = o.i1.a + 1;
+        o.i2.b = o.i2.b + 1;
+        n = n + 1;
+    }
+    return o.i1.a + o.i2.b;
+}

@@ -1,0 +1,14 @@
+﻿struct Pair { a: int, b: int }
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 1000000 {
+        let mut p = Pair { a: i, b: 1 };
+        let t = p.a;
+        p.a = p.b;
+        p.b = t;
+        sum = sum + p.a;
+        i = i + 1;
+    }
+    return sum;
+}

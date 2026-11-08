@@ -1,0 +1,10 @@
+﻿fn main() -> int {
+    let mut max = 0;
+    let mut i = 0;
+    while i < 10000000 {
+        let v = (i * 7) % 99991;
+        if v > max { max = v; }
+        i = i + 1;
+    }
+    return max;
+}

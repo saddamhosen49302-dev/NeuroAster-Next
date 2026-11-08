@@ -1,0 +1,9 @@
+﻿fn main() -> int {
+    let mut m = 10000000;
+    let mut i = 0;
+    while i < 10000000 {
+        if i < m { m = i; }
+        i = i + 1;
+    }
+    return m;
+}

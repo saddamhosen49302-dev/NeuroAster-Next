@@ -1,0 +1,11 @@
+﻿struct T { x: int, y: int, z: int }
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 10000000 {
+        let t = T { x: i, y: 2, z: 3 };
+        sum = sum + t.x + t.y + t.z;
+        i = i + 1;
+    }
+    return sum;
+}

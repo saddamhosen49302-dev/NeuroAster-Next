@@ -1,0 +1,9 @@
+﻿struct Pair<T> {
+    a: T,
+    b: T,
+}
+
+fn main() -> int {
+    let p: Pair<int> = Pair { a: 10, b: 20 };
+    return p.a + p.b;
+}

@@ -1,0 +1,11 @@
+﻿trait Show { fn show(self) -> int; }
+impl Show for int { fn show(self) -> int { return self; } }
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 5000000 {
+        sum = sum + i.show();
+        i = i + 1;
+    }
+    return sum;
+}

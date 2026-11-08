@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = ["compiler", "tools/asterc"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["NeuroAster Team <team@neuroaster.org>"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/neuroaster/neuroaster"
+rust-version = "1.75"
+
+[workspace.dependencies]
+unicode-ident = "1.0"

@@ -1,0 +1,733 @@
+﻿//! Arduino/AVR (C++) code generation.
+#![allow(missing_docs)]
+
+use crate::ast::{Pattern, 
+    BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, Ty, TyKind, UnOp,
+};
+use crate::diagnostics::Diagnostic;
+use crate::lexer::Span;
+use std::collections::HashMap;
+use std::fmt::Write;
+
+pub fn emit_avr(file: &File) -> Result<String, Vec<Diagnostic>> {
+    let mut e = AvrEmitter::new();
+    e.emit_file(file);
+    if e.errors.is_empty() { Ok(e.out) } else { Err(e.errors) }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum CType { Unit, Int, Float, Bool, Char, String, Struct(String) }
+
+impl CType {
+    fn to_c(&self) -> &str {
+        match self {
+            CType::Unit => "void",
+            CType::Int => "long",
+            CType::Float => "double",
+            CType::Bool => "bool",
+            CType::Char => "char",
+            CType::String => "const char*",
+            CType::Struct(name) => name.as_str(),
+        }
+    }
+}
+
+struct AvrEmitter {
+    out: String,
+    errors: Vec<Diagnostic>,
+    indent: usize,
+    locals: Vec<HashMap<String, CType>>,
+    // P5-avr-enum-S1: name -> variant names (populated for both unit and
+    // payload enums; enum_payloads distinguishes the two)
+    enums: HashMap<String, Vec<String>>,
+    // P5-avr-enum-payload-L1: name -> (variant -> payload types)
+    enum_payloads: HashMap<String, HashMap<String, Vec<CType>>>,
+}
+
+impl AvrEmitter {
+    fn new() -> Self {
+        Self {
+            out: String::new(),
+            errors: Vec::new(),
+            indent: 0,
+            locals: Vec::new(),
+            enums: HashMap::new(),
+            enum_payloads: HashMap::new(),
+        }
+    }
+
+    fn error(&mut self, msg: impl Into<String>, span: Span) {
+        self.errors.push(Diagnostic::error(msg, span));
+    }
+
+    fn write_indent(&mut self) {
+        for _ in 0..self.indent { self.out.push_str("    "); }
+    }
+
+    fn emit_file(&mut self, file: &File) {
+        writeln!(self.out, "#include <Arduino.h>").ok();
+        writeln!(self.out).ok();
+
+        // P5-avr-enum-S1 + P5-avr-enum-payload-L1:
+        // Unit enums   -> typedef enum { Color_Red, ... } Color;
+        // Payload enums -> typedef struct { long tag; long payload; } Option;
+        let mut enum_typedefs: Vec<String> = Vec::new();
+        for item in &file.items {
+            if let ItemKind::Enum(ed) = &item.kind {
+                if ed.variants.is_empty() { continue; }
+                let variants: Vec<String> = ed.variants.iter().map(|v| v.name.clone()).collect();
+                let has_payload = ed.variants.iter().any(|v| !v.payload.is_empty());
+                self.enums.insert(ed.name.clone(), variants.clone());
+                if has_payload {
+                    let mut payloads_map: HashMap<String, Vec<CType>> = HashMap::new();
+                    for v in &ed.variants {
+                        let ctys: Vec<CType> = v.payload.iter()
+                            .map(|t| self.ty_to_ctype(t))
+                            .collect();
+                        payloads_map.insert(v.name.clone(), ctys);
+                    }
+                    self.enum_payloads.insert(ed.name.clone(), payloads_map);
+                    let max = ed.variants.iter().map(|v| v.payload.len()).max().unwrap_or(0);
+                    let mut fields = String::from("long tag;");
+                    if max <= 1 {
+                        fields.push_str(" long payload;");
+                    } else {
+                        for i in 0..max {
+                            fields.push_str(&format!(" long payload{};", i));
+                        }
+                    }
+                    enum_typedefs.push(format!("typedef struct {{ {} }} {};", fields, ed.name));
+                } else {
+                    let variant_list: Vec<String> = variants.iter()
+                        .map(|v| format!("{}_{}", ed.name, v))
+                        .collect();
+                    enum_typedefs.push(format!(
+                        "typedef enum {{ {} }} {};",
+                        variant_list.join(", "),
+                        ed.name
+                    ));
+                }
+            }
+        }
+        if !enum_typedefs.is_empty() {
+            for line in &enum_typedefs {
+                writeln!(self.out, "{}", line).ok();
+            }
+            writeln!(self.out).ok();
+        }
+
+        for item in &file.items {
+            if let ItemKind::Fn(sig) = &item.kind {
+                self.emit_fn(sig);
+            }
+        }
+    }
+
+    fn ty_to_ctype(&self, ty: &Ty) -> CType {
+        match &ty.kind {
+            TyKind::Unit => CType::Unit,
+            TyKind::Path(segs) if segs.len() == 1 => match segs[0].as_str() {
+                "int" => CType::Int,
+                "float" => CType::Float,
+                "bool" => CType::Bool,
+                "char" => CType::Char,
+                "string" => CType::String,
+                "unit" => CType::Unit,
+                _ => {
+                    // P5-avr-enum-payload-L1: payload enum name -> Struct
+                    if self.enum_payloads.contains_key(&segs[0]) {
+                        CType::Struct(segs[0].clone())
+                    } else {
+                        CType::Int
+                    }
+                }
+            },
+            _ => CType::Int,
+        }
+    }
+
+    fn substitute_binding(&self, e: &Expr, name: &str, sub: &Expr) -> Expr {
+        match &e.kind {
+            ExprKind::Path(segs) if segs.len() == 1 && segs[0] == name => sub.clone(),
+            ExprKind::Paren(inner) => Expr::new(ExprKind::Paren(Box::new(self.substitute_binding(inner, name, sub))), e.span),
+            ExprKind::Unary { op, expr } => Expr::new(ExprKind::Unary { op: *op, expr: Box::new(self.substitute_binding(expr, name, sub)) }, e.span),
+            ExprKind::Binary { op, left, right } => Expr::new(ExprKind::Binary { op: *op, left: Box::new(self.substitute_binding(left, name, sub)), right: Box::new(self.substitute_binding(right, name, sub)) }, e.span),
+            ExprKind::Call { callee, args } => Expr::new(ExprKind::Call { callee: Box::new(self.substitute_binding(callee, name, sub)), args: args.iter().map(|a| self.substitute_binding(a, name, sub)).collect() }, e.span),
+            _ => e.clone(),
+        }
+    }
+
+    fn emit_fn(&mut self, sig: &FnSig) {
+        let ret = match &sig.ret {
+            Some(t) => self.ty_to_ctype(t),
+            None => CType::Unit,
+        };
+        self.out.push_str(ret.to_c());
+        self.out.push(' ');
+        self.out.push_str(&sig.name);
+        self.out.push('(');
+        if sig.params.is_empty() {
+            self.out.push_str("void");
+        } else {
+            let params = sig.params.clone();
+            for (i, (pname, pty)) in params.iter().enumerate() {
+                if i > 0 { self.out.push_str(", "); }
+                let pt = self.ty_to_ctype(pty);
+                write!(self.out, "{} {}", pt.to_c(), pname).ok();
+            }
+        }
+        self.out.push_str(") {\n");
+        self.locals.push(HashMap::new());
+        let params = sig.params.clone();
+        for (pname, pty) in &params {
+            let ct = self.ty_to_ctype(pty);
+            self.locals.last_mut().unwrap().insert(pname.clone(), ct);
+        }
+        self.indent = 1;
+        for stmt in &sig.body.stmts { self.emit_stmt(stmt); }
+        if let Some(tail) = &sig.body.tail {
+            // P5-avr-match-fntail: match-as-tail with stmt-block arms
+            // diverges; delegate to emit_match_stmt (if/else chain, no
+            // `return` prefix — arms carry their own return).
+            if let ExprKind::Match { scrutinee, arms } = &tail.kind {
+                if Self::match_has_stmt_block_arm(arms) {
+                    self.emit_match_stmt(scrutinee, arms);
+                } else if ret != CType::Unit {
+                    self.write_indent();
+                    self.out.push_str("return ");
+                    self.emit_expr(tail);
+                    self.out.push_str(";\n");
+                } else {
+                    self.write_indent();
+                    self.emit_expr(tail);
+                    self.out.push_str(";\n");
+                }
+            } else if ret != CType::Unit {
+                self.write_indent();
+                self.out.push_str("return ");
+                self.emit_expr(tail);
+                self.out.push_str(";\n");
+            } else {
+                self.write_indent();
+                self.emit_expr(tail);
+                self.out.push_str(";\n");
+            }
+        }
+        self.locals.pop();
+        self.indent = 0;
+        self.out.push_str("}\n\n");
+    }
+
+    fn emit_stmt(&mut self, s: &Stmt) {
+        match &s.kind {
+            StmtKind::Let { mutable: _, name, ty, init } => {
+                let ct = match ty {
+                    Some(t) => self.ty_to_ctype(t),
+                    None => init.as_ref().and_then(|e| self.infer_ty(e)).unwrap_or(CType::Int),
+                };
+                self.write_indent();
+                self.out.push_str(ct.to_c());
+                self.out.push(' ');
+                self.out.push_str(name);
+                match init {
+                    Some(e) => {
+                        self.out.push_str(" = ");
+                        self.emit_expr(e);
+                        self.out.push_str(";\n");
+                    }
+                    None => self.out.push_str(" = 0;\n"),
+                }
+                self.locals.last_mut().unwrap().insert(name.clone(), ct);
+            }
+            StmtKind::Assign { target, value } => {
+                self.write_indent();
+                self.emit_expr(target);
+                self.out.push_str(" = ");
+                self.emit_expr(value);
+                self.out.push_str(";\n");
+            }
+            StmtKind::Expr(e) => match &e.kind {
+                ExprKind::If { cond, then_block, else_branch } => {
+                    self.emit_if_stmt(cond, then_block, else_branch.as_deref());
+                }
+                ExprKind::Match { scrutinee, arms } => {
+                    // P5-avr-match-stmtblock: stmt-block arms -> if/else chain
+                    if Self::match_has_stmt_block_arm(arms) {
+                        self.emit_match_stmt(scrutinee, arms);
+                    } else {
+                        self.write_indent();
+                        self.emit_expr(e);
+                        self.out.push_str(";\n");
+                    }
+                }
+                ExprKind::Block(b) => {
+                    self.write_indent();
+                    self.out.push_str("{\n");
+                    self.indent += 1;
+                    self.locals.push(HashMap::new());
+                    for st in &b.stmts { self.emit_stmt(st); }
+                    if let Some(t) = &b.tail {
+                        self.write_indent();
+                        self.emit_expr(t);
+                        self.out.push_str(";\n");
+                    }
+                    self.locals.pop();
+                    self.indent -= 1;
+                    self.write_indent();
+                    self.out.push_str("}\n");
+                }
+                _ => {
+                    self.write_indent();
+                    self.emit_expr(e);
+                    self.out.push_str(";\n");
+                }
+            },
+            StmtKind::Return(Some(e)) => {
+                self.write_indent();
+                self.out.push_str("return ");
+                self.emit_expr(e);
+                self.out.push_str(";\n");
+            }
+            StmtKind::Return(None) => {
+                self.write_indent();
+                self.out.push_str("return;\n");
+            }
+            StmtKind::Break(_) => {
+                self.write_indent();
+                self.out.push_str("break;\n");
+            }
+            StmtKind::Continue => {
+                self.write_indent();
+                self.out.push_str("continue;\n");
+            }
+            StmtKind::While { cond, body } => {
+                self.write_indent();
+                self.out.push_str("while (");
+                self.emit_expr(cond);
+                self.out.push_str(") {\n");
+                self.indent += 1;
+                self.locals.push(HashMap::new());
+                for st in &body.stmts { self.emit_stmt(st); }
+                self.locals.pop();
+                self.indent -= 1;
+                self.write_indent();
+                self.out.push_str("}\n");
+            }
+            _ => self.error("unsupported stmt in AVR backend", s.span),
+        }
+    }
+
+    fn max_payloads_for(&self, enum_name: &str) -> usize {
+        self.enum_payloads.get(enum_name)
+            .map(|vs| vs.values().map(|p| p.len()).max().unwrap_or(0))
+            .unwrap_or(0)
+    }
+
+    fn emit_match_stmt(&mut self, scrutinee: &Expr, arms: &[crate::ast::MatchArm]) {
+        // P5-avr-match-stmtblock: emit match as if/else chain (statement context).
+        // Used only when at least one arm body is Block-with-stmts or diverges;
+        // otherwise emit_expr emits compact ternary.
+        for (i, arm) in arms.iter().enumerate() {
+            if i == 0 { self.write_indent(); self.out.push_str("if ("); }
+            else { self.write_indent(); self.out.push_str("else if ("); }
+            let mut body_eff = arm.body.clone();
+            let mut guard_eff = arm.guard.clone();
+            match &arm.pattern {
+                Pattern::Wildcard => self.out.push('1'),
+                Pattern::Bind(n) => {
+                    self.out.push('1');
+                    body_eff = self.substitute_binding(&body_eff, n, scrutinee);
+                    guard_eff = guard_eff.as_ref().map(|g| self.substitute_binding(g, n, scrutinee));
+                }
+                Pattern::Lit(lit) => {
+                    self.emit_expr(scrutinee);
+                    self.out.push_str(" == ");
+                    self.emit_lit(lit);
+                }
+                Pattern::EnumVariant { enum_name, variant_name, payload_binds } => {
+                    let has_payload = self.enum_payloads.contains_key(enum_name);
+                    let idx = self.enums.get(enum_name)
+                        .and_then(|vs| vs.iter().position(|v| v == variant_name))
+                        .unwrap_or(0);
+                    self.emit_expr(scrutinee);
+                    if has_payload {
+                        write!(self.out, ".tag == {}", idx).ok();
+                    } else {
+                        write!(self.out, " == {}_{}", enum_name, variant_name).ok();
+                    }
+                    if !payload_binds.is_empty() {
+                        let max = self.max_payloads_for(enum_name);
+                        for (bi, bind) in payload_binds.iter().enumerate() {
+                            let field = if max <= 1 { "payload".to_string() } else { format!("payload{}", bi) };
+                            let sub = Expr::new(
+                                ExprKind::Field { object: Box::new(scrutinee.clone()), name: field },
+                                scrutinee.span);
+                            body_eff = self.substitute_binding(&body_eff, bind, &sub);
+                            guard_eff = guard_eff.as_ref().map(|g| self.substitute_binding(g, bind, &sub));
+                        }
+                    }
+                }
+            }
+            if let Some(g) = &guard_eff {
+                self.out.push_str(" && ");
+                self.emit_expr(g);
+            }
+            self.out.push_str(") {\n");
+            self.indent += 1;
+            match &body_eff.kind {
+                ExprKind::Block(b) => {
+                    self.locals.push(HashMap::new());
+                    for st in &b.stmts { self.emit_stmt(st); }
+                    if let Some(t) = &b.tail {
+                        self.write_indent();
+                        self.emit_expr(t);
+                        self.out.push_str(";\n");
+                    }
+                    self.locals.pop();
+                }
+                _ => {
+                    self.write_indent();
+                    self.emit_expr(&body_eff);
+                    self.out.push_str(";\n");
+                }
+            }
+            self.indent -= 1;
+            self.write_indent();
+            self.out.push('}');
+            if i < arms.len() - 1 { self.out.push('\n'); }
+        }
+        self.out.push('\n');
+    }
+
+    fn match_has_stmt_block_arm(arms: &[crate::ast::MatchArm]) -> bool {
+        arms.iter().any(|a| matches!(&a.body.kind, ExprKind::Block(b) if !b.stmts.is_empty()))
+    }
+
+    fn emit_if_stmt(&mut self, cond: &Expr, then_block: &Block, else_branch: Option<&Expr>) {
+        self.write_indent();
+        self.out.push_str("if (");
+        self.emit_expr(cond);
+        self.out.push_str(") {\n");
+        self.indent += 1;
+        for st in &then_block.stmts { self.emit_stmt(st); }
+        if let Some(t) = &then_block.tail {
+            self.write_indent();
+            self.emit_expr(t);
+            self.out.push_str(";\n");
+        }
+        self.indent -= 1;
+        self.write_indent();
+        self.out.push('}');
+        if let Some(eb) = else_branch {
+            if let ExprKind::Block(b) = &eb.kind {
+                self.out.push_str(" else {\n");
+                self.indent += 1;
+                for st in &b.stmts { self.emit_stmt(st); }
+                if let Some(t) = &b.tail {
+                    self.write_indent();
+                    self.emit_expr(t);
+                    self.out.push_str(";\n");
+                }
+                self.indent -= 1;
+                self.write_indent();
+                self.out.push('}');
+            }
+        }
+        self.out.push('\n');
+    }
+
+    fn emit_expr(&mut self, e: &Expr) {
+        match &e.kind {
+            ExprKind::Lit(l) => self.emit_lit(l),
+            ExprKind::Path(segs) if segs.len() == 1 => self.out.push_str(&segs[0]),
+            ExprKind::Paren(inner) => {
+                self.out.push('(');
+                self.emit_expr(inner);
+                self.out.push(')');
+            }
+            ExprKind::Unary { op, expr } => {
+                match op {
+                    UnOp::Neg => self.out.push('-'),
+                    UnOp::Not => self.out.push('!'),
+                    _ => {}
+                }
+                self.emit_expr(expr);
+            }
+            ExprKind::Binary { op, left, right } => {
+                self.out.push('(');
+                self.emit_expr(left);
+                self.out.push(' ');
+                self.out.push_str(match op {
+                    BinOp::Add => "+", BinOp::Sub => "-",
+                    BinOp::Mul => "*", BinOp::Div => "/",
+                    BinOp::Eq => "==", BinOp::Ne => "!=",
+                    BinOp::Lt => "<", BinOp::Le => "<=",
+                    BinOp::Gt => ">", BinOp::Ge => ">=",
+                    BinOp::And => "&&", BinOp::Or => "||",
+                    BinOp::BitAnd => "&", BinOp::BitOr => "|",
+                    BinOp::BitXor => "^",
+                    _ => "?",
+                });
+                self.out.push(' ');
+                self.emit_expr(right);
+                self.out.push(')');
+            }
+            ExprKind::Call { callee, args } => {
+                // P5-avr-enum-payload-L2: Option::Some(42) ->
+                //   (Option){ .tag = 0, .payload = 42 }
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 2 {
+                        if let Some(payload_map) = self.enum_payloads.get(&segs[0]).cloned() {
+                            if let Some(ptys) = payload_map.get(&segs[1]) {
+                                if !ptys.is_empty() && ptys.len() == args.len() {
+                                    let idx = self.enums.get(&segs[0])
+                                        .and_then(|vs| vs.iter().position(|v| v == &segs[1]))
+                                        .unwrap_or(0);
+                                    let max = self.max_payloads_for(&segs[0]);
+                                    write!(self.out, "({}){{ .tag = {}", segs[0], idx).ok();
+                                    for (i, a) in args.iter().enumerate() {
+                                        let field = if max <= 1 { "payload".to_string() } else { format!("payload{}", i) };
+                                        write!(self.out, ", .{} = ", field).ok();
+                                        self.emit_expr(a);
+                                    }
+                                    self.out.push_str(" }");
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                }
+                let name = match &callee.kind {
+                    ExprKind::Path(segs) if segs.len() == 1 => segs[0].clone(),
+                    _ => { self.error("only direct calls supported", callee.span); return; }
+                };
+                match name.as_str() {
+                    "pin_mode" => {
+                        self.out.push_str("pinMode(");
+                        if args.len() == 2 {
+                            self.emit_expr(&args[0]);
+                            self.out.push_str(", ");
+                            if let ExprKind::Lit(Lit::Str(s)) = &args[1].kind {
+                                match s.as_str() {
+                                    "out" => self.out.push_str("OUTPUT"),
+                                    "in" => self.out.push_str("INPUT"),
+                                    "in_pullup" => self.out.push_str("INPUT_PULLUP"),
+                                    _ => self.out.push_str("INPUT"),
+                                }
+                            } else {
+                                self.emit_expr(&args[1]);
+                            }
+                        }
+                        self.out.push(')');
+                    }
+                    "digital_write" => {
+                        self.out.push_str("digitalWrite(");
+                        for (i, a) in args.iter().enumerate() {
+                            if i > 0 { self.out.push_str(", "); }
+                            self.emit_expr(a);
+                        }
+                        self.out.push(')');
+                    }
+                    "digital_read" => {
+                        self.out.push_str("digitalRead(");
+                        for (i, a) in args.iter().enumerate() {
+                            if i > 0 { self.out.push_str(", "); }
+                            self.emit_expr(a);
+                        }
+                        self.out.push(')');
+                    }
+                    "delay_ms" => {
+                        self.out.push_str("delay(");
+                        for (i, a) in args.iter().enumerate() {
+                            if i > 0 { self.out.push_str(", "); }
+                            self.emit_expr(a);
+                        }
+                        self.out.push(')');
+                    }
+                    "millis" => self.out.push_str("millis()"),
+                    "analog_read" => {
+                        self.out.push_str("analogRead(");
+                        for (i, a) in args.iter().enumerate() {
+                            if i > 0 { self.out.push_str(", "); }
+                            self.emit_expr(a);
+                        }
+                        self.out.push(')');
+                    }
+                    "analog_write" => {
+                        self.out.push_str("analogWrite(");
+                        for (i, a) in args.iter().enumerate() {
+                            if i > 0 { self.out.push_str(", "); }
+                            self.emit_expr(a);
+                        }
+                        self.out.push(')');
+                    }
+                    _ => {
+                        self.out.push_str(&name);
+                        self.out.push('(');
+                        for (i, a) in args.iter().enumerate() {
+                            if i > 0 { self.out.push_str(", "); }
+                            self.emit_expr(a);
+                        }
+                        self.out.push(')');
+                    }
+                }
+            }
+            ExprKind::Match { scrutinee, arms } => {
+                self.out.push('(');
+                for (i, arm) in arms.iter().enumerate() {
+                    if i > 0 { self.out.push_str(" : "); }
+                    let (mut body_eff, mut guard_eff): (Expr, Option<Expr>) = match &arm.pattern {
+                        Pattern::Bind(n) => (
+                            self.substitute_binding(&arm.body, n, scrutinee),
+                            arm.guard.as_ref().map(|g| self.substitute_binding(g, n, scrutinee)),
+                        ),
+                        _ => (arm.body.clone(), arm.guard.clone()),
+                    };
+                    // P5-avr-enum-payload-L3: payload bind substitution
+                    if let Pattern::EnumVariant { enum_name, payload_binds, .. } = &arm.pattern {
+                        if !payload_binds.is_empty() {
+                            let max = self.max_payloads_for(enum_name);
+                            for (bi, bind) in payload_binds.iter().enumerate() {
+                                let field = if max <= 1 { "payload".to_string() } else { format!("payload{}", bi) };
+                                let sub = Expr::new(
+                                    ExprKind::Field { object: scrutinee.clone(), name: field },
+                                    scrutinee.span);
+                                body_eff = self.substitute_binding(&body_eff, bind, &sub);
+                                guard_eff = guard_eff.as_ref().map(|g| self.substitute_binding(g, bind, &sub));
+                            }
+                        }
+                    }
+                    match &arm.pattern {
+                        Pattern::Lit(lit) => match &guard_eff {
+                            None => {
+                                self.emit_expr(scrutinee);
+                                self.out.push_str(" == ");
+                                self.emit_lit(lit);
+                                self.out.push_str(" ? ");
+                                self.emit_expr(&body_eff);
+                            }
+                            Some(g) => {
+                                self.out.push('(');
+                                self.emit_expr(scrutinee);
+                                self.out.push_str(" == ");
+                                self.emit_lit(lit);
+                                self.out.push_str(" && ");
+                                self.emit_expr(g);
+                                self.out.push_str(") ? ");
+                                self.emit_expr(&body_eff);
+                            }
+                        },
+                        Pattern::EnumVariant { enum_name, variant_name, .. } => {
+                            let has_payload = self.enum_payloads.contains_key(enum_name);
+                            let idx = self.enums.get(enum_name)
+                                .and_then(|vs| vs.iter().position(|v| v == variant_name))
+                                .unwrap_or(0);
+                            match &guard_eff {
+                                None => {
+                                    self.emit_expr(scrutinee);
+                                    if has_payload {
+                                        write!(self.out, ".tag == {}", idx).ok();
+                                    } else {
+                                        write!(self.out, " == {}_{}", enum_name, variant_name).ok();
+                                    }
+                                    self.out.push_str(" ? ");
+                                    self.emit_expr(&body_eff);
+                                }
+                                Some(g) => {
+                                    self.out.push('(');
+                                    self.emit_expr(scrutinee);
+                                    if has_payload {
+                                        write!(self.out, ".tag == {}", idx).ok();
+                                    } else {
+                                        write!(self.out, " == {}_{}", enum_name, variant_name).ok();
+                                    }
+                                    self.out.push_str(" && ");
+                                    self.emit_expr(g);
+                                    self.out.push_str(") ? ");
+                                    self.emit_expr(&body_eff);
+                                }
+                            }
+                        }
+                        Pattern::Wildcard | Pattern::Bind(_) => match &guard_eff {
+                            None => self.emit_expr(&body_eff),
+                            Some(g) => {
+                                self.emit_expr(g);
+                                self.out.push_str(" ? ");
+                                self.emit_expr(&body_eff);
+                            }
+                        },
+                    }
+                }
+                self.out.push(')');
+            }
+            ExprKind::Path(segs) if segs.len() == 2 => {
+                let enum_name = &segs[0];
+                let variant_name = &segs[1];
+                let idx = self.enums.get(enum_name)
+                    .and_then(|vs| vs.iter().position(|v| v == variant_name))
+                    .unwrap_or(0);
+                if self.enum_payloads.contains_key(enum_name) {
+                    // P5-avr-enum-payload-L1: bare payload variant (Option::None)
+                    // -> compound literal `(Option){ .tag = 1 }`
+                    write!(self.out, "({}){{ .tag = {} }}", enum_name, idx).ok();
+                } else if self.enums.contains_key(enum_name) {
+                    // Unit enum: Color::Red -> Color_Red
+                    write!(self.out, "{}_{}", enum_name, variant_name).ok();
+                } else {
+                    self.error(
+                        format!("unknown enum variant `{}::{}` in AVR backend", enum_name, variant_name),
+                        e.span,
+                    );
+                }
+            }
+            ExprKind::Field { object, name } => {
+                self.emit_expr(object);
+                self.out.push('.');
+                self.out.push_str(name);
+            }
+            _ => self.error("unsupported expression in AVR backend", e.span),
+        }
+    }
+
+    fn emit_lit(&mut self, l: &Lit) {
+        match l {
+            Lit::Int(s) => self.out.push_str(s),
+            Lit::Float(s) => self.out.push_str(s),
+            Lit::Str(s) => self.escape_string(s),
+            Lit::Char(c) => {
+                self.out.push('\'');
+                self.out.push(*c);
+                self.out.push('\'');
+            }
+            Lit::Bool(b) => self.out.push_str(if *b { "true" } else { "false" }),
+            Lit::Unit => self.out.push('0'),
+        }
+    }
+
+    fn escape_string(&mut self, s: &str) {
+        self.out.push('"');
+        for ch in s.chars() {
+            match ch {
+                '"' => self.out.push_str("\\\""),
+                '\\' => self.out.push_str("\\\\"),
+                '\n' => self.out.push_str("\\n"),
+                '\t' => self.out.push_str("\\t"),
+                c => self.out.push(c),
+            }
+        }
+        self.out.push('"');
+    }
+
+    fn infer_ty(&self, e: &Expr) -> Option<CType> {
+        match &e.kind {
+            ExprKind::Lit(Lit::Int(_)) => Some(CType::Int),
+            ExprKind::Lit(Lit::Float(_)) => Some(CType::Float),
+            ExprKind::Lit(Lit::Bool(_)) => Some(CType::Bool),
+            ExprKind::Lit(Lit::Char(_)) => Some(CType::Char),
+            ExprKind::Lit(Lit::Str(_)) => Some(CType::String),
+            ExprKind::Path(segs) if segs.len() == 2 => Some(CType::Int),
+            ExprKind::Match { arms, .. } => arms.first().and_then(|a| self.infer_ty(&a.body)),
+            _ => None,
+        }
+    }
+}

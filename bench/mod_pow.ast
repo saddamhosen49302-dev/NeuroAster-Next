@@ -1,0 +1,20 @@
+﻿fn mod_pow(base: int, exp: int, m: int) -> int {
+    let mut result = 1;
+    let mut b = base % m;
+    let mut e = exp;
+    while e > 0 {
+        if e % 2 == 1 { result = (result * b) % m; }
+        b = (b * b) % m;
+        e = e / 2;
+    }
+    return result;
+}
+fn main() -> int {
+    let mut sum = 0;
+    let mut i = 1;
+    while i < 500000 {
+        sum = sum + mod_pow(i, 12345, 1000007);
+        i = i + 1;
+    }
+    return sum % 1000;
+}

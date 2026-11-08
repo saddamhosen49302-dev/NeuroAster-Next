@@ -1,0 +1,10 @@
+﻿struct C { v: int }
+impl C {
+    fn add_to(&mut self, x: int) { self.v = self.v + x; }
+}
+fn main() -> int {
+    let mut c = C { v: 0 };
+    let mut i = 0;
+    while i < 10000000 { c.add_to(i); i = i + 1; }
+    return c.v;
+}

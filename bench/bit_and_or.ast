@@ -1,0 +1,11 @@
+﻿fn main() -> int {
+    let mut x = 65535;
+    let mut i = 0;
+    while i < 10000000 {
+        x = x & 255;
+        x = x | 255;
+        x = x ^ 12345;
+        i = i + 1;
+    }
+    return x;
+}

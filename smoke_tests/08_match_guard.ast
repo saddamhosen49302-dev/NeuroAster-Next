@@ -1,0 +1,11 @@
+﻿fn classify(x: int) -> int {
+    match x {
+        n if n < 0 => 0 - 1,
+        0 => 0,
+        n if n > 0 => 1,
+        _ => 99
+    }
+}
+fn main() -> int {
+    return classify(5);
+}

@@ -1,0 +1,12 @@
+﻿fn main() -> int {
+    let mut x = true;
+    let mut y = false;
+    let mut i = 0;
+    while i < 10000000 {
+        x = !y && x;
+        y = y || !x;
+        i = i + 1;
+    }
+    if x { return 1; }
+    return 0;
+}
