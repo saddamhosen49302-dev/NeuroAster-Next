@@ -260,6 +260,8 @@ impl AvrEmitter {
                 self.out.push_str(ct.to_c());
                 self.out.push(' ');
                 self.out.push_str(name);
+                let is_array_init = init.as_ref().map_or(false, |e| matches!(&e.kind, ExprKind::Array(_)));
+                if is_array_init { self.out.push_str("[]"); }
                 match init {
                     Some(e) => {
                         self.out.push_str(" = ");
@@ -733,6 +735,20 @@ impl AvrEmitter {
                     self.emit_expr(fexpr);
                 }
                 self.out.push_str(" }");
+            }
+            ExprKind::Array(items) => {
+                self.out.push('{');
+                for (i, e) in items.iter().enumerate() {
+                    if i > 0 { self.out.push_str(", "); }
+                    self.emit_expr(e);
+                }
+                self.out.push('}');
+            }
+            ExprKind::Index { object, index } => {
+                self.emit_expr(object);
+                self.out.push('[');
+                self.emit_expr(index);
+                self.out.push(']');
             }
             _ => self.error("unsupported expression in AVR backend", e.span),
         }

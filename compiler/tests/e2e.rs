@@ -393,3 +393,16 @@ fn e2e_avr_struct_var_type() {
     assert!(ino.contains("Point p = "), "struct var must be Point, not long:\n{}", ino);
     assert!(!ino.contains("long p = "), "must NOT be long:\n{}", ino);
 }
+
+#[test]
+fn e2e_avr_array_literal() {
+    let ino = full_avr(r#"
+        fn setup() {
+            let arr = [10, 20, 30];
+            digital_write(13, arr[0]);
+        }
+        fn loop() { }
+    "#);
+    assert!(ino.contains("long arr[] = {") && ino.contains("10") && ino.contains("20") && ino.contains("30"), "array decl must use `long arr[]`:\n{}", ino);
+    assert!(ino.contains("arr[0]"), "array index must emit `arr[0]`:\n{}", ino);
+}
