@@ -317,3 +317,52 @@ fn e2e_wasm_string_data() {
     assert!(w.contains("(data"), "got:\n{}", w);
     assert!(w.contains("print_str"), "got:\n{}", w);
 }
+
+#[test]
+fn e2e_verilog_ton_timer() {
+    let v = full_verilog(r#"
+        module m(input clk, input s, output q) {
+            ton t1(in = s, pt = 100);
+            assign q = t1.q;
+        }
+    "#);
+    assert!(v.contains("module ton #(parameter PT=1000)"), "ton module missing, got:\n{}", v);
+    assert!(v.contains("ton #(.PT(100)) t1"), "ton inst missing, got:\n{}", v);
+    assert!(v.contains("wire t1_q;"), "wire decl missing, got:\n{}", v);
+    assert!(v.contains("assign q = t1_q;"), "accessor rewrite missing, got:\n{}", v);
+}
+
+#[test]
+fn e2e_verilog_ctu_sr() {
+    let v = full_verilog(r#"
+        module m(input clk, input p, input r, output q1, output q2) {
+            ctu c1(cu = p, r = r, pv = 10);
+            sr l1(s1 = p, r = r);
+            assign q1 = c1.q;
+            assign q2 = l1.q;
+        }
+    "#);
+    assert!(v.contains("module ctu #(parameter PV=100)"), "ctu module, got:\n{}", v);
+    assert!(v.contains("module sr("), "sr module, got:\n{}", v);
+    assert!(v.contains("ctu #(.PV(10)) c1"), "ctu inst, got:\n{}", v);
+    assert!(v.contains("sr l1"), "sr inst, got:\n{}", v);
+}
+
+#[test]
+fn e2e_verilog_edge_pid() {
+    let v = full_verilog(r#"
+        module m(input clk, input btn, input [31:0] sp, input [31:0] pv, output e, output [31:0] c) {
+            r_trig e1(clk = btn);
+            f_trig e2(clk = btn);
+            pid p1(sp = sp, pv = pv, kp = 1, ki = 1, kd = 0);
+            assign e = e1.q;
+            assign c = p1.q;
+        }
+    "#);
+    assert!(v.contains("module r_trig("), "r_trig, got:\n{}", v);
+    assert!(v.contains("module f_trig("), "f_trig, got:\n{}", v);
+    assert!(v.contains("module pid #(parameter KP=1, KI=1, KD=0)"), "pid, got:\n{}", v);
+    assert!(v.contains("r_trig e1"), "r_trig inst, got:\n{}", v);
+    assert!(v.contains("pid #(.KP(1), .KI(1), .KD(0)) p1"), "pid inst, got:\n{}", v);
+    assert!(v.contains("wire signed [31:0] p1_q;"), "signed wire, got:\n{}", v);
+}

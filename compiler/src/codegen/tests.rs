@@ -648,6 +648,16 @@ fn verilog_begin_end_balanced_in_primitive_output() {
     assert_eq!(begins, ends, "unbalanced begin/end in primitive output:\n{}", c);
 }
 
+// Verilog PID must emit both saturation and normal branches.
+#[test]
+fn verilog_pid_has_normal_branch() {
+    let c = emit_v_ok(
+        "module m(input clk, input [31:0] sp, input [31:0] pv, output [31:0] y) { \
+         pid p1(sp = sp, pv = pv, kp = 1, ki = 1, kd = 0); assign y = p1.q; }");
+    assert!(c.contains("else q <= sum[31:0];"),
+        "pid must emit normal (else) branch, not just saturation:\n{}", c);
+}
+
 // Verilog: modules without HW primitives still emit valid Verilog.
 #[test]
 fn verilog_emits_simple_module() {
