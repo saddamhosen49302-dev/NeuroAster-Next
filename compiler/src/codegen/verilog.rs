@@ -272,6 +272,10 @@ impl VerilogEmitter {
                 self.clock = Some(clk.clone());
                 break;
             }
+            if let HwStmt::AlwaysReset { clk, .. } = stmt {
+                self.clock = Some(clk.clone());
+                break;
+            }
         }
         if self.clock.is_none() {
             for p in &m.ports {
@@ -353,6 +357,22 @@ impl VerilogEmitter {
                         HwEdge::Negedge => "negedge",
                     };
                     writeln!(self.out, "{}always @({} {}) begin", pad, edge_str, clk).ok();
+                    for s in body {
+                        self.emit_always_stmt(s, depth + 1);
+                    }
+                    writeln!(self.out, "{}end", pad).ok();
+                }
+                HwStmt::AlwaysReset { edge, clk, reset_edge, reset_clk, body, .. } => {
+                    let pad = "    ".repeat(depth);
+                    let edge_str = match edge {
+                        HwEdge::Posedge => "posedge",
+                        HwEdge::Negedge => "negedge",
+                    };
+                    let redge_str = match reset_edge {
+                        HwEdge::Posedge => "posedge",
+                        HwEdge::Negedge => "negedge",
+                    };
+                    writeln!(self.out, "{}always @({} {} or {} {}) begin", pad, edge_str, clk, redge_str, reset_clk).ok();
                     for s in body {
                         self.emit_always_stmt(s, depth + 1);
                     }
@@ -558,6 +578,29 @@ impl VerilogEmitter {
                 self.emit_expr(index);
                 self.out.push(']');
             }
+            ExprKind::If { cond, then_block, else_branch } => {
+                let then_tail = if then_block.stmts.is_empty() { then_block.tail.as_ref() } else { None };
+                let else_tail = else_branch.as_ref().and_then(|eb| {
+                    if let ExprKind::Block(b) = &eb.kind {
+                        if b.stmts.is_empty() { b.tail.as_ref() } else { None }
+                    } else { None }
+                });
+                match (then_tail, else_tail) {
+                    (Some(t), Some(e2)) => {
+                        self.out.push('(');
+                        self.emit_expr(cond);
+                        self.out.push_str(" ? ");
+                        self.emit_expr(t);
+                        self.out.push_str(" : ");
+                        self.emit_expr(e2);
+                        self.out.push(')');
+                    }
+                    _ => {
+                        self.error("if-expression in Verilog requires tail-only then/else blocks", e.span);
+                        self.out.push_str("__error");
+                    }
+                }
+            }
             ExprKind::Call { .. } => {
                 self.error("function calls not supported in Verilog", e.span);
                 self.out.push_str("__error");
@@ -593,6 +636,9 @@ impl VerilogEmitter {
 fn collect_always_targets(stmts: &[HwStmt], out: &mut HashSet<String>) {
     for stmt in stmts {
         if let HwStmt::Always { body, .. } = stmt {
+            collect_assigns_recursive(body, out);
+        }
+        if let HwStmt::AlwaysReset { body, .. } = stmt {
             collect_assigns_recursive(body, out);
         }
     }
@@ -636,6 +682,7 @@ fn collect_used_primitives(stmts: &[HwStmt], out: &mut HashSet<&'static str>) {
                 if let Some(eb) = else_body { collect_used_primitives(eb, out); }
             }
             HwStmt::Always { body, .. } => collect_used_primitives(body, out),
+            HwStmt::AlwaysReset { body, .. } => collect_used_primitives(body, out),
             _ => {}
         }
     }

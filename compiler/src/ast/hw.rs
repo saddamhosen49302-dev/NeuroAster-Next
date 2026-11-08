@@ -86,6 +86,14 @@ pub enum HwStmt {
         span: Span,
     },
     Always { edge: HwEdge, clk: String, body: Vec<HwStmt>, span: Span },
+    AlwaysReset {
+        edge: HwEdge,
+        clk: String,
+        reset_edge: HwEdge,
+        reset_clk: String,
+        body: Vec<HwStmt>,
+        span: Span,
+    },
     If {
         cond: Expr,
         then_body: Vec<HwStmt>,

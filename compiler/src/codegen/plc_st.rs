@@ -162,6 +162,9 @@ impl PlcEmitter {
             HwStmt::Always { body, .. } => {
                 for s in body { self.emit_stmt(s, indent); }
             }
+            HwStmt::AlwaysReset { body, .. } => {
+                for s in body { self.emit_stmt(s, indent); }
+            }
             HwStmt::If { cond, then_body, else_body, .. } => {
                 write!(self.out, "{}IF ", pad).ok();
                 self.emit_expr(cond);

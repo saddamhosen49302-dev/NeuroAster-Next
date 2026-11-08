@@ -366,3 +366,16 @@ fn e2e_verilog_edge_pid() {
     assert!(v.contains("pid #(.KP(1), .KI(1), .KD(0)) p1"), "pid inst, got:\n{}", v);
     assert!(v.contains("wire signed [31:0] p1_q;"), "signed wire, got:\n{}", v);
 }
+
+#[test]
+fn e2e_verilog_async_reset() {
+    let v = full_verilog(r#"
+        module m(input clk, input rst, input d, output q) {
+            always @(posedge clk or posedge rst) {
+                if (rst) { assign q = 0; } else { assign q = d; }
+            }
+        }
+    "#);
+    assert!(v.contains("always @(posedge clk or posedge rst)"), "async reset missing:\n{}", v);
+    assert!(v.contains("if ((rst))") || v.contains("if (rst)"), "reset condition missing:\n{}", v);
+}

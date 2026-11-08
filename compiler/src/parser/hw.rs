@@ -79,12 +79,26 @@ impl Parser {
                         _ => { self.error("expected `posedge`/`negedge`"); return None; }
                     };
                     let clk = self.expect_ident()?;
+                    let is_or = matches!(self.current(), TokenKind::Ident(s) if s.as_str() == "or");
+                    let reset_info: Option<(HwEdge, String)> = if is_or {
+                        self.bump();
+                        let re = match self.current() {
+                            TokenKind::Posedge => { self.bump(); HwEdge::Posedge }
+                            TokenKind::Negedge => { self.bump(); HwEdge::Negedge }
+                            _ => { self.error("expected `posedge`/`negedge` after `or`"); return None; }
+                        };
+                        let rc = self.expect_ident()?;
+                        Some((re, rc))
+                    } else { None };
                     if !self.expect(TokenKind::RParen, "`)`") { return None; }
                     if !self.expect(TokenKind::LBrace, "`{`") { return None; }
                     let inner = self.parse_hw_stmts()?;
                     if !self.expect(TokenKind::RBrace, "`}`") { return None; }
                     let span = astart.merge(self.prev_span());
-                    stmts.push(HwStmt::Always { edge, clk, body: inner, span });
+                    stmts.push(match reset_info {
+                        Some((re, rc)) => HwStmt::AlwaysReset { edge, clk, reset_edge: re, reset_clk: rc, body: inner, span },
+                        None => HwStmt::Always { edge, clk, body: inner, span },
+                    });
                 }
                 TokenKind::Match => {
                     let mstart = self.current_span();
