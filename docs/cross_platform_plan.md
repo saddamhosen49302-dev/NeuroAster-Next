@@ -174,3 +174,24 @@ NOT YET TESTED:
 - ABI variants (x86_64 for emulator, armeabi-v7a for older devices)
 
 Phase 2 status: compilation pipeline complete; device test pending.
+
+---
+
+## UPDATE: JNI wrappers (Phase 2 completion)
+
+Aster -> C -> JNI wrappers -> Android .so with exported Java_* symbols
+
+- scripts/build-android-jni.ps1: auto-generates JNI wrapper C file
+- Parses Aster C output for typed function signatures
+- Emits JNIEXPORT JNICALL Java_<pkg>_<Class>_<fn> for each fn
+- Type mapping: Aster int -> C int64_t -> JNI jlong
+- Verified via nm: exported Java_* symbols present
+- Kotlin reference: smoke_tests/android_demo/NativeBridge.kt
+
+NOT YET TESTED:
+- Actual Android emulator/device run
+- Gradle integration (copy .so to jniLibs/arm64-v8a/)
+- x86_64 ABI variant (emulator default ABI)
+- C library linking (Phase 3)
+
+Phase 2 status: compilation pipeline complete; device test pending.
