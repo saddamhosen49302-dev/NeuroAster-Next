@@ -620,10 +620,27 @@ fn plc_ton_and_tof_coexist() {
     assert!(st.contains("t2(IN := t, PT := T#200ms)"), "got:\n{}", st);
 }
 
+// Verilog must refuse HW primitives (Timer/etc) with a clear error instead of
+// silently dropping them. See commit 9b6ceac: silent drops -> explicit errors.
 #[test]
-fn plc_verilog_ignores_timers() {
-    let c = emit_v_ok("module c(input s, output y) { ton t1(in = s, pt = 1000); assign y = s; }");
+fn verilog_errors_on_timer_primitive() {
+    let file = parse_source("module c(input s, output y) { ton t1(in = s, pt = 1000); assign y = s; }").expect("parse error");
+    let res = emit_verilog(&file);
+    assert!(res.is_err(), "verilog should refuse `ton` rather than silently drop it");
+    let errs = res.err().unwrap();
+    assert!(
+        errs.iter().any(|e| e.message.contains("timer")),
+        "expected 'timer' in error, got: {:?}",
+        errs.iter().map(|e| &e.message).collect::<Vec<_>>()
+    );
+}
+
+// Verilog: modules without HW primitives still emit valid Verilog.
+#[test]
+fn verilog_emits_simple_module() {
+    let c = emit_v_ok("module c(input s, output y) { assign y = s; }");
     assert!(c.contains("module c"), "got:\n{}", c);
+    assert!(c.contains("assign y = s;"), "got:\n{}", c);
 }
 
 // ---- PLC Step 3: counters + edge triggers ----
