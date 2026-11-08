@@ -1,0 +1,4 @@
+﻿enum State { Idle, Run, Stop }
+module m(input x, output y) {
+    assign y = (x == State::Idle);
+}
