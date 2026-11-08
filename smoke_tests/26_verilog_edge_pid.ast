@@ -1,0 +1,7 @@
+﻿module edge_pid(input clk, input btn, input [31:0] set_p, input [31:0] proc_v, output edge_out, output [31:0] ctrl) {
+    r_trig e1(clk = btn);
+    f_trig e2(clk = btn);
+    pid p1(sp = set_p, pv = proc_v, kp = 1, ki = 1, kd = 0);
+    assign edge_out = e1.q;
+    assign ctrl = p1.q;
+}
