@@ -19,3 +19,5 @@ smoke_tests/*.c
 benchmarks/**/*.so
 smoke_tests/*_jni_wrapper.c
 smoke_tests/*_jni.so
+smoke_tests/*_linux
+smoke_tests/*_linux.c

@@ -1,0 +1,10 @@
+﻿// Cross-compile to Linux x86-64 ELF from Windows via WSL
+// Build: .\scripts\build-linux-native.ps1 -AstFile .\smoke_tests\39_linux_hello.ast
+fn compute(a: int, b: int) -> int {
+    return a * a + b * b;
+}
+fn main() -> int {
+    let result = compute(3, 4);
+    print_int(result);
+    return 0;
+}
