@@ -544,3 +544,21 @@ fn e2e_wasm_enum_in_enum_construct() {
     assert!(wat.contains("i32.store offset=0"), "outer tag missing:\n{}", wat);
     assert!(wat.contains("i32.store offset=8"), "inner tag payload missing:\n{}", wat);
 }
+
+#[test]
+fn e2e_wasm_extract_struct_payload() {
+    let wat = full_wasm(r#"
+        struct Point { x: int, y: int }
+        enum Opt { Some(Point), None }
+        fn main() -> int {
+            let o = Opt::Some(Point { x: 10, y: 20 });
+            return match o {
+                Opt::Some(p) => p.x + p.y,
+                Opt::None => 0,
+            };
+        }
+    "#);
+    assert!(wat.contains("(local $p i32)"), "p must be i32 pointer:\n{}", wat);
+    assert!(wat.contains("local.set $p"), "bind set missing:\n{}", wat);
+    assert!(wat.contains("i64.load offset=0"), "p.x load missing:\n{}", wat);
+}

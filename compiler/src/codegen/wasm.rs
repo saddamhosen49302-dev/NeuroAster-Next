@@ -83,6 +83,7 @@ struct WasmEmitter {
     next_struct_tmp: usize,
     enums: HashMap<String, EnumInfo>,
     enum_payloads: HashMap<String, HashMap<String, Vec<WasmTy>>>,
+    enum_payload_types: HashMap<String, HashMap<String, Vec<String>>>,
     enum_sizes: HashMap<String, u32>,
     pending_pre_body: String,
 }
@@ -102,6 +103,7 @@ impl WasmEmitter {
             next_struct_tmp: 0,
             enums: HashMap::new(),
             enum_payloads: HashMap::new(),
+            enum_payload_types: HashMap::new(),
             enum_sizes: HashMap::new(),
             pending_pre_body: String::new(),
         }
@@ -210,6 +212,15 @@ impl WasmEmitter {
                     let size = 8 + 8 * max_payloads.max(1);
                     self.enum_payloads.insert(ed.name.clone(), payload_map);
                     self.enum_sizes.insert(ed.name.clone(), size);
+                    let mut payload_types_map: HashMap<String, Vec<String>> = HashMap::new();
+                    for v in &ed.variants {
+                        let type_names: Vec<String> = v.payload.iter().map(|t| match &t.kind {
+                            TyKind::Path(segs) if segs.len() == 1 => segs[0].clone(),
+                            _ => "int".to_string(),
+                        }).collect();
+                        payload_types_map.insert(v.name.clone(), type_names);
+                    }
+                    self.enum_payload_types.insert(ed.name.clone(), payload_types_map);
                 }
                 self.enums.insert(ed.name.clone(), EnumInfo { variants });
             }
@@ -306,6 +317,54 @@ impl WasmEmitter {
             },
             ExprKind::Block(b) => Self::collect_bind_names_in_block(b, out),
             _ => {}
+        }
+    }
+
+    fn find_bind_type(&self, name: &str, body: &crate::ast::Block) -> Option<WasmTy> {
+        for stmt in &body.stmts {
+            if let Some(t) = self.find_bind_type_in_stmt(name, stmt) { return Some(t); }
+        }
+        if let Some(t) = &body.tail {
+            if let Some(wt) = self.find_bind_type_in_expr(name, t) { return Some(wt); }
+        }
+        None
+    }
+
+    fn find_bind_type_in_stmt(&self, name: &str, s: &Stmt) -> Option<WasmTy> {
+        match &s.kind {
+            StmtKind::Let { init: Some(e), .. } => self.find_bind_type_in_expr(name, e),
+            StmtKind::Expr(e) => self.find_bind_type_in_expr(name, e),
+            StmtKind::Return(Some(e)) => self.find_bind_type_in_expr(name, e),
+            _ => None,
+        }
+    }
+
+    fn find_bind_type_in_expr(&self, name: &str, e: &Expr) -> Option<WasmTy> {
+        match &e.kind {
+            ExprKind::Match { arms, .. } => {
+                for arm in arms {
+                    if let Pattern::EnumVariant { enum_name, variant_name, payload_binds } = &arm.pattern {
+                        if let Some(i) = payload_binds.iter().position(|b| b == name) {
+                            if let Some(wty) = self.enum_payloads.get(enum_name)
+                                .and_then(|m| m.get(variant_name))
+                                .and_then(|v| v.get(i))
+                            {
+                                return Some(*wty);
+                            }
+                        }
+                    }
+                    if let Some(t) = self.find_bind_type_in_expr(name, &arm.body) { return Some(t); }
+                }
+                None
+            }
+            ExprKind::Block(b) => {
+                for stmt in &b.stmts {
+                    if let Some(t) = self.find_bind_type_in_stmt(name, stmt) { return Some(t); }
+                }
+                if let Some(t) = &b.tail { return self.find_bind_type_in_expr(name, t); }
+                None
+            }
+            _ => None,
         }
     }
 
@@ -537,9 +596,10 @@ impl WasmEmitter {
         if let Some(t) = &sig.body.tail { Self::collect_bind_names_in_expr(t, &mut bind_names); }
         for name in &bind_names {
             if self.locals.last().unwrap().contains_key(name) { continue; }
+            let wty = self.find_bind_type(name, &sig.body).unwrap_or(WasmTy::I64);
             self.ind();
-            writeln!(self.out, "(local ${} i64)", name).ok();
-            self.locals.last_mut().unwrap().insert(name.clone(), WasmTy::I64);
+            writeln!(self.out, "(local ${} {})", name, wty.wat()).ok();
+            self.locals.last_mut().unwrap().insert(name.clone(), wty);
         }
 
         for stmt in &sig.body.stmts { self.emit_stmt(stmt); }
@@ -972,6 +1032,11 @@ impl WasmEmitter {
                                     writeln!(self.out, "{} offset={}", pty.load_op(), offset).ok();
                                     self.ind();
                                     writeln!(self.out, "local.set ${}", bind).ok();
+                                    if let Some(tname) = self.enum_payload_types.get(enum_name).and_then(|m| m.get(variant_name)).and_then(|v| v.get(bi)).cloned() {
+                                        if self.structs.contains_key(&tname) {
+                                            self.struct_vars.last_mut().unwrap().insert(bind.clone(), tname);
+                                        }
+                                    }
                                 }
                                 self.pending_pre_body = std::mem::replace(&mut self.out, saved_out);
                                 self.indent = saved_indent;
