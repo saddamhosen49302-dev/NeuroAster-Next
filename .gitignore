@@ -12,3 +12,5 @@ benchmarks/**/*.exe
 benchmarks/**/*.pdb
 benchmarks/**/bench_aster.c
 benchmarks/**/*.c
+benchmarks/**/*.pyc
+benchmarks/**/__pycache__/
