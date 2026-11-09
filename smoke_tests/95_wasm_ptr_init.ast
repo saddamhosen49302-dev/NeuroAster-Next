@@ -1,0 +1,4 @@
+﻿fn main() -> int {
+    let mut db: *char = 0;
+    return 0;
+}

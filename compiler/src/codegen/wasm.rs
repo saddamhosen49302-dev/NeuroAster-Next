@@ -673,7 +673,23 @@ impl WasmEmitter {
             StmtKind::Let { name, init, .. } => {
                 match init {
                     Some(e) => {
-                        self.emit_expr(e);
+                        // Coerce integer literal 0 to I32/F64 when target local
+                        // type differs (e.g. `let mut db: *char = 0` — Lit::Int
+                        // emits i64.const, but $db is i32 slot).
+                        let target_ty = self.locals.iter().rev()
+                            .find_map(|m| m.get(name).copied());
+                        let coerce_ok = matches!(
+                            (&target_ty, &e.kind),
+                            (Some(WasmTy::I32), ExprKind::Lit(Lit::Int(_)))
+                        );
+                        if coerce_ok {
+                            if let ExprKind::Lit(Lit::Int(s)) = &e.kind {
+                                self.ind();
+                                writeln!(self.out, "i32.const {}", s).ok();
+                            }
+                        } else {
+                            self.emit_expr(e);
+                        }
                         self.ind();
                         writeln!(self.out, "local.set ${}", name).ok();
                     }
