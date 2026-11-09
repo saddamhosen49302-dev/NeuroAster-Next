@@ -27,3 +27,6 @@ smoke_tests/*_android_arm64
 smoke_tests/*_android_exec
 smoke_tests/*_exec_v7
 smoke_tests/*_exec
+smoke_tests/*.android_armv7
+smoke_tests/*.exe
+run_wasm.js
