@@ -508,6 +508,23 @@ impl CEmitter {
         for (name, params, ret) in sigs {
             self.fn_sigs.insert(name, (params, ret));
         }
+        // FFI: register extern fn signatures so call sites can infer types.
+        // Foreign fns have no body (empty Block::empty placeholder) but
+        // participate in type inference at call sites like regular fns.
+        for item in &file.items {
+            if let ItemKind::ExternBlock(eb) = &item.kind {
+                for f in &eb.fns {
+                    let params: Vec<CType> = f.params.iter()
+                        .map(|(_, t)| self.ty_to_ctype(t, f.body.span))
+                        .collect();
+                    let ret = match &f.ret {
+                        Some(t) => self.ty_to_ctype(t, f.body.span),
+                        None => CType::Unit,
+                    };
+                    self.fn_sigs.insert(f.name.clone(), (params, ret));
+                }
+            }
+        }
         // D-4b-v3: remove any generics that slipped through (their params
         // include SemTy::Generic via ty_to_ctype fallback -> stale entry)
         // Caller will get "undefined" at gcc level if it references them.

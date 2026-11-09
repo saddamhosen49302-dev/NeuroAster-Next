@@ -195,3 +195,18 @@ NOT YET TESTED:
 - C library linking (Phase 3)
 
 Phase 2 status: compilation pipeline complete; device test pending.
+
+## FFI type-mapping limitations (known)
+
+Aster int -> C int64_t (signed 64-bit). Libc functions returning size_t (unsigned 64-bit)
+or int (32-bit) will conflict with system headers when declared via extern C block.
+
+Example: strlen returns size_t; declaring extern int64_t strlen(char*) conflicts with <string.h>.
+
+FFI works correctly for:
+- Functions taking/returning 64-bit signed int (int64_t)
+- Functions taking/returning double (Aster float)
+- Functions taking/returning pointers (*T Aster type)
+- Functions with void return
+
+Future work: add c_size_t / c_int / c_char / usize types to Aster for full libc compatibility.

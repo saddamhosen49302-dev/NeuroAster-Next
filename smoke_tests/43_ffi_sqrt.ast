@@ -1,0 +1,8 @@
+﻿extern "C" {
+    fn sqrt(x: float) -> float;
+}
+fn main() -> int {
+    let r = sqrt(16.0);
+    print_float(r);
+    return 0;
+}

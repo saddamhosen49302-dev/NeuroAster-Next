@@ -1,0 +1,8 @@
+﻿extern "C" {
+    fn strlen(s: string) -> int;
+}
+fn main() -> int {
+    let len = strlen("hello");
+    print_int(len);
+    return 0;
+}

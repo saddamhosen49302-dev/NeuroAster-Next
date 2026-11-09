@@ -351,7 +351,19 @@ impl Checker {
                         }
                     }
                 }
-                ItemKind::Use(_) | ItemKind::Hw(_) | ItemKind::Trait(_) | ItemKind::ExternBlock(_) => {}
+                ItemKind::ExternBlock(eb) => {
+                    for f in &eb.fns {
+                        let mut gmap: HashMap<String, Vec<String>> = HashMap::new();
+                        for gp in &f.generic_params {
+                            gmap.insert(gp.name.clone(), gp.trait_bounds.clone());
+                        }
+                        self.generic_scopes.push(gmap);
+                        let ty = self.fn_semty(f, collector);
+                        self.generic_scopes.pop();
+                        self.define_global(&f.name, ty, collector, item.span, "foreign function");
+                    }
+                }
+                ItemKind::Use(_) | ItemKind::Hw(_) | ItemKind::Trait(_) => {}
             }
         }
     }

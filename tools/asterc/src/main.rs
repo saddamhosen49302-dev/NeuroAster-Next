@@ -56,6 +56,7 @@ fn run() -> Result<(), String> {
     let mut upload = false;
     let mut port: Option<String> = None;
     let mut cc: Option<PathBuf> = None;
+    let mut libs: Vec<String> = Vec::new();
 
     let mut i = 0;
     while i < args.len() {
@@ -94,12 +95,18 @@ fn run() -> Result<(), String> {
                 let v = args.get(i).ok_or("--cc requires a path")?;
                 cc = Some(PathBuf::from(v));
             }
+            "--lib" => {
+                i += 1;
+                let v = args.get(i).ok_or("--lib requires a value")?;
+                libs.push(v.clone());
+            }
             other if other.starts_with("--") && other.contains('=') => {
                 let (k, v) = other.split_once('=').unwrap();
                 match k {
                     "--target" => target = parse_target(v)?,
                     "--emit" => emit = parse_emit(v)?,
                     "--cc" => cc = Some(PathBuf::from(v)),
+                    "--lib" => libs.push(v.to_string()),
                     "--mcu" => mcu = v.to_string(),
                     "--port" => port = Some(v.to_string()),
                     "--out" | "-o" => output = Some(PathBuf::from(v)),
@@ -185,17 +192,20 @@ fn run() -> Result<(), String> {
             let c_path = output.unwrap_or_else(|| input.with_extension("c"));
             fs::write(&c_path, &c_src).map_err(|e| format!("cannot write {}: {}", c_path.display(), e))?;
             println!("wrote {}", c_path.display());
-            if emit == Emit::Exe { link(&c_path, cc.as_deref())?; }
+            if emit == Emit::Exe { link(&c_path, cc.as_deref(), &libs)?; }
         }
     }
     Ok(())
 }
 
-fn link(c_path: &Path, explicit_cc: Option<&Path>) -> Result<(), String> {
+fn link(c_path: &Path, explicit_cc: Option<&Path>, libs: &[String]) -> Result<(), String> {
     let exe = c_path.with_extension(if cfg!(windows) { "exe" } else { "out" });
     if let Some(ccp) = explicit_cc {
         let mut cmd = Command::new(ccp);
         cmd.arg(c_path).arg("-o").arg(&exe).arg("-O2").arg("-static");
+        for lib in libs {
+            cmd.arg(format!("-l{}", lib));
+        }
         match cmd.output() {
             Ok(o) if o.status.success() => { println!("linked {}", exe.display()); return Ok(()); }
             Ok(o) => return Err(format!("compiler {} failed:\n{}", ccp.display(), String::from_utf8_lossy(&o.stderr))),
@@ -206,6 +216,9 @@ fn link(c_path: &Path, explicit_cc: Option<&Path>) -> Result<(), String> {
         if which(name).is_none() { continue; }
         let mut cmd = Command::new(name);
         cmd.arg(c_path).arg("-o").arg(&exe).arg("-O2");
+        for lib in libs {
+            cmd.arg(format!("-l{}", lib));
+        }
         if let Ok(s) = cmd.status() { if s.success() { println!("linked {}", exe.display()); return Ok(()); } }
     }
     Err("no C compiler found; use --cc <path>".into())
