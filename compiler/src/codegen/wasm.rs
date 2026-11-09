@@ -86,6 +86,7 @@ struct WasmEmitter {
     enum_payload_types: HashMap<String, HashMap<String, Vec<String>>>,
     enum_sizes: HashMap<String, u32>,
     pending_pre_body: String,
+    extern_rets: HashMap<String, WasmTy>,
 }
 
 impl WasmEmitter {
@@ -106,6 +107,7 @@ impl WasmEmitter {
             enum_payload_types: HashMap::new(),
             enum_sizes: HashMap::new(),
             pending_pre_body: String::new(),
+            extern_rets: HashMap::new(),
         }
     }
 
@@ -420,6 +422,12 @@ impl WasmEmitter {
         for item in &file.items {
             if let ItemKind::ExternBlock(eb) = &item.kind {
                 for f in &eb.fns {
+                    // Record return type so infer_ty(Call) can resolve `let v = extern_fn()`.
+                    let ret_ty = match &f.ret {
+                        Some(t) => self.ty_to_wasm(t),
+                        None => WasmTy::Void,
+                    };
+                    self.extern_rets.insert(f.name.clone(), ret_ty);
                     let params: Vec<String> = f.params.iter().enumerate()
                         .map(|(i, (_, t))| format!("(param $p{} {})", i, Self::wat_ty_str(&self.ty_to_wasm(t))))
                         .collect();
@@ -1174,6 +1182,10 @@ impl WasmEmitter {
                         match segs[0].as_str() {
                             "print" | "print_int" => return Some(WasmTy::Void),
                             _ => {}
+                        }
+                        // FFI extern functions: look up declared return type.
+                        if let Some(ret) = self.extern_rets.get(&segs[0]) {
+                            return Some(ret.clone());
                         }
                     }
                 }
