@@ -2450,7 +2450,12 @@ impl Checker {
                     if matches!(p, SemTy::Generic(_)) {
                         continue;
                     }
-                    if !p.is_error() && !a.is_error() && p != a {
+                    // FFI: allow int argument where *T pointer param expected
+                    // (C null pointer is written as `0`). Narrow: only for
+                    // SemTy::Int (int types) matched against SemTy::Ref
+                    // (which is how *T is represented in sema).
+                    let null_pointer_arg = matches!((p, a), (SemTy::Ref(_), SemTy::Int));
+                    if !null_pointer_arg && !p.is_error() && !a.is_error() && p != a {
                         collector.emit(Diagnostic::error(
                             format!("argument {} has type {}, expected {}", i + 1, a, p),
                             span,
