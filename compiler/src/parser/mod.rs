@@ -141,6 +141,50 @@ impl Parser {
         }
     }
 
+    fn parse_extern_block_stub(&mut self) -> Option<Item> {
+        let start = self.current_span();
+        self.bump(); // consume `extern`
+        let abi: String = match self.current() {
+            TokenKind::StringLit(s) => s.clone(),
+            _ => {
+                self.error("expected string literal ABI after `extern` (e.g., \"C\")");
+                return None;
+            }
+        };
+        if abi != "C" {
+            self.error(format!("unsupported ABI \"{}\": only \"C\" recognized", abi));
+            return None;
+        }
+        self.bump(); // consume the ABI string literal
+        if !self.expect(TokenKind::LBrace, "`{`") { return None; }
+        let mut depth = 1;
+        while depth > 0 && !matches!(self.current(), TokenKind::Eof) {
+            match self.current() {
+                TokenKind::LBrace => depth += 1,
+                TokenKind::RBrace => {
+                    depth -= 1;
+                    if depth == 0 { break; }
+                }
+                _ => {}
+            }
+            self.bump();
+        }
+        if !matches!(self.current(), TokenKind::RBrace) {
+            self.error("expected `}` to close `extern \"C\"` block");
+            return None;
+        }
+        self.error("`extern \"C\" { ... }` block parsed successfully; FFI codegen not yet implemented (Phase 6)");
+        self.bump(); // consume `}`
+        // Return a harmless placeholder so parse loop does not cascade.
+        // FFI codegen will ignore empty `use` declarations safely.
+        Some(Item {
+            kind: ItemKind::Use(vec![]),
+            is_pub: false,
+            source_module: None,
+            span: start.merge(self.prev_span()),
+        })
+    }
+
     fn parse_item(&mut self) -> Option<Item> {
         // Phase 3 shot 2: consume optional `pub` prefix
         let is_pub = self.eat(TokenKind::Pub);
@@ -178,6 +222,7 @@ impl Parser {
                     span,
                 }
             }),
+            TokenKind::Extern => self.parse_extern_block_stub(),
             other => {
                 let msg = format!("expected item, found {:?}", other);
                 self.error(msg);
