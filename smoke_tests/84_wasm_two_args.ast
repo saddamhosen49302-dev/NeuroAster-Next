@@ -1,0 +1,9 @@
+﻿extern "C" {
+    fn add(a: int, b: int) -> int;
+}
+
+fn main() -> int {
+    let r = add(3, 4);
+    print_int(r);
+    return 0;
+}

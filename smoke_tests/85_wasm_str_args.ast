@@ -1,0 +1,9 @@
+﻿extern "C" {
+    fn strcmp(a: *char, b: *char) -> int;
+}
+
+fn main() -> int {
+    let r = strcmp("abc", "abd");
+    print_int(r);
+    return 0;
+}
