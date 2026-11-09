@@ -1,0 +1,7 @@
+﻿fn main() -> int {
+    pin_mode(9, "out");
+    let sensor = analog_read(0);
+    analog_write(9, sensor / 4);
+    print_int(sensor);
+    return 0;
+}
