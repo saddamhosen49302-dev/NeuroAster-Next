@@ -1,0 +1,24 @@
+﻿// Build for Android ARMv7: see scripts/build-android-sqlite.ps1
+// Push to phone and run: adb push -> adb shell chmod -> adb shell run
+// Requires: /system/lib/libsqlite.so pulled from device
+extern "C" {
+    fn sqlite3_open(filename: string, db: **char) -> c_int;
+    fn sqlite3_exec(db: *char, sql: string, callback: *char, arg: *char, errmsg: *char) -> c_int;
+    fn sqlite3_close(db: *char) -> c_int;
+}
+fn main() -> int {
+    let mut db: *char = 0;
+    let rc = sqlite3_open("aster_ffi_write.db", &mut db);
+    if rc != 0 {
+        print_int(rc);
+        return 1;
+    }
+    let exec_rc = sqlite3_exec(db, "CREATE TABLE t(id INTEGER)", 0, 0, 0);
+    sqlite3_close(db);
+    if exec_rc == 0 {
+        print_int(1);
+    } else {
+        print_int(exec_rc);
+    }
+    return 0;
+}
