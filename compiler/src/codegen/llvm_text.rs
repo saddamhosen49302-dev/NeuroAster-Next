@@ -57,6 +57,14 @@ impl LlvmEmitter {
                 }
             }
         }
+        // Builtin function declares - Aster provides these as runtime imports.
+        // Match call-site signatures from emit_expr: i64 for int returns,
+        // i64 args for print_int, i64 for print_str pointer-as-i64.
+        writeln!(self.out, "declare i64 @print_int(i64)").ok();
+        writeln!(self.out, "declare i64 @print_str(i64)").ok();
+        writeln!(self.out, "declare i64 @print(i64)").ok();
+        writeln!(self.out, "declare i64 @print_float(double)").ok();
+        writeln!(self.out, "declare i64 @print_bool(i64)").ok();
         for item in &file.items {
             if let ItemKind::Fn(sig) = &item.kind {
                 self.emit_fn(sig);
