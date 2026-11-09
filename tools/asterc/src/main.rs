@@ -189,17 +189,43 @@ fn run() -> Result<(), String> {
         }
         Target::Host => {
             let c_src = emit_c(&file).map_err(|d| fmt_diags("C", &d, &src, &input.display().to_string()))?;
-            let c_path = output.unwrap_or_else(|| input.with_extension("c"));
+            // If user passes `-o foo.exe`, treat as final exe path; write
+            // intermediate C to `foo.c` (gcc refuses input==output). Without
+            // --link, `-o *.exe` is a mistake — error out rather than write C
+            // source into a file the OS will try to execute.
+            let exe_override: Option<PathBuf> = output.as_ref().and_then(|p| {
+                p.extension()
+                    .and_then(|e| e.to_str())
+                    .filter(|e| e.eq_ignore_ascii_case("exe"))
+                    .map(|_| p.clone())
+            });
+            if let Some(exe_p) = exe_override.as_ref() {
+                if emit != Emit::Exe {
+                    return Err(format!(
+                        "`-o *.exe` requires --link (use `-o {}.c` for C source only)",
+                        exe_p.with_extension("").display()
+                    ));
+                }
+            }
+            let c_path = match &exe_override {
+                Some(p) => p.with_extension("c"),
+                None => output.unwrap_or_else(|| input.with_extension("c")),
+            };
             fs::write(&c_path, &c_src).map_err(|e| format!("cannot write {}: {}", c_path.display(), e))?;
             println!("wrote {}", c_path.display());
-            if emit == Emit::Exe { link(&c_path, cc.as_deref(), &libs)?; }
+            if emit == Emit::Exe {
+                link(&c_path, exe_override.as_deref(), cc.as_deref(), &libs)?;
+            }
         }
     }
     Ok(())
 }
 
-fn link(c_path: &Path, explicit_cc: Option<&Path>, libs: &[String]) -> Result<(), String> {
-    let exe = c_path.with_extension(if cfg!(windows) { "exe" } else { "out" });
+fn link(c_path: &Path, exe_override: Option<&Path>, explicit_cc: Option<&Path>, libs: &[String]) -> Result<(), String> {
+    let exe: PathBuf = match exe_override {
+        Some(p) => p.to_path_buf(),
+        None => c_path.with_extension(if cfg!(windows) { "exe" } else { "out" }),
+    };
     if let Some(ccp) = explicit_cc {
         let mut cmd = Command::new(ccp);
         cmd.arg(c_path).arg("-o").arg(&exe).arg("-O2").arg("-static");

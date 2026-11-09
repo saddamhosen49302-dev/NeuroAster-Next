@@ -1,0 +1,1 @@
+﻿fn main() -> int { let n = 400000000; let mut sum = 0; let mut i = 0; while i < n { sum = (sum + ((i * 31) % 97)) % 1000000007; i = i + 1; } print_int(sum); return 0; }
