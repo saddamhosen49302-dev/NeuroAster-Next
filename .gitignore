@@ -25,3 +25,5 @@ smoke_tests/*_linux_musl
 smoke_tests/*_android_armv7
 smoke_tests/*_android_arm64
 smoke_tests/*_android_exec
+smoke_tests/*_exec_v7
+smoke_tests/*_exec
