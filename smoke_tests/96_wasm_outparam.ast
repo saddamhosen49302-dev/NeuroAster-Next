@@ -1,0 +1,12 @@
+﻿extern "C" {
+    fn sqlite3_open(filename: *char, ppDb: **char) -> int;
+    fn sqlite3_close(db: *char) -> int;
+}
+
+fn main() -> int {
+    let mut db: *char = 0;
+    let rc = sqlite3_open("test.db", &db);
+    print_int(rc);
+    sqlite3_close(db);
+    return 0;
+}

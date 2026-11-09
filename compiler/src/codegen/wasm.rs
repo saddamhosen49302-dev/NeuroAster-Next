@@ -75,6 +75,7 @@ struct WasmEmitter {
     errors: Vec<Diagnostic>,
     indent: usize,
     locals: Vec<HashMap<String, WasmTy>>,
+    heap_locals: Vec<std::collections::HashSet<String>>,
     label_counter: usize,
     string_offsets: HashMap<String, u32>,
     next_offset: u32,
@@ -96,6 +97,7 @@ impl WasmEmitter {
             errors: Vec::new(),
             indent: 0,
             locals: Vec::new(),
+            heap_locals: Vec::new(),
             label_counter: 0,
             string_offsets: HashMap::new(),
             next_offset: 0,
@@ -464,9 +466,21 @@ impl WasmEmitter {
                 }
             }
         }
+        // **T out-params: heap promotion uses bump_malloc. Detect &var uses
+        // across all functions so the function is emitted when needed.
+        let mut has_addr_taken = false;
+        for item in &file.items {
+            if let ItemKind::Fn(f) = &item.kind {
+                let mut s = std::collections::HashSet::new();
+                for stmt in &f.body.stmts { Self::scan_addr_taken_in_stmt(stmt, &mut s); }
+                if let Some(t) = &f.body.tail { Self::scan_addr_taken_in_expr(t, &mut s); }
+                if !s.is_empty() { has_addr_taken = true; break; }
+            }
+        }
         let needs_bump_malloc = !self.structs.is_empty()
             || !self.enum_payloads.is_empty()
-            || has_alloc_use;
+            || has_alloc_use
+            || has_addr_taken;
         if needs_bump_malloc {
             let heap_start = (self.next_offset + 7) & !7;
             self.ind();
@@ -627,6 +641,26 @@ impl WasmEmitter {
         }
         self.next_struct_tmp = 0;
 
+        // **T out-params: promote addr-taken mutable pointer locals to heap.
+        // Scan whole body for &var occurrences, promote matching `let mut x: *T`.
+        {
+            let mut addr_taken = std::collections::HashSet::new();
+            for stmt in &sig.body.stmts { Self::scan_addr_taken_in_stmt(stmt, &mut addr_taken); }
+            if let Some(t) = &sig.body.tail { Self::scan_addr_taken_in_expr(t, &mut addr_taken); }
+            let mut promoted_set = std::collections::HashSet::new();
+            for stmt in &sig.body.stmts {
+                if let StmtKind::Let { mutable: true, name, ty: Some(t), .. } = &stmt.kind {
+                    if addr_taken.contains(name) {
+                        let lty = self.ty_to_wasm(t);
+                        if matches!(lty, WasmTy::I32) {
+                            promoted_set.insert(name.clone());
+                        }
+                    }
+                }
+            }
+            self.heap_locals.push(promoted_set);
+        }
+
         // Bind locals (from match patterns)
         let mut bind_names: Vec<String> = Vec::new();
         for stmt in &sig.body.stmts { Self::collect_bind_names_in_stmt(stmt, &mut bind_names); }
@@ -661,6 +695,7 @@ impl WasmEmitter {
             }
         }
 
+        if !self.heap_locals.is_empty() { self.heap_locals.pop(); }
         self.locals.pop();
         self.struct_vars.pop();
         self.indent -= 1;
@@ -668,9 +703,76 @@ impl WasmEmitter {
         writeln!(self.out, ")").ok();
     }
 
+    fn is_promoted(&self, name: &str) -> bool {
+        self.heap_locals.last().map(|s| s.contains(name)).unwrap_or(false)
+    }
+
+    fn scan_addr_taken_in_expr(e: &Expr, out: &mut std::collections::HashSet<String>) {
+        match &e.kind {
+            ExprKind::Unary { op: UnOp::Ref | UnOp::RefMut, expr } => {
+                if let ExprKind::Path(segs) = &expr.kind {
+                    if segs.len() == 1 { out.insert(segs[0].clone()); }
+                }
+            }
+            ExprKind::Binary { left, right, .. } => {
+                Self::scan_addr_taken_in_expr(left, out);
+                Self::scan_addr_taken_in_expr(right, out);
+            }
+            ExprKind::Call { callee, args } => {
+                Self::scan_addr_taken_in_expr(callee, out);
+                for a in args { Self::scan_addr_taken_in_expr(a, out); }
+            }
+            ExprKind::Paren(inner) => Self::scan_addr_taken_in_expr(inner, out),
+            ExprKind::If { cond, then_block, else_branch } => {
+                Self::scan_addr_taken_in_expr(cond, out);
+                for s in &then_block.stmts { Self::scan_addr_taken_in_stmt(s, out); }
+                if let Some(eb) = else_branch { Self::scan_addr_taken_in_expr(eb, out); }
+            }
+            _ => {}
+        }
+    }
+
+    fn scan_addr_taken_in_stmt(s: &Stmt, out: &mut std::collections::HashSet<String>) {
+        match &s.kind {
+            StmtKind::Let { init: Some(e), .. } => Self::scan_addr_taken_in_expr(e, out),
+            StmtKind::Assign { value, .. } => Self::scan_addr_taken_in_expr(value, out),
+            StmtKind::Expr(e) | StmtKind::Return(Some(e)) => Self::scan_addr_taken_in_expr(e, out),
+            StmtKind::While { cond, body } => {
+                Self::scan_addr_taken_in_expr(cond, out);
+                for st in &body.stmts { Self::scan_addr_taken_in_stmt(st, out); }
+                if let Some(t) = &body.tail { Self::scan_addr_taken_in_expr(t, out); }
+            }
+            _ => {}
+        }
+    }
+
     fn emit_stmt(&mut self, stmt: &Stmt) {
         match &stmt.kind {
             StmtKind::Let { name, init, .. } => {
+                if self.is_promoted(name) {
+                    // Heap-promoted: allocate 4-byte slot, store init value in it
+                    self.ind();
+                    writeln!(self.out, "i32.const 4").ok();
+                    self.ind();
+                    writeln!(self.out, "call $bump_malloc").ok();
+                    self.ind();
+                    writeln!(self.out, "local.set ${}", name).ok();
+                    self.ind();
+                    writeln!(self.out, "local.get ${}", name).ok();
+                    if let Some(e) = init {
+                        if matches!(self.heap_locals.last().and_then(|_| Some(e.kind.clone())), Some(ExprKind::Lit(Lit::Int(_)))) {
+                            if let ExprKind::Lit(Lit::Int(s)) = &e.kind {
+                                self.ind(); writeln!(self.out, "i32.const {}", s).ok();
+                            }
+                        } else {
+                            self.emit_expr(e);
+                        }
+                    } else {
+                        self.ind(); writeln!(self.out, "i32.const 0").ok();
+                    }
+                    self.ind(); writeln!(self.out, "i32.store").ok();
+                    return;
+                }
                 match init {
                     Some(e) => {
                         // Coerce integer literal 0 to I32/F64 when target local
@@ -699,9 +801,17 @@ impl WasmEmitter {
             StmtKind::Assign { target, value } => {
                 if let ExprKind::Path(segs) = &target.kind {
                     if segs.len() == 1 {
-                        self.emit_expr(value);
-                        self.ind();
-                        writeln!(self.out, "local.set ${}", segs[0]).ok();
+                        if self.is_promoted(&segs[0]) {
+                            self.ind();
+                            writeln!(self.out, "local.get ${}", segs[0]).ok();
+                            self.emit_expr(value);
+                            self.ind();
+                            writeln!(self.out, "i32.store").ok();
+                        } else {
+                            self.emit_expr(value);
+                            self.ind();
+                            writeln!(self.out, "local.set ${}", segs[0]).ok();
+                        }
                     } else {
                         self.error("complex assignment target not supported in WASM", target.span);
                     }
@@ -760,6 +870,10 @@ impl WasmEmitter {
             ExprKind::Path(segs) if segs.len() == 1 => {
                 self.ind();
                 writeln!(self.out, "local.get ${}", segs[0]).ok();
+                if self.is_promoted(&segs[0]) {
+                    self.ind();
+                    writeln!(self.out, "i32.load").ok();
+                }
             }
             ExprKind::Paren(inner) => self.emit_expr(inner),
             ExprKind::Unary { op, expr } => match op {
@@ -780,7 +894,17 @@ impl WasmEmitter {
                 // instruction needed. Primitives needing real address-of would
                 // require alloca + store; deferred until there is a real case.
                 UnOp::Ref | UnOp::RefMut => {
-                    self.emit_expr(expr);
+                    let promoted_name: Option<String> = if let ExprKind::Path(segs) = &expr.kind {
+                        if segs.len() == 1 && self.is_promoted(&segs[0]) {
+                            Some(segs[0].clone())
+                        } else { None }
+                    } else { None };
+                    if let Some(name) = promoted_name {
+                        self.ind();
+                        writeln!(self.out, "local.get ${}", name).ok();
+                    } else {
+                        self.emit_expr(expr);
+                    }
                 }
                 _ => self.error("unsupported unary op in WASM", e.span),
             },
