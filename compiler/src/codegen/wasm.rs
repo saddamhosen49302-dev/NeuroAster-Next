@@ -494,6 +494,14 @@ impl WasmEmitter {
                 self.emit_fn(sig);
             }
         }
+        // Export `main` so host (Node.js, wasmtime) can call it as entry point.
+        // Without this, `instance.exports.main` is undefined and node fails with
+        // "exports.main is not a function".
+        let has_main = file.items.iter().any(|it| matches!(&it.kind, ItemKind::Fn(sig) if sig.name == "main"));
+        if has_main {
+            self.ind();
+            writeln!(self.out, "(export \"main\" (func $main))").ok();
+        }
         self.indent = 0;
         writeln!(self.out, ")").ok();
     }
