@@ -193,15 +193,39 @@ impl AvrEmitter {
             self.out.push_str("    Serial.begin(9600);\n");
             self.indent = 1;
             self.locals.push(HashMap::new());
-            for stmt in &sig.body.stmts {
-                // setup() is void: drop `return 0;` / `return;`
-                if !matches!(&stmt.kind, StmtKind::Return(_)) {
-                    self.emit_stmt(stmt);
+            // Split: trailing `while true { ... }` body goes to loop();
+            // everything else (minus returns) goes to setup().
+            let stmts = &sig.body.stmts;
+            let mut loop_idx: Option<usize> = None;
+            for (i, stmt) in stmts.iter().enumerate().rev() {
+                if matches!(&stmt.kind, StmtKind::Return(_)) { continue; }
+                if let StmtKind::While { cond, .. } = &stmt.kind {
+                    if let ExprKind::Lit(Lit::Bool(true)) = &cond.kind {
+                        loop_idx = Some(i);
+                    }
                 }
+                break;
+            }
+            for (i, stmt) in stmts.iter().enumerate() {
+                if matches!(&stmt.kind, StmtKind::Return(_)) { continue; }
+                if Some(i) == loop_idx { continue; }
+                self.emit_stmt(stmt);
             }
             self.locals.pop();
             self.indent = 0;
-            self.out.push_str("}\n\nvoid loop() {}\n\n");
+            self.out.push_str("}\n\nvoid loop() {\n");
+            if let Some(idx) = loop_idx {
+                self.indent = 1;
+                self.locals.push(HashMap::new());
+                if let StmtKind::While { body, .. } = &stmts[idx].kind {
+                    for stmt in &body.stmts {
+                        self.emit_stmt(stmt);
+                    }
+                }
+                self.locals.pop();
+                self.indent = 0;
+            }
+            self.out.push_str("}\n\n");
             return;
         }
         let ret = match &sig.ret {
@@ -600,7 +624,7 @@ impl AvrEmitter {
                         }
                         self.out.push(')');
                     }
-                    "delay_ms" => {
+                    "delay" | "delay_ms" => {
                         self.out.push_str("delay(");
                         for (i, a) in args.iter().enumerate() {
                             if i > 0 { self.out.push_str(", "); }
