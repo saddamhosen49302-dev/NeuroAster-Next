@@ -29,3 +29,4 @@ smoke_tests/*_exec_v7
 smoke_tests/*_exec
 smoke_tests/*.android_armv7
 smoke_tests/*.exe
+*.db
