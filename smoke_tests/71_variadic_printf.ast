@@ -1,0 +1,7 @@
+﻿extern "C" {
+    fn printf(fmt: *char, val: int) -> int;
+}
+fn main() -> int {
+    printf("value=%lld\n", 42);
+    return 0;
+}
