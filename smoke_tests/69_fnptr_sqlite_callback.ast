@@ -1,0 +1,21 @@
+﻿extern "C" {
+    fn sqlite3_open(filename: *char, ppDb: **char) -> int;
+    fn sqlite3_exec(db: *char, sql: *char, cb: fn(*char, int, **char, **char) -> int, arg: *char, errmsg: **char) -> int;
+    fn sqlite3_close(db: *char) -> int;
+}
+
+fn on_row(ctx: *char, ncols: int, values: **char, names: **char) -> int {
+    print_int(ncols);
+    return 0;
+}
+
+fn main() -> int {
+    let mut db: *char = 0;
+    sqlite3_open("cb.db", &db);
+    sqlite3_exec(db, "CREATE TABLE IF NOT EXISTS t (id INTEGER);", 0, 0, 0);
+    sqlite3_exec(db, "INSERT INTO t VALUES (1);", 0, 0, 0);
+    sqlite3_exec(db, "INSERT INTO t VALUES (2);", 0, 0, 0);
+    sqlite3_exec(db, "SELECT id FROM t;", on_row, 0, 0);
+    sqlite3_close(db);
+    return 0;
+}
