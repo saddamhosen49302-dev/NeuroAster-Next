@@ -148,6 +148,17 @@ impl Checker {
             SemTy::Fn(vec![], Box::new(SemTy::Int)),
         );
         globals.insert(
+            "attach_interrupt".into(),
+            SemTy::Fn(
+                vec![
+                    SemTy::Int,
+                    SemTy::Fn(vec![], Box::new(SemTy::Unit)),
+                    SemTy::String,
+                ],
+                Box::new(SemTy::Unit),
+            ),
+        );
+        globals.insert(
             "delay_microseconds".into(),
             SemTy::Fn(vec![SemTy::Int], Box::new(SemTy::Unit)),
         );

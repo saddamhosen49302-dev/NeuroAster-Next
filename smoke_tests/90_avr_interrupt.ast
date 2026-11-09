@@ -1,0 +1,13 @@
+﻿fn on_press() -> unit {
+    digital_write(13, 1);
+}
+
+fn main() -> int {
+    pin_mode(13, "out");
+    pin_mode(2, "in");
+    attach_interrupt(2, on_press, "rising");
+    while true {
+        delay(100);
+    }
+    return 0;
+}

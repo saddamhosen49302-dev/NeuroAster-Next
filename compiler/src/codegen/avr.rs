@@ -714,6 +714,25 @@ impl AvrEmitter {
                     }
                     "millis" => self.out.push_str("millis()"),
                     "micros" => self.out.push_str("micros()"),
+                    "attach_interrupt" => {
+                        self.out.push_str("attachInterrupt(digitalPinToInterrupt(");
+                        if args.len() >= 3 {
+                            self.emit_expr(&args[0]);
+                            self.out.push_str("), ");
+                            self.emit_expr(&args[1]);
+                            self.out.push_str(", ");
+                            if let ExprKind::Lit(Lit::Str(s)) = &args[2].kind {
+                                match s.as_str() {
+                                    "rising" => self.out.push_str("RISING"),
+                                    "falling" => self.out.push_str("FALLING"),
+                                    "change" => self.out.push_str("CHANGE"),
+                                    "low" => self.out.push_str("LOW"),
+                                    _ => self.out.push_str("CHANGE"),
+                                }
+                            }
+                        }
+                        self.out.push(')');
+                    }
                     "delay_microseconds" => {
                         self.out.push_str("delayMicroseconds(");
                         if !args.is_empty() { self.emit_expr(&args[0]); }
