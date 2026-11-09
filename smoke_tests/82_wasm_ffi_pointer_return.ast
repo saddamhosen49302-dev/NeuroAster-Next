@@ -1,0 +1,12 @@
+﻿extern "C" {
+    fn zlibVersion() -> *char;
+    fn strlen(s: *char) -> usize;
+}
+
+struct Placeholder { x: int }
+
+fn main() -> int {
+    let v = zlibVersion();
+    print_int(strlen(v));
+    return 0;
+}

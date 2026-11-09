@@ -1,0 +1,11 @@
+﻿fn f(x: int) -> int {
+    if x < 0 {
+        return 0 - x;
+    }
+    return x;
+}
+fn main() -> int {
+    print_int(f(5));
+    print_int(f(-3));
+    return 0;
+}
