@@ -1,0 +1,18 @@
+﻿extern "C" {
+    fn sqlite3_open(filename: *char, ppDb: **char) -> int;
+    fn sqlite3_exec(db: *char, sql: *char, cb: *char, arg: *char, errmsg: **char) -> int;
+    fn sqlite3_close(db: *char) -> int;
+}
+
+fn main() -> int {
+    let mut db: *char = 0;
+    let rc = sqlite3_open("real.db", &db);
+    print_int(rc);
+    if rc != 0 { return 1; }
+
+    let exec_rc = sqlite3_exec(db, "CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT);", 0, 0, 0);
+    print_int(exec_rc);
+
+    sqlite3_close(db);
+    return 0;
+}
