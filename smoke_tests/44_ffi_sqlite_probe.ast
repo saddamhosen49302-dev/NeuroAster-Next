@@ -1,0 +1,7 @@
+﻿extern "C" {
+    fn sqlite3_open(filename: string, db: int) -> int;
+    fn sqlite3_close(db: int) -> int;
+}
+fn main() -> int {
+    return 0;
+}

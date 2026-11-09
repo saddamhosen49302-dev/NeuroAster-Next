@@ -1,0 +1,12 @@
+﻿extern "C" {
+    fn sqlite3_libversion() -> *char;
+}
+fn main() -> int {
+    let p = sqlite3_libversion();
+    if p != 0 {
+        print_int(1);
+    } else {
+        print_int(0);
+    }
+    return 0;
+}

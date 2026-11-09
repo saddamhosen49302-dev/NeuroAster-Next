@@ -1,0 +1,9 @@
+﻿extern "C" {
+    fn sqlite3_libversion() -> *char;
+}
+fn main() -> int {
+    let v = sqlite3_libversion();
+    // Do not free - libversion returns static const string
+    print_int(1);
+    return 0;
+}
