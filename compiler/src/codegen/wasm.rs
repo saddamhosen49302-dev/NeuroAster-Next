@@ -415,6 +415,31 @@ impl WasmEmitter {
         writeln!(self.out, "(import \"env\" \"print_str\" (func $print_str (param i32)))").ok();
         self.ind();
         writeln!(self.out, "(import \"env\" \"print_int\" (func $print_int (param i64)))").ok();
+        // FFI: emit imports for extern "C" fns so `call $NAME` resolves.
+        // W-1: signatures only; string/heap interactions handled later.
+        for item in &file.items {
+            if let ItemKind::ExternBlock(eb) = &item.kind {
+                for f in &eb.fns {
+                    let params: Vec<String> = f.params.iter().enumerate()
+                        .map(|(i, (_, t))| format!("(param $p{} {})", i, Self::wat_ty_str(&self.ty_to_wasm(t))))
+                        .collect();
+                    let ret = match &f.ret {
+                        Some(t) => {
+                            let wt = self.ty_to_wasm(t);
+                            if matches!(wt, WasmTy::Void) { String::new() }
+                            else { format!(" (result {})", Self::wat_ty_str(&wt)) }
+                        }
+                        None => String::new(),
+                    };
+                    self.ind();
+                    if params.is_empty() {
+                        writeln!(self.out, "(import \"env\" \"{n}\" (func ${n}{r}))", n = f.name, r = ret).ok();
+                    } else {
+                        writeln!(self.out, "(import \"env\" \"{n}\" (func ${n} {p}{r}))", n = f.name, p = params.join(" "), r = ret).ok();
+                    }
+                }
+            }
+        }
         self.ind();
         writeln!(self.out, "(memory 1)").ok();
         let mut has_alloc_use = false;
@@ -491,6 +516,15 @@ impl WasmEmitter {
                 }
             },
             _ => WasmTy::I64,
+        }
+    }
+
+    fn wat_ty_str(t: &WasmTy) -> &'static str {
+        match t {
+            WasmTy::I32 => "i32",
+            WasmTy::I64 => "i64",
+            WasmTy::F64 => "f64",
+            WasmTy::Void => "void",
         }
     }
 

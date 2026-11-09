@@ -1,0 +1,5 @@
+﻿extern "C" { fn zlibCompileFlags() -> c_ulong; }
+fn main() -> int {
+    print_int(zlibCompileFlags());
+    return 0;
+}
