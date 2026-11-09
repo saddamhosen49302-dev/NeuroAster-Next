@@ -759,6 +759,13 @@ impl WasmEmitter {
                     self.ind();
                     writeln!(self.out, "i32.eqz").ok();
                 }
+                // &var / &mut var: struct locals already hold the heap pointer
+                // (i32 offset), so `&p` = `local.get $p` at WASM level - no
+                // instruction needed. Primitives needing real address-of would
+                // require alloca + store; deferred until there is a real case.
+                UnOp::Ref | UnOp::RefMut => {
+                    self.emit_expr(expr);
+                }
                 _ => self.error("unsupported unary op in WASM", e.span),
             },
             ExprKind::Binary { op, left, right } => {

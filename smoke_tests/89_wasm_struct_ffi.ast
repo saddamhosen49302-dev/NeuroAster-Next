@@ -1,0 +1,15 @@
+﻿struct Point {
+    x: int,
+    y: int,
+}
+
+extern "C" {
+    fn sum_point(p: *Point) -> int;
+}
+
+fn main() -> int {
+    let p = Point { x: 42, y: 7 };
+    let s = sum_point(&p);
+    print_int(s);
+    return 0;
+}
