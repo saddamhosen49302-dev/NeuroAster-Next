@@ -600,9 +600,24 @@ impl CEmitter {
         // FFI: emit `extern "C" { ... }` declarations as C extern prototypes.
         // Must come AFTER struct/enum typedefs so foreign fn signatures can
         // reference Aster-defined types.
+        //
+        // BUT skip libc functions — system headers (<string.h>, <stdlib.h>, etc.)
+        // already declare them with `const char*`, and our `char*` would conflict
+        // ("conflicting types for 'strlen'" — hit in test 54).
+        let libc_funcs: &[&str] = &[
+            "strlen", "strcpy", "strncpy", "strcat", "strncat",
+            "strcmp", "strncmp", "strchr", "strrchr", "strstr", "strdup",
+            "memcpy", "memmove", "memset", "memcmp",
+            "malloc", "calloc", "realloc", "free", "exit", "abort",
+            "printf", "fprintf", "sprintf", "snprintf",
+            "puts", "fputs", "fopen", "fclose", "fread", "fwrite", "fflush",
+        ];
         for item in &file.items {
             if let ItemKind::ExternBlock(eb) = &item.kind {
                 for f in &eb.fns {
+                    if libc_funcs.contains(&f.name.as_str()) {
+                        continue;
+                    }
                     let param_strs: Vec<String> = f.params.iter()
                         .map(|(_, t)| self.ty_to_ctype(t, f.body.span).to_c())
                         .collect();

@@ -2474,8 +2474,13 @@ impl Checker {
                     // (C null pointer is written as `0`). Narrow: only for
                     // SemTy::Int (int types) matched against SemTy::Ref
                     // (which is how *T is represented in sema).
+                    // FFI: allow String literal where *T pointer param expected
+                    // (`strlen("hello")`, `fopen("f.txt", ...)`, etc.).
+                    // Narrow: only SemTy::String matched against SemTy::Ref,
+                    // same shape as the null-pointer relaxation below.
+                    let string_to_ptr_arg = matches!((p, a), (SemTy::Ref(_), SemTy::String));
                     let null_pointer_arg = matches!((p, a), (SemTy::Ref(_), SemTy::Int));
-                    if !null_pointer_arg && !p.is_error() && !a.is_error() && p != a {
+                    if !string_to_ptr_arg && !null_pointer_arg && !p.is_error() && !a.is_error() && p != a {
                         collector.emit(Diagnostic::error(
                             format!("argument {} has type {}, expected {}", i + 1, a, p),
                             span,
