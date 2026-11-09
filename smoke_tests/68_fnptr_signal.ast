@@ -1,0 +1,14 @@
+﻿extern "C" {
+    fn signal(sig: int, handler: fn(int) -> unit) -> *char;
+    fn raise(sig: int) -> int;
+}
+
+fn handler(sig: int) -> unit {
+    print_int(sig);
+}
+
+fn main() -> int {
+    signal(2, handler);
+    raise(2);
+    return 0;
+}

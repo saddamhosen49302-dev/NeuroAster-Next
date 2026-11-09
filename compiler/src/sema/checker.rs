@@ -2480,7 +2480,11 @@ impl Checker {
                     // same shape as the null-pointer relaxation below.
                     let string_to_ptr_arg = matches!((p, a), (SemTy::Ref(_), SemTy::String));
                     let null_pointer_arg = matches!((p, a), (SemTy::Ref(_), SemTy::Int));
-                    if !string_to_ptr_arg && !null_pointer_arg && !p.is_error() && !a.is_error() && p != a {
+                    // FFI: allow int literal `0` where fn-pointer param expected
+                    // (C `NULL` for callbacks - sqlite3_exec, signal, etc.).
+                    // Same narrow relaxation as null_pointer_arg above.
+                    let null_fnptr_arg = matches!((p, a), (SemTy::Fn(..), SemTy::Int));
+                    if !string_to_ptr_arg && !null_pointer_arg && !null_fnptr_arg && !p.is_error() && !a.is_error() && p != a {
                         collector.emit(Diagnostic::error(
                             format!("argument {} has type {}, expected {}", i + 1, a, p),
                             span,
