@@ -9,7 +9,7 @@ mod ty;
 #[cfg(test)]
 mod tests;
 
-use crate::ast::{File, Item, ItemKind};
+use crate::ast::{Block, ExternBlock, File, Item, ItemKind};
 use crate::diagnostics::{Collector, Diagnostic, Emitter, Severity};
 use crate::lexer::{Lexer, Span, Token, TokenKind};
 
@@ -141,6 +141,74 @@ impl Parser {
         }
     }
 
+    fn parse_extern_block(&mut self) -> Option<Item> {
+        let start = self.current_span();
+        self.bump(); // consume `extern`
+        let abi: String = match self.current() {
+            TokenKind::StringLit(s) => s.clone(),
+            _ => {
+                self.error("expected string literal ABI after `extern` (e.g., \"C\")");
+                return None;
+            }
+        };
+        if abi != "C" {
+            self.error(format!("unsupported ABI \"{}\": only \"C\" recognized", abi));
+            return None;
+        }
+        self.bump(); // consume ABI string
+        if !self.expect(TokenKind::LBrace, "`{`") { return None; }
+        let mut fns = Vec::new();
+        while !self.at(TokenKind::RBrace) && !matches!(self.current(), TokenKind::Eof) {
+            match self.parse_extern_fn_sig() {
+                Some(sig) => fns.push(sig),
+                None => return None,
+            }
+        }
+        if !self.expect(TokenKind::RBrace, "`}`") { return None; }
+        let span = start.merge(self.prev_span());
+        Some(Item {
+            kind: ItemKind::ExternBlock(ExternBlock { abi, fns, span }),
+            is_pub: false,
+            source_module: None,
+            span,
+        })
+    }
+
+    fn parse_extern_fn_sig(&mut self) -> Option<crate::ast::FnSig> {
+        if !self.eat(TokenKind::Fn) && !self.eat(TokenKind::FnBangla) {
+            self.error("expected `fn` inside `extern \"C\"` block");
+            return None;
+        }
+        let name = self.expect_ident()?;
+        if !self.expect(TokenKind::LParen, "`(`") { return None; }
+        let mut params: Vec<(String, crate::ast::Ty)> = Vec::new();
+        if !self.at(TokenKind::RParen) {
+            loop {
+                let pname = self.expect_ident()?;
+                if !self.expect(TokenKind::Colon, "`:`") { return None; }
+                let pty = self.parse_ty();
+                params.push((pname, pty));
+                if self.eat(TokenKind::Comma) { continue; }
+                break;
+            }
+        }
+        if !self.expect(TokenKind::RParen, "`)`") { return None; }
+        let ret = if self.eat(TokenKind::Arrow) { Some(self.parse_ty()) } else { None };
+        if !self.expect(TokenKind::Semicolon, "`;`") { return None; }
+        let span = self.prev_span();
+        Some(crate::ast::FnSig {
+            name,
+            lifetimes: Vec::new(),
+            lifetime_bounds: Vec::new(),
+            generic_params: Vec::new(),
+            params,
+            ret,
+            body: Block { stmts: Vec::new(), tail: None, span },
+            is_async: false,
+        })
+    }
+
+    #[allow(dead_code)]
     fn parse_extern_block_stub(&mut self) -> Option<Item> {
         let start = self.current_span();
         self.bump(); // consume `extern`
@@ -222,7 +290,7 @@ impl Parser {
                     span,
                 }
             }),
-            TokenKind::Extern => self.parse_extern_block_stub(),
+            TokenKind::Extern => self.parse_extern_block(),
             other => {
                 let msg = format!("expected item, found {:?}", other);
                 self.error(msg);

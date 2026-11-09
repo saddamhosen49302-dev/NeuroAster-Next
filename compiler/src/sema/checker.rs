@@ -351,7 +351,7 @@ impl Checker {
                         }
                     }
                 }
-                ItemKind::Use(_) | ItemKind::Hw(_) | ItemKind::Trait(_) => {}
+                ItemKind::Use(_) | ItemKind::Hw(_) | ItemKind::Trait(_) | ItemKind::ExternBlock(_) => {}
             }
         }
     }

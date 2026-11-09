@@ -38,6 +38,8 @@ pub enum ItemKind {
     Impl(ImplBlock),
     /// A `trait Name { ... }` definition.
     Trait(TraitDef),
+    /// An `extern "C" { ... }` block (foreign fn declarations).
+    ExternBlock(ExternBlock),
 }
 
 /// A generic type parameter with optional trait bounds (e.g., `T: Show + Debug`).
@@ -69,6 +71,17 @@ pub struct FnSig {
     /// True if declared with `async` prefix (`async fn foo() {}`). Real
     /// async runtime is P5; flag enables future state-machine transform.
     pub is_async: bool,
+}
+
+/// An `extern "C" { fn name(params) -> ret; ... }` block.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExternBlock {
+    /// ABI string (currently only "C" supported).
+    pub abi: String,
+    /// Foreign function signatures (no bodies).
+    pub fns: Vec<FnSig>,
+    /// Source span.
+    pub span: Span,
 }
 
 /// A `trait Name { fn method(self, ...) -> T; ... }` definition.
