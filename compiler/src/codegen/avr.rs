@@ -189,12 +189,8 @@ impl AvrEmitter {
         //   void setup() { Serial.begin(9600); <body sans return> }
         //   void loop() {}
         if sig.name == "main" {
-            self.out.push_str("void setup() {\n");
-            self.out.push_str("    Serial.begin(9600);\n");
-            self.indent = 1;
-            self.locals.push(HashMap::new());
-            // Split: trailing `while true { ... }` body goes to loop();
-            // everything else (minus returns) goes to setup().
+            // Detect trailing `while true { ... }` FIRST so we know whether
+            // pre-loop `let` bindings need to become globals.
             let stmts = &sig.body.stmts;
             let mut loop_idx: Option<usize> = None;
             for (i, stmt) in stmts.iter().enumerate().rev() {
@@ -206,17 +202,66 @@ impl AvrEmitter {
                 }
                 break;
             }
+            // Pre-loop `let` bindings become C globals when a while-true
+            // exists. loop() is a separate function - it cannot see setup()
+            // locals, so shared state must live at file scope.
+            let global_lets: Vec<(String, CType, Option<&Expr>)> = if let Some(idx) = loop_idx {
+                stmts.iter().take(idx).filter_map(|stmt| {
+                    if let StmtKind::Let { name, ty, init, .. } = &stmt.kind {
+                        let ct = match ty {
+                            Some(t) => self.ty_to_ctype(t),
+                            None => match init {
+                                Some(e) => self.infer_ty(e).unwrap_or(CType::Int),
+                                None => CType::Int,
+                            },
+                        };
+                        Some((name.clone(), ct, init.as_ref()))
+                    } else { None }
+                }).collect()
+            } else { Vec::new() };
+            // Emit global declarations BEFORE setup()
+            for (name, ct, init) in &global_lets {
+                self.out.push_str(&ct.to_c());
+                self.out.push(' ');
+                self.out.push_str(name);
+                if let Some(e) = init {
+                    self.out.push_str(" = ");
+                    self.emit_expr(e);
+                }
+                self.out.push_str(";\n");
+            }
+            if !global_lets.is_empty() { self.out.push('\n'); }
+
+            // --- setup() ---
+            self.out.push_str("void setup() {\n");
+            self.out.push_str("    Serial.begin(9600);\n");
+            self.indent = 1;
+            self.locals.push(HashMap::new());
+            for (name, ct, _) in &global_lets {
+                self.locals.last_mut().unwrap().insert(name.clone(), ct.clone());
+            }
             for (i, stmt) in stmts.iter().enumerate() {
                 if matches!(&stmt.kind, StmtKind::Return(_)) { continue; }
                 if Some(i) == loop_idx { continue; }
+                if let StmtKind::Let { name, .. } = &stmt.kind {
+                    if global_lets.iter().any(|(n, _, _)| n == name) {
+                        continue;
+                    }
+                }
                 self.emit_stmt(stmt);
             }
             self.locals.pop();
             self.indent = 0;
-            self.out.push_str("}\n\nvoid loop() {\n");
+            self.out.push_str("}\n\n");
+
+            // --- loop() ---
+            self.out.push_str("void loop() {\n");
             if let Some(idx) = loop_idx {
                 self.indent = 1;
                 self.locals.push(HashMap::new());
+                for (name, ct, _) in &global_lets {
+                    self.locals.last_mut().unwrap().insert(name.clone(), ct.clone());
+                }
                 if let StmtKind::While { body, .. } = &stmts[idx].kind {
                     for stmt in &body.stmts {
                         self.emit_stmt(stmt);
