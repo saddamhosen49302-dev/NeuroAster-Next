@@ -573,6 +573,25 @@ impl CEmitter {
             }
         }
 
+        // FFI: emit `extern "C" { ... }` declarations as C extern prototypes.
+        // Must come AFTER struct/enum typedefs so foreign fn signatures can
+        // reference Aster-defined types.
+        for item in &file.items {
+            if let ItemKind::ExternBlock(eb) = &item.kind {
+                for f in &eb.fns {
+                    let param_strs: Vec<String> = f.params.iter()
+                        .map(|(_, t)| self.ty_to_ctype(t, f.body.span).to_c())
+                        .collect();
+                    let ret_str = match &f.ret {
+                        Some(t) => self.ty_to_ctype(t, f.body.span).to_c(),
+                        None => "void".to_string(),
+                    };
+                    writeln!(self.out, "extern {} {}({});", ret_str, f.name, param_strs.join(", ")).ok();
+                }
+                writeln!(self.out).ok();
+            }
+        }
+
         // P5-alpha6-slice1: future struct typedefs for async fns (infrastructure
         // only — poll function NOT emitted yet, await still eager-identity).
         let async_fns_snap: Vec<FnSig> = file.items.iter().filter_map(|it| match &it.kind {
