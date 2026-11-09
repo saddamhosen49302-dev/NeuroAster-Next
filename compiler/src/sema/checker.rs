@@ -134,6 +134,11 @@ impl Checker {
             "delay_ms".into(),
             SemTy::Fn(vec![SemTy::Int], Box::new(SemTy::Unit)),
         );
+        // `delay` is Arduino's canonical name; `delay_ms` is the Aster alias.
+        globals.insert(
+            "delay".into(),
+            SemTy::Fn(vec![SemTy::Int], Box::new(SemTy::Unit)),
+        );
         globals.insert(
             "millis".into(),
             SemTy::Fn(vec![], Box::new(SemTy::Int)),
