@@ -1,0 +1,10 @@
+﻿extern "C" {
+    fn sqlite3_malloc(n: c_int) -> *char;
+    fn sqlite3_free(p: *char);
+}
+fn main() -> int {
+    let p = sqlite3_malloc(100);
+    sqlite3_free(p);
+    print_int(1);
+    return 0;
+}

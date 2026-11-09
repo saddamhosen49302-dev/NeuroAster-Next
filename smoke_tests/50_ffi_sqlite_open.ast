@@ -1,0 +1,15 @@
+﻿extern "C" {
+    fn sqlite3_open(filename: string, db: **char) -> c_int;
+    fn sqlite3_close(db: *char) -> c_int;
+}
+fn main() -> int {
+    let mut db: *char = 0;
+    let rc = sqlite3_open(":memory:", &mut db);
+    if rc == 0 {
+        sqlite3_close(db);
+        print_int(1);
+    } else {
+        print_int(rc);
+    }
+    return 0;
+}

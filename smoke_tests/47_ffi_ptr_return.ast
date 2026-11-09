@@ -1,0 +1,8 @@
+﻿extern "C" {
+    fn sqlite3_libversion() -> *char;
+}
+fn main() -> int {
+    sqlite3_libversion();
+    print_int(1);
+    return 0;
+}

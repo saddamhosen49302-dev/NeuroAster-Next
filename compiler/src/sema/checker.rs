@@ -939,7 +939,16 @@ impl Checker {
                 }
                 let final_ty = match (declared, inferred) {
                     (Some(d), Some(i)) => {
-                        if d != SemTy::Error && i != SemTy::Error && d != i {
+                        // FFI null-pointer init: `let p: *T = 0;`
+                        // In sema, `*T` is represented as SemTy::Ref(_).
+                        // Accept integer literal 0 as null pointer init.
+                        let is_null_init = matches!(&d, SemTy::Ref(_))
+                            && matches!(&i, SemTy::Int)
+                            && matches!(
+                                init.as_ref().map(|e| &e.kind),
+                                Some(ExprKind::Lit(crate::ast::Lit::Int(s))) if s == "0"
+                            );
+                        if !is_null_init && d != SemTy::Error && i != SemTy::Error && d != i {
                             collector.emit(Diagnostic::error(
                                 format!(
                                     "type mismatch in `let {}`: declared {}, got {}",
