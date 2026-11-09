@@ -32,3 +32,9 @@ smoke_tests/*.exe
 *.db
 *.db
 *.db
+bench/*_a.c
+bench/*_a.exe
+bench/*_c.exe
+bench/*_r.rs
+bench/*_r.pdb
+bench/*.vvp
