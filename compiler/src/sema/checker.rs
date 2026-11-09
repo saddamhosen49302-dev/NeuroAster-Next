@@ -144,6 +144,14 @@ impl Checker {
             SemTy::Fn(vec![], Box::new(SemTy::Int)),
         );
         globals.insert(
+            "micros".into(),
+            SemTy::Fn(vec![], Box::new(SemTy::Int)),
+        );
+        globals.insert(
+            "delay_microseconds".into(),
+            SemTy::Fn(vec![SemTy::Int], Box::new(SemTy::Unit)),
+        );
+        globals.insert(
             "analog_read".into(),
             SemTy::Fn(vec![SemTy::Int], Box::new(SemTy::Int)),
         );

@@ -1,0 +1,5 @@
+﻿fn main() -> int {
+    let t = millis();
+    print_int(t);
+    return 0;
+}

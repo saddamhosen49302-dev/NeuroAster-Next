@@ -1,0 +1,14 @@
+﻿fn main() -> int {
+    pin_mode(13, "out");
+    let mut last = 0;
+    let mut state = 0;
+    while true {
+        let now = millis();
+        if now - last >= 1000 {
+            state = 1 - state;
+            digital_write(13, state);
+            last = now;
+        }
+    }
+    return 0;
+}

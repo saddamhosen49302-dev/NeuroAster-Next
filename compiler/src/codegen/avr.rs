@@ -633,6 +633,12 @@ impl AvrEmitter {
                         self.out.push(')');
                     }
                     "millis" => self.out.push_str("millis()"),
+                    "micros" => self.out.push_str("micros()"),
+                    "delay_microseconds" => {
+                        self.out.push_str("delayMicroseconds(");
+                        if !args.is_empty() { self.emit_expr(&args[0]); }
+                        self.out.push(')');
+                    }
                     "analog_read" => {
                         self.out.push_str("analogRead(");
                         for (i, a) in args.iter().enumerate() {

@@ -1,0 +1,7 @@
+﻿fn main() -> int {
+    let start = millis();
+    delay_microseconds(500);
+    let elapsed = micros() - start;
+    print_int(elapsed);
+    return 0;
+}
