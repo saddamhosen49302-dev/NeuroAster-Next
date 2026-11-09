@@ -442,6 +442,8 @@ impl WasmEmitter {
         }
         self.ind();
         writeln!(self.out, "(memory 1)").ok();
+        self.ind();
+        writeln!(self.out, "(export \"memory\" (memory 0))").ok();
         let mut has_alloc_use = false;
         for item in &file.items {
             if let ItemKind::Fn(f) = &item.kind {
@@ -523,6 +525,9 @@ impl WasmEmitter {
                     }
                 }
             },
+            // FFI pointers: *T and &T both become i32 (WASM linear memory offset).
+            // Without this they fall through to I64 — wrong for strlen/malloc.
+            TyKind::Ptr(_) | TyKind::Ref { .. } => WasmTy::I32,
             _ => WasmTy::I64,
         }
     }
