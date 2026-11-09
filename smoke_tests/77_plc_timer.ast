@@ -1,0 +1,4 @@
+﻿module timer_demo(input s, output y) {
+    ton t1(in = s, pt = 1000);
+    assign y = t1.q;
+}
