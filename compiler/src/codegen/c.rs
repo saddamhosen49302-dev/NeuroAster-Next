@@ -22,6 +22,7 @@ enum CType {
     Struct(String),
     #[allow(dead_code)]
     Ptr(Box<CType>),
+    FnPtr(Vec<CType>, Box<CType>),
 }
 
 impl CType {
@@ -38,6 +39,14 @@ impl CType {
             CType::Unit => "void".to_string(),
             CType::Struct(name) => name.clone(),
             CType::Ptr(inner) => format!("{}*", inner.to_c()),
+            CType::FnPtr(params, ret) => {
+                let ps = if params.is_empty() {
+                    "void".to_string()
+                } else {
+                    params.iter().map(|p| p.to_c()).collect::<Vec<_>>().join(", ")
+                };
+                format!("{} (*)({})", ret.to_c(), ps)
+            }
         }
     }
 }
@@ -608,7 +617,7 @@ impl CEmitter {
             "strlen", "strcpy", "strncpy", "strcat", "strncat",
             "strcmp", "strncmp", "strchr", "strrchr", "strstr", "strdup",
             "memcpy", "memmove", "memset", "memcmp",
-            "malloc", "calloc", "realloc", "free", "exit", "abort",
+            "malloc", "calloc", "realloc", "free", "exit", "abort", "atexit",
             "printf", "fprintf", "sprintf", "snprintf",
             "puts", "fputs", "fopen", "fclose", "fread", "fwrite", "fflush",
         ];
@@ -849,6 +858,11 @@ impl CEmitter {
             }
             TyKind::Ref { inner, .. } => CType::Ptr(Box::new(self.ty_to_ctype(inner, span))),
             TyKind::Ptr(inner) => CType::Ptr(Box::new(self.ty_to_ctype(inner, span))),
+            TyKind::Fn { params, ret } => {
+                let ps: Vec<CType> = params.iter().map(|p| self.ty_to_ctype(p, span)).collect();
+                let rt = self.ty_to_ctype(ret, span);
+                CType::FnPtr(ps, Box::new(rt))
+            }
             _ => {
                 self.error("unsupported type", span);
                 CType::Int

@@ -1,0 +1,12 @@
+﻿extern "C" {
+    fn atexit(handler: fn() -> unit) -> int;
+}
+
+fn bye() -> unit {
+    print_int(42);
+}
+
+fn main() -> int {
+    atexit(bye);
+    return 0;
+}
