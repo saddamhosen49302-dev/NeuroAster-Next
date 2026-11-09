@@ -183,6 +183,27 @@ impl AvrEmitter {
     }
 
     fn emit_fn(&mut self, sig: &FnSig) {
+        // Arduino: main() has no equivalent — core provides int main()
+        // that calls setup() once then loops loop() forever.
+        // Translate Aster `fn main() -> int { ... }` into:
+        //   void setup() { Serial.begin(9600); <body sans return> }
+        //   void loop() {}
+        if sig.name == "main" {
+            self.out.push_str("void setup() {\n");
+            self.out.push_str("    Serial.begin(9600);\n");
+            self.indent = 1;
+            self.locals.push(HashMap::new());
+            for stmt in &sig.body.stmts {
+                // setup() is void: drop `return 0;` / `return;`
+                if !matches!(&stmt.kind, StmtKind::Return(_)) {
+                    self.emit_stmt(stmt);
+                }
+            }
+            self.locals.pop();
+            self.indent = 0;
+            self.out.push_str("}\n\nvoid loop() {}\n\n");
+            return;
+        }
         let ret = match &sig.ret {
             Some(t) => self.ty_to_ctype(t),
             None => CType::Unit,
@@ -535,6 +556,16 @@ impl AvrEmitter {
                     _ => { self.error("only direct calls supported", callee.span); return; }
                 };
                 match name.as_str() {
+                    "print_int" => {
+                        self.out.push_str("Serial.println(");
+                        if !args.is_empty() { self.emit_expr(&args[0]); }
+                        self.out.push(')');
+                    }
+                    "print_str" => {
+                        self.out.push_str("Serial.print(");
+                        if !args.is_empty() { self.emit_expr(&args[0]); }
+                        self.out.push(')');
+                    }
                     "pin_mode" => {
                         self.out.push_str("pinMode(");
                         if args.len() == 2 {
