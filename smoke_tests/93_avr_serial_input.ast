@@ -1,0 +1,9 @@
+﻿fn main() -> int {
+    while true {
+        if serial_available() > 0 {
+            let c = serial_read();
+            print_int(c);
+        }
+    }
+    return 0;
+}

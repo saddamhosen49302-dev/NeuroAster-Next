@@ -159,6 +159,14 @@ impl Checker {
             ),
         );
         globals.insert(
+            "serial_available".into(),
+            SemTy::Fn(vec![], Box::new(SemTy::Int)),
+        );
+        globals.insert(
+            "serial_read".into(),
+            SemTy::Fn(vec![], Box::new(SemTy::Int)),
+        );
+        globals.insert(
             "delay_microseconds".into(),
             SemTy::Fn(vec![SemTy::Int], Box::new(SemTy::Unit)),
         );

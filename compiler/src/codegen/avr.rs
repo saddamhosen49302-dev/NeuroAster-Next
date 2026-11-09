@@ -738,6 +738,8 @@ impl AvrEmitter {
                         if !args.is_empty() { self.emit_expr(&args[0]); }
                         self.out.push(')');
                     }
+                    "serial_available" => self.out.push_str("Serial.available()"),
+                    "serial_read" => self.out.push_str("Serial.read()"),
                     "analog_read" => {
                         self.out.push_str("analogRead(");
                         for (i, a) in args.iter().enumerate() {
