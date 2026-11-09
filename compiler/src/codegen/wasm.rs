@@ -504,6 +504,14 @@ impl WasmEmitter {
             self.ind();
             writeln!(self.out, "(export \"main\" (func $main))").ok();
         }
+        // Export bump_malloc so host can allocate its own dynamic blocks.
+        // Not required for Aster programs (they call it internally), but
+        // enables host-side allocation for FFI patterns (e.g., passing
+        // buffers to C via WASM memory).
+        if self.structs.len() > 0 || self.enum_payloads.len() > 0 {
+            self.ind();
+            writeln!(self.out, "(export \"bump_malloc\" (func $bump_malloc))").ok();
+        }
         self.indent = 0;
         writeln!(self.out, ")").ok();
     }
