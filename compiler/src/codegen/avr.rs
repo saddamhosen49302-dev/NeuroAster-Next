@@ -221,6 +221,41 @@ impl AvrEmitter {
                     for stmt in &body.stmts {
                         self.emit_stmt(stmt);
                     }
+                    // Emit trailing expression (`if ...` at end of while body
+                    // becomes body.tail, not body.stmts). Without this the
+                    // final if/match silently drops from loop() output.
+                    if let Some(tail) = &body.tail {
+                        match &tail.kind {
+                            ExprKind::If { cond, then_block, else_branch } => {
+                                self.emit_if_stmt(cond, then_block, else_branch.as_deref());
+                            }
+                            ExprKind::Match { scrutinee, arms } => {
+                                if Self::match_has_stmt_block_arm(arms) {
+                                    self.emit_match_stmt(scrutinee, arms);
+                                } else {
+                                    self.write_indent();
+                                    self.emit_expr(tail);
+                                    self.out.push_str(";\n");
+                                }
+                            }
+                            ExprKind::Block(b) => {
+                                self.write_indent();
+                                self.out.push_str("{\n");
+                                self.indent += 1;
+                                self.locals.push(HashMap::new());
+                                for st in &b.stmts { self.emit_stmt(st); }
+                                self.locals.pop();
+                                self.indent -= 1;
+                                self.write_indent();
+                                self.out.push_str("}\n");
+                            }
+                            _ => {
+                                self.write_indent();
+                                self.emit_expr(tail);
+                                self.out.push_str(";\n");
+                            }
+                        }
+                    }
                 }
                 self.locals.pop();
                 self.indent = 0;
