@@ -1,4 +1,4 @@
-//! LLVM IR text generation (step 5: assignment + while + if).
+﻿//! LLVM IR text generation (step 5: assignment + while + if).
 
 use crate::ast::{BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, UnOp};
 use crate::diagnostics::Diagnostic;
@@ -47,6 +47,16 @@ impl LlvmEmitter {
         writeln!(self.out, "; ModuleID = 'aster'").ok();
         writeln!(self.out, "source_filename = \"aster\"").ok();
         writeln!(self.out).ok();
+        // FFI: emit `declare` stubs for extern fns so call sites resolve.
+        for item in &file.items {
+            if let ItemKind::ExternBlock(eb) = &item.kind {
+                for f in &eb.fns {
+                    let params: Vec<&str> = f.params.iter().map(|_| "i64").collect();
+                    let ret = if f.ret.is_some() { "i64" } else { "void" };
+                    writeln!(self.out, "declare {} @{}({})", ret, f.name, params.join(", ")).ok();
+                }
+            }
+        }
         for item in &file.items {
             if let ItemKind::Fn(sig) = &item.kind {
                 self.emit_fn(sig);
