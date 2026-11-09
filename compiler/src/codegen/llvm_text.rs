@@ -20,11 +20,12 @@ struct LlvmEmitter {
     errors: Vec<Diagnostic>,
     next_tmp: usize,
     next_label: usize,
+    string_pool: HashMap<String, usize>,
 }
 
 impl LlvmEmitter {
     fn new() -> Self {
-        Self { out: String::new(), errors: Vec::new(), next_tmp: 0, next_label: 0 }
+        Self { out: String::new(), errors: Vec::new(), next_tmp: 0, next_label: 0, string_pool: HashMap::new() }
     }
 
     fn error(&mut self, msg: impl Into<String>, span: Span) {
@@ -43,10 +44,75 @@ impl LlvmEmitter {
         l
     }
 
+    fn escape_llvm_string(s: &str) -> String {
+        let mut out = String::new();
+        for &b in s.as_bytes() {
+            if (0x20..=0x7E).contains(&b) && b != b'"' && b != b'\\' {
+                out.push(b as char);
+            } else {
+                let _ = write!(out, "\\{:02X}", b);
+            }
+        }
+        out
+    }
+
+    fn collect_strings_in_expr(e: &Expr, pool: &mut HashMap<String, usize>, counter: &mut usize) {
+        match &e.kind {
+            ExprKind::Lit(Lit::Str(s)) => {
+                if !pool.contains_key(s) { pool.insert(s.clone(), *counter); *counter += 1; }
+            }
+            ExprKind::Call { callee, args } => {
+                Self::collect_strings_in_expr(callee, pool, counter);
+                for a in args { Self::collect_strings_in_expr(a, pool, counter); }
+            }
+            ExprKind::Binary { left, right, .. } => {
+                Self::collect_strings_in_expr(left, pool, counter);
+                Self::collect_strings_in_expr(right, pool, counter);
+            }
+            ExprKind::Unary { expr, .. } => Self::collect_strings_in_expr(expr, pool, counter),
+            ExprKind::Paren(inner) => Self::collect_strings_in_expr(inner, pool, counter),
+            _ => {}
+        }
+    }
+
+    fn collect_strings_in_stmt(s: &Stmt, pool: &mut HashMap<String, usize>, counter: &mut usize) {
+        match &s.kind {
+            StmtKind::Let { init: Some(e), .. } => Self::collect_strings_in_expr(e, pool, counter),
+            StmtKind::Assign { value, .. } => Self::collect_strings_in_expr(value, pool, counter),
+            StmtKind::Expr(e) | StmtKind::Return(Some(e)) => Self::collect_strings_in_expr(e, pool, counter),
+            StmtKind::While { cond, body } => {
+                Self::collect_strings_in_expr(cond, pool, counter);
+                for st in &body.stmts { Self::collect_strings_in_stmt(st, pool, counter); }
+                if let Some(t) = &body.tail { Self::collect_strings_in_expr(t, pool, counter); }
+            }
+            _ => {}
+        }
+    }
+
     fn emit_file(&mut self, file: &File) {
         writeln!(self.out, "; ModuleID = 'aster'").ok();
         writeln!(self.out, "source_filename = \"aster\"").ok();
         writeln!(self.out).ok();
+        // Pass: collect string literals and emit globals
+        {
+            let mut counter = 0usize;
+            let mut pool = std::collections::HashMap::new();
+            for item in &file.items {
+                if let ItemKind::Fn(sig) = &item.kind {
+                    for s in &sig.body.stmts { Self::collect_strings_in_stmt(s, &mut pool, &mut counter); }
+                    if let Some(t) = &sig.body.tail { Self::collect_strings_in_expr(t, &mut pool, &mut counter); }
+                }
+            }
+            self.string_pool = pool;
+        }
+        let mut sorted_strings: Vec<(&String, &usize)> = self.string_pool.iter().collect();
+        sorted_strings.sort_by_key(|(_, idx)| **idx);
+        for (s, idx) in &sorted_strings {
+            let len = s.len() + 1;
+            let escaped = Self::escape_llvm_string(s);
+            writeln!(self.out, "@.str.{} = private constant [{} x i8] c\"{}\\00\"", idx, len, escaped).ok();
+        }
+        if !self.string_pool.is_empty() { writeln!(self.out).ok(); }
         // FFI: emit `declare` stubs for extern fns so call sites resolve.
         for item in &file.items {
             if let ItemKind::ExternBlock(eb) = &item.kind {
@@ -309,6 +375,15 @@ impl LlvmEmitter {
                 }
                 writeln!(self.out, ")").ok();
                 t
+            }
+            ExprKind::Lit(Lit::Str(s)) => {
+                let idx = self.string_pool.get(s).copied().unwrap_or(0);
+                let len = s.len() + 1;
+                let gep = self.tmp();
+                writeln!(self.out, "  {} = getelementptr inbounds [{} x i8], [{} x i8]* @.str.{}, i32 0, i32 0", gep, len, len, idx).ok();
+                let as_i64 = self.tmp();
+                writeln!(self.out, "  {} = ptrtoint i8* {} to i64", as_i64, gep).ok();
+                as_i64
             }
             _ => { self.error("step 5: unsupported expression", e.span); "0".to_string() }
         }

@@ -1,0 +1,5 @@
+﻿extern "C" { fn puts(s: *char) -> int; }
+fn main() -> int {
+    puts("hello");
+    return 0;
+}
