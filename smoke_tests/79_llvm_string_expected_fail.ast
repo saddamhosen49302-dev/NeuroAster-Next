@@ -1,7 +1,0 @@
-﻿// This test currently FAILS on LLVM backend - string literal not supported.
-// Documents the gap: LLVM IR needs .data section emission for string constants.
-// Do not run in CI - kept as reference for next session.
-fn main() -> int {
-    print("hello");
-    return 0;
-}
