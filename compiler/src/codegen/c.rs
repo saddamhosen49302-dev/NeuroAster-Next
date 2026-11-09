@@ -12,6 +12,8 @@ use std::fmt::Write;
 enum CType {
     Int,
     CInt,
+    USize,
+    CULong,
     Float,
     Bool,
     String,
@@ -27,6 +29,8 @@ impl CType {
         match self {
             CType::Int => "int64_t".to_string(),
             CType::CInt => "int".to_string(),
+            CType::USize => "size_t".to_string(),
+            CType::CULong => "unsigned long".to_string(),
             CType::Float => "double".to_string(),
             CType::Bool => "bool".to_string(),
             CType::String => "char*".to_string(),
@@ -551,6 +555,7 @@ impl CEmitter {
         writeln!(self.out, "#include <stdint.h>").ok();
         writeln!(self.out, "#include <stdbool.h>").ok();
         writeln!(self.out, "#include <stdio.h>").ok();
+        writeln!(self.out, "#include <stddef.h>").ok();
         writeln!(self.out).ok();
 
         // Emit enum typedefs
@@ -799,6 +804,8 @@ impl CEmitter {
                 match name.as_str() {
                     "int" => CType::Int,
                     "c_int" => CType::CInt,
+                    "usize" | "size_t" => CType::USize,
+                    "c_ulong" | "ulong" => CType::CULong,
                     "float" => CType::Float,
                     "bool" => CType::Bool,
                     "string" => CType::String,

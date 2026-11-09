@@ -1,0 +1,5 @@
+﻿extern "C" { fn strlen(s: *char) -> usize; }
+fn main() -> int {
+    print_int(strlen("hello"));
+    return 0;
+}

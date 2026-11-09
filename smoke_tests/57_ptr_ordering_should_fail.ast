@@ -1,0 +1,6 @@
+﻿extern "C" { fn zlibVersion() -> *char; }
+fn main() -> int {
+    let v = zlibVersion();
+    if v < 0 { print_int(1); } else { print_int(0); }
+    return 0;
+}

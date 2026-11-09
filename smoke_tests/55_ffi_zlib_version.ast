@@ -1,0 +1,10 @@
+﻿extern "C" {
+    fn zlibVersion() -> *char;
+    fn zlibCompileFlags() -> c_ulong;
+}
+fn main() -> int {
+    zlibVersion();
+    let f = zlibCompileFlags();
+    print_int(f);
+    return 0;
+}

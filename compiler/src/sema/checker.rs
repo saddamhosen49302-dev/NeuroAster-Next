@@ -419,6 +419,8 @@ impl Checker {
                     match segs[0].as_str() {
                         "int" => SemTy::Int,
                         "c_int" => SemTy::Int,
+                        "usize" | "size_t" => SemTy::Int,
+                        "c_ulong" | "ulong" => SemTy::Int,
                         "float" => SemTy::Float,
                         "bool" => SemTy::Bool,
                         "string" => SemTy::String,
@@ -2391,8 +2393,26 @@ impl Checker {
                     SemTy::Error
                 }
             }
-            BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
+            BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
                 if l == r {
+                    SemTy::Bool
+                } else {
+                    collector.emit(Diagnostic::error(
+                        format!("comparison between {} and {}", l, r),
+                        span,
+                    ));
+                    SemTy::Error
+                }
+            }
+            BinOp::Eq | BinOp::Ne => {
+                // FFI null-check relaxation: allow `*T == 0` / `*T != 0`
+                // (and reversed). Narrow: only Eq/Ne; pointer ordering
+                // stays strict above. Only ptr-vs-numeric so c_ulong /
+                // c_uint / usize all pass regardless of SemTy variant.
+                let null_check_ok =
+                    matches!(l, SemTy::Ref(_)) && r.is_numeric()
+                 || l.is_numeric() && matches!(r, SemTy::Ref(_));
+                if l == r || null_check_ok {
                     SemTy::Bool
                 } else {
                     collector.emit(Diagnostic::error(
