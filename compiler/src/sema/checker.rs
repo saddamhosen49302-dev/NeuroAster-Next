@@ -418,6 +418,7 @@ impl Checker {
                 if segs.len() == 1 {
                     match segs[0].as_str() {
                         "int" => SemTy::Int,
+                        "c_int" => SemTy::Int,
                         "float" => SemTy::Float,
                         "bool" => SemTy::Bool,
                         "string" => SemTy::String,

@@ -1,0 +1,8 @@
+﻿extern "C" {
+    fn sqlite3_libversion_number() -> c_int;
+}
+fn main() -> int {
+    let v = sqlite3_libversion_number();
+    print_int(v);
+    return 0;
+}

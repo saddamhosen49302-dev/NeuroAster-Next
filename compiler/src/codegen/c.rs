@@ -11,6 +11,7 @@ use std::fmt::Write;
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum CType {
     Int,
+    CInt,
     Float,
     Bool,
     String,
@@ -25,6 +26,7 @@ impl CType {
     fn to_c(&self) -> String {
         match self {
             CType::Int => "int64_t".to_string(),
+            CType::CInt => "int".to_string(),
             CType::Float => "double".to_string(),
             CType::Bool => "bool".to_string(),
             CType::String => "char*".to_string(),
@@ -796,6 +798,7 @@ impl CEmitter {
                 let name = segs[0].clone();
                 match name.as_str() {
                     "int" => CType::Int,
+                    "c_int" => CType::CInt,
                     "float" => CType::Float,
                     "bool" => CType::Bool,
                     "string" => CType::String,
