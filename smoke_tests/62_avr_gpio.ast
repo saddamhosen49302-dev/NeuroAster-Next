@@ -1,0 +1,5 @@
+﻿fn main() -> int {
+    pin_mode(13, "out");
+    digital_write(13, 1);
+    return 0;
+}
