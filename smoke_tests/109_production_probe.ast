@@ -1,0 +1,60 @@
+﻿struct Point { x: int, y: int }
+
+impl Point {
+    fn sum(self) -> int {
+        return self.x + self.y;
+    }
+}
+
+trait Describable { fn describe(self) -> int; }
+
+impl Describable for Point {
+    fn describe(self) -> int {
+        return self.x * 100 + self.y;
+    }
+}
+
+impl Describable for int {
+    fn describe(self) -> int {
+        return self;
+    }
+}
+
+fn show<T: Describable>(x: T) -> int {
+    return x.describe();
+}
+
+enum Shape {
+    Circle(int),
+    Rect(int, int),
+}
+
+fn area(s: Shape) -> int {
+    match s {
+        Shape::Circle(r) => { return 314 * r * r / 100; },
+        Shape::Rect(w, h) => { return w * h; },
+    }
+}
+
+fn main() -> int {
+    let p = Point { x: 7, y: 3 };
+    print_int(p.sum());
+    print_int(show(42));
+    print_int(show(p));
+
+    let c = Shape::Circle(5);
+    let r = Shape::Rect(6, 7);
+    print_int(area(c));
+    print_int(area(r));
+
+    // CPU bench: sum of (i % 97) over 100M iterations
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 100000000 {
+        sum = sum + (i % 97);
+        i = i + 1;
+    }
+    print_int(sum);
+
+    return 0;
+}

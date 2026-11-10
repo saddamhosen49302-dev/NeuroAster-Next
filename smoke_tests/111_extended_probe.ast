@@ -1,0 +1,51 @@
+﻿struct Point { x: int, y: int }
+
+fn id_a<'a>(x: &'a int) -> &'a int { x }
+
+fn classify(x: int) -> int {
+    match x {
+        n if n < 0 => 0 - 1,
+        0 => 0,
+        n if n > 0 => 1,
+        _ => 99
+    }
+}
+
+fn destructure_test() -> int {
+    let p = Point { x: 3, y: 4 };
+    let Point { x, y } = p;
+    return x + y;
+}
+
+fn lifetime_test() -> int {
+    let n = 5;
+    let r = id_a(&n);
+    return *r;
+}
+
+mod math {
+    pub fn add(a: int, b: int) -> int { return a + b; }
+    pub fn mul(a: int, b: int) -> int { return a * b; }
+}
+
+fn main() -> int {
+    print_int(200);
+
+    print_int(destructure_test());
+    print_int(201);
+
+    print_int(lifetime_test());
+    print_int(202);
+
+    print_int(classify(0 - 1));
+    print_int(classify(0));
+    print_int(classify(5));
+    print_int(203);
+
+    print_int(math::add(3, 4));
+    print_int(math::mul(5, 6));
+    print_int(204);
+
+    print_int(999);
+    return 0;
+}

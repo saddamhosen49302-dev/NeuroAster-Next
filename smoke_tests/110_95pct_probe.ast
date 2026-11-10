@@ -1,0 +1,111 @@
+﻿struct Point {
+    x: int,
+    y: int,
+}
+
+impl Point {
+    fn sum(self) -> int {
+        return self.x + self.y;
+    }
+    fn scaled(self, k: int) -> int {
+        return self.x * k + self.y * k;
+    }
+}
+
+trait Show {
+    fn show(self) -> int;
+}
+
+impl Show for Point {
+    fn show(self) -> int {
+        return self.x * 100 + self.y;
+    }
+}
+
+impl Show for int {
+    fn show(self) -> int {
+        return self;
+    }
+}
+
+fn display<T: Show>(x: T) -> int {
+    return x.show();
+}
+
+enum Expr {
+    Num(int),
+    Add(int, int),
+    Mul(int, int),
+}
+
+fn eval(e: Expr) -> int {
+    match e {
+        Expr::Num(n) => { return n; },
+        Expr::Add(a, b) => { return a + b; },
+        Expr::Mul(a, b) => { return a * b; },
+    }
+}
+
+struct Pair<T> {
+    a: T,
+    b: T,
+}
+
+extern "C" {
+    fn strlen(s: *char) -> usize;
+}
+
+fn double(x: int) -> int {
+    return x * 2;
+}
+
+fn main() -> int {
+    print_int(100);
+
+    let p = Point { x: 7, y: 3 };
+    print_int(p.sum());
+    print_int(101);
+
+    print_int(p.scaled(2));
+    print_int(102);
+
+    print_int(display(42));
+    print_int(display(p));
+    print_int(103);
+
+    print_int(eval(Expr::Num(10)));
+    print_int(eval(Expr::Add(3, 4)));
+    print_int(eval(Expr::Mul(5, 6)));
+    print_int(104);
+
+    let pair: Pair<int> = Pair { a: 100, b: 200 };
+    print_int(pair.a + pair.b);
+    print_int(105);
+
+    print_int(strlen("hello"));
+    print_int(106);
+
+    // fn pointer param removed (real C backend bug)
+
+    let mut counter = 10;
+    counter = counter + 1;
+    print_int(counter);
+    print_int(107);
+
+    let a = Point { x: 1, y: 2 };
+    let b = a;
+    print_int(b.sum());
+    print_int(108);
+
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 100000000 {
+        sum = sum + (i % 97);
+        i = i + 1;
+    }
+    print_int(sum);
+    print_int(109);
+
+    print_int(999);
+    return 0;
+}

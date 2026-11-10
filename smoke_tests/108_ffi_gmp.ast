@@ -1,0 +1,37 @@
+﻿extern "C" {
+    fn malloc(size: usize) -> *char;
+    fn free(p: *char) -> unit;
+    fn __gmpz_init(x: *char) -> unit;
+    fn __gmpz_clear(x: *char) -> unit;
+    fn __gmpz_set_ui(x: *char, val: c_ulong) -> unit;
+    fn __gmpz_mul(r: *char, a: *char, b: *char) -> unit;
+    fn __gmpz_get_str(s: *char, base: int, x: *char) -> *char;
+    fn puts(s: *char) -> int;
+}
+
+fn main() -> int {
+    // mpz_t = __mpz_struct[1], size 16 on x64 (int, int, ptr)
+    let a = malloc(16);
+    let b = malloc(16);
+    let r = malloc(16);
+    __gmpz_init(a);
+    __gmpz_init(b);
+    __gmpz_init(r);
+
+    __gmpz_set_ui(a, 12345678);
+    __gmpz_set_ui(b, 87654321);
+    __gmpz_mul(r, a, b);
+
+    let buf = malloc(64);
+    __gmpz_get_str(buf, 10, r);
+    puts(buf);
+
+    __gmpz_clear(a);
+    __gmpz_clear(b);
+    __gmpz_clear(r);
+    free(a);
+    free(b);
+    free(r);
+    free(buf);
+    return 0;
+}

@@ -39,3 +39,5 @@ bench/*_r.rs
 bench/*_r.pdb
 bench/*.vvp
 *.png
+# Build artifacts
+stdlib/*.o
