@@ -6,7 +6,7 @@ with a committed smoke test.
 
 ## Proven working (runtime, committed)
 
-**10-library target: 7 of 10 proven** — zlib, SQLite, cJSON, expat, zstd,
+**10-library target: 8 of 10 proven** — zlib, SQLite, cJSON, expat, zstd,
 libmagic, libsodium (#1, #2, #8-#12). Remaining: OpenSSL, libcurl,
 libpng/libjpeg (#13-#16).
 
@@ -94,25 +94,39 @@ supporting FFI capabilities, not part of the 10-library target count.
 - Backends: C (native -lsodium)
 - MSYS2: mingw-w64-ucrt-x86_64-libsodium 1.0.22
 
+
+### 13. libpng
+- `png_create_write_struct` + `png_create_info_struct` + `png_init_io` +
+  `png_set_IHDR` + `png_write_info` + `png_write_row` + `png_write_end` +
+  `png_destroy_write_struct`
+- Commit: 103_ffi_libpng.ast
+- Test: write 1x1 grayscale PNG -> "PNG image data, 1 x 1, 8-bit
+  grayscale, non-interlaced" (67 bytes, verified by `file`)
+- Two nested opaque handles, **char out-params, 9-arg function
+- Backends: C (native -lpng)
+- MSYS2: mingw-w64-ucrt-x86_64-libpng 1.6.59-1
+- Needs -Wno-incompatible-pointer-types flag (fopen returns FILE*)
+
+
 ## NOT started — 3 remaining of the 10-library target
 
-### 13. OpenSSL (libssl, libcrypto)
+### 14. OpenSSL (libssl, libcrypto)
 - Goal: `SSL_CTX_new`, TLS handshake sanity check
 - Harder: crypto structs, callbacks
 - Likely needs: struct-by-value FFI, more fn-pointer patterns
 - Effort: 4-8 hrs (needs C backend struct FFI)
 
-### 14. libcurl
+### 15. libcurl
 - Goal: `curl_easy_init` + `curl_easy_setopt(URL)` + `curl_easy_perform`
 - Needs: variadic setopt (CURLOPT enum), callback for body
 - Effort: 3-5 hrs
 
-### 15. libpng
+### 16. libpng (write path done, read path pending)
 - Goal: write a 1x1 PNG to disk
 - Needs: struct passing (png_structp, png_infop), callback for write
 - Effort: 3-5 hrs
 
-### 16. libjpeg
+### 17. libjpeg
 - Goal: same as libpng - encode simple image
 - Needs: struct passing, error callbacks
 - Effort: 3-5 hrs
@@ -159,6 +173,7 @@ N = not implemented, N/A = pattern not applicable to this target
    - Adds library #4 to proven list
 
 After those 3: **5 of 10 libraries proven** (zlib, SQLite, cJSON, expat, + one libc family)
+
 
 
 
