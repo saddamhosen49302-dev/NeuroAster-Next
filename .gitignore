@@ -38,3 +38,4 @@ bench/*_c.exe
 bench/*_r.rs
 bench/*_r.pdb
 bench/*.vvp
+*.png
