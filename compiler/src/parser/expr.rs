@@ -377,8 +377,14 @@ impl Parser {
                                 if self.at_ident() {
                                     let (bind, _) = self.take_ident_span();
                                     binds.push(bind);
+                                } else if self.at(TokenKind::Underscore) {
+                                    // `_` payload slot: sentinel so arity
+                                    // check (ptys.len() == binds.len()) holds.
+                                    // substitute_binding never sees `_` in body.
+                                    self.bump();
+                                    binds.push("_".to_string());
                                 } else {
-                                    self.error("expected pattern binding identifier");
+                                    self.error("expected pattern binding identifier or `_`");
                                     break;
                                 }
                                 if !self.eat(TokenKind::Comma) { break; }
