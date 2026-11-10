@@ -1,0 +1,45 @@
+﻿extern "C" {
+    fn vec_int_new() -> *char;
+    fn vec_int_push(v: *char, x: int) -> unit;
+    fn vec_int_len(v: *char) -> int;
+    fn vec_int_free(v: *char) -> unit;
+    fn s_from_cstr(c: *char) -> *char;
+    fn s_push_str(s: *char, add: *char) -> unit;
+    fn s_len(s: *char) -> int;
+    fn s_cstr(s: *char) -> *char;
+    fn s_free(s: *char) -> unit;
+    fn hm_new() -> *char;
+    fn hm_insert(h: *char, k: int, v: int) -> unit;
+    fn hm_get(h: *char, k: int, def: int) -> int;
+    fn hm_free(h: *char) -> unit;
+    fn puts(s: *char) -> int;
+}
+fn main() -> int {
+    print_int(1100);
+
+    let v = vec_int_new();
+    vec_int_push(v, 10);
+    vec_int_push(v, 20);
+    vec_int_push(v, 30);
+    print_int(vec_int_len(v));
+    print_int(1101);
+
+    let s = s_from_cstr("hello");
+    s_push_str(s, " world");
+    print_int(s_len(s));
+    puts(s_cstr(s));
+    print_int(1102);
+
+    let h = hm_new();
+    hm_insert(h, 1, 100);
+    hm_insert(h, 2, 200);
+    print_int(hm_get(h, 2, 0));
+    print_int(1103);
+
+    vec_int_free(v);
+    s_free(s);
+    hm_free(h);
+
+    print_int(999);
+    return 0;
+}
