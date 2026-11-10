@@ -1,0 +1,24 @@
+﻿extern "C" {
+    fn curl_easy_init() -> *char;
+    fn curl_easy_setopt(h: *char, option: int, value: *char) -> int;
+    fn curl_easy_perform(h: *char) -> int;
+    fn curl_easy_cleanup(h: *char) -> unit;
+}
+
+fn main() -> int {
+    let h = curl_easy_init();
+    if h == 0 { print_int(-1); return 1; }
+    print_int(1);
+
+    // CURLOPT_URL = 10002, value is char* (variadic setopt, fixed-arity decl works)
+    let rc1 = curl_easy_setopt(h, 10002, "http://example.com");
+    print_int(rc1);
+
+    // Perform — default writes body to stdout
+    let rc2 = curl_easy_perform(h);
+    print_int(rc2);
+
+    curl_easy_cleanup(h);
+    print_int(3);
+    return 0;
+}

@@ -1,0 +1,18 @@
+﻿extern "C" {
+    fn curl_easy_init() -> *char;
+    fn curl_easy_cleanup(h: *char) -> unit;
+    fn curl_version() -> *char;
+    fn puts(s: *char) -> int;
+}
+
+fn main() -> int {
+    puts(curl_version());
+
+    let h = curl_easy_init();
+    if h == 0 { print_int(-1); return 1; }
+    print_int(1);
+
+    curl_easy_cleanup(h);
+    print_int(2);
+    return 0;
+}
