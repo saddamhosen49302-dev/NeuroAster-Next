@@ -76,15 +76,24 @@ pub fn build(project_dir: &Path) -> Result<PathBuf, String> {
         manifest.package.name
     ));
     println!("linking: {} -> {}", display_path(&c_file), display_path(&exe_path));
-    let output = Command::new("gcc")
-        .arg("-O2")
+    // Matches asterc's link flags. ASTERC_PORTABLE=1 gives -O3 only
+    // (portable across x86-64); default is -O3 -march=native (CPU-specific).
+    let portable = std::env::var("ASTERC_PORTABLE")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    let mut gcc_cmd = Command::new("gcc");
+    gcc_cmd.arg("-O3");
+    if !portable {
+        gcc_cmd.arg("-march=native");
+    }
+    gcc_cmd
         .arg(&c_file)
         .arg(&ext_archive)
         .arg(&mem_archive)
         .arg("-lm")
         .arg("-o")
-        .arg(&exe_path)
-        .output()
+        .arg(&exe_path);
+    let output = gcc_cmd.output()
         .map_err(|e| format!("failed to run gcc: {}", e))?;
     if !output.status.success() {
         return Err(format!(

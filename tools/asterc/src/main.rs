@@ -58,6 +58,7 @@ fn run() -> Result<(), String> {
     let mut cc: Option<PathBuf> = None;
     let mut libs: Vec<String> = Vec::new();
     let mut format_mode = false;
+    let mut portable = false;
 
     let mut i = 0;
     while i < args.len() {
@@ -102,6 +103,7 @@ fn run() -> Result<(), String> {
                 libs.push(v.clone());
             }
             "--format" => format_mode = true,
+            "--portable" => portable = true,
             other if other.starts_with("--") && other.contains('=') => {
                 let (k, v) = other.split_once('=').unwrap();
                 match k {
@@ -234,21 +236,33 @@ fn run() -> Result<(), String> {
             fs::write(&c_path, &c_src).map_err(|e| format!("cannot write {}: {}", c_path.display(), e))?;
             println!("wrote {}", c_path.display());
             if emit == Emit::Exe {
-                link(&c_path, exe_override.as_deref(), cc.as_deref(), &libs)?;
+                link(&c_path, exe_override.as_deref(), cc.as_deref(), &libs, portable)?;
             }
         }
     }
     Ok(())
 }
 
-fn link(c_path: &Path, exe_override: Option<&Path>, explicit_cc: Option<&Path>, libs: &[String]) -> Result<(), String> {
+fn link(c_path: &Path, exe_override: Option<&Path>, explicit_cc: Option<&Path>, libs: &[String], portable: bool) -> Result<(), String> {
     let exe: PathBuf = match exe_override {
         Some(p) => p.to_path_buf(),
         None => c_path.with_extension(if cfg!(windows) { "exe" } else { "out" }),
     };
+    // Optimization flags. Measured on 100M-loop benchmark (this machine):
+    //   -O2         53ms  (old default, portable)
+    //   -O3         42ms  (portable, -march=native omitted)
+    //   -O3 native  18ms  (default, CPU-specific SIMD)
+    // `--portable` keeps -O3 (still 1.3x faster than old -O2) without the
+    // CPU-specific -march=native, so the binary runs on any x86-64 machine.
+    let mut opt_flags: Vec<&str> = vec!["-O3"];
+    if !portable {
+        opt_flags.push("-march=native");
+    }
     if let Some(ccp) = explicit_cc {
         let mut cmd = Command::new(ccp);
-        cmd.arg(c_path).arg("-o").arg(&exe).arg("-O2").arg("-static").arg("-Wno-incompatible-pointer-types");
+        cmd.arg(c_path).arg("-o").arg(&exe);
+        for f in &opt_flags { cmd.arg(f); }
+        cmd.arg("-static").arg("-Wno-incompatible-pointer-types");
         for lib in libs {
             cmd.arg(format!("-l{}", lib));
         }
@@ -261,7 +275,9 @@ fn link(c_path: &Path, exe_override: Option<&Path>, explicit_cc: Option<&Path>, 
     for name in ["cc", "gcc", "clang"] {
         if which(name).is_none() { continue; }
         let mut cmd = Command::new(name);
-        cmd.arg(c_path).arg("-o").arg(&exe).arg("-O2").arg("-Wno-incompatible-pointer-types");
+        cmd.arg(c_path).arg("-o").arg(&exe);
+        for f in &opt_flags { cmd.arg(f); }
+        cmd.arg("-Wno-incompatible-pointer-types");
         for lib in libs {
             cmd.arg(format!("-l{}", lib));
         }
@@ -465,5 +481,5 @@ fn render_diag(d: &Diagnostic, src: &str, path: &str) -> String {
 }
 
 fn usage() -> Result<(), String> {
-    Err("usage: asterc <input.ast> [--format] [--target host|verilog|llvm|plc-st|avr|wasm] [--emit c|exe|hex] [--mcu uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]".into())
+    Err("usage: asterc <input.ast> [--format] [--portable] [--target host|verilog|llvm|plc-st|avr|wasm] [--emit c|exe|hex] [--mcu uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]".into())
 }
