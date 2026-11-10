@@ -1554,6 +1554,58 @@ impl CEmitter {
         }
         match &s.kind {
             StmtKind::Let { mutable: _, name, ty, init } => {
+                // Slice B: `let x = expr?;` desugar.
+                //   IntResult __try_N = expr;
+                //   if (__try_N.tag == <ErrIdx>) return __try_N;
+                //   <bind> x = __try_N.payload;
+                if let Some(init_expr) = &init {
+                    if let ExprKind::Try { inner } = &init_expr.kind {
+                        let inner_ty = self.infer_ty(inner);
+                        let enum_name = match inner_ty {
+                            Some(CType::Struct(n)) => n,
+                            _ => {
+                                self.error("`?` requires inner to be an enum with Ok/Err variants", s.span);
+                                return;
+                            }
+                        };
+                        let err_idx = self.enums.get(&enum_name)
+                            .and_then(|vs| vs.iter().position(|v| v == "Err"))
+                            .unwrap_or(1);
+                        let ok_ct = self.enum_payloads.get(&enum_name)
+                            .and_then(|m| m.get("Ok"))
+                            .and_then(|v| v.first().cloned())
+                            .unwrap_or(CType::Int);
+                        let bind_ct = match ty {
+                            Some(t) => self.ty_to_ctype(t, s.span),
+                            None => ok_ct,
+                        };
+                        let tmp = format!("__try_{}_{}", name, s.span.start);
+                        self.write_indent();
+                        self.out.push_str(&enum_name);
+                        self.out.push(' ');
+                        self.out.push_str(&tmp);
+                        self.out.push_str(" = ");
+                        self.emit_expr(inner);
+                        self.out.push_str(";\n");
+                        self.write_indent();
+                        self.out.push_str("if (");
+                        self.out.push_str(&tmp);
+                        self.out.push_str(".tag == ");
+                        self.out.push_str(&err_idx.to_string());
+                        self.out.push_str(") return ");
+                        self.out.push_str(&tmp);
+                        self.out.push_str(";\n");
+                        self.write_indent();
+                        self.out.push_str(&bind_ct.to_c());
+                        self.out.push(' ');
+                        self.out.push_str(name);
+                        self.out.push_str(" = ");
+                        self.out.push_str(&tmp);
+                        self.out.push_str(".payload;\n");
+                        self.locals.last_mut().unwrap().insert(name.clone(), bind_ct);
+                        return;
+                    }
+                }
                 // Phase T1-1: array literal special case
                 if let Some(init_expr) = &init {
                     if let ExprKind::Array(elems) = &init_expr.kind {
@@ -3588,6 +3640,15 @@ impl CEmitter {
                     Some(CType::Struct(segs[0].clone()))
                 } else {
                     Some(CType::Int)
+                }
+            }
+            ExprKind::Try { inner } => {
+                // `?` yields the Ok payload type.
+                match self.infer_ty(inner) {
+                    Some(CType::Struct(sname)) => self.enum_payloads.get(&sname)
+                        .and_then(|m| m.get("Ok"))
+                        .and_then(|v| v.first().cloned()),
+                    _ => None,
                 }
             }
             ExprKind::Match { arms, .. } => arms.first().and_then(|a| self.infer_ty(&a.body)),
