@@ -132,35 +132,52 @@ fn find_asterc() -> Result<PathBuf, String> {
     Err("asterc not found. Set ASTERC env var or ensure asterc is on PATH.".into())
 }
 
+/// Find the stdlib archives. Tries multiple locations in priority order:
+///   1. ASTER_ROOT env var (explicit user override)
+///   2. Sibling of asterc.exe's parent-parent-parent (source-tree layout:
+///      <root>/target/release/asterc.exe → <root>/stdlib/)
+///   3. Compile-time captured repo root (CARGO_MANIFEST_DIR/..) — works
+///      even when asterpkg.exe was installed to ~/.cargo/bin via
+///      `cargo install`, as long as the source repo still exists.
 fn find_stdlib_archives(asterc: &Path) -> Result<(PathBuf, PathBuf), String> {
-    let root = if let Ok(r) = std::env::var("ASTER_ROOT") {
-        PathBuf::from(r)
-    } else {
-        // asterc at <root>/target/release/asterc(.exe) → root is 3 dirs up
-        let p = asterc
-            .parent()
-            .ok_or("asterc has no parent")?
-            .parent()
-            .ok_or("asterc has no grandparent")?
-            .parent()
-            .ok_or("asterc has no great-grandparent")?;
-        p.to_path_buf()
-    };
-    let ext = root.join("stdlib").join("libaster_ext.a");
-    let mem = root.join("stdlib").join("libaster_mem.a");
-    if !ext.exists() {
-        return Err(format!(
-            "`{}` not found. Set ASTER_ROOT to the Aster repo root.",
-            ext.display()
-        ));
+    let mut tried: Vec<PathBuf> = Vec::new();
+
+    // Attempt 1: ASTER_ROOT env var
+    if let Ok(r) = std::env::var("ASTER_ROOT") {
+        tried.push(PathBuf::from(r));
     }
-    if !mem.exists() {
-        return Err(format!(
-            "`{}` not found. Set ASTER_ROOT to the Aster repo root.",
-            mem.display()
-        ));
+
+    // Attempt 2: source-tree layout (asterc's 3-levels-up)
+    if let Some(p) = asterc.parent().and_then(|p| p.parent()).and_then(|p| p.parent()) {
+        tried.push(p.to_path_buf());
     }
-    Ok((ext, mem))
+
+    // Attempt 3: compile-time captured repo root (asterpkg/Cargo.toml is at
+    // <repo>/asterpkg; so <repo> is CARGO_MANIFEST_DIR/..)
+    let build_repo = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .map(|p| p.to_path_buf());
+    if let Some(p) = build_repo {
+        if !tried.iter().any(|t| t == &p) {
+            tried.push(p);
+        }
+    }
+
+    for root in &tried {
+        let ext = root.join("stdlib").join("libaster_ext.a");
+        let mem = root.join("stdlib").join("libaster_mem.a");
+        if ext.exists() && mem.exists() {
+            return Ok((ext, mem));
+        }
+    }
+
+    let mut msg = String::from("stdlib archives not found (`libaster_ext.a` + `libaster_mem.a`).\nTried:\n");
+    for t in &tried {
+        msg.push_str(&format!("  {}\\stdlib\\\n", display_path(t)));
+    }
+    msg.push_str("Fix: set ASTER_ROOT to the Aster repo root (directory containing stdlib/), e.g.\n");
+    msg.push_str("  $env:ASTER_ROOT = \"C:\\path\\to\\NeuroAster-Next\"");
+    Err(msg)
 }
 
 fn which(name: &str) -> Option<PathBuf> {
