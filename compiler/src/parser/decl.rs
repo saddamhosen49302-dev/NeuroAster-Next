@@ -1,4 +1,4 @@
-﻿//! Declaration parsing: `fn`, `struct`, `enum`, `use`.
+//! Declaration parsing: `fn`, `struct`, `enum`, `use`.
 
 use super::Parser;
 use crate::ast::{EnumDef, Field, FnSig, Item, ItemKind, StructDef, Variant};
@@ -211,6 +211,38 @@ impl Parser {
         self.bump();
         let name = self.expect_ident()?;
 
+        // Enum generic params: <T, E> or <'a, T>. Mirrors parse_struct.
+        let mut enum_lifetimes: Vec<String> = Vec::new();
+        let mut enum_generics: Vec<crate::ast::GenericParam> = Vec::new();
+        if matches!(self.current(), TokenKind::Lt) {
+            self.bump();
+            loop {
+                match self.current().clone() {
+                    TokenKind::Lifetime(name) => {
+                        self.bump();
+                        enum_lifetimes.push(name);
+                    }
+                    TokenKind::Ident(ident) => {
+                        self.bump();
+                        enum_generics.push(crate::ast::GenericParam {
+                            name: ident,
+                            trait_bounds: Vec::new(),
+                        });
+                    }
+                    _ => {
+                        self.error("expected lifetime or generic name in enum");
+                        break;
+                    }
+                }
+                if !self.eat(TokenKind::Comma) {
+                    break;
+                }
+            }
+            if !self.eat(TokenKind::Gt) {
+                self.error("expected `>` to close enum generic params");
+            }
+        }
+
         self.expect(TokenKind::LBrace, "`{`");
         let mut variants = Vec::new();
         while !self.at(TokenKind::RBrace) && !matches!(self.current(), TokenKind::Eof) {
@@ -246,7 +278,7 @@ impl Parser {
         Some(Item {
             source_module: None,
             is_pub: false,
-            kind: ItemKind::Enum(EnumDef { name, variants }),
+            kind: ItemKind::Enum(EnumDef { name, lifetimes: enum_lifetimes, generic_params: enum_generics, variants }),
             span: start.merge(self.prev_span()),
         })
     }

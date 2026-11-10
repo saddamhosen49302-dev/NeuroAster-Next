@@ -1,4 +1,4 @@
-﻿//! Items, blocks, and statements.
+//! Items, blocks, and statements.
 
 use super::{Expr, HwModule, Ty};
 use crate::lexer::Span;
@@ -137,6 +137,10 @@ pub struct Field {
 pub struct EnumDef {
     /// Enum name.
     pub name: String,
+    /// Lifetime parameters (`enum Foo<'a>`). Empty for non-generic enums.
+    pub lifetimes: Vec<String>,
+    /// Generic type parameters (`enum Result<T, E>`). Empty for non-generic.
+    pub generic_params: Vec<GenericParam>,
     /// Variants.
     pub variants: Vec<Variant>,
 }

@@ -13,11 +13,11 @@ fn main() -> int {
     match safe_div(10, 2) {
         Result::Ok(v) => print_int(v),
         Result::Err(_) => print_int(-1),
-    }
+    };
     match safe_div(1, 0) {
         Result::Ok(v) => print_int(v),
         Result::Err(_) => print_int(-1),
-    }
+    };
     print_int(2201);
     return 0;
 }
