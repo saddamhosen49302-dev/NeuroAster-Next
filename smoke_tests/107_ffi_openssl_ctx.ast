@@ -1,0 +1,24 @@
+﻿extern "C" {
+    fn OPENSSL_init_ssl(opts: usize, settings: *char) -> int;
+    fn TLS_client_method() -> *char;
+    fn SSL_CTX_new(method: *char) -> *char;
+    fn SSL_CTX_free(ctx: *char) -> unit;
+}
+
+fn main() -> int {
+    let rc = OPENSSL_init_ssl(0, 0);
+    print_int(rc);
+    if rc != 1 { return 1; }
+
+    let method = TLS_client_method();
+    if method == 0 { print_int(-1); return 2; }
+    print_int(2);
+
+    let ctx = SSL_CTX_new(method);
+    if ctx == 0 { print_int(-2); return 3; }
+    print_int(3);
+
+    SSL_CTX_free(ctx);
+    print_int(4);
+    return 0;
+}
