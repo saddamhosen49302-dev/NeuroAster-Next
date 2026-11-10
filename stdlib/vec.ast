@@ -1,0 +1,49 @@
+﻿extern "C" {
+    fn vec_int_new() -> *char;
+    fn vec_int_push(v: *char, x: int) -> unit;
+    fn vec_int_get(v: *char, i: int) -> int;
+    fn vec_int_set(v: *char, i: int, x: int) -> unit;
+    fn vec_int_pop(v: *char) -> int;
+    fn vec_int_len(v: *char) -> int;
+    fn vec_int_free(v: *char) -> unit;
+}
+
+fn main() -> int {
+    print_int(700);
+
+    let v = vec_int_new();
+    print_int(vec_int_len(v));
+    print_int(701);
+
+    vec_int_push(v, 10);
+    vec_int_push(v, 20);
+    vec_int_push(v, 30);
+    print_int(vec_int_len(v));
+    print_int(702);
+
+    print_int(vec_int_get(v, 0));
+    print_int(vec_int_get(v, 1));
+    print_int(vec_int_get(v, 2));
+    print_int(703);
+
+    vec_int_set(v, 1, 99);
+    print_int(vec_int_get(v, 1));
+    print_int(704);
+
+    let mut i = 0;
+    while i < 10 {
+        vec_int_push(v, i * 100);
+        i = i + 1;
+    }
+    print_int(vec_int_len(v));
+    print_int(705);
+
+    print_int(vec_int_pop(v));
+    print_int(vec_int_len(v));
+    print_int(706);
+
+    vec_int_free(v);
+
+    print_int(999);
+    return 0;
+}
