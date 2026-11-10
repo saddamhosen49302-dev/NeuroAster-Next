@@ -45,3 +45,4 @@ stdlib/*.o
 test_io.txt
 *.db
 aster_test.png
+stdlib/*.a
