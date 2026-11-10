@@ -1,0 +1,32 @@
+﻿extern "C" {
+    fn malloc(size: usize) -> *char;
+    fn free(p: *char) -> unit;
+    fn ZSTD_compressBound(size: usize) -> usize;
+    fn ZSTD_compress(dst: *char, dstCap: usize, src: *char, srcSize: usize, level: int) -> usize;
+    fn ZSTD_decompress(dst: *char, dstCap: usize, src: *char, srcSize: usize) -> usize;
+    fn ZSTD_isError(code: usize) -> int;
+    fn memcmp(a: *char, b: *char, n: usize) -> int;
+}
+
+fn main() -> int {
+    let srcLen = 23;
+    let bound = ZSTD_compressBound(srcLen);
+    print_int(bound);
+
+    let cbuf = malloc(bound);
+    let csize = ZSTD_compress(cbuf, bound, "hello hello hello world", srcLen, 3);
+    if ZSTD_isError(csize) != 0 { print_int(-1); return 1; }
+    print_int(csize);
+
+    let dbuf = malloc(srcLen);
+    let dsize = ZSTD_decompress(dbuf, srcLen, cbuf, csize);
+    if ZSTD_isError(dsize) != 0 { print_int(-2); return 2; }
+    print_int(dsize);
+
+    let cmp = memcmp(dbuf, "hello hello hello world", srcLen);
+    print_int(cmp);
+
+    free(cbuf);
+    free(dbuf);
+    return 0;
+}
