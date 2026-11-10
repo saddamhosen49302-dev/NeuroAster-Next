@@ -1,0 +1,27 @@
+﻿extern "C" {
+    fn magic_open(flags: int) -> *char;
+    fn magic_load(m: *char, filename: *char) -> int;
+    fn magic_buffer(m: *char, buf: *char, length: usize) -> *char;
+    fn magic_close(m: *char) -> unit;
+    fn puts(s: *char) -> int;
+}
+
+fn main() -> int {
+    let m = magic_open(0);
+    if m == 0 { print_int(0); return 1; }
+    print_int(1);
+
+    let rc = magic_load(m, 0);
+    if rc != 0 { print_int(-1); magic_close(m); return 2; }
+    print_int(2);
+
+    let kind = magic_buffer(m, "hello world", 11);
+    if kind != 0 {
+        puts(kind);
+    } else {
+        puts("(null)");
+    }
+
+    magic_close(m);
+    return 0;
+}
