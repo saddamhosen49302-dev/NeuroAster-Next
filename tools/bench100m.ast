@@ -1,0 +1,30 @@
+﻿extern "C" {
+    fn ext_now_us() -> int;
+    fn ext_print_raw(s: *char) -> unit;
+    fn fmt_int(v: int) -> *char;
+    fn fmt_float(v: float) -> *char;
+    fn char_free(p: *char) -> unit;
+}
+
+fn main() -> int {
+    let t0 = ext_now_us();
+    let mut acc = 0;
+    let mut i = 0;
+    while i < 100000000 {
+        if (i % 2) == 0 { acc = acc + 1; }
+        i = i + 1;
+    }
+    let t1 = ext_now_us();
+    let us = t1 - t0;
+    let ms = (us as float) / 1000.0;
+    let a = fmt_int(acc);
+    let m = fmt_float(ms);
+    ext_print_raw("result=");
+    ext_print_raw(a);
+    ext_print_raw(" ms=");
+    ext_print_raw(m);
+    ext_print_raw("\n");
+    char_free(a);
+    char_free(m);
+    return 0;
+}
