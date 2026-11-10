@@ -1,0 +1,87 @@
+﻿extern "C" {
+    fn char_alloc(n: int) -> *char;
+    fn char_realloc(p: *char, n: int) -> *char;
+    fn char_free(p: *char) -> unit;
+    fn char_put(p: *char, i: int, c: int) -> unit;
+    fn char_get(p: *char, i: int) -> int;
+    fn strlen_c(s: *char) -> int;
+    fn strdup_c(s: *char) -> *char;
+    fn puts(s: *char) -> int;
+}
+
+struct AsterString {
+    data: *char,
+    len: int,
+    cap: int,
+}
+
+fn astr_new() -> AsterString {
+    return AsterString { data: char_alloc(16), len: 0, cap: 16 };
+}
+
+fn astr_from_cstr(s: *char) -> AsterString {
+    let n = strlen_c(s);
+    let buf = char_alloc(n + 1);
+    let mut i = 0;
+    while i < n {
+        char_put(buf, i, char_get(s, i));
+        i = i + 1;
+    }
+    char_put(buf, n, 0);
+    return AsterString { data: buf, len: n, cap: n + 1 };
+}
+
+impl AsterString {
+    fn push_char(self: &mut AsterString, c: int) -> unit {
+        if self.len + 2 > self.cap {
+            let new_cap: int = self.cap * 2;
+            self.data = char_realloc(self.data, new_cap);
+            self.cap = new_cap;
+        }
+        char_put(self.data, self.len, c);
+        char_put(self.data, self.len + 1, 0);
+        self.len = self.len + 1;
+    }
+    fn push_str(self: &mut AsterString, s: *char) -> unit {
+        let n = strlen_c(s);
+        let mut i = 0;
+        while i < n {
+            self.push_char(char_get(s, i));
+            i = i + 1;
+        }
+    }
+    fn cstr(self: &AsterString) -> *char { return self.data; }
+    fn length(self: &AsterString) -> int { return self.len; }
+    fn clear(self: &mut AsterString) -> unit {
+        char_put(self.data, 0, 0);
+        self.len = 0;
+    }
+    fn free(self: &mut AsterString) -> unit {
+        char_free(self.data);
+        self.data = char_alloc(0);
+        self.len = 0;
+        self.cap = 0;
+    }
+}
+
+fn main() -> int {
+    print_int(1700);
+    let mut s = astr_from_cstr(strdup_c("hello"));
+    print_int(s.length());
+    puts(s.cstr());
+    print_int(1701);
+    s.push_str(strdup_c(" world"));
+    print_int(s.length());
+    puts(s.cstr());
+    print_int(1702);
+    s.push_char(33);
+    print_int(s.length());
+    puts(s.cstr());
+    print_int(1703);
+    s.clear();
+    print_int(s.length());
+    print_int(1704);
+    s.free();
+    print_int(999);
+    return 0;
+}

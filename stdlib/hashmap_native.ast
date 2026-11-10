@@ -1,0 +1,128 @@
+﻿extern "C" {
+    fn i64_alloc(n: int) -> *int;
+    fn i64_realloc(p: *int, n: int) -> *int;
+    fn i64_free(p: *int) -> unit;
+}
+
+struct HashMap {
+    keys: *int,
+    vals: *int,
+    occupied: *int,
+    cap: int,
+    len: int,
+}
+
+fn hm_new() -> HashMap {
+    let cap: int = 16;
+    return HashMap {
+        keys: i64_alloc(cap),
+        vals: i64_alloc(cap),
+        occupied: i64_alloc(cap),
+        cap: cap,
+        len: 0,
+    };
+}
+
+fn hm_hash(k: int, cap: int) -> int {
+    let mut h: int = k % cap;
+    if h < 0 { h = 0 - h; }
+    return h;
+}
+
+impl HashMap {
+    fn insert(self: &mut HashMap, k: int, v: int) -> unit {
+        if (self.len + 1) * 4 >= self.cap * 3 {
+            let old_cap: int = self.cap;
+            let old_keys: *int = self.keys;
+            let old_vals: *int = self.vals;
+            let old_occ: *int = self.occupied;
+            let new_cap: int = old_cap * 2;
+            self.keys = i64_alloc(new_cap);
+            self.vals = i64_alloc(new_cap);
+            self.occupied = i64_alloc(new_cap);
+            self.cap = new_cap;
+            self.len = 0;
+            let mut i: int = 0;
+            while i < old_cap {
+                if old_occ[i] == 1 {
+                    let kk: int = old_keys[i];
+                    let vv: int = old_vals[i];
+                    let mut idx: int = hm_hash(kk, self.cap);
+                    while self.occupied[idx] == 1 {
+                        idx = (idx + 1) % self.cap;
+                    }
+                    self.keys[idx] = kk;
+                    self.vals[idx] = vv;
+                    self.occupied[idx] = 1;
+                    self.len = self.len + 1;
+                }
+                i = i + 1;
+            }
+            i64_free(old_keys);
+            i64_free(old_vals);
+            i64_free(old_occ);
+        }
+        let mut idx: int = hm_hash(k, self.cap);
+        while self.occupied[idx] == 1 && self.keys[idx] != k {
+            idx = (idx + 1) % self.cap;
+        }
+        if self.occupied[idx] != 1 {
+            self.occupied[idx] = 1;
+            self.len = self.len + 1;
+        }
+        self.keys[idx] = k;
+        self.vals[idx] = v;
+    }
+    fn get(self: &HashMap, k: int, default_val: int) -> int {
+        let mut idx: int = hm_hash(k, self.cap);
+        let start: int = idx;
+        while self.occupied[idx] != 0 {
+            if self.occupied[idx] == 1 && self.keys[idx] == k {
+                return self.vals[idx];
+            }
+            idx = (idx + 1) % self.cap;
+            if idx == start { break; }
+        }
+        return default_val;
+    }
+    fn length(self: &HashMap) -> int { return self.len; }
+    fn free(self: &mut HashMap) -> unit {
+        i64_free(self.keys);
+        i64_free(self.vals);
+        i64_free(self.occupied);
+        self.keys = i64_alloc(0);
+        self.vals = i64_alloc(0);
+        self.occupied = i64_alloc(0);
+        self.cap = 0;
+        self.len = 0;
+    }
+}
+
+fn main() -> int {
+    print_int(1800);
+    let mut h = hm_new();
+    print_int(h.length());
+    print_int(1801);
+    h.insert(1, 100);
+    h.insert(2, 200);
+    h.insert(3, 300);
+    h.insert(1, 999);
+    print_int(h.length());
+    print_int(1802);
+    print_int(h.get(1, 0 - 1));
+    print_int(h.get(2, 0 - 1));
+    print_int(h.get(3, 0 - 1));
+    print_int(h.get(42, 0 - 1));
+    print_int(1803);
+    let mut i = 0;
+    while i < 20 {
+        h.insert(i + 100, i * 10);
+        i = i + 1;
+    }
+    print_int(h.length());
+    print_int(h.get(119, 0 - 1));
+    print_int(1804);
+    h.free();
+    print_int(999);
+    return 0;
+}
