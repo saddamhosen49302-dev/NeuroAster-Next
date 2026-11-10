@@ -41,3 +41,7 @@ bench/*.vvp
 *.png
 # Build artifacts
 stdlib/*.o
+# Test output artifacts
+test_io.txt
+*.db
+aster_test.png
