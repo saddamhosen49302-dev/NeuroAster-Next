@@ -1,0 +1,24 @@
+﻿extern "C" {
+    fn cJSON_Parse(s: *char) -> *char;
+    fn cJSON_GetObjectItem(obj: *char, key: *char) -> *char;
+    fn cJSON_Delete(item: *char) -> unit;
+}
+
+fn main() -> int {
+    let j = cJSON_Parse("{\"name\":\"alice\",\"x\":42}");
+    if j == 0 {
+        print_int(0);
+        return 1;
+    }
+    print_int(1);
+
+    let name = cJSON_GetObjectItem(j, "name");
+    if name == 0 {
+        print_int(0);
+    } else {
+        print_int(1);
+    }
+
+    cJSON_Delete(j);
+    return 0;
+}
