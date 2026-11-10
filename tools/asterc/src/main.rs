@@ -228,7 +228,7 @@ fn link(c_path: &Path, exe_override: Option<&Path>, explicit_cc: Option<&Path>, 
     };
     if let Some(ccp) = explicit_cc {
         let mut cmd = Command::new(ccp);
-        cmd.arg(c_path).arg("-o").arg(&exe).arg("-O2").arg("-static");
+        cmd.arg(c_path).arg("-o").arg(&exe).arg("-O2").arg("-static").arg("-Wno-incompatible-pointer-types");
         for lib in libs {
             cmd.arg(format!("-l{}", lib));
         }
@@ -241,7 +241,7 @@ fn link(c_path: &Path, exe_override: Option<&Path>, explicit_cc: Option<&Path>, 
     for name in ["cc", "gcc", "clang"] {
         if which(name).is_none() { continue; }
         let mut cmd = Command::new(name);
-        cmd.arg(c_path).arg("-o").arg(&exe).arg("-O2");
+        cmd.arg(c_path).arg("-o").arg(&exe).arg("-O2").arg("-Wno-incompatible-pointer-types");
         for lib in libs {
             cmd.arg(format!("-l{}", lib));
         }
