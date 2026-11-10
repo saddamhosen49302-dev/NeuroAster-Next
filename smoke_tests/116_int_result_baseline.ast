@@ -1,0 +1,28 @@
+﻿enum IntResult {
+    Ok(int),
+    Err(int),
+}
+
+fn safe_div(a: int, b: int) -> IntResult {
+    if b == 0 { return IntResult::Err(0); }
+    return IntResult::Ok(a / b);
+}
+
+fn main() -> int {
+    print_int(2200);
+
+    let r1 = safe_div(10, 2);
+    match r1 {
+        IntResult::Ok(v) => print_int(v),
+        IntResult::Err(_) => print_int(-1),
+    }
+
+    let r2 = safe_div(1, 0);
+    match r2 {
+        IntResult::Ok(v) => print_int(v),
+        IntResult::Err(_) => print_int(-1),
+    }
+
+    print_int(2201);
+    return 0;
+}
