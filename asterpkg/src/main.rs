@@ -1,4 +1,4 @@
-﻿//! `asterpkg` — Aster package manager (v0.1 scaffold).
+//! `asterpkg` — Aster package manager (v0.1 scaffold).
 //!
 //! Commands:
 //!   asterpkg new <name>   scaffold a package (not yet implemented)
@@ -7,6 +7,8 @@
 //!
 //! This session ships the manifest parser; build/run land next session.
 
+mod build;
+mod dep_graph;
 mod manifest;
 
 use std::env;
@@ -49,8 +51,23 @@ fn cmd_new(_args: &[String]) -> ExitCode {
 }
 
 fn cmd_build(_args: &[String]) -> ExitCode {
-    eprintln!("error: `asterpkg build` not yet implemented (v0.1 scaffold)");
-    ExitCode::from(1)
+    let project_dir = match std::env::current_dir() {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("error: cannot determine current directory: {}", e);
+            return ExitCode::from(1);
+        }
+    };
+    match build::build(&project_dir) {
+        Ok(exe) => {
+            println!("success: {}", exe.display());
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: {}", e);
+            ExitCode::from(1)
+        }
+    }
 }
 
 fn cmd_run(_args: &[String]) -> ExitCode {

@@ -1,0 +1,172 @@
+//! `asterpkg build` — resolve deps, copy sources, invoke asterc, link via gcc.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use crate::dep_graph;
+use crate::manifest;
+
+pub fn build(project_dir: &Path) -> Result<PathBuf, String> {
+    let manifest_path = project_dir.join("aster.toml");
+    let manifest = manifest::parse_file(&manifest_path)?;
+
+    let build_dir = project_dir.join(".asterpkg").join("build");
+    fs::create_dir_all(&build_dir).map_err(|e| format!("cannot create build dir: {}", e))?;
+
+    // --- Resolve deps ---
+    let graph = dep_graph::resolve(&manifest, project_dir)?;
+    println!("resolved {} dependencies", graph.nodes.len());
+
+    // --- Copy deps ---
+    for node in &graph.nodes {
+        let content = fs::read_to_string(&node.source)
+            .map_err(|e| format!("cannot read {}: {}", node.source.display(), e))?;
+        fs::write(&node.build_target, content)
+            .map_err(|e| format!("cannot write {}: {}", node.build_target.display(), e))?;
+        println!("  copy dep: {} -> {}", node.name, node.build_target.display());
+    }
+
+    // --- Copy main ---
+    let main_src = project_dir.join(&manifest.entry.main);
+    if !main_src.exists() {
+        return Err(format!(
+            "entry point `{}` not found at `{}`",
+            manifest.entry.main,
+            main_src.display()
+        ));
+    }
+    let main_content =
+        fs::read_to_string(&main_src).map_err(|e| format!("cannot read {}: {}", main_src.display(), e))?;
+    let main_build = build_dir.join("main.ast");
+    fs::write(&main_build, main_content)
+        .map_err(|e| format!("cannot write {}: {}", main_build.display(), e))?;
+    println!("  copy main: {}", main_build.display());
+
+    // --- Emit C via asterc ---
+    let asterc = find_asterc()?;
+    println!("using asterc: {}", asterc.display());
+    let c_file = build_dir.join("main.c");
+    println!("compiling: {} --target host --emit c -o {}", main_build.display(), c_file.display());
+    let output = Command::new(&asterc)
+        .arg(&main_build)
+        .args(["--target", "host", "--emit", "c"])
+        .arg("-o")
+        .arg(&c_file)
+        .output()
+        .map_err(|e| format!("failed to run asterc: {}", e))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let mut msg = String::from("asterc failed:");
+        if !stdout.trim().is_empty() {
+            msg.push_str(&format!("\n--- stdout ---\n{}", stdout));
+        }
+        if !stderr.trim().is_empty() {
+            msg.push_str(&format!("\n--- stderr ---\n{}", stderr));
+        }
+        return Err(msg);
+    }
+    println!("  wrote C: {}", c_file.display());
+
+    // --- Link via gcc ---
+    let (ext_archive, mem_archive) = find_stdlib_archives(&asterc)?;
+    let exe_path = project_dir.join(format!(
+        "{}.exe",
+        manifest.package.name
+    ));
+    println!("linking: {} -> {}", c_file.display(), exe_path.display());
+    let output = Command::new("gcc")
+        .arg("-O2")
+        .arg(&c_file)
+        .arg(&ext_archive)
+        .arg(&mem_archive)
+        .arg("-lm")
+        .arg("-o")
+        .arg(&exe_path)
+        .output()
+        .map_err(|e| format!("failed to run gcc: {}", e))?;
+    if !output.status.success() {
+        return Err(format!(
+            "gcc failed:\n{}",
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+    println!("built: {}", exe_path.display());
+
+    Ok(exe_path)
+}
+
+fn find_asterc() -> Result<PathBuf, String> {
+    // Priority order — sibling of asterpkg.exe wins over PATH because
+    // asterpkg and asterc are always built together (target/release/).
+    // A stale asterc on PATH (from an old install) would silently
+    // succeed on old features but fail on recent parser additions.
+    if let Ok(p) = std::env::var("ASTERC") {
+        let pb = PathBuf::from(&p);
+        if pb.exists() {
+            return Ok(pb);
+        }
+    }
+    if let Ok(self_exe) = std::env::current_exe() {
+        if let Some(parent) = self_exe.parent() {
+            let candidate = parent.join(if cfg!(windows) { "asterc.exe" } else { "asterc" });
+            if candidate.exists() {
+                return Ok(candidate);
+            }
+        }
+    }
+    if let Some(p) = which("asterc") {
+        return Ok(p);
+    }
+    Err("asterc not found. Set ASTERC env var or ensure asterc is on PATH.".into())
+}
+
+fn find_stdlib_archives(asterc: &Path) -> Result<(PathBuf, PathBuf), String> {
+    let root = if let Ok(r) = std::env::var("ASTER_ROOT") {
+        PathBuf::from(r)
+    } else {
+        // asterc at <root>/target/release/asterc(.exe) → root is 3 dirs up
+        let p = asterc
+            .parent()
+            .ok_or("asterc has no parent")?
+            .parent()
+            .ok_or("asterc has no grandparent")?
+            .parent()
+            .ok_or("asterc has no great-grandparent")?;
+        p.to_path_buf()
+    };
+    let ext = root.join("stdlib").join("libaster_ext.a");
+    let mem = root.join("stdlib").join("libaster_mem.a");
+    if !ext.exists() {
+        return Err(format!(
+            "`{}` not found. Set ASTER_ROOT to the Aster repo root.",
+            ext.display()
+        ));
+    }
+    if !mem.exists() {
+        return Err(format!(
+            "`{}` not found. Set ASTER_ROOT to the Aster repo root.",
+            mem.display()
+        ));
+    }
+    Ok((ext, mem))
+}
+
+fn which(name: &str) -> Option<PathBuf> {
+    let exts: Vec<&str> = if cfg!(windows) {
+        vec!["", ".exe", ".bat", ".cmd"]
+    } else {
+        vec![""]
+    };
+    let path = std::env::var_os("PATH")?;
+    for dir in std::env::split_paths(&path) {
+        for ext in &exts {
+            let full = dir.join(format!("{}{}", name, ext));
+            if full.is_file() {
+                return Some(full);
+            }
+        }
+    }
+    None
+}
