@@ -1,0 +1,10 @@
+﻿extern "C" {
+    fn ext_panic(msg: *char) -> unit;
+}
+
+fn main() -> int {
+    print_int(2500);
+    ext_panic("deliberate panic for test");
+    print_int(999);
+    return 0;
+}

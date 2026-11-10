@@ -102,3 +102,15 @@ static int cmp_i64(const void *a, const void *b) {
 void ext_sort_i64(int64_t *arr, int64_t n) {
     qsort(arr, n, sizeof(int64_t), cmp_i64);
 }
+
+// === Panic / abort ===
+// exit(1) is a normal exit; abort() is SIGABRT (for `unreachable!`).
+void ext_panic(const char *msg) {
+    fprintf(stderr, "panic: %s\n", msg);
+    fflush(stderr);
+    exit(1);
+}
+void ext_abort(void) {
+    fflush(stderr);
+    abort();
+}

@@ -1,0 +1,31 @@
+﻿extern "C" {
+    fn ext_panic(msg: *char) -> unit;
+}
+
+enum IntResult {
+    Ok(int),
+    Err(int),
+}
+
+fn safe_div(a: int, b: int) -> IntResult {
+    if b == 0 { return IntResult::Err(0); }
+    return IntResult::Ok(a / b);
+}
+
+fn unwrap_or_panic(r: IntResult) -> int {
+    match r {
+        IntResult::Ok(v) => { return v; }
+        IntResult::Err(_) => {
+            ext_panic("unwrap called on Err");
+            return -1;
+        }
+    }
+}
+
+fn main() -> int {
+    print_int(2400);
+    let ok = unwrap_or_panic(safe_div(10, 2));
+    print_int(ok);
+    print_int(2401);
+    return 0;
+}
