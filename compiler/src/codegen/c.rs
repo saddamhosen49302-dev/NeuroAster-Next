@@ -1,4 +1,4 @@
-﻿//! The C emitter.
+//! The C emitter.
 
 use crate::ast::{Pattern,
     BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, StructDef, Ty, TyKind, UnOp,
@@ -231,6 +231,7 @@ impl CEmitter {
                 self.collect_closures_in_expr(object);
                 self.collect_closures_in_expr(index);
             }
+            ExprKind::Cast { expr, .. } => self.collect_closures_in_expr(expr),
             ExprKind::Tuple(ts) | ExprKind::Array(ts) => {
                 for t in ts { self.collect_closures_in_expr(t); }
             }
@@ -288,6 +289,8 @@ impl CEmitter {
                 Self::walk_free_vars_expr(object, bound, known_fns, known_types, out);
                 Self::walk_free_vars_expr(index, bound, known_fns, known_types, out);
             }
+            ExprKind::Cast { expr, .. } =>
+                Self::walk_free_vars_expr(expr, bound, known_fns, known_types, out),
             ExprKind::Tuple(ts) | ExprKind::Array(ts) => {
                 for t in ts { Self::walk_free_vars_expr(t, bound, known_fns, known_types, out); }
             }
@@ -1262,6 +1265,13 @@ impl CEmitter {
                 },
                 e.span,
             ),
+            ExprKind::Cast { expr, ty } => Expr::new(
+                ExprKind::Cast {
+                    expr: Box::new(self.substitute_binding(expr, name, sub)),
+                    ty: ty.clone(),
+                },
+                e.span,
+            ),
             ExprKind::Block(b) => {
                 let mut new_b = b.clone();
                 for stmt in &mut new_b.stmts {
@@ -1316,6 +1326,7 @@ impl CEmitter {
                 self.expr_refs_cleanup(left) || self.expr_refs_cleanup(right)
             }
             ExprKind::Unary { expr, .. } => self.expr_refs_cleanup(expr),
+            ExprKind::Cast { expr, .. } => self.expr_refs_cleanup(expr),
             _ => true, // conservative: can't prove safe, don't hoist
         }
     }
@@ -3126,6 +3137,14 @@ impl CEmitter {
                 self.emit_expr(index);
                 self.out.push(']');
             }
+            ExprKind::Cast { expr: inner, ty } => {
+                let ct = self.ty_to_ctype(ty, e.span);
+                self.out.push_str("((");
+                self.out.push_str(&ct.to_c());
+                self.out.push_str(")(");
+                self.emit_expr(inner);
+                self.out.push_str("))");
+            }
             ExprKind::Array(_) => {
                 self.error("array literal in expression position (use as let-binding)", e.span);
                 self.out.push_str("{ }");
@@ -3434,6 +3453,19 @@ impl CEmitter {
                     _ => None,
                 },
             },
+            ExprKind::Cast { ty, .. } => {
+                match &ty.kind {
+                    crate::ast::ty::TyKind::Path(segs) if segs.len() == 1 =>
+                        Some(match segs[0].as_str() {
+                            "int" => CType::Int,
+                            "float" => CType::Float,
+                            "bool" => CType::Bool,
+                            "char" => CType::Char,
+                            _ => CType::Int,
+                        }),
+                    _ => Some(CType::Int),
+                }
+            }
             ExprKind::Binary { op, left, .. } => match op {
                 BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Rem => self.infer_ty(left),
                 BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge
@@ -3567,6 +3599,7 @@ fn expr_has_await(e: &Expr) -> bool {
         ExprKind::Call { callee, args } => expr_has_await(callee) || args.iter().any(expr_has_await),
         ExprKind::Field { object, .. } => expr_has_await(object),
         ExprKind::Index { object, index } => expr_has_await(object) || expr_has_await(index),
+        ExprKind::Cast { expr, .. } => expr_has_await(expr),
         _ => false,
     }
 }

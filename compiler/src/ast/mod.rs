@@ -1,9 +1,9 @@
-﻿//! Abstract Syntax Tree definitions.
+//! Abstract Syntax Tree definitions.
 
 mod expr;
 mod hw;
 mod item;
-mod ty;
+pub(crate) mod ty;
 
 pub use expr::{BinOp, Expr, ExprKind, Lit, MatchArm, Pattern, UnOp};
 pub use hw::{HwCounterKind, HwEdge, HwEdgeTrigKind, HwLatchKind, HwMatchArm, HwModule, HwPort, HwPortDir, HwStmt, HwTimerKind};

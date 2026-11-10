@@ -1,4 +1,4 @@
-﻿//! The actual semantic checker implementation.
+//! The actual semantic checker implementation.
 
 use super::context::{BorrowInfo, BorrowKind, OwnershipState, ScopeStack, VarInfo};
 use super::helpers::block_has_return;
@@ -1508,6 +1508,21 @@ impl Checker {
                 let r = self.check_expr(right, collector);
                 self.binary_ty(*op, &l, &r, expr.span, collector)
             }
+            ExprKind::Cast { expr: inner, ty } => {
+                let src = self.check_expr(inner, collector);
+                let dst = self.ty_to_semty(ty, collector);
+                let ok = matches!((&src, &dst),
+                    (SemTy::Int, SemTy::Int) | (SemTy::Int, SemTy::Float)
+                    | (SemTy::Float, SemTy::Int) | (SemTy::Float, SemTy::Float)
+                    | (SemTy::Char, SemTy::Int) | (SemTy::Int, SemTy::Char)
+                    | (SemTy::Bool, SemTy::Int) | (SemTy::Int, SemTy::Bool)
+                    | (SemTy::Error, _) | (_, SemTy::Error));
+                if !ok {
+                    collector.emit(Diagnostic::error(
+                        format!("cannot cast {} to {}", src, dst), expr.span));
+                }
+                dst
+            }
             ExprKind::Call { callee, args } => {
                 // P3b-p1: enforce `&'static` arg discipline
                 if let ExprKind::Path(csegs) = &callee.kind {
@@ -2632,6 +2647,7 @@ fn expr_uses_var(e: &Expr, name: &str) -> bool {
         ExprKind::Tuple(items) => items.iter().any(|i| expr_uses_var(i, name)),
         ExprKind::Array(items) => items.iter().any(|i| expr_uses_var(i, name)),
         ExprKind::Block(b) => block_uses_var(b, name),
+        ExprKind::Cast { expr, .. } => expr_uses_var(expr, name),
         // Conservative: unknown ExprKind variant => assume may use
         _ => true,
     }

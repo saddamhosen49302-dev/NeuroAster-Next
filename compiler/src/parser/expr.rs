@@ -1,4 +1,4 @@
-﻿//! Expression parsing with Pratt precedence climbing.
+//! Expression parsing with Pratt precedence climbing.
 
 use super::Parser;
 use crate::ast::{BinOp, Expr, ExprKind, Lit, MatchArm, Pattern, UnOp, Ty};
@@ -17,6 +17,16 @@ impl Parser {
         let mut lhs = self.parse_unary(allow_struct_lit);
 
         loop {
+            // Postfix cast: `expr as Ty`. Binding power 11 — tighter than
+            // Mul (10) so `a * b as T` = `a * (b as T)`, but looser than
+            // unary so `-x as T` = `(-x) as T` (matches Rust).
+            if self.at(TokenKind::As) && min_bp <= 11 {
+                self.bump();
+                let ty = self.parse_ty();
+                let span = lhs.span.merge(self.prev_span());
+                lhs = Expr::new(ExprKind::Cast { expr: Box::new(lhs), ty }, span);
+                continue;
+            }
             let (op, bp) = match self.current() {
                 TokenKind::OrOr => (BinOp::Or, 1),
                 TokenKind::AndAnd => (BinOp::And, 2),

@@ -1,4 +1,4 @@
-﻿//! Expression syntax.
+//! Expression syntax.
 
 use crate::lexer::Span;
 
@@ -87,6 +87,11 @@ pub enum ExprKind {
         params: Vec<(String, super::ty::Ty)>,
         ret: Option<super::ty::Ty>,
         body: Box<Expr>,
+    },
+    /// Postfix cast: `expr as Ty` — Rust-style precedence.
+    Cast {
+        expr: Box<Expr>,
+        ty: super::ty::Ty,
     },
 }
 
