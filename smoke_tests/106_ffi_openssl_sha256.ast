@@ -1,0 +1,25 @@
+﻿extern "C" {
+    fn OpenSSL_version_num() -> usize;
+    fn SHA256(d: *char, n: usize, md: *char) -> *char;
+    fn malloc(size: usize) -> *char;
+    fn free(p: *char) -> unit;
+    fn EVP_EncodeBlock(out: *char, in_: *char, inlen: int) -> int;
+    fn puts(s: *char) -> int;
+}
+
+fn main() -> int {
+    let ver = OpenSSL_version_num();
+    print_int(ver);
+
+    let hash = malloc(32);
+    SHA256("hello", 5, hash);
+
+    let hex = malloc(65);
+    let n = EVP_EncodeBlock(hex, hash, 32);
+    print_int(n);
+    puts(hex);
+
+    free(hash);
+    free(hex);
+    return 0;
+}
