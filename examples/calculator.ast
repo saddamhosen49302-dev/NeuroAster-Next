@@ -1,0 +1,223 @@
+﻿// examples/calculator.ast
+// Aster-only recursive descent integer calculator. No new compiler features.
+// Token encoding: value >= 0 -> number; -1 '+', -2 '-', -3 '*', -4 '/',
+//                 -5 '(', -6 ')'
+
+extern "C" {
+    fn i64_alloc(n: int) -> *int;
+    fn i64_realloc(p: *int, n: int) -> *int;
+    fn i64_free(p: *int) -> unit;
+    fn ext_panic(msg: *char) -> unit;
+}
+
+enum IntResult {
+    Ok(int),
+    Err(int),
+}
+
+struct Tokens {
+    data: *int,
+    len: int,
+    cap: int,
+}
+
+fn tokens_new() -> Tokens {
+    return Tokens { data: i64_alloc(0), len: 0, cap: 0 };
+}
+
+impl Tokens {
+    fn push(self: &mut Tokens, v: int) -> unit {
+        if self.len >= self.cap {
+            let nc = if self.cap == 0 { 8 } else { self.cap * 2 };
+            self.data = i64_realloc(self.data, nc);
+            self.cap = nc;
+        }
+        self.data[self.len] = v;
+        self.len = self.len + 1;
+    }
+}
+
+fn is_digit(c: int) -> int {
+    if c >= 48 && c <= 57 { return 1; }
+    return 0;
+}
+
+fn tokenize(s: *char) -> Tokens {
+    let mut out = tokens_new();
+    let mut i = 0;
+    while 1 == 1 {
+        let c = s[i] as int;
+        if c == 0 { break; }
+        if c == 32 { i = i + 1; continue; }
+        if is_digit(c) == 1 {
+            let mut val = 0;
+            while 1 == 1 {
+                let d = s[i] as int;
+                if is_digit(d) == 0 { break; }
+                val = val * 10 + (d - 48);
+                i = i + 1;
+            }
+            out.push(val);
+            continue;
+        }
+        if c == 43 { out.push(0 - 1); i = i + 1; continue; }
+        if c == 45 { out.push(0 - 2); i = i + 1; continue; }
+        if c == 42 { out.push(0 - 3); i = i + 1; continue; }
+        if c == 47 { out.push(0 - 4); i = i + 1; continue; }
+        if c == 40 { out.push(0 - 5); i = i + 1; continue; }
+        if c == 41 { out.push(0 - 6); i = i + 1; continue; }
+        ext_panic("tokenize: unexpected character");
+    }
+    return out;
+}
+
+struct Parser {
+    toks: Tokens,
+    pos: int,
+}
+
+impl Parser {
+    fn peek(self: &Parser) -> int {
+        if self.pos >= self.toks.len { return 0 - 100; }
+        return self.toks.data[self.pos];
+    }
+    fn peek_is(self: &Parser, v: int) -> int {
+        if self.pos >= self.toks.len { return 0; }
+        if self.toks.data[self.pos] == v { return 1; }
+        return 0;
+    }
+    fn bump(self: &mut Parser) -> unit {
+        self.pos = self.pos + 1;
+    }
+    fn at_end(self: &Parser) -> int {
+        if self.pos >= self.toks.len { return 1; }
+        return 0;
+    }
+
+    fn expr(self: &mut Parser) -> IntResult {
+        let first = self.term()?;
+        let mut acc = first;
+        while 1 == 1 {
+            if self.peek_is(0 - 1) == 1 {
+                self.bump();
+                let r = self.term()?;
+                acc = acc + r;
+                continue;
+            }
+            if self.peek_is(0 - 2) == 1 {
+                self.bump();
+                let r = self.term()?;
+                acc = acc - r;
+                continue;
+            }
+            break;
+        }
+        return IntResult::Ok(acc);
+    }
+
+    fn term(self: &mut Parser) -> IntResult {
+        let first = self.atom()?;
+        let mut acc = first;
+        while 1 == 1 {
+            if self.peek_is(0 - 3) == 1 {
+                self.bump();
+                let r = self.atom()?;
+                acc = acc * r;
+                continue;
+            }
+            if self.peek_is(0 - 4) == 1 {
+                self.bump();
+                let r = self.atom()?;
+                if r == 0 { return IntResult::Err(0); }
+                acc = acc / r;
+                continue;
+            }
+            break;
+        }
+        return IntResult::Ok(acc);
+    }
+
+    fn atom(self: &mut Parser) -> IntResult {
+        let t = self.peek();
+        if t == 0 - 100 { return IntResult::Err(0); }
+        if t == 0 - 5 {
+            self.bump();
+            let v = self.expr()?;
+            if self.peek_is(0 - 6) == 0 { return IntResult::Err(0); }
+            self.bump();
+            return IntResult::Ok(v);
+        }
+        if t >= 0 {
+            self.bump();
+            return IntResult::Ok(t);
+        }
+        return IntResult::Err(0);
+    }
+}
+
+fn calc(s: *char) -> IntResult {
+    let toks = tokenize(s);
+    let mut p = Parser { toks: toks, pos: 0 };
+    let r = p.expr();
+    let bad = p.at_end();
+    i64_free(p.toks.data);
+    if bad == 0 { return IntResult::Err(0); }
+    return r;
+}
+
+// ============================================================
+// main — each match is a StmtKind::Expr (proven working in test 116).
+// Do NOT use a match as the tail of a non-main fn — expression-position
+// match has a separate codegen bug (three printf for two arms, unbound
+// payload var). This is a compiler bug to fix later; workaround here is
+// inlining the matches into main, same shape as test 116.
+// ============================================================
+
+fn main() -> int {
+    print_int(2600);
+
+    let r1 = calc("2 + 3");
+    match r1 {
+        IntResult::Ok(v) => print_int(v),
+        IntResult::Err(_) => print_int(0 - 999),
+    };
+
+    let r2 = calc("2 + 3 * 4");
+    match r2 {
+        IntResult::Ok(v) => print_int(v),
+        IntResult::Err(_) => print_int(0 - 999),
+    };
+
+    let r3 = calc("(2 + 3) * 4");
+    match r3 {
+        IntResult::Ok(v) => print_int(v),
+        IntResult::Err(_) => print_int(0 - 999),
+    };
+
+    let r4 = calc("100 / 7");
+    match r4 {
+        IntResult::Ok(v) => print_int(v),
+        IntResult::Err(_) => print_int(0 - 999),
+    };
+
+    let r5 = calc("10 / 0");
+    match r5 {
+        IntResult::Ok(v) => print_int(v),
+        IntResult::Err(_) => print_int(0 - 999),
+    };
+
+    let r6 = calc("2 +");
+    match r6 {
+        IntResult::Ok(v) => print_int(v),
+        IntResult::Err(_) => print_int(0 - 999),
+    };
+
+    let r7 = calc("((1 + 2) + 3) * 2");
+    match r7 {
+        IntResult::Ok(v) => print_int(v),
+        IntResult::Err(_) => print_int(0 - 999),
+    };
+
+    print_int(2601);
+    return 0;
+}
