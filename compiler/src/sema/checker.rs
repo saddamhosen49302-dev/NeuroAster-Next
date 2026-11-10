@@ -167,6 +167,14 @@ impl Checker {
             SemTy::Fn(vec![], Box::new(SemTy::Int)),
         );
         globals.insert(
+            "tone".into(),
+            SemTy::Fn(vec![SemTy::Int, SemTy::Int], Box::new(SemTy::Unit)),
+        );
+        globals.insert(
+            "no_tone".into(),
+            SemTy::Fn(vec![SemTy::Int], Box::new(SemTy::Unit)),
+        );
+        globals.insert(
             "delay_microseconds".into(),
             SemTy::Fn(vec![SemTy::Int], Box::new(SemTy::Unit)),
         );

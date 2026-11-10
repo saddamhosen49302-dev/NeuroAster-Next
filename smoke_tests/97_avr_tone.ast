@@ -1,0 +1,7 @@
+﻿fn main() -> int {
+    pin_mode(8, "out");
+    tone(8, 440);
+    delay(500);
+    no_tone(8);
+    return 0;
+}

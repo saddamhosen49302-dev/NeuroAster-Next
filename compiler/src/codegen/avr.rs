@@ -739,6 +739,20 @@ impl AvrEmitter {
                         self.out.push(')');
                     }
                     "serial_available" => self.out.push_str("Serial.available()"),
+                    "tone" => {
+                        self.out.push_str("tone(");
+                        if args.len() >= 2 {
+                            self.emit_expr(&args[0]);
+                            self.out.push_str(", ");
+                            self.emit_expr(&args[1]);
+                        }
+                        self.out.push(')');
+                    }
+                    "no_tone" => {
+                        self.out.push_str("noTone(");
+                        if !args.is_empty() { self.emit_expr(&args[0]); }
+                        self.out.push(')');
+                    }
                     "serial_read" => self.out.push_str("Serial.read()"),
                     "analog_read" => {
                         self.out.push_str("analogRead(");
