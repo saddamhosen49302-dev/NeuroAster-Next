@@ -1,0 +1,28 @@
+﻿extern "C" {
+    fn sodium_init() -> int;
+    fn sodium_version_string() -> *char;
+    fn crypto_hash_sha256(out: *char, msg: *char, msg_len: usize) -> int;
+    fn sodium_bin2hex(hex: *char, hex_maxlen: usize, bin: *char, bin_len: usize) -> *char;
+    fn malloc(size: usize) -> *char;
+    fn free(p: *char) -> unit;
+    fn puts(s: *char) -> int;
+}
+
+fn main() -> int {
+    let rc = sodium_init();
+    if rc < 0 { print_int(-1); return 1; }
+    print_int(rc);
+    puts(sodium_version_string());
+
+    let hash = malloc(32);
+    let rc2 = crypto_hash_sha256(hash, "hello", 5);
+    print_int(rc2);
+
+    let hex = malloc(65);
+    sodium_bin2hex(hex, 65, hash, 32);
+    puts(hex);
+
+    free(hash);
+    free(hex);
+    return 0;
+}
