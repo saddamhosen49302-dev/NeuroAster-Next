@@ -2038,7 +2038,18 @@ impl CEmitter {
                         },
                     }
                 }
+                // C ternary requires a final `: else` when the last arm
+                // isn't catch-all. Default to 0 for statement-position
+                // matches (value discarded — no reader observes it).
+                if !arms.is_empty()
+                    && !matches!(&arms.last().unwrap().pattern,
+                        Pattern::Wildcard | Pattern::Bind(_))
+                {
+                    self.out.push_str(" : 0");
+                }
                 self.out.push(')');
+                self.out.push(';');
+                self.out.push('\n');
             }
             ExprKind::If { cond, then_block, else_branch } => {
                     self.emit_if_stmt(cond, then_block, else_branch.as_deref());
@@ -2353,7 +2364,18 @@ impl CEmitter {
                         },
                     }
                 }
+                // C ternary requires a final `: else` when the last arm
+                // isn't catch-all. Default to 0 for statement-position
+                // matches (value discarded — no reader observes it).
+                if !arms.is_empty()
+                    && !matches!(&arms.last().unwrap().pattern,
+                        Pattern::Wildcard | Pattern::Bind(_))
+                {
+                    self.out.push_str(" : 0");
+                }
                 self.out.push(')');
+                self.out.push(';');
+                self.out.push('\n');
             }
             ExprKind::If { cond, then_block, else_branch } => {
                     self.out.push('\n');
@@ -3030,7 +3052,18 @@ impl CEmitter {
                         self.emit_expr(&body_unwrapped);
                     }
                 }
+                // C ternary requires a final `: else` when the last arm
+                // isn't catch-all. Default to 0 for statement-position
+                // matches (value discarded — no reader observes it).
+                if !arms.is_empty()
+                    && !matches!(&arms.last().unwrap().pattern,
+                        Pattern::Wildcard | Pattern::Bind(_))
+                {
+                    self.out.push_str(" : 0");
+                }
                 self.out.push(')');
+                self.out.push(';');
+                self.out.push('\n');
             }
             ExprKind::If { cond, then_block, else_branch } => {
                 if then_block.stmts.is_empty() {
