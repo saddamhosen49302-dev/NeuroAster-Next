@@ -1,9 +1,8 @@
-extern "C" {
+﻿extern "C" {
     fn f64_alloc(n: int) -> *float;
     fn f64_realloc(p: *float, n: int) -> *float;
     fn f64_free(p: *float) -> unit;
     fn fmt_float(v: float) -> *char;
-    fn fmt_int(v: int) -> *char;
     fn char_free(p: *char) -> unit;
     fn puts(s: *char) -> int;
 }
@@ -18,17 +17,6 @@ fn vec_f64_new() -> Vec_f64 {
     return Vec_f64 { data: f64_alloc(0), len: 0, cap: 0 };
 }
 
-fn vec_f64_from(values: *float, n: int) -> Vec_f64 {
-    let v = vec_f64_new();
-    let buf = f64_alloc(n);
-    let mut i = 0;
-    while i < n {
-        buf[i] = values[i];
-        i = i + 1;
-    }
-    return Vec_f64 { data: buf, len: n, cap: n };
-}
-
 impl Vec_f64 {
     fn push(self: &mut Vec_f64, x: float) -> unit {
         if self.len >= self.cap {
@@ -39,44 +27,15 @@ impl Vec_f64 {
         self.data[self.len] = x;
         self.len = self.len + 1;
     }
-
-    fn get(self: &Vec_f64, i: int) -> float {
-        return self.data[i];
-    }
-
-    fn set(self: &mut Vec_f64, i: int, x: float) -> unit {
-        self.data[i] = x;
-    }
-
-    fn length(self: &Vec_f64) -> int {
-        return self.len;
-    }
-
+    fn get(self: &Vec_f64, i: int) -> float { return self.data[i]; }
+    fn set(self: &mut Vec_f64, i: int, x: float) -> unit { self.data[i] = x; }
+    fn length(self: &Vec_f64) -> int { return self.len; }
     fn sum(self: &Vec_f64) -> float {
         let mut total: float = 0.0;
         let mut i = 0;
-        while i < self.len {
-            total = total + self.data[i];
-            i = i + 1;
-        }
+        while i < self.len { total = total + self.data[i]; i = i + 1; }
         return total;
     }
-
-    fn mean(self: &Vec_f64) -> float {
-        if self.len == 0 { return 0.0; }
-        return self.sum() / (i64_to_f64(self.len));
-    }
-
-    fn magnitude(self: &Vec_f64) -> float {
-        let mut sq_sum: float = 0.0;
-        let mut i = 0;
-        while i < self.len {
-            sq_sum = sq_sum + self.data[i] * self.data[i];
-            i = i + 1;
-        }
-        return sqrt_f(sq_sum);
-    }
-
     fn free(self: &mut Vec_f64) -> unit {
         f64_free(self.data);
         self.data = f64_alloc(0);
@@ -85,50 +44,19 @@ impl Vec_f64 {
     }
 }
 
-extern "C" {
-    fn sqrt_f(x: float) -> float;
-}
-
 fn main() -> int {
     print_int(2000);
-
     let mut v = vec_f64_new();
     print_int(v.length());
     print_int(2001);
-
-    v.push(1.5);
-    v.push(2.5);
-    v.push(3.0);
+    v.push(1.5); v.push(2.5); v.push(3.0);
     print_int(v.length());
     print_int(2002);
-
-    let s = fmt_float(v.get(0));
-    puts(s);
-    char_free(s);
-
-    let s2 = fmt_float(v.get(2));
-    puts(s2);
-    char_free(s2);
+    let s = fmt_float(v.get(0)); puts(s); char_free(s);
+    let s2 = fmt_float(v.get(2)); puts(s2); char_free(s2);
     print_int(2003);
-
-    let total = v.sum();
-    let s3 = fmt_float(total);
-    puts(s3);
-    char_free(s3);
+    let st = fmt_float(v.sum()); puts(st); char_free(st);
     print_int(2004);
-
-    let m = v.mean();
-    let s4 = fmt_float(m);
-    puts(s4);
-    char_free(s4);
-    print_int(2005);
-
-    let mag = v.magnitude();
-    let s5 = fmt_float(mag);
-    puts(s5);
-    char_free(s5);
-    print_int(2006);
-
     v.free();
     print_int(999);
     return 0;
