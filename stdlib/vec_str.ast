@@ -1,0 +1,25 @@
+﻿extern "C" {
+    fn vec_str_new() -> *char;
+    fn vec_str_push(v: *char, s: *char) -> unit;
+    fn vec_str_get(v: *char, i: int) -> *char;
+    fn vec_str_len(v: *char) -> int;
+    fn vec_str_free(v: *char) -> unit;
+    fn puts(s: *char) -> int;
+}
+
+fn main() -> int {
+    print_int(800);
+    let v = vec_str_new();
+    vec_str_push(v, "alice");
+    vec_str_push(v, "bob");
+    vec_str_push(v, "charlie");
+    print_int(vec_str_len(v));
+    print_int(801);
+    puts(vec_str_get(v, 0));
+    puts(vec_str_get(v, 1));
+    puts(vec_str_get(v, 2));
+    print_int(802);
+    vec_str_free(v);
+    print_int(999);
+    return 0;
+}
