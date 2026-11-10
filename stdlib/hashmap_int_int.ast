@@ -1,0 +1,41 @@
+﻿extern "C" {
+    fn hm_new() -> *char;
+    fn hm_insert(h: *char, k: int, v: int) -> unit;
+    fn hm_get(h: *char, k: int, default_val: int) -> int;
+    fn hm_len(h: *char) -> int;
+    fn hm_free(h: *char) -> unit;
+}
+
+fn main() -> int {
+    print_int(900);
+    let h = hm_new();
+    print_int(hm_len(h));
+    print_int(901);
+
+    hm_insert(h, 1, 100);
+    hm_insert(h, 2, 200);
+    hm_insert(h, 3, 300);
+    hm_insert(h, 1, 999);  // overwrite
+    print_int(hm_len(h));
+    print_int(902);
+
+    print_int(hm_get(h, 1, 0 - 1));
+    print_int(hm_get(h, 2, 0 - 1));
+    print_int(hm_get(h, 3, 0 - 1));
+    print_int(hm_get(h, 42, 0 - 1));
+    print_int(903);
+
+    // Insert 20 more, triggers growth
+    let mut i = 0;
+    while i < 20 {
+        hm_insert(h, i + 100, i * 10);
+        i = i + 1;
+    }
+    print_int(hm_len(h));
+    print_int(hm_get(h, 119, 0 - 1));
+    print_int(904);
+
+    hm_free(h);
+    print_int(999);
+    return 0;
+}
