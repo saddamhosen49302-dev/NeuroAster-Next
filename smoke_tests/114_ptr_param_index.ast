@@ -1,0 +1,7 @@
+﻿fn first(p: *float, n: int) -> float {
+    return p[0];
+}
+fn main() -> int {
+    print_int(999);
+    return 0;
+}
