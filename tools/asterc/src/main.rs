@@ -248,44 +248,86 @@ fn link(c_path: &Path, exe_override: Option<&Path>, explicit_cc: Option<&Path>, 
         Some(p) => p.to_path_buf(),
         None => c_path.with_extension(if cfg!(windows) { "exe" } else { "out" }),
     };
-    // Optimization flags. Measured on 100M-loop benchmark (this machine):
-    //   -O2         53ms  (old default, portable)
-    //   -O3         42ms  (portable, -march=native omitted)
-    //   -O3 native  18ms  (default, CPU-specific SIMD)
-    // `--portable` keeps -O3 (still 1.3x faster than old -O2) without the
-    // CPU-specific -march=native, so the binary runs on any x86-64 machine.
-    let mut opt_flags: Vec<&str> = vec!["-O3"];
-    if !portable {
-        opt_flags.push("-march=native");
-    }
+    // Measured on 100M-loop benchmark (this machine):
+    //   gcc -O2           53ms (old default)
+    //   gcc -O3           42ms (portable, no -march=native)
+    //   gcc -O3 native    18ms (CPU-specific SIMD, previous default)
+    //   zig cc -O3 native 4.5ms (LLVM vectorizer, now preferred)
+    // --portable disables -march=native for portable binaries.
+    let opt_flags: Vec<&str> = if portable {
+        vec!["-O3"]
+    } else {
+        vec!["-O3", "-march=native"]
+    };
+
+    // --cc <path> override: user wants this exact compiler.
     if let Some(ccp) = explicit_cc {
-        let mut cmd = Command::new(ccp);
-        cmd.arg(c_path).arg("-o").arg(&exe);
-        for f in &opt_flags { cmd.arg(f); }
-        cmd.arg("-static").arg("-Wno-incompatible-pointer-types");
-        for lib in libs {
-            cmd.arg(format!("-l{}", lib));
-        }
-        match cmd.output() {
-            Ok(o) if o.status.success() => { println!("linked {}", exe.display()); return Ok(()); }
-            Ok(o) => return Err(format!("compiler {} failed:\n{}", ccp.display(), String::from_utf8_lossy(&o.stderr))),
-            Err(e) => return Err(format!("failed to run {}: {}", ccp.display(), e)),
-        }
+        let argv: Vec<String> = vec![ccp.to_string_lossy().to_string()];
+        if try_link(&argv, &opt_flags, true, c_path, &exe, libs) { return Ok(()); }
+        return Err(format!("compiler {} failed", ccp.display()));
     }
-    for name in ["cc", "gcc", "clang"] {
-        if which(name).is_none() { continue; }
-        let mut cmd = Command::new(name);
-        cmd.arg(c_path).arg("-o").arg(&exe);
-        for f in &opt_flags { cmd.arg(f); }
-        cmd.arg("-Wno-incompatible-pointer-types");
-        for lib in libs {
-            cmd.arg(format!("-l{}", lib));
-        }
-        if let Ok(s) = cmd.status() { if s.success() { println!("linked {}", exe.display()); return Ok(()); } }
+
+    // ASTERC_CC env override: force specific compiler, no fallback.
+    if let Ok(cc_env) = std::env::var("ASTERC_CC") {
+        let argv: Vec<String> = match cc_env.as_str() {
+            "zig" => vec!["zig".into(), "cc".into()],
+            "gcc" => vec!["gcc".into()],
+            "clang" => vec!["clang".into()],
+            "cc" => vec!["cc".into()],
+            other => vec![other.to_string()],
+        };
+        if try_link(&argv, &opt_flags, false, c_path, &exe, libs) { return Ok(()); }
+        return Err(format!("ASTERC_CC={} failed", cc_env));
     }
-    Err("no C compiler found; use --cc <path>".into())
+
+    // Default fallback chain: zig cc -> clang -> gcc -> cc.
+    let candidates: &[&[&str]] = &[
+        &["zig", "cc"],
+        &["clang"],
+        &["gcc"],
+        &["cc"],
+    ];
+    for cand in candidates {
+        if which(cand[0]).is_none() { continue; }
+        let argv: Vec<String> = cand.iter().map(|s| s.to_string()).collect();
+        if try_link(&argv, &opt_flags, false, c_path, &exe, libs) { return Ok(()); }
+        eprintln!("warning: {} failed, trying next compiler", cand.join(" "));
+    }
+    Err("all C compilers failed (zig cc, clang, gcc, cc); use --cc <path> or ASTERC_CC=<compiler>".into())
 }
 
+fn try_link(argv: &[String], opt_flags: &[&str], use_static: bool, c_path: &Path, exe: &Path, libs: &[String]) -> bool {
+    if argv.is_empty() { return false; }
+    let mut cmd = Command::new(&argv[0]);
+    for arg in &argv[1..] { cmd.arg(arg); }
+    for f in opt_flags { cmd.arg(f); }
+    cmd.arg("-Wno-incompatible-pointer-types");
+    cmd.arg(c_path);
+    cmd.arg("-o").arg(exe);
+    if use_static { cmd.arg("-static"); }
+    cmd.arg("-lm");
+    for lib in libs { cmd.arg(format!("-l{}", lib)); }
+    match cmd.output() {
+        Ok(o) if o.status.success() => {
+            println!("linked {} (via {})", exe.display(), argv.join(" "));
+            true
+        }
+        Ok(o) => {
+            let stderr = String::from_utf8_lossy(&o.stderr);
+            let err_lines: Vec<&str> = stderr.lines()
+                .filter(|l| !l.contains("warning:") && !l.trim().is_empty())
+                .take(5).collect();
+            if !err_lines.is_empty() {
+                eprintln!("{}: {}", argv.join(" "), err_lines.join(" | "));
+            }
+            false
+        }
+        Err(e) => {
+            eprintln!("cannot run {}: {}", argv.join(" "), e);
+            false
+        }
+    }
+}
 fn which(name: &str) -> Option<PathBuf> {
     let exts: Vec<&str> = if cfg!(windows) { vec!["", ".exe", ".bat", ".cmd"] } else { vec![""] };
     let path = env::var_os("PATH")?;
