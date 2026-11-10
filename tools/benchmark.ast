@@ -1,6 +1,8 @@
-﻿// tools/benchmark.ast
-// Six-genre comprehensive probe + benchmark.
-// Runs and times each category, prints deterministic markers for verification.
+﻿// tools/benchmark.ast — v2.1 (self-verifying, Genre 3 workaround)
+// Workaround for compiler bug: `if` inside a match arm block that
+// references a payload binding (`v`) doesn't substitute `v` -> payload.
+// Fix: extract value to a local via StmtKind::Assign (which IS handled
+// by substitute_binding), then do the `if` outside the match.
 
 extern "C" {
     fn strlen(s: *char) -> int;
@@ -12,9 +14,6 @@ extern "C" {
 
 enum IntResult { Ok(int), Err(int) }
 
-// ============================================================
-// Genre 1 — STRUCT / IMPL  (Vec-like push + sum)
-// ============================================================
 struct IntVec { data: *int, len: int, cap: int }
 
 fn intvec_new() -> IntVec {
@@ -41,12 +40,9 @@ fn bench_struct() -> int {
     let mut j = 0;
     while j < v.len { sum = sum + v.data[j]; j = j + 1; }
     i64_free(v.data);
-    return sum;   // 0 + 1 + ... + 999 = 499500
+    return sum;
 }
 
-// ============================================================
-// Genre 2 — ENUM / MATCH  (side-effecting arms, no diverging)
-// ============================================================
 fn bench_enum() -> int {
     let mut total = 0;
     let mut i = 0;
@@ -58,30 +54,24 @@ fn bench_enum() -> int {
         };
         i = i + 1;
     }
-    return total;   // 0 + 1 + ... + 99 = 4950
+    return total;
 }
 
-// ============================================================
-// Genre 3 — `?` OPERATOR  (chained early-return)
-// ============================================================
 fn safe_div(a: int, b: int) -> IntResult {
     if b == 0 { return IntResult::Err(0); }
     return IntResult::Ok(a / b);
 }
 
 fn bench_try() -> IntResult {
-    let a = safe_div(1000, 2)?;     // 500
-    let b = safe_div(a, 5)?;        // 100
-    let c = safe_div(b, 10)?;       // 10
+    let a = safe_div(1000, 2)?;
+    let b = safe_div(a, 5)?;
+    let c = safe_div(b, 10)?;
     return IntResult::Ok(c);
 }
 
-// ============================================================
-// Genre 4 — FFI / STRING  (extern + *char index + cast)
-// ============================================================
 fn bench_string() -> int {
     let s = "Hello, Aster!";
-    let n = strlen(s);              // 13
+    let n = strlen(s);
     let mut nonspace = 0;
     let mut i = 0;
     while i < n {
@@ -89,26 +79,20 @@ fn bench_string() -> int {
         if c != 32 { nonspace = nonspace + 1; }
         i = i + 1;
     }
-    return n * 1000 + nonspace;     // 13012
+    return n * 1000 + nonspace;
 }
 
-// ============================================================
-// Genre 5 — CAST / NUMERIC
-// ============================================================
 fn bench_cast() -> int {
     let a = 17;
     let b = 5;
     let fa = a as float;
     let fb = b as float;
-    let q = fa / fb;                // 3.4
-    let qi = q as int;              // 3
-    let mul = ((a * b) as float) as int;   // 85
-    return qi * 1000 + mul;         // 3085
+    let q = fa / fb;
+    let qi = q as int;
+    let mul = ((a * b) as float) as int;
+    return qi * 1000 + mul;
 }
 
-// ============================================================
-// Genre 6 — LOOP / PERF  (10M iterations, small bounded result)
-// ============================================================
 fn bench_loop(n: int) -> int {
     let mut i = 0;
     let mut acc = 0;
@@ -116,78 +100,67 @@ fn bench_loop(n: int) -> int {
         if (i % 2) == 0 { acc = acc + 1; }
         i = i + 1;
     }
-    return acc;   // n/2
+    return acc;
 }
 
-// ============================================================
-// main
-// ============================================================
 fn main() -> int {
     print_int(3000);
-    let grand_start = ext_now_ms();
+    let gs = ext_now_ms();
+    let mut pass = 0;
 
     // --- Genre 1: STRUCT/IMPL ---
     let t1a = ext_now_ms();
     let r1 = bench_struct();
     let t1b = ext_now_ms();
-    print_int(3101);
-    print_int(r1);
-    print_int(3102);
-    print_int(t1b - t1a);
+    print_int(3101); print_int(r1); print_int(3102); print_int(t1b - t1a);
+    if r1 == 499500 { pass = pass + 1; }
 
-    // --- Genre 2: ENUM/MATCH ---
+    // --- Genre 2: ENUM/MATCH (Assign inside block arm — works) ---
     let t2a = ext_now_ms();
     let r2 = bench_enum();
     let t2b = ext_now_ms();
-    print_int(3201);
-    print_int(r2);
-    print_int(3202);
-    print_int(t2b - t2a);
+    print_int(3201); print_int(r2); print_int(3202); print_int(t2b - t2a);
+    if r2 == 4950 { pass = pass + 1; }
 
-    // --- Genre 3: TRY ---
+    // --- Genre 3: TRY (`?`) — extract to local, if outside match ---
     let t3a = ext_now_ms();
     let r3r = bench_try();
     let t3b = ext_now_ms();
     print_int(3301);
+    let mut got3 = 0 - 1;
     match r3r {
-        IntResult::Ok(v) => print_int(v),
-        IntResult::Err(_) => print_int(0 - 1),
+        IntResult::Ok(v) => { got3 = v; }
+        IntResult::Err(_) => { got3 = 0 - 1; }
     };
-    print_int(3302);
-    print_int(t3b - t3a);
+    print_int(got3);
+    print_int(3302); print_int(t3b - t3a);
+    if got3 == 10 { pass = pass + 1; }
 
-    // --- Genre 4: STRING ---
+    // --- Genre 4: STRING/FFI ---
     let t4a = ext_now_ms();
     let r4 = bench_string();
     let t4b = ext_now_ms();
-    print_int(3401);
-    print_int(r4);
-    print_int(3402);
-    print_int(t4b - t4a);
+    print_int(3401); print_int(r4); print_int(3402); print_int(t4b - t4a);
+    if r4 == 13012 { pass = pass + 1; }
 
-    // --- Genre 5: CAST ---
+    // --- Genre 5: CAST/NUMERIC ---
     let t5a = ext_now_ms();
     let r5 = bench_cast();
     let t5b = ext_now_ms();
-    print_int(3501);
-    print_int(r5);
-    print_int(3502);
-    print_int(t5b - t5a);
+    print_int(3501); print_int(r5); print_int(3502); print_int(t5b - t5a);
+    if r5 == 3085 { pass = pass + 1; }
 
-    // --- Genre 6: LOOP ---
+    // --- Genre 6: LOOP/PERF ---
     let t6a = ext_now_ms();
     let r6 = bench_loop(10000000);
     let t6b = ext_now_ms();
-    print_int(3601);
-    print_int(r6);
-    print_int(3602);
-    print_int(t6b - t6a);
+    print_int(3601); print_int(r6); print_int(3602); print_int(t6b - t6a);
+    if r6 == 5000000 { pass = pass + 1; }
 
-    // --- grand total ---
-    let grand_end = ext_now_ms();
+    let ge = ext_now_ms();
     print_int(3700);
-    print_int(grand_end - grand_start);
-
+    print_int(pass);
+    print_int(ge - gs);
     print_int(3001);
     return 0;
 }
