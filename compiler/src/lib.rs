@@ -17,3 +17,5 @@ pub use codegen::emit_c;
 pub use lexer::{Lexer, Span, Token, TokenKind};
 pub use parser::parse_source;
 pub use sema::{check, CheckResult, SemTy};
+
+pub mod format;

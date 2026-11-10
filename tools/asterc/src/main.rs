@@ -1,4 +1,4 @@
-﻿//! # asterc â€” NeuroAster CLI
+//! # asterc â€” NeuroAster CLI
 
 use std::env;
 use std::fs;
@@ -57,6 +57,7 @@ fn run() -> Result<(), String> {
     let mut port: Option<String> = None;
     let mut cc: Option<PathBuf> = None;
     let mut libs: Vec<String> = Vec::new();
+    let mut format_mode = false;
 
     let mut i = 0;
     while i < args.len() {
@@ -100,6 +101,7 @@ fn run() -> Result<(), String> {
                 let v = args.get(i).ok_or("--lib requires a value")?;
                 libs.push(v.clone());
             }
+            "--format" => format_mode = true,
             other if other.starts_with("--") && other.contains('=') => {
                 let (k, v) = other.split_once('=').unwrap();
                 match k {
@@ -127,6 +129,24 @@ fn run() -> Result<(), String> {
         .map_err(|e| format!("cannot read {}: {}", input.display(), e))?;
     // Normalize: strip UTF-8 BOM and CRLF so parser & renderer share byte offsets.
     let src = src.trim_start_matches('\u{FEFF}').replace("\r\n", "\n");
+
+    if format_mode {
+        match aster_compiler::parser::parse_source(&src) {
+            Ok(file) => {
+                let formatted = aster_compiler::format::format_file(&file)
+                    .map_err(|e| format!("{}", e))?;
+                match &output {
+                    Some(p) => fs::write(p, &formatted)
+                        .map_err(|e| format!("cannot write {}: {}", p.display(), e))?,
+                    None => print!("{}", formatted),
+                }
+                return Ok(());
+            }
+            Err(diags) => {
+                return Err(fmt_diags("parse", &diags, &src, &input.display().to_string()));
+            }
+        }
+    }
 
     let file = aster_compiler::loader::load_with_mods(&src, &input).map_err(|d| fmt_diags("parse", &d, &src, &input.display().to_string()))?;
     // Stage D-2a: monomorphize generic fns BEFORE sema check
@@ -445,5 +465,5 @@ fn render_diag(d: &Diagnostic, src: &str, path: &str) -> String {
 }
 
 fn usage() -> Result<(), String> {
-    Err("usage: asterc <input.ast> [--target host|verilog|llvm|plc-st|avr|wasm] [--emit c|exe|hex] [--mcu uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]".into())
+    Err("usage: asterc <input.ast> [--format] [--target host|verilog|llvm|plc-st|avr|wasm] [--emit c|exe|hex] [--mcu uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]".into())
 }
