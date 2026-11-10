@@ -1,0 +1,68 @@
+﻿extern "C" {
+    fn s_new() -> *char;
+    fn s_from_cstr(c: *char) -> *char;
+    fn s_push_str(s: *char, add: *char) -> unit;
+    fn s_push_char(s: *char, c: int) -> unit;
+    fn s_len(s: *char) -> int;
+    fn s_cstr(s: *char) -> *char;
+    fn s_cmp(a: *char, b: *char) -> int;
+    fn s_clear(s: *char) -> unit;
+    fn s_free(s: *char) -> unit;
+    fn puts(s: *char) -> int;
+}
+
+fn main() -> int {
+    print_int(1000);
+
+    let empty = s_new();
+    print_int(s_len(empty));
+    print_int(1001);
+
+    let s = s_from_cstr("hello");
+    print_int(s_len(s));
+    puts(s_cstr(s));
+    print_int(1002);
+
+    s_push_str(s, " world");
+    print_int(s_len(s));
+    puts(s_cstr(s));
+    print_int(1003);
+
+    s_push_char(s, 33);  // '!'
+    print_int(s_len(s));
+    puts(s_cstr(s));
+    print_int(1004);
+
+    // Build long string via loop
+    let big = s_new();
+    let mut i = 0;
+    while i < 10 {
+        s_push_str(big, "ab");
+        i = i + 1;
+    }
+    print_int(s_len(big));
+    puts(s_cstr(big));
+    print_int(1005);
+
+    // Compare
+    let a = s_from_cstr("abc");
+    let b = s_from_cstr("abd");
+    print_int(s_cmp(a, b));
+    print_int(s_cmp(a, a));
+    print_int(1006);
+
+    // Clear
+    s_clear(s);
+    print_int(s_len(s));
+    puts(s_cstr(s));
+    print_int(1007);
+
+    s_free(empty);
+    s_free(s);
+    s_free(big);
+    s_free(a);
+    s_free(b);
+
+    print_int(999);
+    return 0;
+}
