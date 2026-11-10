@@ -1,0 +1,36 @@
+﻿enum IntResult {
+    Ok(int),
+    Err(int),
+}
+
+fn safe_div(a: int, b: int) -> IntResult {
+    if b == 0 { return IntResult::Err(0); }
+    return IntResult::Ok(a / b);
+}
+
+fn chain(a: int, b: int) -> IntResult {
+    let x = safe_div(a, b)?;
+    let y = safe_div(x, 5)?;
+    return IntResult::Ok(y);
+}
+
+fn main() -> int {
+    print_int(2300);
+
+    // Ok path: 100/2 = 50, 50/5 = 10
+    let r1 = chain(100, 2);
+    match r1 {
+        IntResult::Ok(v) => print_int(v),
+        IntResult::Err(_) => print_int(-1),
+    };
+
+    // Err path: safe_div(100,0) = Err, ? early-returns Err(0)
+    let r2 = chain(100, 0);
+    match r2 {
+        IntResult::Ok(v) => print_int(v),
+        IntResult::Err(_) => print_int(-1),
+    };
+
+    print_int(2301);
+    return 0;
+}
