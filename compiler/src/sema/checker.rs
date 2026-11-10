@@ -2039,13 +2039,20 @@ impl Checker {
                 }
             }
             ExprKind::Index { object, index } => {
-                let _obj_ty = self.check_expr(object, collector);
+                let obj_ty = self.check_expr(object, collector);
                 let idx_ty = self.check_expr(index, collector);
                 if idx_ty != SemTy::Int && idx_ty != SemTy::Error {
                     collector.emit(Diagnostic::error("index must be int", expr.span));
                 }
-                // MVP: array elements default to Int type
-                SemTy::Int
+                // Element type = deref pointer/ref once. Vec_int
+                // (`data: *int` => SemTy::Ref(Int)) yields Int — same as
+                // the old hardcoded fallback, behavior preserved. For
+                // Vec_f64 and `*T` function parameters it propagates T.
+                match obj_ty {
+                    SemTy::Ref(inner) => (*inner).clone(),
+                    SemTy::Error => SemTy::Error,
+                    _ => SemTy::Int,
+                }
             }
             ExprKind::Tuple(_) => {
                 collector.emit(Diagnostic::error(
