@@ -1,4 +1,4 @@
-﻿#include <stdint.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -53,5 +53,4 @@ char* fmt_float(double v) {
 
 
 double  sqrt_f(double x)      { return sqrt(x); }
-double  i64_to_f64(int64_t x) { return (double)x; }
 int64_t f64_to_i64(double  x) { return (int64_t)x; }
