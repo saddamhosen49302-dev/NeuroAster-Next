@@ -1,4 +1,4 @@
-﻿[package]
+[package]
 name = "asterpkg"
 version.workspace = true
 edition.workspace = true
@@ -14,3 +14,4 @@ path = "src/main.rs"
 [dependencies]
 toml = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }

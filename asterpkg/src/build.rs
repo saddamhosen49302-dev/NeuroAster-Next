@@ -24,7 +24,7 @@ pub fn build(project_dir: &Path) -> Result<PathBuf, String> {
             .map_err(|e| format!("cannot read {}: {}", node.source.display(), e))?;
         fs::write(&node.build_target, content)
             .map_err(|e| format!("cannot write {}: {}", node.build_target.display(), e))?;
-        println!("  copy dep: {} -> {}", node.name, node.build_target.display());
+        println!("  copy dep: {} -> {}", node.name, display_path(&node.build_target));
     }
 
     // --- Copy main ---
@@ -41,13 +41,13 @@ pub fn build(project_dir: &Path) -> Result<PathBuf, String> {
     let main_build = build_dir.join("main.ast");
     fs::write(&main_build, main_content)
         .map_err(|e| format!("cannot write {}: {}", main_build.display(), e))?;
-    println!("  copy main: {}", main_build.display());
+    println!("  copy main: {}", display_path(&main_build));
 
     // --- Emit C via asterc ---
     let asterc = find_asterc()?;
-    println!("using asterc: {}", asterc.display());
+    println!("using asterc: {}", display_path(&asterc));
     let c_file = build_dir.join("main.c");
-    println!("compiling: {} --target host --emit c -o {}", main_build.display(), c_file.display());
+    println!("compiling: {} --target host --emit c -o {}", display_path(&main_build), display_path(&c_file));
     let output = Command::new(&asterc)
         .arg(&main_build)
         .args(["--target", "host", "--emit", "c"])
@@ -67,7 +67,7 @@ pub fn build(project_dir: &Path) -> Result<PathBuf, String> {
         }
         return Err(msg);
     }
-    println!("  wrote C: {}", c_file.display());
+    println!("  wrote C: {}", display_path(&c_file));
 
     // --- Link via gcc ---
     let (ext_archive, mem_archive) = find_stdlib_archives(&asterc)?;
@@ -75,7 +75,7 @@ pub fn build(project_dir: &Path) -> Result<PathBuf, String> {
         "{}.exe",
         manifest.package.name
     ));
-    println!("linking: {} -> {}", c_file.display(), exe_path.display());
+    println!("linking: {} -> {}", display_path(&c_file), display_path(&exe_path));
     let output = Command::new("gcc")
         .arg("-O2")
         .arg(&c_file)
@@ -92,9 +92,19 @@ pub fn build(project_dir: &Path) -> Result<PathBuf, String> {
             String::from_utf8_lossy(&output.stderr)
         ));
     }
-    println!("built: {}", exe_path.display());
+    println!("built: {}", display_path(&exe_path));
+
+    // --- Write aster.lock ---
+    crate::lock::write(project_dir, &graph)?;
+    println!("wrote aster.lock");
 
     Ok(exe_path)
+}
+
+/// Strip Windows extended-path prefix (`\\?\`) for cleaner log/error output.
+pub(crate) fn display_path(p: &std::path::Path) -> String {
+    let s = p.display().to_string();
+    s.strip_prefix(r"\\?\").unwrap_or(&s).to_string()
 }
 
 fn find_asterc() -> Result<PathBuf, String> {

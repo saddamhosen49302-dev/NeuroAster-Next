@@ -1,4 +1,4 @@
-﻿//! Dependency graph resolution (path-only, v0.1).
+//! Dependency graph resolution (path-only, v0.1).
 //!
 //! Walks the root manifest's `[dependencies]`, recursively resolves each
 //! path, detects cycles, and collects source locations to copy during build.
@@ -66,10 +66,7 @@ fn resolve_recursive(
         let dep_dir = dep_dir.canonicalize().map_err(|e| {
             format!(
                 "dependency `{}` path `{}` (resolved: `{}`): {}",
-                name,
-                dep.path,
-                dep_dir.display(),
-                e
+                name, dep.path, dep_dir.display(), e
             )
         })?;
 
@@ -87,10 +84,11 @@ fn resolve_recursive(
 
         let lib_ast = dep_dir.join("src").join("lib.ast");
         if !lib_ast.exists() {
+            let shown = lib_ast.display().to_string();
+            let shown = shown.strip_prefix(r"\\?\").unwrap_or(&shown).to_string();
             return Err(format!(
                 "dependency `{}`: expected `{}` not found (packages must provide `src/lib.ast`)",
-                name,
-                lib_ast.display()
+                name, shown
             ));
         }
 

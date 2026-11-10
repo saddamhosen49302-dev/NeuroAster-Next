@@ -9,7 +9,9 @@
 
 mod build;
 mod dep_graph;
+mod lock;
 mod manifest;
+mod scaffold;
 
 use std::env;
 use std::process::ExitCode;
@@ -45,9 +47,33 @@ fn print_usage() {
     eprintln!("  run           build then run");
 }
 
-fn cmd_new(_args: &[String]) -> ExitCode {
-    eprintln!("error: `asterpkg new` not yet implemented (v0.1 scaffold)");
-    ExitCode::from(1)
+fn cmd_new(args: &[String]) -> ExitCode {
+    let name = match args.first() {
+        Some(n) => n.as_str(),
+        None => {
+            eprintln!("error: `asterpkg new` requires a package name");
+            eprintln!("usage: asterpkg new <name>");
+            return ExitCode::from(1);
+        }
+    };
+    let cwd = match std::env::current_dir() {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("error: cannot determine current directory: {}", e);
+            return ExitCode::from(1);
+        }
+    };
+    match scaffold::new_project(name, &cwd) {
+        Ok(()) => {
+            println!("created package `{}` at ./{}/", name, name);
+            println!("  next: cd {} && asterpkg build", name);
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: {}", e);
+            ExitCode::from(1)
+        }
+    }
 }
 
 fn cmd_build(_args: &[String]) -> ExitCode {
@@ -71,6 +97,28 @@ fn cmd_build(_args: &[String]) -> ExitCode {
 }
 
 fn cmd_run(_args: &[String]) -> ExitCode {
-    eprintln!("error: `asterpkg run` not yet implemented (v0.1 scaffold)");
-    ExitCode::from(1)
+    let project_dir = match std::env::current_dir() {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("error: cannot determine current directory: {}", e);
+            return ExitCode::from(1);
+        }
+    };
+    let exe = match build::build(&project_dir) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("error: build failed: {}", e);
+            return ExitCode::from(1);
+        }
+    };
+    println!();
+    println!("--- running {} ---", build::display_path(&exe));
+    let status = match std::process::Command::new(&exe).status() {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("error: failed to run {}: {}", build::display_path(&exe), e);
+            return ExitCode::from(1);
+        }
+    };
+    ExitCode::from(status.code().unwrap_or(1) as u8)
 }
