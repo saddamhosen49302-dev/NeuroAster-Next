@@ -114,3 +114,26 @@ void ext_abort(void) {
     fflush(stderr);
     abort();
 }
+// === stdin / raw output (for CLI tools) ===
+// Read all of stdin into a NUL-terminated heap buffer. Caller frees.
+char* ext_read_stdin(void) {
+    size_t cap = 4096, len = 0;
+    char *buf = malloc(cap);
+    if (!buf) return NULL;
+    int c;
+    while ((c = fgetc(stdin)) != EOF) {
+        if (len + 1 >= cap) { cap *= 2; buf = realloc(buf, cap); }
+        buf[len++] = (char)c;
+    }
+    buf[len] = 0;
+    return buf;
+}
+
+// Print string without trailing newline (for tab-separated output).
+void ext_print_raw(const char *s) { fputs(s, stdout); }
+void ext_print_nl(void) { fputc('\n', stdout); }
+// === Timing (for benchmarks) ===
+#include <time.h>
+int64_t ext_now_ms(void) {
+    return (int64_t)clock() * 1000 / CLOCKS_PER_SEC;
+}
