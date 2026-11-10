@@ -1277,6 +1277,37 @@ impl Checker {
                             }
                         }
                     }
+                    ExprKind::Index { object, index } => {
+                        let obj_ty = self.check_expr(&**object, collector);
+                        let idx_ty = self.check_expr(&**index, collector);
+                        if idx_ty != SemTy::Int && idx_ty != SemTy::Error {
+                            collector.emit(Diagnostic::error(
+                                format!("array index must be int, got {}", idx_ty),
+                                stmt.span,
+                            ));
+                        }
+                        match &obj_ty {
+                            SemTy::Ref(inner) => {
+                                let elem_ty = &**inner;
+                                if *elem_ty != val_ty && val_ty != SemTy::Error && *elem_ty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("indexed assign type mismatch: element is {}, value is {}", elem_ty, val_ty),
+                                        stmt.span,
+                                    ));
+                                }
+                            }
+                            SemTy::Int => {
+                                // pointer-as-int case (FFI boundary) — allow
+                            }
+                            SemTy::Error => {}
+                            _ => {
+                                collector.emit(Diagnostic::error(
+                                    format!("cannot index-assign on non-pointer type {}", obj_ty),
+                                    stmt.span,
+                                ));
+                            }
+                        }
+                    }
                     ExprKind::Field { object, name: fname } => {
                         if let ExprKind::Path(objsegs) = &object.kind {
                             if objsegs.len() == 1 {
