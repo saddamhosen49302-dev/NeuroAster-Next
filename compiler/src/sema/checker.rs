@@ -342,6 +342,18 @@ impl Checker {
                 ItemKind::Enum(ed) => {
                     let variants: Vec<String> = ed.variants.iter().map(|v| v.name.clone()).collect();
                     let mut payloads: HashMap<String, Vec<SemTy>> = HashMap::new();
+                    // B.0: push enum generic scope so variant payload types
+                    // (`Ok(T)`, `Err(E)`) resolve to SemTy::Generic instead of
+                    // erroring with "unknown type `T`". Mirrors the fn_semty
+                    // push/pop pattern at check_fns registration.
+                    let has_generics = !ed.generic_params.is_empty();
+                    if has_generics {
+                        let mut scope: HashMap<String, Vec<String>> = HashMap::new();
+                        for gp in &ed.generic_params {
+                            scope.insert(gp.name.clone(), gp.trait_bounds.clone());
+                        }
+                        self.generic_scopes.push(scope);
+                    }
                     let ed_variants = ed.variants.clone();
                     for v in &ed_variants {
                         let ptys: Vec<SemTy> = v
@@ -350,6 +362,9 @@ impl Checker {
                             .map(|t| self.ty_to_semty(t, collector))
                             .collect();
                         payloads.insert(v.name.clone(), ptys);
+                    }
+                    if has_generics {
+                        self.generic_scopes.pop();
                     }
                     self.enums.insert(ed.name.clone(), variants);
                     self.enum_payloads.insert(ed.name.clone(), payloads);
