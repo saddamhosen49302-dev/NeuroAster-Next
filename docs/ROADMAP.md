@@ -6,7 +6,7 @@ with a committed smoke test.
 
 ## Proven working (runtime, committed)
 
-**10-library target: 9 of 10 proven** — zlib, SQLite, cJSON, expat, zstd,
+**10-library target: 8 of 10 proven + 1 bonus (libmagic)** — zlib, SQLite, cJSON, expat, zstd,
 libmagic, libsodium (#1, #2, #8-#12). Remaining: OpenSSL, libcurl,
 libpng/libjpeg (#13-#16).
 
@@ -173,6 +173,7 @@ N = not implemented, N/A = pattern not applicable to this target
    - Adds library #4 to proven list
 
 After those 3: **5 of 10 libraries proven** (zlib, SQLite, cJSON, expat, + one libc family)
+
 
 
 
