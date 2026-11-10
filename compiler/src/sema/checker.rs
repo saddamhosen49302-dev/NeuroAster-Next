@@ -1508,6 +1508,24 @@ impl Checker {
                 let r = self.check_expr(right, collector);
                 self.binary_ty(*op, &l, &r, expr.span, collector)
             }
+            ExprKind::Try { inner } => {
+                let t = self.check_expr(inner, collector);
+                match &t {
+                    SemTy::Enum(_) => {
+                        // TODO slice B: look up Ok variant payload type from
+                        // enum registry. Hardcoded Int for slice A (works for
+                        // IntResult<int, int>).
+                        SemTy::Int
+                    }
+                    SemTy::Error => SemTy::Error,
+                    _ => {
+                        collector.emit(Diagnostic::error(
+                            format!("`?` requires enum with Ok variant, got {}", t),
+                            expr.span));
+                        SemTy::Error
+                    }
+                }
+            }
             ExprKind::Cast { expr: inner, ty } => {
                 let src = self.check_expr(inner, collector);
                 let dst = self.ty_to_semty(ty, collector);

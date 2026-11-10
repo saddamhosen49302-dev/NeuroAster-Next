@@ -35,6 +35,11 @@ pub struct Expr {
 #[derive(Debug, Clone, PartialEq)]
 pub enum ExprKind {
     Lit(Lit),
+    /// Postfix `expr?` — try operator. Statement-position desugar in codegen.
+    Try {
+        /// The expression being unwrapped.
+        inner: Box<Expr>,
+    },
     Path(Vec<String>),
     Unary {
         op: UnOp,
@@ -74,7 +79,7 @@ pub enum ExprKind {
         scrutinee: Box<Expr>,
         arms: Vec<MatchArm>,
     },
-    /// Postfix `.await` — awaiting a future value. Eager MVP: identity
+    /// Postfix `.await` â€” awaiting a future value. Eager MVP: identity
     /// helper call at codegen (assumes Ready immediately). Real suspension
     /// at P5-future.
     Await {
@@ -88,7 +93,7 @@ pub enum ExprKind {
         ret: Option<super::ty::Ty>,
         body: Box<Expr>,
     },
-    /// Postfix cast: `expr as Ty` — Rust-style precedence.
+    /// Postfix cast: `expr as Ty` â€” Rust-style precedence.
     Cast {
         expr: Box<Expr>,
         ty: super::ty::Ty,

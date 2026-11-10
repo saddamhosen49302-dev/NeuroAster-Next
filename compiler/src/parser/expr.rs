@@ -133,6 +133,11 @@ impl Parser {
                     let span = expr.span.merge(self.prev_span());
                     expr = Expr::new(ExprKind::Call { callee: Box::new(expr), args }, span);
                 }
+                TokenKind::Question => {
+                    self.bump();
+                    let span = expr.span.merge(self.prev_span());
+                    expr = Expr::new(ExprKind::Try { inner: Box::new(expr) }, span);
+                }
                 _ => break,
             }
         }

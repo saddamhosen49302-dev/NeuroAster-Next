@@ -1,4 +1,4 @@
-﻿//! Token definitions.
+//! Token definitions.
 
 use super::span::Span;
 
@@ -63,6 +63,7 @@ pub enum TokenKind {
     Arrow, FatArrow, PathSep,
     Dot, DotDot, DotDotDot,
     At,
+    Question,
 
     // Delimiters
     LParen, RParen, LBrace, RBrace, LBracket, RBracket,

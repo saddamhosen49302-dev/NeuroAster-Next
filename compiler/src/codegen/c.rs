@@ -310,6 +310,9 @@ impl CEmitter {
                     if let Some(g) = &arm.guard { Self::walk_free_vars_expr(g, bound, known_fns, known_types, out); }
                 }
             }
+            ExprKind::Try { inner } => {
+                Self::walk_free_vars_expr(inner, bound, known_fns, known_types, out);
+            }
             ExprKind::Closure { .. } => {
                 // Nested closures: captures via inner closure deferred to future
             }
@@ -3169,6 +3172,11 @@ impl CEmitter {
                 self.out.push('[');
                 self.emit_expr(index);
                 self.out.push(']');
+            }
+            ExprKind::Try { inner: _ } => {
+                // Slice B will implement: stmt-position desugar in StmtKind::Let.
+                self.error("`?` codegen not yet implemented (slice B)", e.span);
+                self.out.push_str("0");
             }
             ExprKind::Cast { expr: inner, ty } => {
                 let ct = self.ty_to_ctype(ty, e.span);

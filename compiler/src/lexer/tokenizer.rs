@@ -1,4 +1,4 @@
-﻿//! The `Lexer` implementation.
+//! The `Lexer` implementation.
 
 use super::keywords;
 use super::span::Span;
@@ -114,6 +114,10 @@ impl Lexer {
                 '>' => self.lex_gt(),
                 '.' => self.lex_dot(),
                 ':' => self.lex_colon(),
+                '?' => {
+                    self.bump();
+                    TokenKind::Question
+                }
                 '@' => {
                     self.bump();
                     TokenKind::At
