@@ -1,0 +1,49 @@
+﻿extern "C" {
+    fn fopen(path: *char, mode: *char) -> *char;
+    fn fclose(f: *char) -> int;
+    fn png_create_write_struct(version: *char, err: *char, err_fn: *char, warn_fn: *char) -> *char;
+    fn png_create_info_struct(png: *char) -> *char;
+    fn png_init_io(png: *char, f: *char) -> unit;
+    fn png_set_IHDR(png: *char, info: *char, w: int, h: int, depth: int, color: int, interlace: int, compression: int, filter: int) -> unit;
+    fn png_write_info(png: *char, info: *char) -> unit;
+    fn png_write_row(png: *char, row: *char) -> unit;
+    fn png_write_end(png: *char, info: *char) -> unit;
+    fn png_destroy_write_struct(ppng: **char, pinfo: **char) -> unit;
+    fn malloc(size: usize) -> *char;
+    fn free(p: *char) -> unit;
+    fn memset(s: *char, c: int, n: usize) -> *char;
+}
+
+fn main() -> int {
+    let f = fopen("aster_test.png", "wb");
+    if f == 0 { print_int(-1); return 1; }
+    print_int(1);
+
+    let mut png = png_create_write_struct("1.6.59", 0, 0, 0);
+    if png == 0 { fclose(f); print_int(-2); return 2; }
+    print_int(2);
+
+    let mut info = png_create_info_struct(png);
+    if info == 0 {
+        png_destroy_write_struct(&png, 0);
+        fclose(f);
+        print_int(-3);
+        return 3;
+    }
+    print_int(3);
+
+    png_init_io(png, f);
+    png_set_IHDR(png, info, 1, 1, 8, 0, 0, 0, 0);
+    png_write_info(png, info);
+
+    let row = malloc(1);
+    memset(row, 128, 1);
+    png_write_row(png, row);
+    png_write_end(png, 0);
+
+    free(row);
+    png_destroy_write_struct(&png, &info);
+    fclose(f);
+    print_int(4);
+    return 0;
+}
