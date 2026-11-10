@@ -1,0 +1,11 @@
+﻿[package]
+name = "my_app"
+version = "0.1.0"
+
+[dependencies]
+std_vec = { lib = "stdlib/libvec.a", header = "stdlib/vec.ast" }
+std_vec_str = { lib = "stdlib/libvec_str.a", header = "stdlib/vec_str.ast" }
+std_hashmap = { lib = "stdlib/libhashmap_int_int.a", header = "stdlib/hashmap_int_int.ast" }
+std_string = { lib = "stdlib/libstring.a", header = "stdlib/string.ast" }
+sqlite = { lib = "-lsqlite3" }
+zlib = { lib = "-lz" }
