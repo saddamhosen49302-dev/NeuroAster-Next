@@ -76,29 +76,77 @@ pub fn build(project_dir: &Path) -> Result<PathBuf, String> {
         manifest.package.name
     ));
     println!("linking: {} -> {}", display_path(&c_file), display_path(&exe_path));
-    // Matches asterc's link flags. ASTERC_PORTABLE=1 gives -O3 only
-    // (portable across x86-64); default is -O3 -march=native (CPU-specific).
+    // Compiler chain matches asterc's link() (tools/asterc/src/main.rs):
+    // zig cc -> clang -> gcc -> cc, with -O3 [-march=native].
+    // ASTERC_CC=zig|gcc|clang|cc forces one compiler, no fallback.
+    // ASTERC_PORTABLE=1 uses -O3 only (portable across x86-64-v2).
     let portable = std::env::var("ASTERC_PORTABLE")
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
-    let mut gcc_cmd = Command::new("gcc");
-    gcc_cmd.arg("-O3");
-    if !portable {
-        gcc_cmd.arg("-march=native");
+    let opt_flags: Vec<&str> = if portable {
+        vec!["-O3"]
+    } else {
+        vec!["-O3", "-march=native"]
+    };
+
+    let chain: Vec<Vec<String>> = if let Ok(env_cc) = std::env::var("ASTERC_CC") {
+        match env_cc.as_str() {
+            "zig" => vec![vec!["zig".into(), "cc".into()]],
+            "gcc" => vec![vec!["gcc".into()]],
+            "clang" => vec![vec!["clang".into()]],
+            "cc" => vec![vec!["cc".into()]],
+            other => vec![vec![other.to_string()]],
+        }
+    } else {
+        vec![
+            vec!["zig".into(), "cc".into()],
+            vec!["clang".into()],
+            vec!["gcc".into()],
+            vec!["cc".into()],
+        ]
+    };
+
+    let mut linked = false;
+    let mut last_err = String::from("no compiler attempted");
+    for argv in &chain {
+        let mut cmd = Command::new(&argv[0]);
+        for a in &argv[1..] { cmd.arg(a); }
+        for f in &opt_flags { cmd.arg(f); }
+        cmd.arg("-Wno-incompatible-pointer-types");
+        cmd.arg(&c_file);
+        cmd.arg(&ext_archive);
+        cmd.arg(&mem_archive);
+        cmd.arg("-lm");
+        cmd.arg("-o");
+        cmd.arg(&exe_path);
+        match cmd.output() {
+            Ok(o) if o.status.success() => {
+                println!("linked {} (via {})", display_path(&exe_path), argv.join(" "));
+                linked = true;
+                break;
+            }
+            Ok(o) => {
+                let stderr = String::from_utf8_lossy(&o.stderr);
+                let first: String = stderr.lines()
+                    .filter(|l| !l.trim().is_empty() && !l.contains("warning:"))
+                    .take(3).collect::<Vec<_>>().join(" | ");
+                eprintln!("{} failed: {}", argv.join(" "), first);
+                last_err = format!("{}: {}", argv.join(" "), first);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                last_err = format!("{}: not found", argv.join(" "));
+            }
+            Err(e) => {
+                eprintln!("cannot run {}: {}", argv.join(" "), e);
+                last_err = format!("{}: {}", argv.join(" "), e);
+            }
+        }
     }
-    gcc_cmd
-        .arg(&c_file)
-        .arg(&ext_archive)
-        .arg(&mem_archive)
-        .arg("-lm")
-        .arg("-o")
-        .arg(&exe_path);
-    let output = gcc_cmd.output()
-        .map_err(|e| format!("failed to run gcc: {}", e))?;
-    if !output.status.success() {
+    if !linked {
         return Err(format!(
-            "gcc failed:\n{}",
-            String::from_utf8_lossy(&output.stderr)
+            "all C compilers failed (chain: {}). Last error: {}",
+            chain.iter().map(|c| c.join(" ")).collect::<Vec<_>>().join(", "),
+            last_err
         ));
     }
     println!("built: {}", display_path(&exe_path));
