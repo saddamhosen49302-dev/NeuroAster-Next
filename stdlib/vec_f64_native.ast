@@ -5,6 +5,8 @@
     fn fmt_float(v: float) -> *char;
     fn char_free(p: *char) -> unit;
     fn puts(s: *char) -> int;
+    fn sqrt_f(x: float) -> float;
+    fn i64_to_f64(x: int) -> float;
 }
 
 struct Vec_f64 {
@@ -36,6 +38,16 @@ impl Vec_f64 {
         while i < self.len { total = total + self.data[i]; i = i + 1; }
         return total;
     }
+    fn mean(self: &Vec_f64) -> float {
+        if self.len == 0 { return 0.0; }
+        return self.sum() / i64_to_f64(self.len);
+    }
+    fn magnitude(self: &Vec_f64) -> float {
+        let mut sq_sum: float = 0.0;
+        let mut i = 0;
+        while i < self.len { sq_sum = sq_sum + self.data[i] * self.data[i]; i = i + 1; }
+        return sqrt_f(sq_sum);
+    }
     fn free(self: &mut Vec_f64) -> unit {
         f64_free(self.data);
         self.data = f64_alloc(0);
@@ -57,6 +69,10 @@ fn main() -> int {
     print_int(2003);
     let st = fmt_float(v.sum()); puts(st); char_free(st);
     print_int(2004);
+    let sm = fmt_float(v.mean()); puts(sm); char_free(sm);
+    print_int(2005);
+    let sg = fmt_float(v.magnitude()); puts(sg); char_free(sg);
+    print_int(2006);
     v.free();
     print_int(999);
     return 0;
