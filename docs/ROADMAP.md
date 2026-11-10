@@ -6,6 +6,13 @@ with a committed smoke test.
 
 ## Proven working (runtime, committed)
 
+**10-library target: 7 of 10 proven** — zlib, SQLite, cJSON, expat, zstd,
+libmagic, libsodium (#1, #2, #8-#12). Remaining: OpenSSL, libcurl,
+libpng/libjpeg (#13-#16).
+
+Items #3-#7 (libc: strlen, printf, atexit, signal; Arduino core) are
+supporting FFI capabilities, not part of the 10-library target count.
+
 ### 1. zlib
 - `zlibCompileFlags() -> c_ulong` -> prints real bitmask (C, WASM)
 - Commit: 55_ffi_zlib_version.ast
@@ -47,58 +54,69 @@ with a committed smoke test.
 - Real flashable .hex produced (multiple: blink, interrupt, analog, serial)
 - Backends: AVR only
 
-## In progress / partial
+### 8. cJSON
+- `cJSON_Parse` + `cJSON_GetObjectItem` + `cJSON_Delete`
+- Commit: 98_ffi_cjson.ast
+- Test: parse `{"name":"alice","x":42}`, extract "name" field -> non-NULL
+- Backends: C (native -lcjson)
+- MSYS2: mingw-w64-ucrt-x86_64-cjson, header `<cjson/cJSON.h>`
 
-### 8. libc - qsort (fn-pointer with callback)
-- Attempted but not committed as working
-- Blocker: array indexing `int[5]` not yet in WASM/AVR
-- Not blocking: rare in embedded/WebAssembly code
+### 9. expat (XML)
+- `XML_ParserCreate` + `XML_SetElementHandler` + `XML_Parse` + `XML_ParserFree`
+- Commit: 99_ffi_expat.ast
+- Test: parse `<root><child/></root>` -> start/end callbacks fire in order
+- Fn-pointer callbacks with different arg shapes (start 3 params, end 2)
+- Backends: C (native -lexpat)
+- MSYS2: mingw-w64-ucrt-x86_64-expat 2.9.0-1
 
-## NOT started (the 8 remaining)
+### 10. zstd (compression)
+- `ZSTD_compress` + `ZSTD_decompress` + `ZSTD_compressBound` + `ZSTD_isError`
+- Commit: 100_ffi_zstd.ast
+- Test: compress "hello hello hello world" (23B) -> decompress -> memcmp=0
+- Round-trip byte-identical, malloc/free via FFI
+- Backends: C (native -lzstd)
+- MSYS2: mingw-w64-ucrt-x86_64-zstd 1.5.7-2
 
-For each: prove `open` + one real operation + read-back + `close`
-on at least one backend. Add smoke test + commit.
+### 11. libmagic (file type detection)
+- `magic_open` + `magic_load` + `magic_buffer` + `magic_close`
+- Commit: 101_ffi_libmagic.ast
+- Test: detect type of "hello world" -> "ASCII text, with no line terminators"
+- Opaque handle, no callbacks
+- Backends: C (native -lmagic)
+- MSYS2: mingw-w64-ucrt-x86_64-file 5.48-1
 
-### 9. OpenSSL (libssl, libcrypto)
+### 12. libsodium (crypto)
+- `sodium_init` + `crypto_hash_sha256` + `sodium_bin2hex`
+- Commit: 102_ffi_libsodium.ast
+- Test: SHA-256("hello") = 2cf24dba5fb0a30e26e83b2ac5b9e29e...
+  (verified against known reference value)
+- Buffer output (32B hash via malloc), binary-to-hex conversion
+- Backends: C (native -lsodium)
+- MSYS2: mingw-w64-ucrt-x86_64-libsodium 1.0.22
+
+## NOT started — 3 remaining of the 10-library target
+
+### 13. OpenSSL (libssl, libcrypto)
 - Goal: `SSL_CTX_new`, TLS handshake sanity check
 - Harder: crypto structs, callbacks
 - Likely needs: struct-by-value FFI, more fn-pointer patterns
 - Effort: 4-8 hrs (needs C backend struct FFI)
 
-### 10. libcurl
+### 14. libcurl
 - Goal: `curl_easy_init` + `curl_easy_setopt(URL)` + `curl_easy_perform`
 - Needs: variadic setopt (CURLOPT enum), callback for body
 - Effort: 3-5 hrs
 
-### 11. libpng
+### 15. libpng
 - Goal: write a 1x1 PNG to disk
 - Needs: struct passing (png_structp, png_infop), callback for write
 - Effort: 3-5 hrs
 
-### 12. libjpeg
+### 16. libjpeg
 - Goal: same as libpng - encode simple image
 - Needs: struct passing, error callbacks
 - Effort: 3-5 hrs
 
-### 13. expat (XML parser)
-- Goal: parse tiny XML, extract a field
-- Needs: fn-pointer callbacks (start/end element)
-- Effort: 2-3 hrs
-
-### 14. libsodium
-- Goal: `sodium_init`, hash a string
-- Needs: byte arrays, output buffers
-- Effort: 3-4 hrs
-
-### 15. zstd (compression)
-- Goal: compress + decompress round-trip
-- Needs: buffer passing
-- Effort: 2-3 hrs
-
-### 16. cJSON (or similar JSON lib)
-- Goal: parse JSON, read a field
-- Needs: nested structs
-- Effort: 2-3 hrs
 
 ## What "proven" requires
 
@@ -141,3 +159,7 @@ N = not implemented, N/A = pattern not applicable to this target
    - Adds library #4 to proven list
 
 After those 3: **5 of 10 libraries proven** (zlib, SQLite, cJSON, expat, + one libc family)
+
+
+
+
