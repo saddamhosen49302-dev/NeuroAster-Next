@@ -51,3 +51,7 @@ char* fmt_float(double v) {
     return b;
 }
 
+
+double  sqrt_f(double x)      { return sqrt(x); }
+double  i64_to_f64(int64_t x) { return (double)x; }
+int64_t f64_to_i64(double  x) { return (int64_t)x; }

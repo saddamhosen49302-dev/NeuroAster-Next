@@ -1,0 +1,16 @@
+﻿extern "C" {
+    fn sqrt_f(x: float) -> float;
+    fn fmt_float(v: float) -> *char;
+    fn char_free(p: *char) -> unit;
+    fn puts(s: *char) -> int;
+}
+
+fn main() -> int {
+    print_int(2100);
+    let x = sqrt_f(16.0);
+    let s = fmt_float(x);
+    puts(s);
+    char_free(s);
+    print_int(2101);
+    return 0;
+}
