@@ -137,3 +137,9 @@ void ext_print_nl(void) { fputc('\n', stdout); }
 int64_t ext_now_ms(void) {
     return (int64_t)clock() * 1000 / CLOCKS_PER_SEC;
 }
+// Microsecond wall-clock for cross-language benchmark (C11).
+int64_t ext_now_us(void) {
+    struct timespec ts;
+    timespec_get(&ts, TIME_UTC);
+    return (int64_t)ts.tv_sec * 1000000 + (int64_t)ts.tv_nsec / 1000;
+}
