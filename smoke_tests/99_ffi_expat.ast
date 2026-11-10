@@ -1,0 +1,24 @@
+﻿extern "C" {
+    fn XML_ParserCreate(encoding: *char) -> *char;
+    fn XML_SetElementHandler(p: *char, start: fn(*char, *char, **char) -> unit, end: fn(*char, *char) -> unit) -> unit;
+    fn XML_Parse(p: *char, s: *char, len: int, isFinal: int) -> int;
+    fn XML_ParserFree(p: *char) -> unit;
+}
+
+fn on_start(user: *char, name: *char, attrs: **char) -> unit {
+    print_int(1);
+}
+
+fn on_end(user: *char, name: *char) -> unit {
+    print_int(2);
+}
+
+fn main() -> int {
+    let p = XML_ParserCreate(0);
+    if p == 0 { print_int(0); return 1; }
+    XML_SetElementHandler(p, on_start, on_end);
+    let rc = XML_Parse(p, "<root><child/></root>", 21, 1);
+    print_int(rc);
+    XML_ParserFree(p);
+    return 0;
+}
