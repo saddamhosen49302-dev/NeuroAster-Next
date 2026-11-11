@@ -1,4 +1,4 @@
-﻿//! The actual semantic checker implementation.
+//! The actual semantic checker implementation.
 
 use super::context::{BorrowInfo, BorrowKind, OwnershipState, ScopeStack, VarInfo};
 use super::helpers::block_has_return;
@@ -1526,9 +1526,16 @@ impl Checker {
             ExprKind::Try { inner } => {
                 let t = self.check_expr(inner, collector);
                 match &t {
-                    SemTy::Enum(_) => {
-                        // KNOWN GAP (slice A): `?` on any enum returns Int, not the actual Ok payload type. Correct for IntResult<int, int>, but Result<f64, int> incorrectly yields Int. Proper fix: enum registry lookup of Ok variant payload.
-                        SemTy::Int
+                    SemTy::Enum(name) => {
+                        // `?` on `Result<T, E>` yields T (the `Ok` payload).
+                        // Look up via enum_payloads registry. Falls back to Int
+                        // for generic payloads (monomorphization future work).
+                        self.enum_payloads
+                            .get(name)
+                            .and_then(|variants| variants.get("Ok"))
+                            .and_then(|payload| payload.first().cloned())
+                            .filter(|ty| !matches!(ty, SemTy::Generic(_)))
+                            .unwrap_or(SemTy::Int)
                     }
                     SemTy::Error => SemTy::Error,
                     _ => {
