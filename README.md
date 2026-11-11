@@ -193,6 +193,10 @@ STATE.md           Development history, stage-by-stage
 ```
 cargo test --lib           # 633 unit tests
 cargo test --test e2e      # 37 end-to-end tests
+# Test count notes:
+#   634 pass + 2 honest-gap #[ignore]:
+#     - probe_hrtb_syntax_parses  (HRTB for<'a> not yet parsed)
+#     - probe_covariance_ok       (covariance not yet implemented)
 powershell -File smoke.ps1 # 18 automated (C + WASM + AVR + PLC + Verilog)
 # 112 smoke test files exist in smoke_tests/; 18 covered by smoke.ps1
 # 94 additional files (FFI libs, SQLite, fnptr, Android, negative tests)
@@ -224,7 +228,7 @@ in the benchmark:
 
 | Pattern | Status | Reason |
 |---------|--------|--------|
-| `s = s + "x"` string concat | Compile error | No `+` on `string` — use FFI `aster_strcat(s, "x")` from `stdlib/string.c` |
+| `s = s + "x"` string concat | WORKS (desugars to `aster_strcat`) | — |
 | `s = step(s)` in loop | Compile error (false positive) | Borrow checker: "cannot move inside loop" too strict — reassignment is safe |
 
 These are documented language limitations। They are fixable in future stages,
@@ -269,8 +273,8 @@ The following patterns **fail to compile** in Aster today (documented honestly):
 | Pattern | Error | Category |
 |---------|-------|----------|
 | `x += 1`, `x -= 1`, `x *= 2` | parse error (expected `;` or `}`) | Compound assignment |
-| `[0, 0, 0, 0]` array literal | "aggregate literals not yet supported" | Array literals |
-| `s = s + "x"` string concat | "arithmetic between string and string" | String concat |
+| `[0, 0, 0, 0]` array literal | WORKS (verified) | — |
+| `s = s + "x"` string concat | WORKS (desugars to `aster_strcat`) | — |
 | `let s = ...; while { s = f(s); }` | "cannot move `s` inside loop" (false positive) | Borrow checker |
 | `match x { 0 if c => ... }` as tail | "body has type (), but return type is int" | Match-with-guard in tail |
 | `if { if { if {...} } }` nested stmt | (nested_cond_deep failed similarly) | Nested if statement |
@@ -283,6 +287,7 @@ should avoid these patterns for now; they will be added incrementally.
 **Compound assignment** (`+=`, `-=`, `*=`, `/=`, `%=`) — was a parse error
 in earlier benchmarks, now works via parser desugar to `x = x op y`. This is
 one of the 6 limitations listed above; 5 remain.
+
 
 
 
