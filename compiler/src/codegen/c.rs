@@ -3714,7 +3714,7 @@ impl CEmitter {
                     _ => None,
                 }
             }
-            ExprKind::Match { arms, .. } => arms.first().and_then(|a| self.infer_ty(&a.body)),
+            ExprKind::Match { arms, .. } => arms.iter().filter_map(|a| self.infer_ty(&a.body)).next(),
 
             ExprKind::If { then_block, .. } => match &then_block.tail {
                 Some(t) => self.infer_ty(t),
