@@ -61,6 +61,21 @@ pub fn emit_c(file: &File) -> Result<String, Vec<Diagnostic>> {
     }
 }
 
+/// Bare-metal variant: emits freestanding C with no libc includes and no
+/// stdlib helpers (strdup, strcat, arena boxing). For programs that use
+/// only scalars, structs, enums, generics, FFI — no String/Vec/print_*.
+/// User provides runtime via extern "C" declarations wired to MCU HAL.
+pub fn emit_c_bare(file: &File) -> Result<String, Vec<Diagnostic>> {
+    let mut e = CEmitter::new();
+    e.bare = true;
+    e.emit_file(file);
+    if e.errors.is_empty() {
+        Ok(e.out)
+    } else {
+        Err(e.errors)
+    }
+}
+
 struct CEmitter {
     out: String,
     errors: Vec<Diagnostic>,
@@ -95,6 +110,9 @@ struct CEmitter {
     /// D-4b-v3c: generic fn/method names skipped during emit (they need
     /// monomorphization). Caller-side reference -> clear codegen error.
     skipped_generics: std::collections::HashSet<String>,
+    /// Bare-metal mode: skip libc includes + stdlib helpers, emit
+    /// freestanding C only. Set by emit_c_bare().
+    bare: bool,
 }
 
 impl CEmitter {
@@ -120,6 +138,7 @@ impl CEmitter {
             string_scopes: Vec::new(),            struct_scopes: Vec::new(),
             enum_string_scopes: Vec::new(),
             skipped_generics: std::collections::HashSet::new(),
+            bare: false,
             indent: 0,
         }
     }
@@ -577,7 +596,9 @@ impl CEmitter {
 
         writeln!(self.out, "#include <stdint.h>").ok();
         writeln!(self.out, "#include <stdbool.h>").ok();
-        writeln!(self.out, "#include <stdio.h>").ok();
+        if !self.bare {
+            writeln!(self.out, "#include <stdio.h>").ok();
+        }
         writeln!(self.out, "#include <stddef.h>").ok();
         writeln!(self.out).ok();
 
@@ -1361,7 +1382,7 @@ impl CEmitter {
         if !sig.generic_params.is_empty() {
             return;
         }
-        if !self.helpers_emitted {
+        if !self.helpers_emitted && !self.bare {
             self.out.push_str("#include <stdlib.h>\n");
             self.out.push_str("#include <string.h>\n\n");
             self.out.push_str("__attribute__((unused)) static char* aster_strdup(const char* s) {\n");

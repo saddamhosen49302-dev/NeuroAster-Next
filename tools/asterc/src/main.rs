@@ -18,7 +18,7 @@ fn main() {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Target { Host, Verilog, Llvm, PlcSt, Avr, Wasm }
+enum Target { Host, Verilog, Llvm, PlcSt, Avr, Wasm, Bare }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Emit { Source, Exe, Hex }
@@ -31,6 +31,7 @@ fn parse_target(v: &str) -> Result<Target, String> {
         "plc-st" | "plc" => Ok(Target::PlcSt),
         "avr" => Ok(Target::Avr),
         "wasm" | "wat" => Ok(Target::Wasm),
+        "bare" => Ok(Target::Bare),
         o => Err(format!("unknown --target value: {}", o)),
     }
 }
@@ -208,6 +209,14 @@ fn run() -> Result<(), String> {
                 fs::write(&out_path, &wat_src).map_err(|e| format!("cannot write {}: {}", out_path.display(), e))?;
             }
             println!("wrote {}", out_path.display());
+        }
+        Target::Bare => {
+            let c_src = aster_compiler::codegen::emit_c_bare(&file)
+                .map_err(|d| fmt_diags("C", &d, &src, &input.display().to_string()))?;
+            let c_path = output.unwrap_or_else(|| input.with_extension("c"));
+            fs::write(&c_path, &c_src)
+                .map_err(|e| format!("cannot write {}: {}", c_path.display(), e))?;
+            println!("wrote {} (bare, no link)", c_path.display());
         }
         Target::Host => {
             let c_src = emit_c(&file).map_err(|d| fmt_diags("C", &d, &src, &input.display().to_string()))?;
