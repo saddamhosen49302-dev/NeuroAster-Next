@@ -3105,22 +3105,14 @@ impl CEmitter {
                         },
                     }
                 }
-                // Phase T2-1b: exhaustive match without wildcard -> first arm body as C default
-                let has_wildcard = arms.iter().any(|a| {
-                    matches!(&a.pattern, Pattern::Wildcard | Pattern::Bind(_))
-                });
-                if !has_wildcard && !arms.is_empty() {
-                    if let Some(first) = arms.first() {
-                        let body_unwrapped = match &first.body.kind {
-                            ExprKind::Block(b) if b.stmts.is_empty() => {
-                                b.tail.as_ref().map(|t| (**t).clone()).unwrap_or_else(|| first.body.clone())
-                            }
-                            _ => first.body.clone(),
-                        };
-                        self.out.push_str(" : ");
-                        self.emit_expr(&body_unwrapped);
-                    }
-                }
+                // Bug #3 fix: removed "Phase T2-1b" fallback that emitted
+                // `: arm0.body` as the ternary default for no-wildcard matches.
+                // It duplicated bug #1's `: 0` close (692c728 / 07cd905) and
+                // emitted unsubstituted arm bodies (e.g. `printf(v)` where v is
+                // a payload bind) producing invalid C:
+                //   (c0 ? a0 : c1 ? a1 : arm0_body : 0)
+                // The `: 0` close below is the correct ternary termination for
+                // statement-position matches (value discarded, no side effects).
                 // C ternary requires a final `: else` when the last arm
                 // isn't catch-all. Default to 0 for statement-position
                 // matches (value discarded — no reader observes it).
