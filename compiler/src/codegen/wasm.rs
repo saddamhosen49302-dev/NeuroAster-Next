@@ -579,8 +579,7 @@ impl WasmEmitter {
             if let TyKind::Path(segs) = &pty.kind {
                 if segs.len() == 1 && self.structs.contains_key(&segs[0]) {
                     self.struct_vars
-                        .last_mut()
-                        .unwrap()
+                        .last_mut().expect("locals stack non-empty after push")
                         .insert(pname.clone(), segs[0].clone());
                 }
             }
