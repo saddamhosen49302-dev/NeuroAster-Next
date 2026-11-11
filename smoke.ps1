@@ -1,4 +1,4 @@
-﻿# Aster smoke test runner — expanded (18 -> ~57 tests)
+# Aster smoke test runner — expanded (18 -> ~57 tests)
 # Grouped by backend via filename prefix. FFI libs (41-120) skipped
 # (require system libs). Negative tests (37, 57) skipped.
 
@@ -37,6 +37,9 @@ function Test-One($baseName, $extraArgs, $outExt) {
 # ---- C backend (01-14) ----
 Write-Host "`n=== C backend (01-14) ===" -ForegroundColor Cyan
 foreach ($n in 1..14) { Test-One ("{0:D2}" -f $n) "" ".c" }
+
+# 121+: extended tests
+Test-One "121" "" ".c"
 
 # ---- WASM ----
 Write-Host "`n=== WASM (14 tests) ===" -ForegroundColor Cyan

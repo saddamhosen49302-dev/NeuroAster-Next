@@ -1,0 +1,14 @@
+enum FloatResult { Ok(float), Err(int) }
+fn safe_div(a: float, b: float) -> FloatResult {
+    if b == 0.0 { return FloatResult::Err(1); }
+    return FloatResult::Ok(a / b);
+}
+fn main() -> int {
+    let r = safe_div(10.0, 3.0);
+    let v = match r {
+        FloatResult::Ok(x) => x,
+        FloatResult::Err(_) => 0.0
+    };
+    print_float(v);
+    return 0;
+}
