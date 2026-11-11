@@ -86,3 +86,11 @@ feature_tests/
 
 # LLVM backend output
 smoke_tests/*.ll
+
+# Session temp scripts
+t7.ps1
+t7-resume.ps1
+*.t7bak
+*.t5bak
+*.t5fbak
+*.t6bak
