@@ -1,4 +1,4 @@
-//! Expression parsing with Pratt precedence climbing.
+﻿//! Expression parsing with Pratt precedence climbing.
 
 use super::Parser;
 use crate::ast::{BinOp, Expr, ExprKind, Lit, MatchArm, Pattern, UnOp, Ty};
@@ -152,31 +152,31 @@ impl Parser {
                 if let TokenKind::IntLit(s) = self.current() {
                     let s = s.clone(); self.bump();
                     Expr::new(ExprKind::Lit(Lit::Int(s)), start)
-                } else { unreachable!() }
+                } else { unreachable!("outer match arm guaranteed IntLit, current() returned different variant") }
             }
             TokenKind::FloatLit(_) => {
                 if let TokenKind::FloatLit(s) = self.current() {
                     let s = s.clone(); self.bump();
                     Expr::new(ExprKind::Lit(Lit::Float(s)), start)
-                } else { unreachable!() }
+                } else { unreachable!("outer match arm guaranteed FloatLit, current() returned different variant") }
             }
             TokenKind::StringLit(_) => {
                 if let TokenKind::StringLit(s) = self.current() {
                     let s = s.clone(); self.bump();
                     Expr::new(ExprKind::Lit(Lit::Str(s)), start)
-                } else { unreachable!() }
+                } else { unreachable!("outer match arm guaranteed StringLit, current() returned different variant") }
             }
             TokenKind::BoolLit(_) => {
                 if let TokenKind::BoolLit(b) = self.current() {
                     let b = *b; self.bump();
                     Expr::new(ExprKind::Lit(Lit::Bool(b)), start)
-                } else { unreachable!() }
+                } else { unreachable!("outer match arm guaranteed BoolLit, current() returned different variant") }
             }
             TokenKind::CharLit(_) => {
                 if let TokenKind::CharLit(c) = self.current() {
                     let c = *c; self.bump();
                     Expr::new(ExprKind::Lit(Lit::Char(c)), start)
-                } else { unreachable!() }
+                } else { unreachable!("outer match arm guaranteed CharLit, current() returned different variant") }
             }
             TokenKind::LParen => {
                 self.bump();

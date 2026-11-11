@@ -341,7 +341,7 @@ impl LlvmEmitter {
                     BinOp::Shr => { writeln!(self.out, "  {} = ashr i64 {}, {}", t, l, r).ok(); t }
                     BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
                         let cmp = self.tmp();
-                        let opc = match op { BinOp::Eq=>"eq", BinOp::Ne=>"ne", BinOp::Lt=>"slt", BinOp::Le=>"sle", BinOp::Gt=>"sgt", BinOp::Ge=>"sge", _=>unreachable!() };
+                        let opc = match op { BinOp::Eq=>"eq", BinOp::Ne=>"ne", BinOp::Lt=>"slt", BinOp::Le=>"sle", BinOp::Gt=>"sgt", BinOp::Ge=>"sge", _=>unreachable!("comparison outer arm filtered Eq|Ne|Lt|Le|Gt|Ge, inner match should never see other variants") };
                         writeln!(self.out, "  {} = icmp {} i64 {}, {}", cmp, opc, l, r).ok();
                         writeln!(self.out, "  {} = zext i1 {} to i64", t, cmp).ok();
                         t
