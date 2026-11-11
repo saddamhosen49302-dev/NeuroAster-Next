@@ -1,0 +1,32 @@
+fn sigmoid(x: float) -> float {
+    let xh: float = x * 0.5;
+    let xh2: float = xh * xh;
+    let t: float = xh * (27.0 + xh2) / (27.0 + 9.0 * xh2);
+    return 0.5 * (1.0 + t);
+}
+
+fn forward(x0: float, x1: float) -> float {
+    let h0_pre: float = 3.267552137374878 * x0 + 3.249527931213379 * x1 - 5.1879262924194336;
+    let h0: float = sigmoid(h0_pre);
+    let h1_pre: float = -0.09005314856767654 * x0 + -0.16216085851192474 * x1 + 0.32317245006561279;
+    let h1: float = sigmoid(h1_pre);
+    let h2_pre: float = 3.4925620555877686 * x0 + 3.5287067890167236 * x1 - 5.555478572845459;
+    let h2: float = sigmoid(h2_pre);
+    let h3_pre: float = 6.859613418579102 * x0 + 6.844845771789551 * x1 - 3.1268637180328369;
+    let h3: float = sigmoid(h3_pre);
+    let out_pre: float = -6.743321418762207 * h0 + -1.2210400104522705 * h1 + -7.189264297485352 * h2 + 11.259636878967285 * h3 - 4.0738840103149414;
+    return sigmoid(out_pre);
+}
+
+fn main() -> int {
+    let r00: float = forward(0.0, 0.0);
+    let r01: float = forward(0.0, 1.0);
+    let r10: float = forward(1.0, 0.0);
+    let r11: float = forward(1.0, 1.0);
+    let mut bits: int = 0;
+    if r00 > 0.5 { bits = bits + 1; }
+    if r01 > 0.5 { bits = bits + 2; }
+    if r10 > 0.5 { bits = bits + 4; }
+    if r11 > 0.5 { bits = bits + 8; }
+    return bits;
+}
