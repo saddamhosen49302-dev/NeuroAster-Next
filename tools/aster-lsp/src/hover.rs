@@ -1,4 +1,4 @@
-﻿//! Hover: identifier at offset -> SymbolInfo -> markdown.
+//! Hover: identifier at offset -> SymbolInfo -> markdown.
 
 use aster_compiler::ast::File;
 use aster_compiler::symbols::{symbols, SymbolKind, SymbolInfo};
@@ -49,8 +49,16 @@ pub fn hover_at(content: &str, offset: usize) -> Option<(String, usize, usize)> 
     let (word, s, e) = ident_at_offset(content, offset)?;
     let file = aster_compiler::parser::parse_source(content).ok()?;
     let syms = symbols(&file);
-    let info = syms.get(&word)?;
-    Some((markdown_for(info), s, e))
+    let info_opt = syms
+        .get(&word)
+        .cloned()
+        .or_else(|| {
+            aster_compiler::symbols::symbols_at_offset(&file, offset)
+                .into_iter()
+                .find(|sym| sym.name == word)
+        });
+    let info = info_opt?;
+    Some((markdown_for(&info), s, e))
 }
 
 pub fn markdown_for(info: &SymbolInfo) -> String {
@@ -60,6 +68,8 @@ pub fn markdown_for(info: &SymbolInfo) -> String {
         SymbolKind::Struct => "struct",
         SymbolKind::Enum => "enum",
         SymbolKind::Trait => "trait",
+        SymbolKind::Local => "local",
+        SymbolKind::Param => "parameter",
     };
     format!("```aster\n{}\n```\n\n_{} `{}`_", info.detail, label, info.name)
 }
@@ -69,7 +79,15 @@ pub fn definition_at(content: &str, offset: usize) -> Option<(usize, usize)> {
     let (word, _s, _e) = ident_at_offset(content, offset)?;
     let file: File = aster_compiler::parser::parse_source(content).ok()?;
     let syms = symbols(&file);
-    let info = syms.get(&word)?;
+    let info_opt = syms
+        .get(&word)
+        .cloned()
+        .or_else(|| {
+            aster_compiler::symbols::symbols_at_offset(&file, offset)
+                .into_iter()
+                .find(|sym| sym.name == word)
+        });
+    let info = info_opt?;
     Some((info.span.start, info.span.end))
 }
 
