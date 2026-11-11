@@ -116,3 +116,6 @@ examples/stm32f4/aster.lock
 
 # Benchmark build artifacts
 bench/_run/
+
+# asterpkg registry cache (per-project)
+.asterpkg/registry-cache/

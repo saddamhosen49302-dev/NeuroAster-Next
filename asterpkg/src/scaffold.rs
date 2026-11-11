@@ -1,4 +1,4 @@
-﻿//! `asterpkg new <name>` — scaffold a package.
+//! `asterpkg new <name>` — scaffold a package.
 
 use std::fs;
 use std::path::Path;
@@ -42,6 +42,10 @@ authors = []
     let main_ast = "fn main() -> int {\n    print_int(42);\n    return 0;\n}\n";
     fs::write(root.join("src").join("main.ast"), main_ast)
         .map_err(|e| format!("cannot write src/main.ast: {}", e))?;
+
+    let lib_ast = "// public API for dependency consumers\n";
+    fs::write(root.join("src").join("lib.ast"), lib_ast)
+        .map_err(|e| format!("cannot write src/lib.ast: {}", e))?;
 
     let gitignore = "aster_modules/\n.asterpkg/\n*.exe\naster.lock\n";
     fs::write(root.join(".gitignore"), gitignore)

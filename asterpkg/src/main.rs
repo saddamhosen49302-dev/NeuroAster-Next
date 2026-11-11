@@ -11,6 +11,7 @@ mod build;
 mod dep_graph;
 mod lock;
 mod manifest;
+mod registry;
 mod scaffold;
 
 use std::env;
@@ -27,6 +28,9 @@ fn main() -> ExitCode {
         "build" => cmd_build(&args[1..]),
         "run" => cmd_run(&args[1..]),
         "flash" => cmd_flash(&args[1..]),
+        "publish" => cmd_publish(&args[1..]),
+        "add" => cmd_add(&args[1..]),
+        "search" => cmd_search(&args[1..]),
         "-h" | "--help" | "help" => {
             print_usage();
             ExitCode::SUCCESS
@@ -47,6 +51,9 @@ fn print_usage() {
     eprintln!("  build [--target <name>]  build (default: host)");
     eprintln!("  run   [--target <name>]  build + run (default: host)");
     eprintln!("  flash --target <name>    flash built .elf to target (stm32f4)");
+    eprintln!("  publish                 publish current package to registry");
+    eprintln!("  add <name>[@version]    add a registry dependency");
+    eprintln!("  search [query]          search registry");
 }
 
 fn cmd_new(args: &[String]) -> ExitCode {
@@ -222,4 +229,121 @@ fn which_exe(name: &str) -> Option<std::path::PathBuf> {
         }
     }
     None
+}
+fn cmd_publish(_args: &[String]) -> ExitCode {
+    let project_dir = match std::env::current_dir() {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("error: cannot determine current directory: {}", e);
+            return ExitCode::from(1);
+        }
+    };
+    match crate::registry::publish(&project_dir) {
+        Ok(entry) => {
+            println!("published {} v{}", entry.name, entry.version);
+            println!("  registry path: {}", entry.path);
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: {}", e);
+            ExitCode::from(1)
+        }
+    }
+}
+
+fn cmd_add(args: &[String]) -> ExitCode {
+    if args.is_empty() {
+        eprintln!("error: `asterpkg add` requires a package name");
+        eprintln!("usage: asterpkg add <name>[@version]");
+        return ExitCode::from(1);
+    }
+    let spec = &args[0];
+    let (name, version) = match spec.split_once('@') {
+        Some((n, v)) => (n, Some(v)),
+        None => (spec.as_str(), None),
+    };
+    let project_dir = match std::env::current_dir() {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("error: cannot determine current directory: {}", e);
+            return ExitCode::from(1);
+        }
+    };
+    let entry = match crate::registry::find(name, version) {
+        Ok(e) => e,
+        Err(e) => {
+            eprintln!("error: {}", e);
+            return ExitCode::from(1);
+        }
+    };
+    let cache_rel = format!(".asterpkg/registry-cache/{}-{}", entry.name, entry.version);
+    let cache_abs = project_dir.join(&cache_rel);
+    if cache_abs.exists() {
+        println!("cache already present: {}", crate::build::display_path(&cache_abs));
+    } else {
+        let src = match crate::registry::package_dir(&entry) {
+            Ok(p) => p,
+            Err(e) => {
+                eprintln!("error: {}", e);
+                return ExitCode::from(1);
+            }
+        };
+        if let Err(e) = copy_tree(&src, &cache_abs) {
+            eprintln!("error: cannot materialize into cache: {}", e);
+            return ExitCode::from(1);
+        }
+        println!(
+            "materialized {} v{} into {}",
+            entry.name,
+            entry.version,
+            crate::build::display_path(&cache_abs)
+        );
+    }
+    if let Err(e) = crate::registry::add_dependency(&project_dir, &entry, &cache_rel) {
+        eprintln!("error: {}", e);
+        return ExitCode::from(1);
+    }
+    println!("added `{}` to aster.toml", entry.name);
+    ExitCode::SUCCESS
+}
+
+fn cmd_search(args: &[String]) -> ExitCode {
+    let query = args.first().map(|s| s.as_str()).unwrap_or("");
+    match crate::registry::search(query) {
+        Ok(list) => {
+            if list.is_empty() {
+                if query.is_empty() {
+                    println!("registry is empty - no packages published yet");
+                } else {
+                    println!("no packages match \"{}\"", query);
+                }
+                return ExitCode::SUCCESS;
+            }
+            println!("{:<24} {:<10} DESCRIPTION", "NAME", "VERSION");
+            for p in &list {
+                println!("{:<24} {:<10} {}", p.name, p.version, p.description);
+            }
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: {}", e);
+            ExitCode::from(1)
+        }
+    }
+}
+
+fn copy_tree(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()> {
+    if src.is_file() {
+        if let Some(p) = dst.parent() {
+            std::fs::create_dir_all(p)?;
+        }
+        std::fs::copy(src, dst)?;
+        return Ok(());
+    }
+    std::fs::create_dir_all(dst)?;
+    for entry in std::fs::read_dir(src)? {
+        let entry = entry?;
+        copy_tree(&entry.path(), &dst.join(entry.file_name()))?;
+    }
+    Ok(())
 }
