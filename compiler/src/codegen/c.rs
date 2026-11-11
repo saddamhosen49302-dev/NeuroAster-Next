@@ -1,4 +1,4 @@
-﻿//! The C emitter.
+//! The C emitter.
 
 use crate::ast::{Pattern,
     BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, StructDef, Ty, TyKind, UnOp,
@@ -2848,7 +2848,7 @@ impl CEmitter {
                 }
                 // D-4b: if the callee is a skipped generic fn (emit_fn_decl/body
                 // returned early), report a clear error at the call site.
-                if let Some(sig) = self.fn_sigs.get(&name).cloned() {
+                if let Some(_sig) = self.fn_sigs.get(&name).cloned() {
                     // fn_sigs stores (params, ret); we need the FnSig's generics.
                     // Simpler: check if any original fn had generics — but we don't
                     // have that here. Use fn_param_static presence as proxy:
@@ -3429,6 +3429,7 @@ impl CEmitter {
                         }
                     }
                 }
+                #[allow(unreachable_patterns)] // safety net for future Pattern variants
                 _ => self.out.push('1'),
             }
             if let Some(g) = &guard_eff {
@@ -3697,10 +3698,6 @@ impl CEmitter {
             ExprKind::Match { arms, .. } => arms.first().and_then(|a| self.infer_ty(&a.body)),
 
             ExprKind::If { then_block, .. } => match &then_block.tail {
-                Some(t) => self.infer_ty(t),
-                None => Some(CType::Unit),
-            },
-            ExprKind::Block(b) => match &b.tail {
                 Some(t) => self.infer_ty(t),
                 None => Some(CType::Unit),
             },

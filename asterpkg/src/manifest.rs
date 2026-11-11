@@ -14,6 +14,7 @@ pub struct Manifest {
 }
 
 #[derive(Debug, serde::Deserialize)]
+#[allow(dead_code)] // version/authors read by tests only
 pub struct Package {
     pub name: String,
     pub version: String,
