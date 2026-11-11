@@ -612,12 +612,14 @@ impl CEmitter {
                 .unwrap_or(false);
             if has_payload {
                 let max = self.max_payloads_for(ename);
+                let payload_ct = self.payload_field_ctype(ename);
+                let payload_c = payload_ct.to_c();
                 write!(self.out, "typedef struct {{ int64_t tag;").ok();
                 if max <= 1 {
-                    self.out.push_str(" int64_t payload;");
+                    write!(self.out, " {} payload;", payload_c).ok();
                 } else {
                     for i in 0..max {
-                        write!(self.out, " int64_t payload{};", i).ok();
+                        write!(self.out, " {} payload{};", payload_c, i).ok();
                     }
                 }
                 writeln!(self.out, " }} {};", ename).ok();
@@ -1340,6 +1342,19 @@ impl CEmitter {
             **tail = self.substitute_binding(tail, name, sub);
         }
         new_b
+    }
+
+    fn payload_field_ctype(&self, enum_name: &str) -> CType {
+        if let Some(vs) = self.enum_payloads.get(enum_name) {
+            for payload in vs.values() {
+                for ct in payload {
+                    if matches!(ct, CType::Float) {
+                        return CType::Float;
+                    }
+                }
+            }
+        }
+        CType::Int
     }
 
     fn max_payloads_for(&self, enum_name: &str) -> usize {
@@ -2740,7 +2755,11 @@ impl CEmitter {
                                             self.out.push(')');
                                         }
                                     } else {
-                                        write!(self.out, ", .{} = (int64_t)(", field).ok();
+                                    let cast = match pty_opt {
+                                        Some(CType::Float) => "(double)",
+                                        _ => "(int64_t)",
+                                    };
+                                    write!(self.out, ", .{} = {}(", field, cast).ok();
                                         self.emit_expr(arg);
                                         self.out.push(')');
                                     }
