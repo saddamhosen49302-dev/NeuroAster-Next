@@ -1,4 +1,4 @@
-﻿//! # asterc â€” NeuroAster CLI
+//! # asterc â€” NeuroAster CLI
 
 use std::env;
 use std::fs;
@@ -65,7 +65,7 @@ fn run() -> Result<(), String> {
     while i < args.len() {
         let a = &args[i];
         match a.as_str() {
-            "-h" | "--help" => return usage(),
+            "-h" | "--help" => return usage_ok(),
             "-o" | "--out" => {
                 i += 1;
                 let v = args.get(i).ok_or("-o requires a path")?;
@@ -531,6 +531,11 @@ fn render_diag(d: &Diagnostic, src: &str, path: &str) -> String {
     out
 }
 
+fn usage_ok() -> Result<(), String> {
+    eprintln!("usage: asterc <input.ast> [--format] [--portable] [--target host|verilog|llvm|plc-st|avr|wasm|bare] [--emit c|exe|hex] [--mcu uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]");
+    Ok(())
+}
+
 fn usage() -> Result<(), String> {
-    Err("usage: asterc <input.ast> [--format] [--portable] [--target host|verilog|llvm|plc-st|avr|wasm] [--emit c|exe|hex] [--mcu uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]".into())
+    Err("usage: asterc <input.ast> [--format] [--portable] [--target host|verilog|llvm|plc-st|avr|wasm|bare] [--emit c|exe|hex] [--mcu uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]".into())
 }
