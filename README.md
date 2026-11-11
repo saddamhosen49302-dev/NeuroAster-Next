@@ -216,6 +216,7 @@ powershell -File smoke.ps1 # 18 automated (C + WASM + AVR + PLC + Verilog)
 - `search [query]` — search registry index
 
 Registry is **local filesystem** (no server). Override location with `ASTERPKG_REGISTRY` env var. Full publish → add → build cycle verified end-to-end.
+
 ## License
 
 MIT.
