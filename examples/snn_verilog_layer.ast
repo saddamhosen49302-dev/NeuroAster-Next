@@ -1,0 +1,20 @@
+module snn_layer(
+    input clk,
+    input n0_in,
+    input n1_in,
+    input n2_in,
+    output n0_out,
+    output n1_out,
+    output n2_out
+) {
+    // 3 LIF neurons with different integration time constants.
+    // 500 = fast (bursty), 1500 = slow (rare), 600 = medium (rhythmic).
+    // PT (period threshold) maps to the neuron's leak rate in hardware.
+    ton lif0(in = n0_in, pt = 500);
+    ton lif1(in = n1_in, pt = 1500);
+    ton lif2(in = n2_in, pt = 600);
+
+    assign n0_out = lif0.q;
+    assign n1_out = lif1.q;
+    assign n2_out = lif2.q;
+}
