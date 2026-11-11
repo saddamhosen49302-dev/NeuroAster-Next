@@ -146,8 +146,7 @@ fn empty_block_as_value_ok() {
 }
 
 #[test]
-#[ignore = "P3c-p4: non-empty block-as-value now supported (was error, now works)"]
-fn non_empty_block_as_value_err() {
+fn non_empty_block_as_value_ok() {
     // Block with statements cannot be a value
     let file = parse_source("fn f() -> int { let x = { let y = 1; y + 1 }; x }").unwrap();
     assert!(emit_c(&file).is_ok(), "block with stmts now works");
