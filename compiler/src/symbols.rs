@@ -1,4 +1,4 @@
-﻿//! Symbol table for LSP hover + go-to-definition.
+//! Symbol table for LSP hover + go-to-definition.
 //!
 //! Pure AST walk — no sema dependency, no type resolution. For each
 //! top-level item (fn, extern fn, struct, enum, trait), returns:
@@ -23,6 +23,10 @@ pub enum SymbolKind {
     Struct,
     Enum,
     Trait,
+    /// Local `let` binding inside a fn body.
+    Local,
+    /// Function parameter.
+    Param,
 }
 
 #[derive(Debug, Clone)]
@@ -253,6 +257,82 @@ fn format_trait_def(td: &TraitDef) -> String {
     s
 }
 
+/// Collect local symbols (params + let bindings) visible at `offset`
+/// within the fn whose body contains that offset.
+///
+/// Pure AST walk — does not consult sema. Uses available spans:
+///   - params: `(name, ty)` has no name span; the param's SymbolInfo.span
+///     is approximated as the fn's declaration span (goto jumps to fn).
+///   - lets: `stmt.span` covers the whole `let x = ...;` statement.
+///
+/// For MVP: only top-level lets in the fn body + for-loop bindings। Nested
+/// block scopes (if/while/match bodies) are deferred to session 4b.
+pub fn symbols_at_offset(file: &File, offset: usize) -> Vec<SymbolInfo> {
+    let mut out: Vec<SymbolInfo> = Vec::new();
+    for item in &file.items {
+        if let ItemKind::Fn(sig) = &item.kind {
+            if sig.body.span.start <= offset && offset <= sig.body.span.end {
+                // Params (all in scope within the whole body)
+                for (pname, pty) in &sig.params {
+                    out.push(SymbolInfo {
+                        name: pname.clone(),
+                        kind: SymbolKind::Param,
+                        span: item.span, // approximation: whole fn
+                        detail: format!("{}: {}", pname, format_ty(pty)),
+                    });
+                }
+                // Lets in fn body (only those whose stmt.span.end <= offset)
+                collect_visible_lets(&sig.body, offset, &mut out);
+                return out;
+            }
+        }
+    }
+    out
+}
+
+fn collect_visible_lets(block: &crate::ast::Block, offset: usize, out: &mut Vec<SymbolInfo>) {
+    use crate::ast::StmtKind;
+    for stmt in &block.stmts {
+        // Stops at first stmt whose start is past offset — this stmt and
+        // everything after is not yet in scope at cursor.
+        if stmt.span.start > offset {
+            break;
+        }
+        match &stmt.kind {
+            StmtKind::Let { name, ty, .. } => {
+                let detail = match ty {
+                    Some(t) => format!("let {}: {}", name, format_ty(t)),
+                    None => format!("let {} = ...", name),
+                };
+                out.push(SymbolInfo {
+                    name: name.clone(),
+                    kind: SymbolKind::Local,
+                    span: stmt.span,
+                    detail,
+                });
+            }
+            StmtKind::ForRange { name, body, .. } => {
+                // Only add the for-var if offset is inside the body
+                if body.span.start <= offset && offset <= body.span.end {
+                    out.push(SymbolInfo {
+                        name: name.clone(),
+                        kind: SymbolKind::Local,
+                        span: stmt.span,
+                        detail: format!("for {} in ...", name),
+                    });
+                    collect_visible_lets(body, offset, out);
+                }
+            }
+            StmtKind::While { body, .. } => {
+                if body.span.start <= offset && offset <= body.span.end {
+                    collect_visible_lets(body, offset, out);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -315,6 +395,39 @@ mod tests {
         assert_eq!(info.kind, SymbolKind::ForeignFn);
         assert!(info.detail.contains("extern fn puts"));
         assert!(info.detail.contains("*char"));
+    }
+
+    #[test]
+    fn symbols_at_offset_finds_param() {
+        let src = "fn f(x: int) -> int { return x + 1; }\n";
+        let file = parse_source(src).expect("parse");
+        let x_pos = src.find("return x").unwrap() + 7; // position of `x`
+        let locals = symbols_at_offset(&file, x_pos);
+        let x = locals.iter().find(|s| s.name == "x").expect("param x");
+        assert_eq!(x.kind, SymbolKind::Param);
+        assert!(x.detail.contains("int"));
+    }
+
+    #[test]
+    fn symbols_at_offset_finds_local_let() {
+        let src = "fn f() -> int { let r = 42; return r; }\n";
+        let file = parse_source(src).expect("parse");
+        let r_pos = src.rfind("return r").unwrap() + 7; // position of second `r`
+        let locals = symbols_at_offset(&file, r_pos);
+        let r = locals.iter().find(|s| s.name == "r").expect("local r");
+        assert_eq!(r.kind, SymbolKind::Local);
+        assert!(r.detail.starts_with("let r"));
+    }
+
+    #[test]
+    fn symbols_at_offset_skips_later_lets() {
+        let src = "fn f() -> int { let a = 1; return a; let b = 2; }\n";
+        let file = parse_source(src).expect("parse");
+        let a_pos = src.find("return a").unwrap() + 7;
+        let locals = symbols_at_offset(&file, a_pos);
+        // a is in scope at `return a`; b is declared after, must not appear.
+        assert!(locals.iter().any(|s| s.name == "a"));
+        assert!(!locals.iter().any(|s| s.name == "b"));
     }
 
     #[test]
