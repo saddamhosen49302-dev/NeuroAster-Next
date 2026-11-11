@@ -121,3 +121,6 @@ bench/_run/
 .asterpkg/registry-cache/
 examples/stm32_onnx/.asterpkg/
 examples/stm32_onnx/*.elf
+
+examples/stm32_onnx/.asterpkg/
+examples/stm32_onnx/*.elf
