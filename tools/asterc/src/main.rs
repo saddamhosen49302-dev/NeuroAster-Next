@@ -1,4 +1,4 @@
-//! # asterc â€” NeuroAster CLI
+﻿//! # asterc â€” NeuroAster CLI
 
 use std::env;
 use std::fs;
@@ -106,7 +106,7 @@ fn run() -> Result<(), String> {
             "--format" => format_mode = true,
             "--portable" => portable = true,
             other if other.starts_with("--") && other.contains('=') => {
-                let (k, v) = other.split_once('=').unwrap();
+                let (k, v) = other.split_once('=').expect("guard above: other.contains('=') guarantees Some");
                 match k {
                     "--target" => target = parse_target(v)?,
                     "--emit" => emit = parse_emit(v)?,
