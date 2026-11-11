@@ -5,8 +5,7 @@
 //! D-2d/D-3 (future): inner-type annotation substitution, generic structs.
 
 use crate::ast::{Field, StructDef, 
-    Block, Expr, ExprKind, File, FnSig, Item, ItemKind, Lit, Stmt, StmtKind, Ty, TyKind,
-};
+    Block, Expr, ExprKind, File, FnSig, Item, ItemKind, Lit, Stmt, StmtKind, Ty, TyKind, ImplBlock};
 use crate::lexer::Span;
 use crate::diagnostics::Diagnostic;
 use std::collections::HashMap;
@@ -269,6 +268,16 @@ fn specialize_sig(sig: &FnSig, gname: &str, kind: LitKind, new_name: &str) -> Fn
 fn substitute_ty(ty: &Ty, gname: &str, concrete: &Ty) -> Ty {
     // Direct match: `T` -> concrete
     if let TyKind::Path(segs) = &ty.kind {
+        if segs.len() == 2 && segs[1] == gname {
+            if let TyKind::Path(csegs) = &concrete.kind {
+                if let Some(c) = csegs.first() {
+                    return Ty::new(
+                        TyKind::Path(vec![segs[0].clone(), c.clone()]),
+                        ty.span,
+                    );
+                }
+            }
+        }
         if segs.len() == 1 && segs[0] == gname {
             return concrete.clone();
         }
@@ -647,7 +656,66 @@ pub fn specialize_generic_structs(file: &File) -> File {
         }
     }
 
-    File { items: new_items, span: file.span }
+    let mut impl_specs: HashMap<String, Vec<(String, String)>> = HashMap::new();
+    for ((base, concrete), spec_name) in &spec_map {
+        impl_specs
+            .entry(base.clone())
+            .or_default()
+            .push((concrete.clone(), spec_name.clone()));
+    }
+
+    let mut final_items: Vec<Item> = Vec::new();
+    for item in &new_items {
+        if let ItemKind::Impl(ib) = &item.kind {
+            if let Some(gname) = generic_structs.get(&ib.type_name) {
+                if let Some(specs) = impl_specs.get(&ib.type_name) {
+                    for (concrete, spec_name) in specs {
+                        let concrete_ty =
+                            Ty::new(TyKind::Path(vec![concrete.clone()]), Span::dummy());
+                        let new_methods: Vec<FnSig> = ib
+                            .methods
+                            .iter()
+                            .map(|m| {
+                                let mut nm = m.clone();
+                                nm.generic_params = Vec::new();
+                                nm.params = nm
+                                    .params
+                                    .iter()
+                                    .map(|(n, t)| {
+                                        let mut t2 = substitute_ty(t, gname, &concrete_ty);
+                                        rewrite_struct_paths(&mut t2, &spec_map);
+                                        (n.clone(), t2)
+                                    })
+                                    .collect();
+                                if let Some(rt) = &mut nm.ret {
+                                    let mut rt2 = substitute_ty(rt, gname, &concrete_ty);
+                                    rewrite_struct_paths(&mut rt2, &spec_map);
+                                    *rt = rt2;
+                                }
+                                rewrite_body_ctx(&mut nm.body, &spec_map, &HashMap::new());
+                                nm
+                            })
+                            .collect();
+                        final_items.push(Item {
+                            kind: ItemKind::Impl(ImplBlock {
+                                type_name: spec_name.clone(),
+                                trait_name: ib.trait_name.clone(),
+                                methods: new_methods,
+                                span: ib.span,
+                            }),
+                            is_pub: item.is_pub,
+                            source_module: item.source_module.clone(),
+                            span: item.span,
+                        });
+                    }
+                    continue;
+                }
+            }
+        }
+        final_items.push(item.clone());
+    }
+
+    File { items: final_items, span: file.span }
 }
 
 fn specialize_struct_def(sd: &StructDef, gname: &str, concrete: &str, new_name: &str) -> StructDef {

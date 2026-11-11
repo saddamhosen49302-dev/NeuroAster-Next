@@ -349,7 +349,20 @@ impl Parser {
         let first_ty = self.parse_ty();
         let first_name = match &first_ty.kind {
             crate::ast::TyKind::Path(segs) if !segs.is_empty() => {
-                segs.last().cloned().unwrap_or_default()
+                // Fix: `impl Box<T>` from parse_ty is Path(["Box","T"])।
+                // segs.last() would be "T" (generic param) not "Box"। If
+                // last segment is a single uppercase letter, treat first
+                // as base name। Handles impl Box<T>, impl Result<T,E>,
+                // impl Vec<T>। Module-qualified impls keep last-segment
+                // behavior (they don't end with single-letter uppercase).
+                let last = segs.last().unwrap();
+                let looks_like_generic_param = last.len() == 1
+                    && last.chars().next().map(|c| c.is_ascii_uppercase()).unwrap_or(false);
+                if looks_like_generic_param && segs.len() >= 2 {
+                    segs[0].clone()
+                } else {
+                    last.clone()
+                }
             }
             _ => {
                 self.error("impl: expected path type after `impl`");
@@ -362,7 +375,15 @@ impl Parser {
             let tn_ty = self.parse_ty();
             let tn = match &tn_ty.kind {
                 crate::ast::TyKind::Path(segs) if !segs.is_empty() => {
-                    segs.last().cloned().unwrap_or_default()
+                    // Same fix as above for `impl Trait for Box<T>`।
+                    let last = segs.last().unwrap();
+                    let looks_like_generic_param = last.len() == 1
+                        && last.chars().next().map(|c| c.is_ascii_uppercase()).unwrap_or(false);
+                    if looks_like_generic_param && segs.len() >= 2 {
+                        segs[0].clone()
+                    } else {
+                        last.clone()
+                    }
                 }
                 _ => {
                     self.error("impl: expected path type after `for`");
