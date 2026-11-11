@@ -1,4 +1,4 @@
-//! The C emitter.
+﻿//! The C emitter.
 
 use crate::ast::{Pattern,
     BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, StructDef, Ty, TyKind, UnOp,
@@ -376,10 +376,10 @@ impl CEmitter {
         let has_env = !captures.is_empty();
         self.locals.push(HashMap::new());
         for (pname, pct) in params {
-            self.locals.last_mut().unwrap().insert(pname.clone(), pct.clone());
+            self.locals.last_mut().expect("locals stack non-empty after push").insert(pname.clone(), pct.clone());
         }
         for (cname, ctype) in captures {
-            self.locals.last_mut().unwrap().insert(cname.clone(), ctype.clone());
+            self.locals.last_mut().expect("locals stack non-empty after push").insert(cname.clone(), ctype.clone());
         }
         let ret_ct: CType = match ret {
             Some(t) => t.clone(),
@@ -830,7 +830,7 @@ impl CEmitter {
             for (pname, pty) in &sig.params {
                 let ct = self.ty_to_ctype(pty, sig.body.span);
                 writeln!(self.out, "    {} {} = __self_->{};", ct.to_c(), pname, pname).ok();
-                self.locals.last_mut().unwrap().insert(pname.clone(), ct);
+                self.locals.last_mut().expect("locals stack non-empty after push").insert(pname.clone(), ct);
             }
             self.in_async_poll = true;
             for stmt in &sig.body.stmts {
@@ -1482,7 +1482,7 @@ impl CEmitter {
         let params = sig.params.clone();
         for (pname, pty) in &params {
             let ct = self.ty_to_ctype(pty, sig.body.span);
-            self.locals.last_mut().unwrap().insert(pname.clone(), ct);
+            self.locals.last_mut().expect("locals stack non-empty after push").insert(pname.clone(), ct);
         }
         self.push_string_scope();
 
@@ -1645,7 +1645,7 @@ impl CEmitter {
                         self.out.push_str(" = ");
                         self.out.push_str(&tmp);
                         self.out.push_str(".payload;\n");
-                        self.locals.last_mut().unwrap().insert(name.clone(), bind_ct);
+                        self.locals.last_mut().expect("locals stack non-empty after push").insert(name.clone(), bind_ct);
                         return;
                     }
                 }
@@ -1681,7 +1681,7 @@ impl CEmitter {
                             self.out.push('}');
                         }
                         self.out.push_str(";\n");
-                        self.locals.last_mut().unwrap().insert(
+                        self.locals.last_mut().expect("locals stack non-empty after push").insert(
                             name.clone(),
                             CType::Ptr(Box::new(elem_ct)),
                         );
@@ -1742,7 +1742,7 @@ impl CEmitter {
                         }
                         // P5-polish-5: remember closure ret for `f()` inference.
                         self.closure_locals.insert(name.clone(), ret_ct.clone());
-                        self.locals.last_mut().unwrap().insert(name.clone(), CType::Int);
+                        self.locals.last_mut().expect("locals stack non-empty after push").insert(name.clone(), CType::Int);
                         return;
                     }
                 }
@@ -1761,7 +1761,7 @@ impl CEmitter {
                         (b.tail.clone(), b.stmts.len())
                     } else if last_is_expr {
                         // extract tail from last stmt
-                        match &b.stmts.last().unwrap().kind {
+                        match &b.stmts.last().expect("last_is_expr implies stmts non-empty").kind {
                             StmtKind::Expr(e) => (Some(Box::new(e.clone())), b.stmts.len() - 1),
                             _ => (None, b.stmts.len()),
                         }
@@ -1782,7 +1782,7 @@ impl CEmitter {
                             } else {
                                 CType::Int
                             };
-                            self.locals.last_mut().unwrap().insert(n.clone(), t_ct);
+                            self.locals.last_mut().expect("locals stack non-empty after push").insert(n.clone(), t_ct);
                         }
                     }
                     // P3c-p4-v4: pre-register block's own `let` bindings so
@@ -1798,7 +1798,7 @@ impl CEmitter {
                             } else {
                                 CType::Int
                             };
-                            self.locals.last_mut().unwrap().insert(n.clone(), t_ct);
+                            self.locals.last_mut().expect("locals stack non-empty after push").insert(n.clone(), t_ct);
                         }
                     }
                     let ct = match ty {
@@ -1836,7 +1836,7 @@ impl CEmitter {
                     self.indent -= 1;
                     self.write_indent();
                     self.out.push_str("}\n");
-                    self.locals.last_mut().unwrap().insert(name.clone(), ct);
+                    self.locals.last_mut().expect("locals stack non-empty after push").insert(name.clone(), ct);
                     return;
                 }
                 let ct = match ty {
@@ -1940,7 +1940,7 @@ impl CEmitter {
                     if let CType::Struct(sname) = &ct { Some(sname.clone()) } else { None }
                 } else { None };
 
-                self.locals.last_mut().unwrap().insert(name.clone(), ct);
+                self.locals.last_mut().expect("locals stack non-empty after push").insert(name.clone(), ct);
                 if should_track_string {
                     self.add_string_to_scope(name);
                 }
@@ -2140,7 +2140,7 @@ impl CEmitter {
                 // isn't catch-all. Default to 0 for statement-position
                 // matches (value discarded — no reader observes it).
                 if !arms.is_empty()
-                    && !matches!(&arms.last().unwrap().pattern,
+                    && !matches!(&arms.last().expect("arms.is_empty() guard above").pattern,
                         Pattern::Wildcard | Pattern::Bind(_))
                 {
                     self.out.push_str(" : 0");
@@ -2264,7 +2264,7 @@ impl CEmitter {
                 self.out.push_str("++) {\n");
                 self.indent += 1;
                 self.locals.push(HashMap::new());
-                self.locals.last_mut().unwrap().insert(name.clone(), CType::Int);
+                self.locals.last_mut().expect("locals stack non-empty after push").insert(name.clone(), CType::Int);
                 for st in &body.stmts { self.emit_stmt(st); }
                 if let Some(tail) = &body.tail {
                     self.write_indent();
@@ -2466,7 +2466,7 @@ impl CEmitter {
                 // isn't catch-all. Default to 0 for statement-position
                 // matches (value discarded — no reader observes it).
                 if !arms.is_empty()
-                    && !matches!(&arms.last().unwrap().pattern,
+                    && !matches!(&arms.last().expect("arms.is_empty() guard above").pattern,
                         Pattern::Wildcard | Pattern::Bind(_))
                 {
                     self.out.push_str(" : 0");
@@ -3146,7 +3146,7 @@ impl CEmitter {
                 // isn't catch-all. Default to 0 for statement-position
                 // matches (value discarded — no reader observes it).
                 if !arms.is_empty()
-                    && !matches!(&arms.last().unwrap().pattern,
+                    && !matches!(&arms.last().expect("arms.is_empty() guard above").pattern,
                         Pattern::Wildcard | Pattern::Bind(_))
                 {
                     self.out.push_str(" : 0");
