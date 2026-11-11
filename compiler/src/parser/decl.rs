@@ -1,4 +1,4 @@
-//! Declaration parsing: `fn`, `struct`, `enum`, `use`.
+﻿//! Declaration parsing: `fn`, `struct`, `enum`, `use`.
 
 use super::Parser;
 use crate::ast::{EnumDef, Field, FnSig, Item, ItemKind, StructDef, Variant};
@@ -355,7 +355,7 @@ impl Parser {
                 // as base name। Handles impl Box<T>, impl Result<T,E>,
                 // impl Vec<T>। Module-qualified impls keep last-segment
                 // behavior (they don't end with single-letter uppercase).
-                let last = segs.last().unwrap();
+                let last = segs.last().expect("last() guard: caller verified non-empty");
                 let looks_like_generic_param = last.len() == 1
                     && last.chars().next().map(|c| c.is_ascii_uppercase()).unwrap_or(false);
                 if looks_like_generic_param && segs.len() >= 2 {
@@ -376,7 +376,7 @@ impl Parser {
             let tn = match &tn_ty.kind {
                 crate::ast::TyKind::Path(segs) if !segs.is_empty() => {
                     // Same fix as above for `impl Trait for Box<T>`।
-                    let last = segs.last().unwrap();
+                    let last = segs.last().expect("last() guard: caller verified non-empty");
                     let looks_like_generic_param = last.len() == 1
                         && last.chars().next().map(|c| c.is_ascii_uppercase()).unwrap_or(false);
                     if looks_like_generic_param && segs.len() >= 2 {

@@ -238,7 +238,7 @@ impl AvrEmitter {
             self.indent = 1;
             self.locals.push(HashMap::new());
             for (name, ct, _) in &global_lets {
-                self.locals.last_mut().unwrap().insert(name.clone(), ct.clone());
+                self.locals.last_mut().expect("locals stack non-empty after push").insert(name.clone(), ct.clone());
             }
             for (i, stmt) in stmts.iter().enumerate() {
                 if matches!(&stmt.kind, StmtKind::Return(_)) { continue; }
@@ -260,7 +260,7 @@ impl AvrEmitter {
                 self.indent = 1;
                 self.locals.push(HashMap::new());
                 for (name, ct, _) in &global_lets {
-                    self.locals.last_mut().unwrap().insert(name.clone(), ct.clone());
+                    self.locals.last_mut().expect("locals stack non-empty after push").insert(name.clone(), ct.clone());
                 }
                 if let StmtKind::While { body, .. } = &stmts[idx].kind {
                     for stmt in &body.stmts {
@@ -331,7 +331,7 @@ impl AvrEmitter {
         let params = sig.params.clone();
         for (pname, pty) in &params {
             let ct = self.ty_to_ctype(pty);
-            self.locals.last_mut().unwrap().insert(pname.clone(), ct);
+            self.locals.last_mut().expect("locals stack non-empty after push").insert(pname.clone(), ct);
         }
         self.indent = 1;
         for stmt in &sig.body.stmts { self.emit_stmt(stmt); }
@@ -395,7 +395,7 @@ impl AvrEmitter {
                     }
                     None => self.out.push_str(" = 0;\n"),
                 }
-                self.locals.last_mut().unwrap().insert(name.clone(), ct);
+                self.locals.last_mut().expect("locals stack non-empty after push").insert(name.clone(), ct);
             }
             StmtKind::Assign { target, value } => {
                 self.write_indent();

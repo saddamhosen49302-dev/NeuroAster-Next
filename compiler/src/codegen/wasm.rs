@@ -575,7 +575,7 @@ impl WasmEmitter {
         self.struct_vars.push(HashMap::new());
         for (pname, pty) in &params {
             let pt = self.ty_to_wasm(pty);
-            self.locals.last_mut().unwrap().insert(pname.clone(), pt);
+            self.locals.last_mut().expect("locals stack non-empty after push").insert(pname.clone(), pt);
             if let TyKind::Path(segs) = &pty.kind {
                 if segs.len() == 1 && self.structs.contains_key(&segs[0]) {
                     self.struct_vars
@@ -589,7 +589,7 @@ impl WasmEmitter {
 
         for stmt in &sig.body.stmts {
             if let StmtKind::Let { name, ty, init, .. } = &stmt.kind {
-                if self.locals.last().unwrap().contains_key(name) { continue; }
+                if self.locals.last().expect("last() guard: caller verified non-empty").contains_key(name) { continue; }
                 let lty = match ty {
                     Some(t) => self.ty_to_wasm(t),
                     None => init.as_ref().and_then(|e| self.infer_ty(e)).unwrap_or(WasmTy::I64),
@@ -597,7 +597,7 @@ impl WasmEmitter {
                 self.ind();
                 write!(self.out, "(local ${} {})", name, lty.wat()).ok();
                 self.out.push('\n');
-                self.locals.last_mut().unwrap().insert(name.clone(), lty);
+                self.locals.last_mut().expect("locals stack non-empty after push").insert(name.clone(), lty);
                 // Track struct vars
                 let struct_name_opt: Option<String> = match ty {
                     Some(t) => match &t.kind {
@@ -613,7 +613,7 @@ impl WasmEmitter {
                     }),
                 };
                 if let Some(sn) = struct_name_opt {
-                    self.struct_vars.last_mut().unwrap().insert(name.clone(), sn);
+                    self.struct_vars.last_mut().expect("last_mut() guard: caller verified non-empty").insert(name.clone(), sn);
                 }
             }
         }
@@ -632,11 +632,11 @@ impl WasmEmitter {
         for stmt in &sig.body.stmts { Self::collect_bind_names_in_stmt(stmt, &mut bind_names); }
         if let Some(t) = &sig.body.tail { Self::collect_bind_names_in_expr(t, &mut bind_names); }
         for name in &bind_names {
-            if self.locals.last().unwrap().contains_key(name) { continue; }
+            if self.locals.last().expect("last() guard: caller verified non-empty").contains_key(name) { continue; }
             let wty = self.find_bind_type(name, &sig.body).unwrap_or(WasmTy::I64);
             self.ind();
             writeln!(self.out, "(local ${} {})", name, wty.wat()).ok();
-            self.locals.last_mut().unwrap().insert(name.clone(), wty);
+            self.locals.last_mut().expect("locals stack non-empty after push").insert(name.clone(), wty);
         }
 
         for stmt in &sig.body.stmts { self.emit_stmt(stmt); }
@@ -1095,7 +1095,7 @@ impl WasmEmitter {
                                     writeln!(self.out, "local.set ${}", bind).ok();
                                     if let Some(tname) = self.enum_payload_types.get(enum_name).and_then(|m| m.get(variant_name)).and_then(|v| v.get(bi)).cloned() {
                                         if self.structs.contains_key(&tname) {
-                                            self.struct_vars.last_mut().unwrap().insert(bind.clone(), tname);
+                                            self.struct_vars.last_mut().expect("last_mut() guard: caller verified non-empty").insert(bind.clone(), tname);
                                         }
                                     }
                                 }
