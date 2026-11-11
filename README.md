@@ -1,4 +1,4 @@
-﻿# NeuroAster
+# NeuroAster
 
 A systems programming language with Rust-like syntax, compiled to C,
 WebAssembly, AVR, PLC Structured Text, and Verilog. One source, five backends.
@@ -203,6 +203,19 @@ powershell -File smoke.ps1 # 18 automated (C + WASM + AVR + PLC + Verilog)
 # available for targeted/manual runs — automated expansion in progress
 ```
 
+
+## asterpkg (package manager)
+
+`asterpkg` supports:
+- `new <name>` — scaffold package (creates `aster.toml`, `src/main.ast`, `src/lib.ast`)
+- `build [--target <name>]` — build host or stm32f4
+- `run [--target <name>]` — build + run
+- `flash --target stm32f4` — flash .elf via openocd
+- `publish` — publish current package to local registry (`~/.asterpkg/registry/`)
+- `add <name>[@version]` — add registry dependency to current project
+- `search [query]` — search registry index
+
+Registry is **local filesystem** (no server). Override location with `ASTERPKG_REGISTRY` env var. Full publish → add → build cycle verified end-to-end.
 ## License
 
 MIT.
