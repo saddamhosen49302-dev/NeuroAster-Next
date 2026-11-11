@@ -1,0 +1,120 @@
+extern "C" {
+    fn malloc(n: int) -> *float;
+}
+
+// 3x3 conv + ReLU on 5x5 input (valid padding, output 3x3)
+fn conv3x3_relu(src: *float, kern: *float, dst: *float) -> int {
+    let mut i = 0;
+    while i < 3 {
+        let mut j = 0;
+        while j < 3 {
+            let mut sum = 0.0;
+            let mut ki = 0;
+            while ki < 3 {
+                let mut kj = 0;
+                while kj < 3 {
+                    sum = sum + src[(i+ki)*5 + (j+kj)] * kern[ki*3 + kj];
+                    kj = kj + 1;
+                }
+                ki = ki + 1;
+            }
+            if sum < 0.0 {
+                sum = 0.0;
+            }
+            dst[i*3 + j] = sum;
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+fn max_9(arr: *float) -> float {
+    let mut m = arr[0];
+    let mut i = 1;
+    while i < 9 {
+        if arr[i] > m {
+            m = arr[i];
+        }
+        i = i + 1;
+    }
+    return m;
+}
+
+fn fill_zero(arr: *float, n: int) -> int {
+    let mut k = 0;
+    while k < n {
+        arr[k] = 0.0;
+        k = k + 1;
+    }
+    return 0;
+}
+
+fn main() -> int {
+    let v_img = malloc(200);
+    let h_img = malloc(200);
+    let d_img = malloc(200);
+
+    fill_zero(v_img, 25);
+    fill_zero(h_img, 25);
+    fill_zero(d_img, 25);
+
+    // Image 1: vertical line (column 2)
+    v_img[2] = 1.0;
+    v_img[7] = 1.0;
+    v_img[12] = 1.0;
+    v_img[17] = 1.0;
+    v_img[22] = 1.0;
+
+    // Image 2: horizontal line (row 2)
+    h_img[10] = 1.0;
+    h_img[11] = 1.0;
+    h_img[12] = 1.0;
+    h_img[13] = 1.0;
+    h_img[14] = 1.0;
+
+    // Image 3: diagonal
+    d_img[0] = 1.0;
+    d_img[6] = 1.0;
+    d_img[12] = 1.0;
+    d_img[18] = 1.0;
+    d_img[24] = 1.0;
+
+    // Kernel 1: vertical edge detector
+    let kv = malloc(72);
+    kv[0] = -1.0; kv[1] = 0.0; kv[2] = 1.0;
+    kv[3] = -1.0; kv[4] = 0.0; kv[5] = 1.0;
+    kv[6] = -1.0; kv[7] = 0.0; kv[8] = 1.0;
+
+    // Kernel 2: horizontal edge detector
+    let kh = malloc(72);
+    kh[0] = -1.0; kh[1] = -1.0; kh[2] = -1.0;
+    kh[3] = 0.0;  kh[4] = 0.0;  kh[5] = 0.0;
+    kh[6] = 1.0;  kh[7] = 1.0;  kh[8] = 1.0;
+
+    let ov = malloc(72);
+    let oh = malloc(72);
+
+    // Test 1: vertical line
+    conv3x3_relu(v_img, kv, ov);
+    conv3x3_relu(v_img, kh, oh);
+    print_int(8100);
+    print_float(max_9(ov));
+    print_float(max_9(oh));
+
+    // Test 2: horizontal line
+    conv3x3_relu(h_img, kv, ov);
+    conv3x3_relu(h_img, kh, oh);
+    print_int(8101);
+    print_float(max_9(ov));
+    print_float(max_9(oh));
+
+    // Test 3: diagonal
+    conv3x3_relu(d_img, kv, ov);
+    conv3x3_relu(d_img, kh, oh);
+    print_int(8102);
+    print_float(max_9(ov));
+    print_float(max_9(oh));
+
+    return 0;
+}
