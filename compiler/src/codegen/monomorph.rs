@@ -1,4 +1,4 @@
-﻿//! Stage D: Monomorphization (generic fn specialization).
+//! Stage D: Monomorphization (generic fn specialization).
 //! D-2a: identity generics + literal args.
 //! D-2b: + variable args (let-literal init + fn params).
 //! D-2c (current): + non-identity bodies (multi-arg fns like add<T>(x,y) { x + y }).
@@ -42,8 +42,9 @@ impl LitKind {
 }
 
 pub fn specialize_generic_fns(file: &File) -> File {
-    // D-3b: structs first, then fns. Idempotent on call sites.
+    // D-3b: structs first, then enums (B.1.1), then fns. Idempotent on call sites.
     let file = specialize_generic_structs(file);
+    let file = specialize_generic_enums(&file);
     let file = &file;
     // 1. Identify generic fns: single generic param, ret uses T, >=1 param uses T
     let mut generic_fns: HashMap<String, String> = HashMap::new();
@@ -1113,6 +1114,198 @@ fn validate_expr_bounds(
             for (_, v) in fields {
                 validate_expr_bounds(v, generic_bounds, trait_impls, locals, diags);
             }
+        }
+        _ => {}
+    }
+}
+// ============================================================================
+// B.1.1: generic enum specialization (prepend + keep original)
+//
+// Differences from specialize_generic_structs:
+//   - Multi-param (Result<T, E> vs struct's single <T>)
+//   - PREPEND specializations (sema Pass 2 iterates in item order; the
+//     specialized enum must register before any fn sig references it)
+//   - KEEP original generic enum (constructors `Result::Ok(x)` still
+//     reference base `Result`; contextualization is B.1.2)
+//   - Rewrite ONLY fn signature types (bodies come in B.1.2/B.1.3)
+// ============================================================================
+
+pub fn specialize_generic_enums(file: &File) -> File {
+    let mut generic_enums: HashMap<String, Vec<String>> = HashMap::new();
+    for item in &file.items {
+        if let ItemKind::Enum(ed) = &item.kind {
+            if !ed.generic_params.is_empty() {
+                generic_enums.insert(
+                    ed.name.clone(),
+                    ed.generic_params.iter().map(|p| p.name.clone()).collect(),
+                );
+            }
+        }
+    }
+    if generic_enums.is_empty() {
+        return file.clone();
+    }
+
+    let mut instantiations: HashMap<String, Vec<Vec<String>>> = HashMap::new();
+    for item in &file.items {
+        if let ItemKind::Fn(sig) = &item.kind {
+            for (_, ty) in &sig.params {
+                scan_ty_enum_multi(ty, &generic_enums, &mut instantiations);
+            }
+            if let Some(ret) = &sig.ret {
+                scan_ty_enum_multi(ret, &generic_enums, &mut instantiations);
+            }
+        }
+    }
+
+    let mut prepended: Vec<Item> = Vec::new();
+    let mut spec_map: HashMap<(String, Vec<String>), String> = HashMap::new();
+
+    for item in &file.items {
+        if let ItemKind::Enum(ed) = &item.kind {
+            if let Some(params) = generic_enums.get(&ed.name) {
+                if let Some(concretes_list) = instantiations.get(&ed.name) {
+                    let mut seen: Vec<Vec<String>> = Vec::new();
+                    for concrete_args in concretes_list {
+                        if concrete_args.len() != params.len() {
+                            continue;
+                        }
+                        if seen.contains(concrete_args) {
+                            continue;
+                        }
+                        seen.push(concrete_args.clone());
+                        let new_name = format!("{}_{}", ed.name, concrete_args.join("_"));
+                        let new_ed = specialize_enum_def(ed, params, concrete_args, &new_name);
+                        prepended.push(Item {
+                            kind: ItemKind::Enum(new_ed),
+                            is_pub: item.is_pub,
+                            source_module: item.source_module.clone(),
+                            span: item.span,
+                        });
+                        spec_map.insert((ed.name.clone(), concrete_args.clone()), new_name);
+                    }
+                }
+            }
+        }
+    }
+
+    if prepended.is_empty() {
+        return file.clone();
+    }
+
+    // Prepend specializations, then append all original items (KEPT)
+    let mut new_items: Vec<Item> = prepended;
+    for item in &file.items {
+        new_items.push(item.clone());
+    }
+
+    // Rewrite fn-signature types only
+    for item in &mut new_items {
+        if let ItemKind::Fn(sig) = &mut item.kind {
+            for (_, ty) in &mut sig.params {
+                rewrite_enum_paths(ty, &spec_map);
+            }
+            if let Some(ret) = &mut sig.ret {
+                rewrite_enum_paths(ret, &spec_map);
+            }
+        }
+    }
+
+    File { items: new_items, span: file.span }
+}
+
+fn specialize_enum_def(
+    ed: &crate::ast::EnumDef,
+    params: &[String],
+    concretes: &[String],
+    new_name: &str,
+) -> crate::ast::EnumDef {
+    let concrete_tys: Vec<Ty> = concretes
+        .iter()
+        .map(|c| Ty::new(TyKind::Path(vec![c.clone()]), Span::dummy()))
+        .collect();
+    crate::ast::EnumDef {
+        name: new_name.to_string(),
+        lifetimes: Vec::new(),
+        generic_params: Vec::new(),
+        variants: ed
+            .variants
+            .iter()
+            .map(|v| crate::ast::Variant {
+                name: v.name.clone(),
+                payload: v
+                    .payload
+                    .iter()
+                    .map(|ty| substitute_multi_ty(ty, params, &concrete_tys))
+                    .collect(),
+                span: v.span,
+            })
+            .collect(),
+    }
+}
+
+fn substitute_multi_ty(ty: &Ty, params: &[String], concretes: &[Ty]) -> Ty {
+    let mut result = ty.clone();
+    for (p, c) in params.iter().zip(concretes.iter()) {
+        result = substitute_ty(&result, p, c);
+    }
+    result
+}
+
+fn rewrite_enum_paths(ty: &mut Ty, spec_map: &HashMap<(String, Vec<String>), String>) {
+    if let TyKind::Path(segs) = &mut ty.kind {
+        if segs.len() >= 2 {
+            let key = (segs[0].clone(), segs[1..].to_vec());
+            if let Some(new_name) = spec_map.get(&key) {
+                let nn = new_name.clone();
+                segs.clear();
+                segs.push(nn);
+            }
+        }
+    }
+    match &mut ty.kind {
+        TyKind::Array(inner) | TyKind::Ptr(inner) => rewrite_enum_paths(inner, spec_map),
+        TyKind::Ref { inner, .. } => rewrite_enum_paths(inner, spec_map),
+        TyKind::Tuple(tys) => {
+            for t in tys {
+                rewrite_enum_paths(t, spec_map);
+            }
+        }
+        TyKind::Fn { params, ret } => {
+            for p in params {
+                rewrite_enum_paths(p, spec_map);
+            }
+            rewrite_enum_paths(ret, spec_map);
+        }
+        _ => {}
+    }
+}
+
+fn scan_ty_enum_multi(
+    ty: &Ty,
+    generics: &HashMap<String, Vec<String>>,
+    out: &mut HashMap<String, Vec<Vec<String>>>,
+) {
+    if let TyKind::Path(segs) = &ty.kind {
+        if segs.len() >= 2 && generics.contains_key(&segs[0]) {
+            out.entry(segs[0].clone())
+                .or_default()
+                .push(segs[1..].to_vec());
+        }
+    }
+    match &ty.kind {
+        TyKind::Array(inner) | TyKind::Ptr(inner) => scan_ty_enum_multi(inner, generics, out),
+        TyKind::Ref { inner, .. } => scan_ty_enum_multi(inner, generics, out),
+        TyKind::Tuple(tys) => {
+            for t in tys {
+                scan_ty_enum_multi(t, generics, out);
+            }
+        }
+        TyKind::Fn { params, ret } => {
+            for p in params {
+                scan_ty_enum_multi(p, generics, out);
+            }
+            scan_ty_enum_multi(ret, generics, out);
         }
         _ => {}
     }
