@@ -46,15 +46,23 @@ hello.exe
 | Method calls on primitives    | done    |
 | Monomorphization fn + struct  | done    |
 | NLL + lifetime checking       | ~42%    |
+| Enum generics (Result<T, E>)  | done    |
+| Struct pattern destructuring  | done    |
+| ? operator (error propagation)| done    |
+| as cast (numeric)             | done    |
+| Async/await (eager)           | done (undocumented) |
+| Iterators (for x in v)        | not yet |
+| format! macro                 | not yet |
+| String methods (.len etc.)    | not yet (FFI helpers only) |
 | Multi-file modules (mod)      | not yet |
-| Closures, async               | not yet |
+| Closures with captures        | C yes / WASM no |
 
 ## Backends
 
 | Target     | Flag               | Status                |
 |------------|--------------------|-----------------------|
 | C (default)| --target host      | full                  |
-| WebAssembly| --target wasm      | struct/generic/return |
+| WebAssembly| --target wasm      | struct/generic/return; closures unsupported (test 37) |
 | AVR        | --target avr       | MVP                   |
 | PLC ST     | --target plc-st    | MVP                   |
 | Verilog    | --target verilog   | struct/module         |
@@ -183,9 +191,9 @@ STATE.md           Development history, stage-by-stage
 ## Testing
 
 ```
-cargo test --lib           # 428 unit tests
-cargo test --test e2e      # 21 end-to-end tests
-powershell -File smoke.ps1 # 18 smoke programs across targets
+cargo test --lib           # 633 unit tests
+cargo test --test e2e      # 37 end-to-end tests
+powershell -File smoke.ps1 # 112 smoke programs across targets
 ```
 
 ## License
@@ -214,7 +222,7 @@ in the benchmark:
 | Pattern | Status | Reason |
 |---------|--------|--------|
 | `[0, 0, 0, 0]` array literal | Compile error | Aggregate literals not yet implemented |
-| `s = s + "x"` string concat | Compile error | No `+` operator on `string` type |
+| `s = s + "x"` string concat | Compile error | No `+` on `string` — use FFI `aster_strcat(s, "x")` from `stdlib/string.c` |
 | `s = step(s)` in loop | Compile error (false positive) | Borrow checker: "cannot move inside loop" too strict — reassignment is safe |
 
 These are documented language limitations। They are fixable in future stages,
