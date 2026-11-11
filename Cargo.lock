@@ -7,6 +7,7 @@ name = "aster-lsp"
 version = "0.1.0"
 dependencies = [
  "aster_compiler",
+ "dashmap",
  "serde",
  "serde_json",
  "tokio",

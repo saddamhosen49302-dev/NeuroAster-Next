@@ -1,4 +1,4 @@
-﻿//! aster-lsp — LSP server for the Aster language.
+//! aster-lsp — LSP server for the Aster language.
 //!
 //! Session 1: skeleton only (initialize, initialized, shutdown).
 //! Diagnostics + formatting arrive in session 2 per docs/LSP_design.md.
@@ -7,6 +7,10 @@ use tower_lsp::LspService;
 use tower_lsp::Server;
 
 mod backend;
+mod diagnostics;
+mod formatting;
+mod position;
+
 use backend::Backend;
 
 #[tokio::main]
