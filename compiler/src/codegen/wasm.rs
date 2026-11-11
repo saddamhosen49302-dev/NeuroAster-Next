@@ -1,4 +1,4 @@
-﻿//! WebAssembly Text (WAT) code generation (MVP: int + bool + float).
+//! WebAssembly Text (WAT) code generation (MVP: int + bool + float).
 #![allow(missing_docs)]
 
 use crate::ast::{BinOp, Expr, ExprKind, File, FnSig, ItemKind, Lit, MatchArm, Pattern, Stmt, StmtKind, Ty, TyKind, UnOp};
@@ -763,11 +763,13 @@ impl WasmEmitter {
             ExprKind::Paren(inner) => self.emit_expr(inner),
             ExprKind::Unary { op, expr } => match op {
                 UnOp::Neg => {
+                    let neg_ty = self.infer_ty(expr);
+                    let neg_float = matches!(neg_ty, Some(WasmTy::F64));
                     self.ind();
-                    writeln!(self.out, "i64.const 0").ok();
+                    if neg_float { writeln!(self.out, "f64.const 0.0").ok(); } else { writeln!(self.out, "i64.const 0").ok(); }
                     self.emit_expr(expr);
                     self.ind();
-                    writeln!(self.out, "i64.sub").ok();
+                    if neg_float { writeln!(self.out, "f64.sub").ok(); } else { writeln!(self.out, "i64.sub").ok(); }
                 }
                 UnOp::Not => {
                     self.emit_expr(expr);
@@ -786,17 +788,19 @@ impl WasmEmitter {
             ExprKind::Binary { op, left, right } => {
                 self.emit_expr(left);
                 self.emit_expr(right);
+            let left_ty = self.infer_ty(left);
+            let is_float = matches!(left_ty, Some(WasmTy::F64));
                 let op_str = match op {
-                    BinOp::Add => "i64.add",
-                    BinOp::Sub => "i64.sub",
-                    BinOp::Mul => "i64.mul",
-                    BinOp::Div => "i64.div_s",
-                    BinOp::Eq => "i64.eq",
-                    BinOp::Ne => "i64.ne",
-                    BinOp::Lt => "i64.lt_s",
-                    BinOp::Le => "i64.le_s",
-                    BinOp::Gt => "i64.gt_s",
-                    BinOp::Ge => "i64.ge_s",
+                    BinOp::Add => if is_float { "f64.add" } else { "i64.add" },
+                    BinOp::Sub => if is_float { "f64.sub" } else { "i64.sub" },
+                    BinOp::Mul => if is_float { "f64.mul" } else { "i64.mul" },
+                    BinOp::Div => if is_float { "f64.div" } else { "i64.div_s" },
+                    BinOp::Eq => if is_float { "f64.eq" } else { "i64.eq" },
+                    BinOp::Ne => if is_float { "f64.ne" } else { "i64.ne" },
+                    BinOp::Lt => if is_float { "f64.lt" } else { "i64.lt_s" },
+                    BinOp::Le => if is_float { "f64.le" } else { "i64.le_s" },
+                    BinOp::Gt => if is_float { "f64.gt" } else { "i64.gt_s" },
+                    BinOp::Ge => if is_float { "f64.ge" } else { "i64.ge_s" },
                     _ => { self.error("unsupported binop in WASM", e.span); "i64.const 0" }
                 };
                 self.ind();
@@ -1217,14 +1221,14 @@ impl WasmEmitter {
                 self.locals.iter().rev().find_map(|m| m.get(&segs[0]).cloned())
             }
             ExprKind::Paren(inner) => self.infer_ty(inner),
-            ExprKind::Unary { op, .. } => match op {
+            ExprKind::Unary { op, expr } => match op {
                 UnOp::Not => Some(WasmTy::I32),
-                UnOp::Neg => Some(WasmTy::I64),
+                UnOp::Neg => self.infer_ty(expr).or(Some(WasmTy::I64)),
                 _ => None,
             },
-            ExprKind::Binary { op, .. } => match op {
+            ExprKind::Binary { op, left, right } => match op {
                 BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => Some(WasmTy::I32),
-                _ => Some(WasmTy::I64),
+            _ => self.infer_ty(left).or_else(|| self.infer_ty(right)).or(Some(WasmTy::I64)),
             },
             ExprKind::Array(_) => Some(WasmTy::I32),
             ExprKind::Index { .. } => Some(WasmTy::I64),
