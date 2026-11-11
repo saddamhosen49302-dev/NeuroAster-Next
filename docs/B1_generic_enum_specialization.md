@@ -78,3 +78,38 @@ Each step = own commit. Do NOT batch (B.1a failed because it tried all at once).
 - Slice B.0 (sema scope): `d7d30b9`
 - Failed B.1a: attempted post-d7d30b9, tree reverted
 - 3 codegen bugs closed while this was deferred: `07cd905`, `e40ff4d`, `65bfb5b`
+
+## B.1.3 codegen findings (post-investigation, 2026-11-11)
+
+Original design said "no codegen change needed" — WRONG. Investigation
+revealed B.1.3 requires sema + codegen work, ~80-120 lines (not 15).
+
+### Codegen dependencies on base generic enum
+
+1. emit_file enum registration (c.rs ~L471): base `Result<T,E>` calls
+   `ty_to_ctype(Generic("T"))`, hits `_ =>` arm, emits `unknown type 'T'`,
+   returns CType::Int fallback. No clean base generic enum in codegen.
+
+2. Constructor emission: `Result::Ok(a/b)` in return position emits
+   `(Result){...}` struct literal referencing base name. Skip-emit
+   without contextual constructor → undefined type error.
+
+3. Pattern binding CType: `Result::Ok(v)` binding uses
+   `enum_payloads["Result"]["Ok"]` CTypes = Int-fallback, not
+   specialized Int from `Result_int_string`.
+
+### Incremental path (revised)
+
+- **B.1.3a**: sema-only match-arm specialization (prefix compat +
+  effective_enum binding). Verified: 0 sema errors, but 2 codegen
+  errors (`unknown type 'T'/'E'`) — commit as partial.
+- **B.1.3b**: codegen skip-emit base generic enum + contextual
+  constructor emission. ~50-80 lines. Test 115 reaches astrc=0.
+- **B.1.3c**: pattern binding CType specialization.
+
+Each = own commit, verified independently.
+
+### Design doc correction
+
+Top-section estimate "~200 lines" should be understood as ~200 sema +
+~100 codegen across B.1.1-B.1.3c.
