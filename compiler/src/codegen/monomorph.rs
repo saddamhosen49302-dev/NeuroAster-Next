@@ -267,12 +267,34 @@ fn specialize_sig(sig: &FnSig, gname: &str, kind: LitKind, new_name: &str) -> Fn
 }
 
 fn substitute_ty(ty: &Ty, gname: &str, concrete: &Ty) -> Ty {
+    // Direct match: `T` -> concrete
     if let TyKind::Path(segs) = &ty.kind {
         if segs.len() == 1 && segs[0] == gname {
             return concrete.clone();
         }
     }
-    ty.clone()
+    // Recurse into composite types (fixes `*T`, `&T`, `[T]`, `(T, U)`, `fn(T) -> U`)
+    let new_kind = match &ty.kind {
+        TyKind::Ptr(inner) => TyKind::Ptr(Box::new(substitute_ty(inner, gname, concrete))),
+        TyKind::Ref { mutable, lifetime, inner } => TyKind::Ref {
+            mutable: *mutable,
+            lifetime: lifetime.clone(),
+            inner: Box::new(substitute_ty(inner, gname, concrete)),
+        },
+        TyKind::Array(inner) => {
+            TyKind::Array(Box::new(substitute_ty(inner, gname, concrete)))
+        }
+        TyKind::Tuple(items) => TyKind::Tuple(
+            items.iter().map(|t| substitute_ty(t, gname, concrete)).collect(),
+        ),
+        TyKind::Fn { params, ret } => TyKind::Fn {
+            params: params.iter().map(|p| substitute_ty(p, gname, concrete)).collect(),
+            ret: Box::new(substitute_ty(ret, gname, concrete)),
+        },
+        // Path (non-match) / Unit — no recursion needed
+        _ => return ty.clone(),
+    };
+    Ty::new(new_kind, ty.span)
 }
 
 // ===== D-2b: variable-arg inference =====
