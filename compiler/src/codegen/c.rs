@@ -3601,6 +3601,14 @@ impl CEmitter {
                     _ => None,
                 },
             },
+            ExprKind::Index { object, .. } => {
+                // Infer element type: *T[i] -> T, Vec<T>[i] -> T
+                self.infer_ty(object).and_then(|t| match t {
+                    CType::Ptr(inner) => Some(*inner),
+                    CType::Int => Some(CType::Int),
+                    _ => None,
+                })
+            }
             ExprKind::Cast { ty, .. } => {
                 match &ty.kind {
                     crate::ast::ty::TyKind::Path(segs) if segs.len() == 1 =>
