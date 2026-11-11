@@ -1,5 +1,5 @@
 ﻿# Aster smoke test runner (assumes .ast files exist in smoke_tests\)
-$root = "C:\Users\hp\NeuroAster"
+$root = "C:\Users\hp\NeuroAster-Next"
 Set-Location $root
 $asterc = "$root\target\release\asterc.exe"
 $smokeDir = "$root\smoke_tests"
@@ -59,3 +59,4 @@ Write-Host "============================================================" -Foreg
 Write-Host ("  SUMMARY: {0} passed, {1} failed" -f $pass, $fail) -ForegroundColor $(if ($fail -eq 0) { "Green" } else { "Yellow" })
 if ($failNames.Count -gt 0) { Write-Host ("  Failed: {0}" -f ($failNames -join ', ')) -ForegroundColor Red }
 Write-Host "============================================================" -ForegroundColor Cyan
+
