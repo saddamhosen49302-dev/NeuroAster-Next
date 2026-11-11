@@ -1705,8 +1705,24 @@ impl Checker {
                 // Stage 2B: enum constructor intercept -- Option::Some(5)
                 if let ExprKind::Path(segs) = &callee.kind {
                     if segs.len() == 2 {
-                        let enum_name = segs[0].clone();
+                        let base_enum = segs[0].clone();
                         let variant_name = segs[1].clone();
+                        // B.1.2: if expected return type is a specialization
+                        // of this enum (e.g. Result_int_string when user wrote
+                        // Result::Ok in a `-> Result<int,string>` body), use
+                        // the specialized name for payload lookup and for the
+                        // returned SemTy. This makes `Result::Ok(a/b)` check
+                        // against Int payloads (from Result_int_string)
+                        // rather than Generic("T") from base Result.
+                        let enum_name = match &self.expected_ret {
+                            SemTy::Enum(expected)
+                                if expected != &base_enum
+                                    && expected.starts_with(&format!("{}_", base_enum)) =>
+                            {
+                                expected.clone()
+                            }
+                            _ => base_enum.clone(),
+                        };
                         let payload_info: Option<Vec<SemTy>> = self
                             .enum_payloads
                             .get(&enum_name)
