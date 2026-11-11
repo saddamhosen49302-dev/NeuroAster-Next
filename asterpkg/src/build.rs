@@ -7,6 +7,22 @@ use std::process::Command;
 use crate::dep_graph;
 use crate::manifest;
 
+/// Strip `mod X;` and `use X::Y;` lines from main.ast before combining.
+/// Aster does not (yet) resolve modules natively — asterpkg handles
+/// dependencies via textual inclusion in combined.ast. Stripping these
+/// directives prevents spurious `duplicate function` errors from
+/// `mod X; use X::foo;` when foo also lands in root via dep source.
+fn strip_mod_use(src: &str) -> String {
+    src.lines()
+        .filter(|line| {
+            let t = line.trim();
+            !((t.starts_with("mod ") && t.ends_with(';')) ||
+              (t.starts_with("use ") && t.ends_with(';')))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 pub fn build(project_dir: &Path, target: &str) -> Result<PathBuf, String> {
     if target == "stm32f4" {
         return build_stm32f4(project_dir);
@@ -51,9 +67,25 @@ pub fn build(project_dir: &Path, target: &str) -> Result<PathBuf, String> {
     let main_content =
         fs::read_to_string(&main_src).map_err(|e| format!("cannot read {}: {}", main_src.display(), e))?;
     let main_build = build_dir.join("main.ast");
-    fs::write(&main_build, main_content)
+    fs::write(&main_build, &main_content)
         .map_err(|e| format!("cannot write {}: {}", main_build.display(), e))?;
     println!("  copy main: {}", display_path(&main_build));
+
+    // Textual inclusion (no `mod` in Aster yet): concatenate
+    // dep sources + main into combined.ast so main sees all symbols.
+    let mut combined = String::new();
+    for node in &graph.nodes {
+        let dep_src = fs::read_to_string(&node.build_target)
+            .map_err(|e| format!("cannot read dep {}: {}", node.name, e))?;
+        combined.push_str(&format!("// === dep: {} ===\n", node.name));
+        combined.push_str(&dep_src);
+        combined.push_str("\n");
+    }
+    let main_clean = strip_mod_use(&main_content);
+    combined.push_str(&main_clean);
+    let combined_path = build_dir.join("combined.ast");
+    fs::write(&combined_path, &combined)
+        .map_err(|e| format!("cannot write combined.ast: {}", e))?;
 
     // --- Emit C via asterc ---
     let asterc = find_asterc()?;
@@ -61,7 +93,7 @@ pub fn build(project_dir: &Path, target: &str) -> Result<PathBuf, String> {
     let c_file = build_dir.join("main.c");
     println!("compiling: {} --target host --emit c -o {}", display_path(&main_build), display_path(&c_file));
     let output = Command::new(&asterc)
-        .arg(&main_build)
+        .arg(&combined_path)
         .args(["--target", "host", "--emit", "c"])
         .arg("-o")
         .arg(&c_file)
@@ -289,7 +321,7 @@ fn build_stm32f4(project_dir: &Path) -> Result<PathBuf, String> {
     let main_build = build_dir.join("main.ast");
     let main_content = fs::read_to_string(&main_src)
         .map_err(|e| format!("cannot read {}: {}", main_src.display(), e))?;
-    fs::write(&main_build, main_content)
+    fs::write(&main_build, &main_content)
         .map_err(|e| format!("cannot write {}: {}", main_build.display(), e))?;
 
     let asterc = find_asterc()?;
