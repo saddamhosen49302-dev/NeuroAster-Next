@@ -94,3 +94,9 @@ t7-resume.ps1
 *.t5bak
 *.t5fbak
 *.t6bak
+
+# STM32F4 build artifacts
+examples/stm32f4/*.c
+examples/stm32f4/*.elf
+examples/stm32f4/*.bin
+examples/stm32f4/*.map
