@@ -113,3 +113,25 @@ Each = own commit, verified independently.
 
 Top-section estimate "~200 lines" should be understood as ~200 sema +
 ~100 codegen across B.1.1-B.1.3c.
+
+## B.1 COMPLETE — 2026-11-11
+
+Test 115 now runs end-to-end: `astrc=0`, `gcc=0`, `2200 / 5 / -1 / 2201`, `run exit=0`.
+
+Shipped:
+- B.1.1 (759bfc1): pre-sema enum specialization, prepend + keep original
+- B.1.2 (fc4dbfe): constructor contextualization (expected_ret prefix match)
+- B.1.3a (31275f9): match-arm prefix compat + effective_enum binding lookup
+- B.1.3b: body/pattern rewrite (single_spec_map) + codegen skip base generic enum
+
+Multi-spec detection: single_spec_map only fires when exactly ONE
+specialization exists for a base enum name in the file. Multi-spec cases
+(Result<int,string> AND Result<float,int>) build `multi_spec` list and are
+left ambiguous → those need B.2's per-construction-site typing.
+
+Deferred:
+- Multi-spec — B.2
+- Recursive generics — B.3
+- Generic methods, trait bounds — later
+
+Verified state: 620 lib + 37 e2e tests green, all smoke regressions pass.
