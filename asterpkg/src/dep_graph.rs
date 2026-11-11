@@ -57,7 +57,11 @@ fn resolve_recursive(
     stack: &[String],
 ) -> Result<(), String> {
     for (name, dep) in &manifest.dependencies {
-        let dep_dir_rel = PathBuf::from(&dep.path);
+        let path_str = match dep.path() {
+            Some(p) => p,
+            None => continue,
+        };
+        let dep_dir_rel = PathBuf::from(path_str);
         let dep_dir = if dep_dir_rel.is_absolute() {
             dep_dir_rel
         } else {
@@ -66,7 +70,7 @@ fn resolve_recursive(
         let dep_dir = dep_dir.canonicalize().map_err(|e| {
             format!(
                 "dependency `{}` path `{}` (resolved: `{}`): {}",
-                name, dep.path, dep_dir.display(), e
+                name, path_str, dep_dir.display(), e
             )
         })?;
 

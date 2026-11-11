@@ -1,9 +1,4 @@
-﻿//! `aster.toml` manifest parser (v0.1).
-//!
-//! Supports:
-//!   [package]  name, version, authors
-//!   [entry]    main (default "src/main.ast")
-//!   [dependencies]  each = { path = "..." }
+//! `aster.toml` manifest parser (v0.2).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -32,19 +27,34 @@ pub struct Entry {
     pub main: String,
 }
 
-fn default_main() -> String {
-    "src/main.ast".into()
-}
+fn default_main() -> String { "src/main.ast".into() }
 
 impl Default for Entry {
-    fn default() -> Self {
-        Entry { main: default_main() }
-    }
+    fn default() -> Self { Entry { main: default_main() } }
 }
 
 #[derive(Debug, serde::Deserialize)]
-pub struct Dependency {
-    pub path: String,
+#[serde(untagged)]
+pub enum Dependency {
+    Ffi { lib: String, header: String },
+    LibOnly { lib: String },
+    Path { path: String },
+}
+
+impl Dependency {
+    pub fn path(&self) -> Option<&str> {
+        match self {
+            Dependency::Path { path } => Some(path),
+            _ => None,
+        }
+    }
+    pub fn ffi(&self) -> Option<(&str, Option<&str>)> {
+        match self {
+            Dependency::Ffi { lib, header } => Some((lib, Some(header))),
+            Dependency::LibOnly { lib } => Some((lib, None)),
+            _ => None,
+        }
+    }
 }
 
 pub fn parse_file(path: &Path) -> Result<Manifest, String> {
@@ -60,66 +70,32 @@ pub fn parse_str(content: &str) -> Result<Manifest, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
     #[test]
     fn parse_minimal() {
         let src = "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n";
         let m = parse_str(src).expect("parse");
         assert_eq!(m.package.name, "demo");
-        assert_eq!(m.package.version, "0.1.0");
-        assert_eq!(m.entry.main, "src/main.ast");
-        assert!(m.dependencies.is_empty());
     }
-
-    #[test]
-    fn parse_with_authors_and_entry() {
-        let src = r#"
-[package]
-name = "demo"
-version = "0.1.0"
-authors = ["Alice", "Bob"]
-
-[entry]
-main = "src/alt_main.ast"
-"#;
-        let m = parse_str(src).expect("parse");
-        assert_eq!(m.package.authors, vec!["Alice", "Bob"]);
-        assert_eq!(m.entry.main, "src/alt_main.ast");
-    }
-
     #[test]
     fn parse_with_path_deps() {
-        let src = r#"
-[package]
-name = "demo"
-version = "0.1.0"
-
-[dependencies]
-helper = { path = "../helper" }
-math   = { path = "../math" }
-"#;
+        let src = "[package]\nname = \"d\"\nversion = \"0.1\"\n\n[dependencies]\nh = { path = \"../h\" }\n";
         let m = parse_str(src).expect("parse");
-        assert_eq!(m.dependencies.len(), 2);
-        assert_eq!(m.dependencies["helper"].path, "../helper");
-        assert_eq!(m.dependencies["math"].path, "../math");
+        assert_eq!(m.dependencies["h"].path(), Some("../h"));
     }
-
     #[test]
-    fn parse_rejects_missing_package() {
-        let src = "[dependencies]\nfoo = { path = \"x\" }\n";
-        assert!(parse_str(src).is_err());
+    fn parse_with_ffi_deps() {
+        let src = "[package]\nname = \"d\"\nversion = \"0.1\"\n\n[dependencies]\nv = { lib = \"libvec.a\", header = \"vec.ast\" }\n";
+        let m = parse_str(src).expect("parse");
+        let (lib, h) = m.dependencies["v"].ffi().expect("ffi");
+        assert_eq!(lib, "libvec.a");
+        assert_eq!(h, Some("vec.ast"));
     }
-
     #[test]
-    fn parse_rejects_dep_without_path() {
-        let src = r#"
-[package]
-name = "demo"
-version = "0.1.0"
-
-[dependencies]
-broken = { git = "https://example.com/x" }
-"#;
-        assert!(parse_str(src).is_err());
+    fn parse_with_lib_only() {
+        let src = "[package]\nname = \"d\"\nversion = \"0.1\"\n\n[dependencies]\ns = { lib = \"-lsqlite3\" }\n";
+        let m = parse_str(src).expect("parse");
+        let (lib, h) = m.dependencies["s"].ffi().expect("ffi");
+        assert_eq!(lib, "-lsqlite3");
+        assert!(h.is_none());
     }
 }

@@ -43,8 +43,8 @@ fn print_usage() {
     eprintln!();
     eprintln!("commands:");
     eprintln!("  new <name>    scaffold a new Aster package");
-    eprintln!("  build         build the current package");
-    eprintln!("  run           build then run");
+    eprintln!("  build [--target <name>]  build (default: host)");
+    eprintln!("  run   [--target <name>]  build + run (default: host)");
 }
 
 fn cmd_new(args: &[String]) -> ExitCode {
@@ -76,7 +76,19 @@ fn cmd_new(args: &[String]) -> ExitCode {
     }
 }
 
-fn cmd_build(_args: &[String]) -> ExitCode {
+fn parse_target_arg(args: &[String]) -> &str {
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--target" && i + 1 < args.len() {
+            return &args[i + 1];
+        }
+        i += 1;
+    }
+    "host"
+}
+
+fn cmd_build(args: &[String]) -> ExitCode {
+    let target = parse_target_arg(args);
     let project_dir = match std::env::current_dir() {
         Ok(d) => d,
         Err(e) => {
@@ -84,7 +96,7 @@ fn cmd_build(_args: &[String]) -> ExitCode {
             return ExitCode::from(1);
         }
     };
-    match build::build(&project_dir) {
+    match build::build(&project_dir, target) {
         Ok(exe) => {
             println!("success: {}", exe.display());
             ExitCode::SUCCESS
@@ -96,7 +108,8 @@ fn cmd_build(_args: &[String]) -> ExitCode {
     }
 }
 
-fn cmd_run(_args: &[String]) -> ExitCode {
+fn cmd_run(args: &[String]) -> ExitCode {
+    let target = parse_target_arg(args);
     let project_dir = match std::env::current_dir() {
         Ok(d) => d,
         Err(e) => {
@@ -104,7 +117,7 @@ fn cmd_run(_args: &[String]) -> ExitCode {
             return ExitCode::from(1);
         }
     };
-    let exe = match build::build(&project_dir) {
+    let exe = match build::build(&project_dir, target) {
         Ok(p) => p,
         Err(e) => {
             eprintln!("error: build failed: {}", e);

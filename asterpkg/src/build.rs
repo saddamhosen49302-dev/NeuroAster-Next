@@ -7,9 +7,18 @@ use std::process::Command;
 use crate::dep_graph;
 use crate::manifest;
 
-pub fn build(project_dir: &Path) -> Result<PathBuf, String> {
+pub fn build(project_dir: &Path, target: &str) -> Result<PathBuf, String> {
+    if target != "host" {
+        return Err(format!("target {} not yet implemented (only host works in v0.1)", target));
+    }
     let manifest_path = project_dir.join("aster.toml");
     let manifest = manifest::parse_file(&manifest_path)?;
+
+    let ffi_libs: Vec<String> = manifest
+        .dependencies
+        .values()
+        .filter_map(|d| d.ffi().map(|(lib, _)| lib.to_string()))
+        .collect();
 
     let build_dir = project_dir.join(".asterpkg").join("build");
     fs::create_dir_all(&build_dir).map_err(|e| format!("cannot create build dir: {}", e))?;
@@ -117,6 +126,9 @@ pub fn build(project_dir: &Path) -> Result<PathBuf, String> {
         cmd.arg(&ext_archive);
         cmd.arg(&mem_archive);
         cmd.arg("-lm");
+        for lib in &ffi_libs {
+            cmd.arg(lib);
+        }
         cmd.arg("-o");
         cmd.arg(&exe_path);
         match cmd.output() {
