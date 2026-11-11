@@ -46,3 +46,19 @@ test_io.txt
 *.db
 aster_test.png
 stdlib/*.a
+
+# Binary artifacts
+*.exe
+*.pdb
+*.o
+*.a
+*.so
+*.dll
+*.lib
+*.dylib
+*.bak*
+*.bak.*
+
+# Build dirs
+target/
+build/
