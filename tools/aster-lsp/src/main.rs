@@ -6,6 +6,7 @@
 use tower_lsp::LspService;
 use tower_lsp::Server;
 
+mod autocomplete;
 mod backend;
 mod diagnostics;
 mod formatting;

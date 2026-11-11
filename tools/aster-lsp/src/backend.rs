@@ -1,9 +1,10 @@
-﻿//! Backend — tower-lsp LanguageServer impl with diagnostics + formatting
+//! Backend — tower-lsp LanguageServer impl with diagnostics + formatting
 //! + hover + go-to-definition.
 
 use dashmap::DashMap;
 use tower_lsp::jsonrpc::Result;
 use tower_lsp::lsp_types::{
+    CompletionParams, CompletionResponse,
     DidChangeTextDocumentParams, DidCloseTextDocumentParams, DidOpenTextDocumentParams,
     DocumentFormattingParams, GotoDefinitionParams, GotoDefinitionResponse, Hover,
     HoverContents, HoverParams, HoverProviderCapability, InitializeParams,
@@ -50,6 +51,10 @@ impl LanguageServer for Backend {
                 document_formatting_provider: Some(OneOf::Left(true)),
                 hover_provider: Some(HoverProviderCapability::Simple(true)),
                 definition_provider: Some(OneOf::Left(true)),
+                completion_provider: Some(tower_lsp::lsp_types::CompletionOptions {
+                    trigger_characters: Some(vec!['.'.to_string()]),
+                    ..Default::default()
+                }),
                 ..Default::default()
             },
         })
@@ -145,6 +150,18 @@ impl LanguageServer for Backend {
         }
     }
 
+    async fn completion(&self, params: CompletionParams) -> Result<Option<CompletionResponse>> {
+        let uri = params.text_document_position.text_document.uri;
+        let pos = params.text_document_position.position;
+        let content = match self.docs.get(&uri) {
+            Some(c) => c.clone(),
+            None => return Ok(None),
+        };
+        let byte_offset = position_to_byte(&content, pos.line, pos.character);
+        let items = crate::autocomplete::completions_at(&content, byte_offset);
+        Ok(Some(CompletionResponse::Array(items)))
+    }
+
     async fn goto_definition(
         &self,
         params: GotoDefinitionParams,
@@ -181,4 +198,26 @@ impl LanguageServer for Backend {
             None => Ok(None),
         }
     }
+}
+
+fn position_to_byte(content: &str, line: u32, character: u32) -> usize {
+    let mut cur_line = 0u32;
+    let mut cur_char = 0u32;
+    let mut offset = 0usize;
+    for (i, c) in content.char_indices() {
+        if cur_line == line && cur_char >= character {
+            return i;
+        }
+        if cur_line > line {
+            return i;
+        }
+        if c == '\n' {
+            cur_line += 1;
+            cur_char = 0;
+        } else {
+            cur_char += c.len_utf16() as u32;
+        }
+        offset = i + c.len_utf8();
+    }
+    offset
 }
