@@ -13,6 +13,7 @@ mod formatting;
 mod goto_def;
 mod hover;
 mod position;
+mod signature;
 
 use backend::Backend;
 

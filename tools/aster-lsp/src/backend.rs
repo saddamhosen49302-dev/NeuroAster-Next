@@ -19,6 +19,8 @@ use crate::formatting::format_content;
 use crate::goto_def::location_at;
 use crate::hover::hover_at;
 use crate::position::byte_to_position;
+use crate::signature::signature_help;
+use tower_lsp::lsp_types::{SignatureHelp, SignatureHelpParams};
 
 pub struct Backend {
     client: Client,
@@ -53,6 +55,11 @@ impl LanguageServer for Backend {
                 definition_provider: Some(OneOf::Left(true)),
                 completion_provider: Some(tower_lsp::lsp_types::CompletionOptions {
                     trigger_characters: Some(vec!['.'.to_string()]),
+                    ..Default::default()
+                }),
+                signature_help_provider: Some(tower_lsp::lsp_types::SignatureHelpOptions {
+                    trigger_characters: Some(vec!['('.to_string(), ','.to_string()]),
+                    retrigger_characters: Some(vec![','.to_string()]),
                     ..Default::default()
                 }),
                 ..Default::default()
@@ -160,6 +167,17 @@ impl LanguageServer for Backend {
         let byte_offset = position_to_byte(&content, pos.line, pos.character);
         let items = crate::autocomplete::completions_at(&content, byte_offset);
         Ok(Some(CompletionResponse::Array(items)))
+    }
+
+    async fn signature_help(&self, params: SignatureHelpParams) -> Result<Option<SignatureHelp>> {
+        let uri = params.text_document_position_params.text_document.uri;
+        let pos = params.text_document_position_params.position;
+        let content = match self.docs.get(&uri) {
+            Some(c) => c.clone(),
+            None => return Ok(None),
+        };
+        let byte_offset = position_to_byte(&content, pos.line, pos.character);
+        Ok(signature_help(&content, byte_offset))
     }
 
     async fn goto_definition(
