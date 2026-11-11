@@ -469,6 +469,14 @@ impl CEmitter {
         // Pass 2.5: register enums
         for item in &file.items {
             if let ItemKind::Enum(ed) = &item.kind {
+                // B.1.3b: skip base generic enum registration. Codegen
+                // operates only on specializations (Result_int_string),
+                // which pre-sema specialize_generic_enums already prepended.
+                // Registering the base would call ty_to_ctype on
+                // Generic("T")/"E" and error out ("unknown type T/E").
+                if !ed.generic_params.is_empty() {
+                    continue;
+                }
                 let variants: Vec<String> = ed.variants.iter().map(|v| v.name.clone()).collect();
                 let mut payloads: HashMap<String, Vec<CType>> = HashMap::new();
                 let ed_variants = ed.variants.clone();

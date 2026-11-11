@@ -1211,7 +1211,127 @@ pub fn specialize_generic_enums(file: &File) -> File {
         }
     }
 
+    // B.1.3b: build single-spec map — base enum -> specialized name, only
+    // when exactly one specialization exists for that base in this file.
+    // Multi-spec cases (Result<int,string> AND Result<float,int>) become
+    // ambiguous here; those remain unresolved (B.2 territory). For the
+    // single-spec case we can rewrite body references unambiguously.
+    let mut single_spec_map: HashMap<String, String> = HashMap::new();
+    let mut multi_spec: Vec<String> = Vec::new();
+    for ((base, _concrete), spec_name) in &spec_map {
+        if multi_spec.contains(base) { continue; }
+        match single_spec_map.get(base) {
+            None => {
+                single_spec_map.insert(base.clone(), spec_name.clone());
+            }
+            Some(existing) if existing == spec_name => {}
+            Some(_) => {
+                multi_spec.push(base.clone());
+                single_spec_map.remove(base);
+            }
+        }
+    }
+
+    if !single_spec_map.is_empty() {
+        for item in &mut new_items {
+            if let ItemKind::Fn(sig) = &mut item.kind {
+                rewrite_enum_body_refs(&mut sig.body, &single_spec_map);
+            }
+        }
+    }
+
     File { items: new_items, span: file.span }
+}
+
+// B.1.3b: walk a Block, rewriting constructor call paths and match pattern
+// enum_name fields from base name to specialized name.
+fn rewrite_enum_body_refs(block: &mut crate::ast::Block, single_spec: &HashMap<String, String>) {
+    for stmt in &mut block.stmts {
+        rewrite_enum_stmt_refs(stmt, single_spec);
+    }
+    if let Some(tail) = &mut block.tail {
+        rewrite_enum_expr_refs(tail, single_spec);
+    }
+}
+
+fn rewrite_enum_stmt_refs(stmt: &mut crate::ast::Stmt, single_spec: &HashMap<String, String>) {
+    use crate::ast::StmtKind;
+    match &mut stmt.kind {
+        StmtKind::Let { init: Some(e), .. } => rewrite_enum_expr_refs(e, single_spec),
+        StmtKind::Assign { value, .. } => rewrite_enum_expr_refs(value, single_spec),
+        StmtKind::Expr(e) => rewrite_enum_expr_refs(e, single_spec),
+        StmtKind::Return(Some(e)) | StmtKind::Break(Some(e)) => {
+            rewrite_enum_expr_refs(e, single_spec);
+        }
+        StmtKind::While { cond, body } => {
+            rewrite_enum_expr_refs(cond, single_spec);
+            rewrite_enum_body_refs(body, single_spec);
+        }
+        StmtKind::ForRange { start, end, body, .. } => {
+            rewrite_enum_expr_refs(start, single_spec);
+            rewrite_enum_expr_refs(end, single_spec);
+            rewrite_enum_body_refs(body, single_spec);
+        }
+        _ => {}
+    }
+}
+
+fn rewrite_enum_expr_refs(expr: &mut crate::ast::Expr, single_spec: &HashMap<String, String>) {
+    use crate::ast::{ExprKind, Pattern};
+    match &mut expr.kind {
+        ExprKind::Call { callee, args } => {
+            rewrite_enum_expr_refs(callee, single_spec);
+            for a in args { rewrite_enum_expr_refs(a, single_spec); }
+            if let ExprKind::Path(segs) = &mut callee.kind {
+                if segs.len() == 2 {
+                    if let Some(spec_name) = single_spec.get(&segs[0]) {
+                        let spec = spec_name.clone();
+                        segs[0] = spec;
+                    }
+                }
+            }
+        }
+        ExprKind::Binary { left, right, .. } => {
+            rewrite_enum_expr_refs(left, single_spec);
+            rewrite_enum_expr_refs(right, single_spec);
+        }
+        ExprKind::Unary { expr, .. } => rewrite_enum_expr_refs(expr, single_spec),
+        ExprKind::Paren(inner) => rewrite_enum_expr_refs(inner, single_spec),
+        ExprKind::Field { object, .. } => rewrite_enum_expr_refs(object, single_spec),
+        ExprKind::Index { object, index } => {
+            rewrite_enum_expr_refs(object, single_spec);
+            rewrite_enum_expr_refs(index, single_spec);
+        }
+        ExprKind::Tuple(items) | ExprKind::Array(items) => {
+            for i in items { rewrite_enum_expr_refs(i, single_spec); }
+        }
+        ExprKind::Cast { expr, .. } => rewrite_enum_expr_refs(expr, single_spec),
+        ExprKind::Try { inner } => rewrite_enum_expr_refs(inner, single_spec),
+        ExprKind::Await { inner } => rewrite_enum_expr_refs(inner, single_spec),
+        ExprKind::Block(b) => rewrite_enum_body_refs(b, single_spec),
+        ExprKind::If { cond, then_block, else_branch } => {
+            rewrite_enum_expr_refs(cond, single_spec);
+            rewrite_enum_body_refs(then_block, single_spec);
+            if let Some(eb) = else_branch { rewrite_enum_expr_refs(eb, single_spec); }
+        }
+        ExprKind::StructLit { fields, .. } => {
+            for (_, v) in fields { rewrite_enum_expr_refs(v, single_spec); }
+        }
+        ExprKind::Match { scrutinee, arms } => {
+            rewrite_enum_expr_refs(scrutinee, single_spec);
+            for arm in arms {
+                if let Pattern::EnumVariant { enum_name, .. } = &mut arm.pattern {
+                    if let Some(spec_name) = single_spec.get(enum_name) {
+                        let spec = spec_name.clone();
+                        *enum_name = spec;
+                    }
+                }
+                if let Some(g) = &mut arm.guard { rewrite_enum_expr_refs(g, single_spec); }
+                rewrite_enum_expr_refs(&mut arm.body, single_spec);
+            }
+        }
+        _ => {}
+    }
 }
 
 fn specialize_enum_def(
