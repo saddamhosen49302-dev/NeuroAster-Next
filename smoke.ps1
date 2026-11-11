@@ -1,4 +1,7 @@
-﻿# Aster smoke test runner (assumes .ast files exist in smoke_tests\)
+﻿# Aster smoke test runner — expanded (18 -> ~57 tests)
+# Grouped by backend via filename prefix. FFI libs (41-120) skipped
+# (require system libs). Negative tests (37, 57) skipped.
+
 $root = "C:\Users\hp\NeuroAster-Next"
 Set-Location $root
 $asterc = "$root\target\release\asterc.exe"
@@ -6,57 +9,58 @@ $smokeDir = "$root\smoke_tests"
 
 $pass = 0
 $fail = 0
+$skip = 0
 $failNames = @()
 
-function Test-Program($file, $extraArgs, $outExt) {
-    $out = Join-Path $smokeDir ($file.BaseName + $outExt)
+function Test-One($baseName, $extraArgs, $outExt) {
+    $f = Get-ChildItem $smokeDir -Filter "$baseName`_*.ast" -EA SilentlyContinue |
+         Where-Object { $_.BaseName -match "^$baseName`_" } | Select-Object -First 1
+    if (-not $f) { $script:skip++; Write-Host "  SKIP  $baseName (file missing)" -ForegroundColor Gray; return }
+    $out = Join-Path $smokeDir ($f.BaseName + $outExt)
     $runLog = "$root\smoke-run.log"
     if ($extraArgs) {
-        cmd /c "`"$asterc`" `"$($file.FullName)`" $extraArgs -o `"$out`" 2>&1 > `"$runLog`""
+        cmd /c "`"$asterc`" `"$($f.FullName)`" $extraArgs -o `"$out`" 2>&1 > `"$runLog`""
     } else {
-        cmd /c "`"$asterc`" `"$($file.FullName)`" -o `"$out`" 2>&1 > `"$runLog`""
+        cmd /c "`"$asterc`" `"$($f.FullName)`" -o `"$out`" 2>&1 > `"$runLog`""
     }
     if ($LASTEXITCODE -eq 0) {
-        Write-Host ("  PASS  {0}" -f $file.BaseName) -ForegroundColor Green
-        return $true
+        Write-Host ("  PASS  {0}" -f $f.BaseName) -ForegroundColor Green
+        $script:pass++
     } else {
-        Write-Host ("  FAIL  {0}" -f $file.BaseName) -ForegroundColor Red
-        Get-Content $runLog -Tail 3 | ForEach-Object { Write-Host "        $_" -ForegroundColor Yellow }
-        return $false
+        Write-Host ("  FAIL  {0}" -f $f.BaseName) -ForegroundColor Red
+        Get-Content $runLog -Tail 2 | ForEach-Object { Write-Host "        $_" -ForegroundColor Yellow }
+        $script:fail++
+        $script:failNames += $f.BaseName
     }
 }
 
-Write-Host ""
-Write-Host "=== C Backend (01-14) ===" -ForegroundColor Cyan
-foreach ($n in 1..14) {
-    $f = Get-ChildItem $smokeDir -Filter ("{0:D2}_*.ast" -f $n) | Select-Object -First 1
-    if (-not $f) { Write-Host ("  SKIP  {0:D2}_*" -f $n) -ForegroundColor Gray; continue }
-    if (Test-Program $f "" ".c") { $pass++ } else { $fail++; $failNames += $f.BaseName }
-}
+# ---- C backend (01-14) ----
+Write-Host "`n=== C backend (01-14) ===" -ForegroundColor Cyan
+foreach ($n in 1..14) { Test-One ("{0:D2}" -f $n) "" ".c" }
 
-Write-Host ""
-Write-Host "=== WASM ===" -ForegroundColor Cyan
-$f = Get-ChildItem $smokeDir -Filter "20_*.ast" | Select-Object -First 1
-if (Test-Program $f "--target wasm" ".wat") { $pass++ } else { $fail++; $failNames += "20_wasm" }
+# ---- WASM ----
+Write-Host "`n=== WASM (14 tests) ===" -ForegroundColor Cyan
+foreach ($n in @('20','32','33','34','35','36','60','80','81','82','84','85','89','95')) { Test-One $n "--target wasm" ".wat" }
 
-Write-Host ""
-Write-Host "=== AVR ===" -ForegroundColor Cyan
-$f = Get-ChildItem $smokeDir -Filter "21_*.ast" | Select-Object -First 1
-if (Test-Program $f "--target avr" ".ino") { $pass++ } else { $fail++; $failNames += "21_avr" }
+# ---- AVR ----
+Write-Host "`n=== AVR (14 tests) ===" -ForegroundColor Cyan
+foreach ($n in @('21','28','29','61','62','75','86','87','88','90','91','92','93','97')) { Test-One $n "--target avr" ".ino" }
 
-Write-Host ""
-Write-Host "=== PLC ===" -ForegroundColor Cyan
-$f = Get-ChildItem $smokeDir -Filter "22_*.ast" | Select-Object -First 1
-if (Test-Program $f "--target plc-st" ".st") { $pass++ } else { $fail++; $failNames += "22_plc" }
+# ---- PLC ST ----
+Write-Host "`n=== PLC ST (5 tests) ===" -ForegroundColor Cyan
+foreach ($n in @('22','30','31','76','77')) { Test-One $n "--target plc-st" ".st" }
 
-Write-Host ""
-Write-Host "=== Verilog ===" -ForegroundColor Cyan
-$f = Get-ChildItem $smokeDir -Filter "23_*.ast" | Select-Object -First 1
-if (Test-Program $f "--target verilog" ".v") { $pass++ } else { $fail++; $failNames += "23_verilog" }
+# ---- Verilog ----
+Write-Host "`n=== Verilog (6 tests) ===" -ForegroundColor Cyan
+foreach ($n in @('23','24','25','26','27','74')) { Test-One $n "--target verilog" ".v" }
 
-Write-Host ""
-Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host ("  SUMMARY: {0} passed, {1} failed" -f $pass, $fail) -ForegroundColor $(if ($fail -eq 0) { "Green" } else { "Yellow" })
+# ---- LLVM ----
+Write-Host "`n=== LLVM (2 tests) ===" -ForegroundColor Cyan
+foreach ($n in @('78','94')) { Test-One $n "--target llvm" ".ll" }
+
+# ---- Summary ----
+Write-Host "`n============================================================" -ForegroundColor Cyan
+$tested = $pass + $fail
+Write-Host ("  SUMMARY: pass=$pass fail=$fail skip=$skip tested=$tested") -ForegroundColor $(if ($fail -eq 0) { "Green" } else { "Yellow" })
 if ($failNames.Count -gt 0) { Write-Host ("  Failed: {0}" -f ($failNames -join ', ')) -ForegroundColor Red }
 Write-Host "============================================================" -ForegroundColor Cyan
-
