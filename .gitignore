@@ -113,3 +113,6 @@ examples/stm32f4/aster.lock
 # STM32 ELF binaries
 examples/stm32f4/*.elf
 examples/stm32f4/aster.lock
+
+# Benchmark build artifacts
+bench/_run/

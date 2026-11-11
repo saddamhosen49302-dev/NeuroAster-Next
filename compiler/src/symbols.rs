@@ -11,7 +11,7 @@
 //! no signatures, and only registers fn/enum/foreign-fn, not struct/trait).
 
 use crate::ast::{
-    EnumDef, File, FnSig, Item, ItemKind, StructDef, TraitDef, Ty, TyKind,
+    EnumDef, File, FnSig, ItemKind, StructDef, TraitDef, Ty, TyKind,
 };
 use crate::lexer::Span;
 use std::collections::HashMap;

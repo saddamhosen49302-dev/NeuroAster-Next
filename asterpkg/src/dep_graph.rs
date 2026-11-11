@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use crate::manifest::{self, Manifest};
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)] // `deps` reserved for future cycle-report logging
 pub struct DepNode {
     pub name: String,
     /// Source `.ast` file on disk (e.g. `../helper/src/lib.ast`)
