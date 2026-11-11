@@ -1,4 +1,4 @@
-//! The actual semantic checker implementation.
+﻿//! The actual semantic checker implementation.
 
 use super::context::{BorrowInfo, BorrowKind, OwnershipState, ScopeStack, VarInfo};
 use super::helpers::block_has_return;
@@ -1527,9 +1527,7 @@ impl Checker {
                 let t = self.check_expr(inner, collector);
                 match &t {
                     SemTy::Enum(_) => {
-                        // TODO slice B: look up Ok variant payload type from
-                        // enum registry. Hardcoded Int for slice A (works for
-                        // IntResult<int, int>).
+                        // KNOWN GAP (slice A): `?` on any enum returns Int, not the actual Ok payload type. Correct for IntResult<int, int>, but Result<f64, int> incorrectly yields Int. Proper fix: enum registry lookup of Ok variant payload.
                         SemTy::Int
                     }
                     SemTy::Error => SemTy::Error,
@@ -2769,3 +2767,4 @@ fn expr_diverges(e: &Expr) -> bool {
         _ => false,
     }
 }
+
