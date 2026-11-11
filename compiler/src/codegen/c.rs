@@ -3633,6 +3633,14 @@ impl CEmitter {
             }
             ExprKind::Field { object, name } => {
                 let obj_ty = self.infer_ty(object)?;
+                // Bug #2 fix: unwrap Ptr(Struct) so `self.field` (self is
+                // &Struct => Ptr(Struct)) resolves. Mirrors the Ptr unwrap
+                // in infer_ty(Call) method-dispatch and emit_expr(Call).
+                // Minimal repro was `self.toks.count()` inside an &self method.
+                let obj_ty = match obj_ty {
+                    CType::Ptr(inner) => *inner,
+                    other => other,
+                };
                 match obj_ty {
                     CType::Struct(sname) => self
                         .struct_defs
