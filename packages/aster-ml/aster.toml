@@ -1,0 +1,7 @@
+[package]
+name = "aster-ml"
+version = "0.1.0"
+authors = ["Monir Khan"]
+
+[entry]
+main = "src/lib.ast"

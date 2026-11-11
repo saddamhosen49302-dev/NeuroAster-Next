@@ -1,0 +1,132 @@
+// aster-ml v0.1 — Core ML primitives for Aster.
+// Two sigmoid variants: standard (libm exp) and Pade (bare-metal/WASM).
+
+extern "C" {
+    fn exp(x: float) -> float;
+    fn log(x: float) -> float;
+}
+
+// ============================================================
+// Activation
+// ============================================================
+
+fn sigmoid(x: float) -> float {
+    return 1.0 / (1.0 + exp(0.0 - x));
+}
+
+fn sigmoid_pade(x: float) -> float {
+    let xh: float = x * 0.5;
+    let xh2: float = xh * xh;
+    let t: float = xh * (27.0 + xh2) / (27.0 + 9.0 * xh2);
+    return 0.5 * (1.0 + t);
+}
+
+fn relu(x: float) -> float {
+    if x > 0.0 {
+        return x;
+    }
+    return 0.0;
+}
+
+fn tanh_act(x: float) -> float {
+    return 2.0 * sigmoid(2.0 * x) - 1.0;
+}
+
+// ============================================================
+// Loss
+// ============================================================
+
+fn mse(pred: float, target: float) -> float {
+    let d: float = pred - target;
+    return d * d;
+}
+
+fn bce(pred: float, target: float) -> float {
+    let eps: float = 0.0000001;
+    let mut p: float = pred;
+    if p < eps {
+        p = eps;
+    }
+    if p > 1.0 - eps {
+        p = 1.0 - eps;
+    }
+    let one_minus_t: float = 1.0 - target;
+    let one_minus_p: float = 1.0 - p;
+    return 0.0 - (target * log(p) + one_minus_t * log(one_minus_p));
+}
+
+// ============================================================
+// 1D array helpers
+// ============================================================
+
+fn dot(a: *float, b: *float, n: int) -> float {
+    let mut sum: float = 0.0;
+    let mut i: int = 0;
+    while i < n {
+        sum = sum + a[i] * b[i];
+        i = i + 1;
+    }
+    return sum;
+}
+
+fn argmax(arr: *float, n: int) -> int {
+    let mut best: int = 0;
+    let mut best_v: float = arr[0];
+    let mut i: int = 1;
+    while i < n {
+        if arr[i] > best_v {
+            best_v = arr[i];
+            best = i;
+        }
+        i = i + 1;
+    }
+    return best;
+}
+
+fn max_val(arr: *float, n: int) -> float {
+    let mut m: float = arr[0];
+    let mut i: int = 1;
+    while i < n {
+        if arr[i] > m {
+            m = arr[i];
+        }
+        i = i + 1;
+    }
+    return m;
+}
+
+// ============================================================
+// 2D matrix helpers (row-major, m x k times k x n)
+// ============================================================
+
+fn matmul_2d(a: *float, b: *float, out: *float, m: int, k: int, n: int) -> int {
+    let mut i: int = 0;
+    while i < m {
+        let mut j: int = 0;
+        while j < n {
+            let mut sum: float = 0.0;
+            let mut ki: int = 0;
+            while ki < k {
+                sum = sum + a[i*k + ki] * b[ki*n + j];
+                ki = ki + 1;
+            }
+            out[i*n + j] = sum;
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// ============================================================
+// Optimizer
+// ============================================================
+
+fn sgd_step(w: *float, grad: *float, lr: float, n: int) -> int {
+    let mut i: int = 0;
+    while i < n {
+        w[i] = w[i] - lr * grad[i];
+        i = i + 1;
+    }
+    return 0;
+}
