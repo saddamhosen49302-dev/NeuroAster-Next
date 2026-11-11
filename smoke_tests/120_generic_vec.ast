@@ -1,0 +1,53 @@
+﻿extern "C" {
+    fn f64_alloc(n: int) -> *float;
+    fn f64_realloc(p: *float, n: int) -> *float;
+    fn puts(s: *char) -> int;
+    fn fmt_float(v: float) -> *char;
+    fn char_free(p: *char) -> unit;
+}
+
+struct Vec<T> {
+    data: *T,
+    len: int,
+    cap: int,
+}
+
+impl Vec<T> {
+    fn push(self: &mut Vec<T>, x: T) -> unit {
+        if self.len >= self.cap {
+            let nc = if self.cap == 0 { 4 } else { self.cap * 2 };
+            self.data = f64_realloc(self.data, nc);
+            self.cap = nc;
+        }
+        self.data[self.len] = x;
+        self.len = self.len + 1;
+    }
+
+    fn get(self: &Vec<T>, i: int) -> T {
+        return self.data[i];
+    }
+
+    fn length(self: &Vec<T>) -> int {
+        return self.len;
+    }
+}
+
+fn main() -> int {
+    print_int(5300);
+
+    let mut v: Vec<float> = Vec { data: f64_alloc(0), len: 0, cap: 0 };
+    v.push(1.5);
+    v.push(2.5);
+    v.push(3.0);
+    print_int(v.length());
+
+    let s = fmt_float(v.get(0));
+    puts(s);
+    char_free(s);
+    let s2 = fmt_float(v.get(2));
+    puts(s2);
+    char_free(s2);
+
+    print_int(5301);
+    return 0;
+}
