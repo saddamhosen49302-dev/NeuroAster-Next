@@ -2205,8 +2205,23 @@ impl Checker {
                             );
                         }
                         Pattern::EnumVariant { enum_name, variant_name, payload_binds } => {
+                            // B.1.3a: prefix-compat (`Result` matches `Result_int_string`)
+                            // + effective_enum for binding type lookup.
+                            let effective_enum: String = if let SemTy::Enum(sname) = &s_ty {
+                                if sname != enum_name
+                                    && sname.starts_with(&format!("{}_", enum_name))
+                                {
+                                    sname.clone()
+                                } else {
+                                    enum_name.clone()
+                                }
+                            } else {
+                                enum_name.clone()
+                            };
                             if let SemTy::Enum(sname) = &s_ty {
-                                if sname != enum_name {
+                                let compat = sname == enum_name
+                                    || sname.starts_with(&format!("{}_", enum_name));
+                                if !compat {
                                     collector.emit(Diagnostic::error(
                                         format!("pattern enum `{}` does not match scrutinee enum `{}`", enum_name, sname),
                                         arm.span,
@@ -2218,7 +2233,11 @@ impl Checker {
                                     arm.span,
                                 ));
                             }
-                            if let Some(variants) = self.enums.get(enum_name) {
+                            let variants_opt = self
+                                .enums
+                                .get(&effective_enum)
+                                .or_else(|| self.enums.get(enum_name));
+                            if let Some(variants) = variants_opt {
                                 if !variants.contains(variant_name) {
                                     collector.emit(Diagnostic::error(
                                         format!("unknown variant `{}::{}`", enum_name, variant_name),
@@ -2231,11 +2250,13 @@ impl Checker {
                                     arm.span,
                                 ));
                             }
-                            // Stage 3B: bind payload(s) -- multi-payload aware
+                            // Stage 3B: bind payload(s) -- multi-payload aware.
+                            // B.1.3a: use effective_enum for specialization-aware bind types.
                             if !payload_binds.is_empty() {
                                 let ptys_opt = self
                                     .enum_payloads
-                                    .get(enum_name)
+                                    .get(&effective_enum)
+                                    .or_else(|| self.enum_payloads.get(enum_name))
                                     .and_then(|v| v.get(variant_name))
                                     .cloned();
                                 match ptys_opt {
