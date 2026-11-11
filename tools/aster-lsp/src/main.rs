@@ -9,6 +9,8 @@ use tower_lsp::Server;
 mod backend;
 mod diagnostics;
 mod formatting;
+mod goto_def;
+mod hover;
 mod position;
 
 use backend::Backend;
