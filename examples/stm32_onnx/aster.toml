@@ -1,0 +1,6 @@
+[package]
+name = "xor_onnx_stm32"
+version = "0.1.0"
+
+[entry]
+main = "main.ast"

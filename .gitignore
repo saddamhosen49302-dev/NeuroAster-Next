@@ -119,3 +119,5 @@ bench/_run/
 
 # asterpkg registry cache (per-project)
 .asterpkg/registry-cache/
+examples/stm32_onnx/.asterpkg/
+examples/stm32_onnx/*.elf
