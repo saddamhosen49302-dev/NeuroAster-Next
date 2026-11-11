@@ -71,3 +71,15 @@ build/
 *.v
 smoke_tests/*.c
 smoke_tests/*.exe
+
+# Backend-generated test artifacts
+smoke_tests/*.wasm
+smoke_tests/*.avr
+smoke_tests/*.plcst
+smoke_tests/*.verilog
+smoke_tests/*.llvm
+smoke_tests/*.wat
+smoke_tests/*.ino
+smoke_tests/*.st
+smoke_tests/*.v
+feature_tests/
