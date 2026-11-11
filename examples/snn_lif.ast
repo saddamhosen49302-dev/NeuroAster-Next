@@ -1,0 +1,79 @@
+extern "C" {
+    fn malloc(n: int) -> *float;
+}
+
+// LIF (Leaky Integrate-and-Fire) neuron inputs
+// Different patterns per neuron → different spike rates
+
+fn input_0(t: int) -> float {
+    // Burst pattern: 5 steps on, 5 steps off
+    let m: int = t % 10;
+    if m < 5 { return 0.5; }
+    return 0.0;
+}
+
+fn input_1(t: int) -> float {
+    // Constant weak current
+    return 0.15;
+}
+
+fn input_2(t: int) -> float {
+    // Periodic pulse
+    let m: int = t % 3;
+    if m == 0 { return 0.6; }
+    return 0.0;
+}
+
+fn main() -> int {
+    // 3 LIF neurons: v[t+1] = (v[t] + input) * decay
+    // if v >= threshold: spike, v = reset
+    let v: *float = malloc(24);
+    v[0] = 0.0; v[1] = 0.0; v[2] = 0.0;
+
+    let decay: float = 0.9;
+    let thresh: float = 1.0;
+
+    let mut count_0: int = 0;
+    let mut count_1: int = 0;
+    let mut count_2: int = 0;
+
+    print_int(9000);  // start marker
+
+    let mut t = 0;
+    while t < 100 {
+        // Integrate + leak
+        v[0] = (v[0] + input_0(t)) * decay;
+        v[1] = (v[1] + input_1(t)) * decay;
+        v[2] = (v[2] + input_2(t)) * decay;
+
+        // Fire + reset, accumulate 3-bit pattern
+        // bit0 = neuron0, bit1 = neuron1, bit2 = neuron2
+        let mut pattern: int = 0;
+
+        if v[0] >= thresh {
+            pattern = pattern + 1;
+            v[0] = 0.0;
+            count_0 = count_0 + 1;
+        }
+        if v[1] >= thresh {
+            pattern = pattern + 2;
+            v[1] = 0.0;
+            count_1 = count_1 + 1;
+        }
+        if v[2] >= thresh {
+            pattern = pattern + 4;
+            v[2] = 0.0;
+            count_2 = count_2 + 1;
+        }
+
+        print_int(pattern);
+        t = t + 1;
+    }
+
+    print_int(9001);  // end marker
+    print_int(count_0);
+    print_int(count_1);
+    print_int(count_2);
+
+    return 0;
+}
