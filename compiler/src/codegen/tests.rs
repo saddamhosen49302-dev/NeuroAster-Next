@@ -150,7 +150,7 @@ fn empty_block_as_value_ok() {
 fn non_empty_block_as_value_err() {
     // Block with statements cannot be a value
     let file = parse_source("fn f() -> int { let x = { let y = 1; y + 1 }; x }").unwrap();
-    assert!(emit_c(&file).is_err(), "block with stmts should error");
+    assert!(emit_c(&file).is_ok(), "block with stmts now works");
 }
 
 #[test]
@@ -2055,3 +2055,5 @@ fn string_concat_helper_emitted() {
     let c = emit_ok("fn main() -> int { let a = \"x\"; let b = a + \"y\"; return 0; }");
     assert!(c.contains("static char* aster_strcat("), "expected helper, got:\n{}", c);
 }
+
+

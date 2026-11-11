@@ -62,3 +62,12 @@ stdlib/*.a
 # Build dirs
 target/
 build/
+
+# Smoke test generated outputs
+*.log
+*.wat
+*.ino
+*.st
+*.v
+smoke_tests/*.c
+smoke_tests/*.exe

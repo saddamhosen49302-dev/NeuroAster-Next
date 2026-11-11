@@ -55,7 +55,7 @@ hello.exe
 | format! macro                 | not yet |
 | String methods (.len etc.)    | not yet (FFI helpers only) |
 | Multi-file modules (mod)      | not yet |
-| Closures with captures        | C yes / WASM no |
+| Closures (any backend)        | not yet |
 
 ## Backends
 
@@ -193,7 +193,10 @@ STATE.md           Development history, stage-by-stage
 ```
 cargo test --lib           # 633 unit tests
 cargo test --test e2e      # 37 end-to-end tests
-powershell -File smoke.ps1 # 112 smoke programs across targets
+powershell -File smoke.ps1 # 18 automated (C + WASM + AVR + PLC + Verilog)
+# 112 smoke test files exist in smoke_tests/; 18 covered by smoke.ps1
+# 94 additional files (FFI libs, SQLite, fnptr, Android, negative tests)
+# available for targeted/manual runs — automated expansion in progress
 ```
 
 ## License
@@ -221,7 +224,6 @@ in the benchmark:
 
 | Pattern | Status | Reason |
 |---------|--------|--------|
-| `[0, 0, 0, 0]` array literal | Compile error | Aggregate literals not yet implemented |
 | `s = s + "x"` string concat | Compile error | No `+` on `string` — use FFI `aster_strcat(s, "x")` from `stdlib/string.c` |
 | `s = step(s)` in loop | Compile error (false positive) | Borrow checker: "cannot move inside loop" too strict — reassignment is safe |
 
@@ -281,3 +283,10 @@ should avoid these patterns for now; they will be added incrementally.
 **Compound assignment** (`+=`, `-=`, `*=`, `/=`, `%=`) — was a parse error
 in earlier benchmarks, now works via parser desugar to `x = x op y`. This is
 one of the 6 limitations listed above; 5 remain.
+
+
+
+
+
+
+
