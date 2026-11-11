@@ -328,8 +328,58 @@ fn collect_visible_lets(block: &crate::ast::Block, offset: usize, out: &mut Vec<
                     collect_visible_lets(body, offset, out);
                 }
             }
+            StmtKind::Expr(e) => {
+                collect_visible_lets_from_expr(e, offset, out);
+            }
             _ => {}
         }
+    }
+    // Session 4e fix: also check the block's tail expression. A `match`
+    // at the end of a fn body is a `block.tail`, not a `stmt` — without
+    // this, lets declared inside match arms are invisible to hover.
+    if let Some(tail) = &block.tail {
+        if tail.span.start <= offset && offset <= tail.span.end {
+            collect_visible_lets_from_expr(tail, offset, out);
+        }
+    }
+}
+
+/// Session 4e: recurse into if/match/block statements so lets declared
+/// inside those nested scopes are visible at `offset` when it falls inside.
+fn collect_visible_lets_from_expr(
+    expr: &crate::ast::Expr,
+    offset: usize,
+    out: &mut Vec<SymbolInfo>,
+) {
+    use crate::ast::ExprKind;
+    match &expr.kind {
+        ExprKind::If { then_block, else_branch, .. } => {
+            if then_block.span.start <= offset && offset <= then_block.span.end {
+                collect_visible_lets(then_block, offset, out);
+            }
+            if let Some(eb) = else_branch {
+                if eb.span.start <= offset && offset <= eb.span.end {
+                    collect_visible_lets_from_expr(eb, offset, out);
+                }
+            }
+        }
+        ExprKind::Match { arms, .. } => {
+            for arm in arms {
+                if arm.body.span.start <= offset && offset <= arm.body.span.end {
+                    if let ExprKind::Block(b) = &arm.body.kind {
+                        collect_visible_lets(b, offset, out);
+                    } else {
+                        collect_visible_lets_from_expr(&arm.body, offset, out);
+                    }
+                }
+            }
+        }
+        ExprKind::Block(b) => {
+            if b.span.start <= offset && offset <= b.span.end {
+                collect_visible_lets(b, offset, out);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -428,6 +478,48 @@ mod tests {
         // a is in scope at `return a`; b is declared after, must not appear.
         assert!(locals.iter().any(|s| s.name == "a"));
         assert!(!locals.iter().any(|s| s.name == "b"));
+    }
+
+    #[test]
+    fn symbols_at_offset_finds_let_in_if_body() {
+        let src = "fn f(c: bool) -> int {\n    if c {\n        let x = 5;\n        return x;\n    }\n    return 0;\n}\n";
+        let file = parse_source(src).expect("parse");
+        let x_pos = src.find("return x").unwrap() + 7;
+        let locals = symbols_at_offset(&file, x_pos);
+        let x = locals.iter().find(|s| s.name == "x");
+        assert!(
+            x.is_some(),
+            "expected x inside if-body in scope; got: {:?}",
+            locals.iter().map(|s| &s.name).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn symbols_at_offset_finds_let_in_match_arm() {
+        let src = "enum IR { Ok(int), Err(int) }\nfn g(r: IR) -> int {\n    match r {\n        IR::Ok(v) => {\n            let x = v + 1;\n            return x;\n        }\n        IR::Err(_) => return 0,\n    }\n}\n";
+        let file = parse_source(src).expect("parse");
+        let x_pos = src.find("return x").unwrap() + 7;
+        let locals = symbols_at_offset(&file, x_pos);
+        let x = locals.iter().find(|s| s.name == "x");
+        assert!(
+            x.is_some(),
+            "expected x inside match-arm block in scope; got: {:?}",
+            locals.iter().map(|s| &s.name).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn symbols_at_offset_if_does_not_leak_to_outer() {
+        let src = "fn f(c: bool) -> int {\n    if c {\n        let x = 5;\n    }\n    return 0;\n}\n";
+        let file = parse_source(src).expect("parse");
+        // offset at `return 0` — outside if-block, x should NOT be visible
+        let r_pos = src.find("return 0").unwrap() + 7;
+        let locals = symbols_at_offset(&file, r_pos);
+        assert!(
+            !locals.iter().any(|s| s.name == "x"),
+            "expected x NOT in scope at `return 0` (outside if-block); got: {:?}",
+            locals.iter().map(|s| &s.name).collect::<Vec<_>>()
+        );
     }
 
     #[test]
