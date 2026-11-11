@@ -83,3 +83,6 @@ smoke_tests/*.ino
 smoke_tests/*.st
 smoke_tests/*.v
 feature_tests/
+
+# LLVM backend output
+smoke_tests/*.ll
