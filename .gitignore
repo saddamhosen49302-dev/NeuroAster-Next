@@ -106,3 +106,10 @@ examples/stm32f4/*.map
 # STM32 ELF binaries
 examples/stm32f4/*.elf
 examples/stm32f4/aster.lock
+
+# asterpkg build dir
+.asterpkg/
+
+# STM32 ELF binaries
+examples/stm32f4/*.elf
+examples/stm32f4/aster.lock
