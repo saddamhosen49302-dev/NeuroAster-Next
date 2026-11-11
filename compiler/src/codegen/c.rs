@@ -1275,28 +1275,42 @@ impl CEmitter {
                 },
                 e.span,
             ),
-            ExprKind::Block(b) => {
-                let mut new_b = b.clone();
-                for stmt in &mut new_b.stmts {
-                    if let StmtKind::Let { init: Some(e2), .. } = &mut stmt.kind {
-                        *e2 = self.substitute_binding(e2, name, sub);
-                    } else if let StmtKind::Expr(e2) = &mut stmt.kind {
-                        *e2 = self.substitute_binding(e2, name, sub);
-                    } else if let StmtKind::Return(Some(e2)) | StmtKind::Break(Some(e2)) = &mut stmt.kind {
-                        *e2 = self.substitute_binding(e2, name, sub);
-                    } else if let StmtKind::Assign { target, value } = &mut stmt.kind {
-                        // P5-p10-L4b: descend into assignment inside blocks (V5 case)
-                        *target = self.substitute_binding(target, name, sub);
-                        *value = self.substitute_binding(value, name, sub);
-                    }
-                }
-                if let Some(tail) = &mut new_b.tail {
-                    **tail = self.substitute_binding(tail, name, sub);
-                }
-                Expr::new(ExprKind::Block(new_b), e.span)
-            }
+            ExprKind::Block(b) => Expr::new(
+                ExprKind::Block(self.substitute_binding_in_block(b, name, sub)),
+                e.span,
+            ),
+            ExprKind::If { cond, then_block, else_branch } => Expr::new(
+                ExprKind::If {
+                    cond: Box::new(self.substitute_binding(cond, name, sub)),
+                    then_block: self.substitute_binding_in_block(then_block, name, sub),
+                    else_branch: else_branch
+                        .as_ref()
+                        .map(|eb| Box::new(self.substitute_binding(eb, name, sub))),
+                },
+                e.span,
+            ),
             _ => e.clone(),
         }
+    }
+
+    fn substitute_binding_in_block(&self, b: &Block, name: &str, sub: &Expr) -> Block {
+        let mut new_b = b.clone();
+        for stmt in &mut new_b.stmts {
+            if let StmtKind::Let { init: Some(e2), .. } = &mut stmt.kind {
+                *e2 = self.substitute_binding(e2, name, sub);
+            } else if let StmtKind::Expr(e2) = &mut stmt.kind {
+                *e2 = self.substitute_binding(e2, name, sub);
+            } else if let StmtKind::Return(Some(e2)) | StmtKind::Break(Some(e2)) = &mut stmt.kind {
+                *e2 = self.substitute_binding(e2, name, sub);
+            } else if let StmtKind::Assign { target, value } = &mut stmt.kind {
+                *target = self.substitute_binding(target, name, sub);
+                *value = self.substitute_binding(value, name, sub);
+            }
+        }
+        if let Some(tail) = &mut new_b.tail {
+            **tail = self.substitute_binding(tail, name, sub);
+        }
+        new_b
     }
 
     fn max_payloads_for(&self, enum_name: &str) -> usize {
@@ -1934,7 +1948,7 @@ impl CEmitter {
             ExprKind::Match { scrutinee, arms } => {
                 if !arms.is_empty() && (
                     arms.iter().all(|a| c_expr_diverges(&a.body))
-                    || arms.iter().any(|a| matches!(&a.body.kind, ExprKind::Block(b) if !b.stmts.is_empty()))
+                    || arms.iter().any(|a| arm_body_is_statement_like(&a.body))
                 ) {
                     self.emit_match_diverging(scrutinee, arms);
                     return;
@@ -2260,7 +2274,7 @@ impl CEmitter {
             ExprKind::Match { scrutinee, arms } => {
                 if !arms.is_empty() && (
                     arms.iter().all(|a| c_expr_diverges(&a.body))
-                    || arms.iter().any(|a| matches!(&a.body.kind, ExprKind::Block(b) if !b.stmts.is_empty()))
+                    || arms.iter().any(|a| arm_body_is_statement_like(&a.body))
                 ) {
                     self.emit_match_diverging(scrutinee, arms);
                     return;
@@ -2932,7 +2946,7 @@ impl CEmitter {
             ExprKind::Match { scrutinee, arms } => {
                 if !arms.is_empty() && (
                     arms.iter().all(|a| c_expr_diverges(&a.body))
-                    || arms.iter().any(|a| matches!(&a.body.kind, ExprKind::Block(b) if !b.stmts.is_empty()))
+                    || arms.iter().any(|a| arm_body_is_statement_like(&a.body))
                 ) {
                     self.emit_match_diverging(scrutinee, arms);
                     return;
@@ -3702,6 +3716,24 @@ fn expr_has_await(e: &Expr) -> bool {
         ExprKind::Field { object, .. } => expr_has_await(object),
         ExprKind::Index { object, index } => expr_has_await(object) || expr_has_await(index),
         ExprKind::Cast { expr, .. } => expr_has_await(expr),
+        _ => false,
+    }
+}
+
+fn arm_body_is_statement_like(body: &Expr) -> bool {
+    // Bug #1 fix: an arm body that is (or wraps) an `If`/`Match` cannot live
+    // inside a C ternary. The match emitter must use the if/else chain path.
+    // The prior check only caught Block{stmts: non-empty}; it missed
+    // Block{stmts: [], tail: Some(If|Match)} and bare If/Match bodies.
+    match &body.kind {
+        ExprKind::If { .. } | ExprKind::Match { .. } => true,
+        ExprKind::Block(b) => {
+            !b.stmts.is_empty()
+                || matches!(
+                    &b.tail.as_ref().map(|t| &t.kind),
+                    Some(ExprKind::If { .. }) | Some(ExprKind::Match { .. })
+                )
+        }
         _ => false,
     }
 }
