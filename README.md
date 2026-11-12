@@ -246,6 +246,20 @@ Registry is **local filesystem** (no server). Override location with `ASTERPKG_R
 
 Use `f32` for MCU float math. Use `float` (f64) for host/server where
 double precision matters.
+
+## aster-hal — HAL for MCUs
+
+    asterpkg add aster-hal
+
+Provides `trait GpioOut` + `struct Pin { port, pin }` for STM32F4 GPIO.
+
+    let led = Pin { port: 0, pin: 5 };   // PA5 green LED
+    led.init();
+    led.toggle();
+
+Verified: 692 B `.elf`, 115 instructions on STM32F4. Backed by
+`tools/mcu-stm32f4/gpio_hal.c` C shim (no volatile needed in Aster).
+UART, SPI traits planned v0.2.
 ## License
 
 MIT.
