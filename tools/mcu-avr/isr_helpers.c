@@ -10,7 +10,7 @@ void aster_sei(void) {
 /* Critical section — save SREG (I-bit + flags) then cli, restore later. */
 int aster_save_irq(void) {
     uint8_t sreg;
-    __asm__ __volatile__ ("in %0, __SREG__\n\tcli" : "=r" (sreg) ::: "memory");
+    __asm__ __volatile__ ("in %0, __SREG__\n\tcli" : "=r" (sreg) :: "memory");
     return (int)sreg;
 }
 int aster_restore_irq(int sreg) {
