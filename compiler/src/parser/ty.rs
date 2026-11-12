@@ -1,4 +1,4 @@
-﻿//! Type parsing.
+//! Type parsing.
 
 use super::Parser;
 use crate::ast::{Ty, TyKind};
@@ -28,9 +28,20 @@ impl Parser {
         if self.at(TokenKind::LBracket) {
             self.bump();
             let inner = self.parse_ty();
+            // Optional `; N` for fixed-size array `[T; N]`
+            let size: Option<usize> = if self.eat(TokenKind::Semicolon) {
+                let mut n: usize = 0;
+                let mut any = false;
+                if let TokenKind::IntLit(s) = self.current() {
+                    if let Ok(v) = s.parse::<usize>() { n = v; any = true; }
+                    self.bump();
+                }
+                if !any { self.error("expected integer array size"); }
+                Some(n)
+            } else { None };
             self.expect(TokenKind::RBracket, "`]`");
             return Ty::new(
-                TyKind::Array(Box::new(inner)),
+                TyKind::Array(Box::new(inner), size),
                 start.merge(self.prev_span()),
             );
         }

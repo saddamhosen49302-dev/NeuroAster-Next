@@ -1,4 +1,4 @@
-﻿//! Type syntax.
+//! Type syntax.
 
 use crate::lexer::Span;
 
@@ -19,7 +19,7 @@ pub enum TyKind {
     /// Tuple type: `(int, bool)`.
     Tuple(Vec<Ty>),
     /// Array type: `[int]`.
-    Array(Box<Ty>),
+    Array(Box<Ty>, Option<usize>),
     /// Raw pointer: `*int`.
     Ptr(Box<Ty>),
     /// Reference type: `&int` or `&mut int`.

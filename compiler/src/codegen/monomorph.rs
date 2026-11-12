@@ -290,8 +290,8 @@ fn substitute_ty(ty: &Ty, gname: &str, concrete: &Ty) -> Ty {
             lifetime: lifetime.clone(),
             inner: Box::new(substitute_ty(inner, gname, concrete)),
         },
-        TyKind::Array(inner) => {
-            TyKind::Array(Box::new(substitute_ty(inner, gname, concrete)))
+        TyKind::Array(inner, _) => {
+            TyKind::Array(Box::new(substitute_ty(inner, gname, concrete)), None)
         }
         TyKind::Tuple(items) => TyKind::Tuple(
             items.iter().map(|t| substitute_ty(t, gname, concrete)).collect(),
@@ -744,7 +744,7 @@ fn rewrite_struct_paths(ty: &mut Ty, spec_map: &HashMap<(String, String), String
         }
     }
     match &mut ty.kind {
-        TyKind::Array(inner) | TyKind::Ptr(inner) => rewrite_struct_paths(inner, spec_map),
+        TyKind::Array(inner, _) | TyKind::Ptr(inner) => rewrite_struct_paths(inner, spec_map),
         TyKind::Ref { inner, .. } => rewrite_struct_paths(inner, spec_map),
         TyKind::Tuple(tys) => for t in tys { rewrite_struct_paths(t, spec_map); },
         TyKind::Fn { params, ret } => {
@@ -776,7 +776,7 @@ fn scan_ty(ty: &Ty, generics: &HashMap<String, String>, out: &mut HashMap<String
         }
     }
     match &ty.kind {
-        TyKind::Array(inner) | TyKind::Ptr(inner) => scan_ty(inner, generics, out),
+        TyKind::Array(inner, _) | TyKind::Ptr(inner) => scan_ty(inner, generics, out),
         TyKind::Ref { inner, .. } => scan_ty(inner, generics, out),
         TyKind::Tuple(tys) => for t in tys { scan_ty(t, generics, out); },
         TyKind::Fn { params, ret } => {
@@ -1474,7 +1474,7 @@ fn rewrite_enum_paths(ty: &mut Ty, spec_map: &HashMap<(String, Vec<String>), Str
         }
     }
     match &mut ty.kind {
-        TyKind::Array(inner) | TyKind::Ptr(inner) => rewrite_enum_paths(inner, spec_map),
+        TyKind::Array(inner, _) | TyKind::Ptr(inner) => rewrite_enum_paths(inner, spec_map),
         TyKind::Ref { inner, .. } => rewrite_enum_paths(inner, spec_map),
         TyKind::Tuple(tys) => {
             for t in tys {
@@ -1504,7 +1504,7 @@ fn scan_ty_enum_multi(
         }
     }
     match &ty.kind {
-        TyKind::Array(inner) | TyKind::Ptr(inner) => scan_ty_enum_multi(inner, generics, out),
+        TyKind::Array(inner, _) | TyKind::Ptr(inner) => scan_ty_enum_multi(inner, generics, out),
         TyKind::Ref { inner, .. } => scan_ty_enum_multi(inner, generics, out),
         TyKind::Tuple(tys) => {
             for t in tys {

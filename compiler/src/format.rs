@@ -388,7 +388,7 @@ fn format_ty(ty: &Ty, out: &mut String) {
             }
             out.push(')');
         }
-        TyKind::Array(inner) => {
+        TyKind::Array(inner, _) => {
             out.push('[');
             format_ty(inner, out);
             out.push(']');

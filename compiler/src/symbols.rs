@@ -114,7 +114,7 @@ fn format_ty(ty: &Ty) -> String {
             "({})",
             items.iter().map(format_ty).collect::<Vec<_>>().join(", ")
         ),
-        TyKind::Array(inner) => format!("[{}]", format_ty(inner)),
+        TyKind::Array(inner, _) => format!("[{}]", format_ty(inner)),
         TyKind::Ptr(inner) => format!("*{}", format_ty(inner)),
         TyKind::Ref {
             mutable,

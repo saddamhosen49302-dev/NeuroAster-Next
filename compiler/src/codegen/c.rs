@@ -898,6 +898,8 @@ impl CEmitter {
             }
             TyKind::Ref { inner, .. } => CType::Ptr(Box::new(self.ty_to_ctype(inner, span))),
             TyKind::Ptr(inner) => CType::Ptr(Box::new(self.ty_to_ctype(inner, span))),
+            // Array decays to element type; binding code handles the [N] suffix.
+            TyKind::Array(inner, _) => self.ty_to_ctype(inner, span),
             TyKind::Fn { params, ret } => {
                 let ps: Vec<CType> = params.iter().map(|p| self.ty_to_ctype(p, span)).collect();
                 let rt = self.ty_to_ctype(ret, span);
@@ -1670,9 +1672,15 @@ impl CEmitter {
                 // Phase T1-1: array literal special case
                 if let Some(init_expr) = &init {
                     if let ExprKind::Array(elems) = &init_expr.kind {
-                        let elem_ct: CType = elems
-                            .first()
-                            .and_then(|e| self.infer_ty(e))
+                        // If declared type is `[T; N]`, use T as element type and N as size
+                        let (declared_elem_ct, declared_size): (Option<CType>, Option<usize>) =
+                            if let Some(dt) = ty {
+                                if let TyKind::Array(inner_ty, sz) = &dt.kind {
+                                    (Some(self.ty_to_ctype(inner_ty, s.span)), *sz)
+                                } else { (None, None) }
+                            } else { (None, None) };
+                        let elem_ct: CType = declared_elem_ct
+                            .or_else(|| elems.first().and_then(|e| self.infer_ty(e)))
                             .unwrap_or(CType::Int);
                         let elem_ct_str = elem_ct.to_c();
                         self.write_indent();
@@ -1680,7 +1688,7 @@ impl CEmitter {
                         self.out.push(' ');
                         self.out.push_str(name);
                         self.out.push('[');
-                        self.out.push_str(&elems.len().to_string());
+                        self.out.push_str(&declared_size.unwrap_or(elems.len()).to_string());
                         self.out.push_str("] = ");
                         // M12: `{0}` is C-standard zero-init (gcc optimizes to memset).
                         // `{0,0,...,0}` blocks gcc loop optimization (~2x slower).
