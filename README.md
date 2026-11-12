@@ -232,7 +232,7 @@ Registry is **local filesystem** (no server). Override location with `ASTERPKG_R
 - **No `f32` type yet** (future work: 2-4 weeks)
 - ✅ **Stack array literal** — `[1.0, 2.0]` supported; index reads type-infer to element type
 - ✅ **`[T; N]` typed arrays** — `let a: [f32; 4] = [...];` for explicit element type + size
-- **No `const T*` type** — FFI to `system()`, `fopen()`, `strcmp()` etc. needs a C shim (see `examples/gpu_shim.c`)
+- ✅ **`const T*` type** — direct C stdlib FFI without shim (`system`, `puts`, `strlen` work today)
 
 **What actually works on MCU (verified):**
 - Scalar SNN: `snn_lif_mcu.ast` — 2.8 KB, ~7 μs @ 168 MHz (100 timesteps)
