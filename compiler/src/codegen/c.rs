@@ -475,7 +475,7 @@ impl CEmitter {
     fn emit_file(&mut self, file: &File) {
 
         // Ensure stdint for static decls (idempotent include — gcc dedups)
-        self.out.push_str("#include <stdint.h>\n");
+        self.out.push_str("#include <stdint.h>\n#include <stdbool.h>\n");
 
         // Emit `static mut` globals as volatile (ISR + main visible, no optimizer elision)
         for item in &file.items {
