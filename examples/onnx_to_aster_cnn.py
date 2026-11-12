@@ -64,6 +64,40 @@ def emit_conv2d(lines, input_var, w_name, b_name, out_name,
     lines.append(f'        _oc = _oc + 1;')
     lines.append(f'    }}')
 
+def emit_maxpool(lines, input_var, out_name, channels, in_h, in_w, k_h, k_w, stride):
+    out_h = (in_h - k_h) // stride + 1
+    out_w = (in_w - k_w) // stride + 1
+    out_size = channels * out_h * out_w
+
+    lines.append(f'    // === MaxPool: {channels}ch x {in_h}x{in_w} -> {channels}ch x {out_h}x{out_w}, kernel {k_h}x{k_w}, stride {stride} ===')
+    zeros = ', '.join(['0.0'] * out_size)
+    lines.append(f'    let mut {out_name}: [f32; {out_size}] = [{zeros}];')
+
+    lines.append(f'    let mut _mp_c: int = 0;')
+    lines.append(f'    while _mp_c < {channels} {{')
+    lines.append(f'        let mut _mp_i: int = 0;')
+    lines.append(f'        while _mp_i < {out_h} {{')
+    lines.append(f'            let mut _mp_j: int = 0;')
+    lines.append(f'            while _mp_j < {out_w} {{')
+    lines.append(f'                let mut _mp_max: f32 = -999999.0;')
+    lines.append(f'                let mut _mp_ki: int = 0;')
+    lines.append(f'                while _mp_ki < {k_h} {{')
+    lines.append(f'                    let mut _mp_kj: int = 0;')
+    lines.append(f'                    while _mp_kj < {k_w} {{')
+    lines.append(f'                        let _mp_v: f32 = {input_var}[_mp_c * {in_h*in_w} + (_mp_i * {stride} + _mp_ki) * {in_w} + (_mp_j * {stride} + _mp_kj)];')
+    lines.append(f'                        if _mp_v > _mp_max {{ _mp_max = _mp_v; }}')
+    lines.append(f'                        _mp_kj = _mp_kj + 1;')
+    lines.append(f'                    }}')
+    lines.append(f'                    _mp_ki = _mp_ki + 1;')
+    lines.append(f'                }}')
+    lines.append(f'                {out_name}[_mp_c * {out_h*out_w} + _mp_i * {out_w} + _mp_j] = _mp_max;')
+    lines.append(f'                _mp_j = _mp_j + 1;')
+    lines.append(f'            }}')
+    lines.append(f'            _mp_i = _mp_i + 1;')
+    lines.append(f'        }}')
+    lines.append(f'        _mp_c = _mp_c + 1;')
+    lines.append(f'    }}')
+
 def emit_fc(lines, input_var, w_name, b_name, out_name, in_features, out_features, init):
     W = init[w_name]
     B = init[b_name]
@@ -120,33 +154,49 @@ def emit_aster(model_path, out_path):
     lines.append('fn forward(inp: *f32) -> int {')
 
     # Walk nodes: Conv -> ReLU(fused) -> Flatten(identity) -> MatMul+Add -> Argmax
+    # Track current tensor through pipeline
+    cur_var = 'inp'
+    cur_c = in_c
+    cur_h = in_h
+    cur_w = in_w
+    n_classes = None
+
     for node in nodes:
         if node.op_type == 'Conv':
             w_name = node.input[1]
             b_name = node.input[2]
             W = init[w_name]
             out_c, _, k_h, k_w = W.shape
-            emit_conv2d(lines, 'inp', w_name, b_name, 'conv_out',
-                        in_c, in_h, in_w, out_c, k_h, k_w, init)
-            conv_out_h = in_h - k_h + 1
-            conv_out_w = in_w - k_w + 1
-            flat_size = out_c * conv_out_h * conv_out_w
+            emit_conv2d(lines, cur_var, w_name, b_name, 'conv_out',
+                        cur_c, cur_h, cur_w, out_c, k_h, k_w, init)
+            cur_var = 'conv_out'
+            cur_c = out_c
+            cur_h = cur_h - k_h + 1
+            cur_w = cur_w - k_w + 1
         elif node.op_type in ('Relu', 'Flatten'):
-            pass
+            pass  # ReLU fused into conv; Flatten = identity on 1D
+        elif node.op_type == 'MaxPool':
+            k = [int(d) for d in node.attribute[0].ints] if len(node.attribute) > 0 and node.attribute[0].name == 'kernel_shape' else [2, 2]
+            s = [int(d) for d in node.attribute[1].ints] if len(node.attribute) > 1 and node.attribute[1].name == 'strides' else [2, 2]
+            k_h, k_w = k[0], k[1]
+            stride = s[0]
+            emit_maxpool(lines, cur_var, 'pool_out', cur_c, cur_h, cur_w, k_h, k_w, stride)
+            cur_var = 'pool_out'
+            cur_h = (cur_h - k_h) // stride + 1
+            cur_w = (cur_w - k_w) // stride + 1
         elif node.op_type == 'MatMul':
             W_fc = init[node.input[1]]
             fc_in, fc_out = W_fc.shape
-            # Bias from the next Add node
             fc_bias_name = None
             for n2 in nodes:
                 if n2.op_type == 'Add' and n2.input[0] == node.output[0]:
                     fc_bias_name = n2.input[1]
                     break
             if fc_bias_name:
-                emit_fc(lines, 'conv_out', node.input[1], fc_bias_name,
+                emit_fc(lines, cur_var, node.input[1], fc_bias_name,
                         'logits', fc_in, fc_out, init)
                 n_classes = fc_out
-                break  # Done after FC
+                break
 
     emit_argmax(lines, 'logits', n_classes, 'ret')
     lines.append('    return ret;')
@@ -166,7 +216,7 @@ def emit_aster(model_path, out_path):
     print(f'Generated: {out_path}')
     print(f'  Lines: {len(lines)}')
     print(f'  Input: {in_c}ch x {in_h}x{in_w} = {input_size} floats')
-    print(f'  Conv out: {out_c}ch x {conv_out_h}x{conv_out_w} = {flat_size} floats (flattened)')
+    print(f'  Final: {cur_c}ch x {cur_h}x{cur_w}')
 
 if __name__ == '__main__':
     model_in = sys.argv[1] if len(sys.argv) > 1 else 'examples/cnn_multi.onnx'
