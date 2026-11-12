@@ -48,8 +48,16 @@ impl Parser {
 
         if self.at(TokenKind::Star) {
             self.bump();
+            // `*const T` and `*T` / `*mut T`
+            let is_const = self.eat(TokenKind::Const);
+            let _ = self.eat(TokenKind::Mut);
             let inner = self.parse_ty();
-            return Ty::new(TyKind::Ptr(Box::new(inner)), start.merge(self.prev_span()));
+            let kind = if is_const {
+                TyKind::ConstPtr(Box::new(inner))
+            } else {
+                TyKind::Ptr(Box::new(inner))
+            };
+            return Ty::new(kind, start.merge(self.prev_span()));
         }
 
         if self.at(TokenKind::And) {

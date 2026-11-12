@@ -22,6 +22,8 @@ pub enum TyKind {
     Array(Box<Ty>, Option<usize>),
     /// Raw pointer: `*int`.
     Ptr(Box<Ty>),
+    /// Const raw pointer: `*const int`.
+    ConstPtr(Box<Ty>),
     /// Reference type: `&int` or `&mut int`.
     Ref {
         /// Whether the reference is mutable.

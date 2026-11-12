@@ -116,6 +116,7 @@ fn format_ty(ty: &Ty) -> String {
         ),
         TyKind::Array(inner, _) => format!("[{}]", format_ty(inner)),
         TyKind::Ptr(inner) => format!("*{}", format_ty(inner)),
+        TyKind::ConstPtr(inner) => format!("*const {}", format_ty(inner)),
         TyKind::Ref {
             mutable,
             lifetime,

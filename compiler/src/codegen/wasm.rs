@@ -543,7 +543,7 @@ impl WasmEmitter {
             },
             // FFI pointers: *T and &T both become i32 (WASM linear memory offset).
             // Without this they fall through to I64 — wrong for strlen/malloc.
-            TyKind::Ptr(_) | TyKind::Ref { .. } => WasmTy::I32,
+            TyKind::Ptr(_) | TyKind::ConstPtr(_) | TyKind::Ref { .. } => WasmTy::I32,
             _ => WasmTy::I64,
         }
     }

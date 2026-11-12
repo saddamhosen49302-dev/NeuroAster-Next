@@ -397,6 +397,11 @@ fn format_ty(ty: &Ty, out: &mut String) {
             out.push('*');
             format_ty(inner, out);
         }
+        TyKind::ConstPtr(inner) => {
+            out.push_str("const ");
+            format_ty(inner, out);
+            out.push('*');
+        }
         TyKind::Ref {
             mutable,
             lifetime,

@@ -23,6 +23,7 @@ enum CType {
     Struct(String),
     #[allow(dead_code)]
     Ptr(Box<CType>),
+    ConstPtr(Box<CType>),
     FnPtr(Vec<CType>, Box<CType>),
 }
 
@@ -41,6 +42,7 @@ impl CType {
             CType::Unit => "void".to_string(),
             CType::Struct(name) => name.clone(),
             CType::Ptr(inner) => format!("{}*", inner.to_c()),
+            CType::ConstPtr(inner) => format!("const {}*", inner.to_c()),
             CType::FnPtr(params, ret) => {
                 let ps = if params.is_empty() {
                     "void".to_string()
@@ -898,6 +900,7 @@ impl CEmitter {
             }
             TyKind::Ref { inner, .. } => CType::Ptr(Box::new(self.ty_to_ctype(inner, span))),
             TyKind::Ptr(inner) => CType::Ptr(Box::new(self.ty_to_ctype(inner, span))),
+            TyKind::ConstPtr(inner) => CType::ConstPtr(Box::new(self.ty_to_ctype(inner, span))),
             // Array decays to element type; binding code handles the [N] suffix.
             TyKind::Array(inner, _) => self.ty_to_ctype(inner, span),
             TyKind::Fn { params, ret } => {

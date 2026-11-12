@@ -73,6 +73,7 @@ fn collect_ty_lifetimes(ty: &Ty, out: &mut std::collections::HashSet<String>) {
         }
         TyKind::Array(inner, _) => collect_ty_lifetimes(inner, out),
         TyKind::Ptr(inner) => collect_ty_lifetimes(inner, out),
+        TyKind::ConstPtr(inner) => collect_ty_lifetimes(inner, out),
         TyKind::Fn { params, ret } => {
             for p in params {
                 collect_ty_lifetimes(p, out);
@@ -518,6 +519,7 @@ impl Checker {
                 SemTy::Ref(Box::new(self.ty_to_semty(inner, collector)))
             }
             TyKind::Ptr(inner) => SemTy::Ref(Box::new(self.ty_to_semty(inner, collector))),
+            TyKind::ConstPtr(inner) => SemTy::Ref(Box::new(self.ty_to_semty(inner, collector))),
             TyKind::Tuple(_) => {
                 collector.emit(Diagnostic::error("this type is not yet supported", ty.span));
                 SemTy::Error
