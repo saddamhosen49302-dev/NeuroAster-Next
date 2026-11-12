@@ -77,6 +77,13 @@ fn format_item(item: &Item, out: &mut String, level: usize) {
         ItemKind::Impl(block) => format_impl(block, out, level),
         ItemKind::Trait(def) => format_trait(def, out, level),
         ItemKind::ExternBlock(eb) => format_extern(eb, out, level),
+        ItemKind::StaticMut { name, ty, init } => {
+            out.push_str("static mut ");
+            out.push_str(name);
+            out.push_str(": ");
+            out.push_str(&format!("{:?} = {:?};", ty, init));
+            out.push_str("\n");
+        }
         ItemKind::Hw(_) => {
             out.push_str("// [asterfmt] HW module — formatting deferred to v0.2\n");
         }

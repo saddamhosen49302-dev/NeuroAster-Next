@@ -473,6 +473,19 @@ impl CEmitter {
     }
 
     fn emit_file(&mut self, file: &File) {
+
+        // Ensure stdint for static decls (idempotent include — gcc dedups)
+        self.out.push_str("#include <stdint.h>\n");
+
+        // Emit `static mut` globals as volatile (ISR + main visible, no optimizer elision)
+        for item in &file.items {
+            if let ItemKind::StaticMut { name, ty, init } = &item.kind {
+                let ct = self.ty_to_ctype(ty, item.span);
+                write!(self.out, "static volatile {} {} = ", ct.to_c(), Self::c_ident(name)).ok();
+                self.emit_expr(init);
+                self.out.push_str(";\n");
+            }
+        }
         // Stage D-2a: monomorphize generic fns (identity case)
         let monomorphized = crate::codegen::monomorph::specialize_generic_fns(file);
         let file = &monomorphized;
@@ -952,6 +965,19 @@ impl CEmitter {
         // D-4b-v3c: record name so call sites can emit a clear error.
         if !sig.generic_params.is_empty() {
             self.skipped_generics.insert(sig.name.clone());
+            return;
+        }
+        // ISR: name convention -- AVR __vector_N or ARM XXX_IRQHandler
+        let is_isr = sig.name.starts_with("__vector_") || sig.name.ends_with("_IRQHandler");
+        if is_isr {
+            let n = Self::c_ident(&sig.name);
+            writeln!(self.out, "#if defined(__AVR__)").ok();
+            writeln!(self.out, "void {}(void) __attribute__((signal, used, externally_visible));", n).ok();
+            writeln!(self.out, "#elif defined(__arm__)").ok();
+            writeln!(self.out, "void {}(void) __attribute__((interrupt, used));", n).ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "void {}(void) __attribute__((used));", n).ok();
+            writeln!(self.out, "#endif").ok();
             return;
         }
         if Self::is_main(sig) && sig.params.is_empty() {

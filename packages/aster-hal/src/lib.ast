@@ -161,3 +161,18 @@ impl Timer for TimerPin {
         return hal_timer_set_duty(self.id, self.period, duty);
     }
 }
+// ============================================================
+// Interrupt control (critical sections)
+// ============================================================
+extern "C" {
+    fn aster_cli() -> unit;   // disable interrupts
+    fn aster_sei() -> unit;   // enable interrupts
+}
+
+fn critical_enter() -> unit {
+    aster_cli();
+}
+
+fn critical_exit() -> unit {
+    aster_sei();
+}

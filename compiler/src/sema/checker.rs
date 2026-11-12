@@ -255,6 +255,12 @@ impl Checker {
     pub(crate) fn collect_items(&mut self, file: &File, collector: &mut Collector) {
         // Pass 1: register struct names (empty maps) so field types can reference them
         for item in &file.items {
+            // Register `static mut` globals (type-only)
+            if let ItemKind::StaticMut { name, ty, .. } = &item.kind {
+                let t = self.ty_to_semty(ty, collector);
+                self.globals.insert(name.clone(), t);
+            }
+
             if let ItemKind::Struct(sd) = &item.kind {
                 self.structs.insert(sd.name.clone(), HashMap::new());
                 self.globals.insert(sd.name.clone(), SemTy::Struct(sd.name.clone()));
@@ -274,6 +280,7 @@ impl Checker {
         // Pass 2: resolve struct field types + fn signatures
         for item in &file.items {
             match &item.kind {
+                ItemKind::StaticMut { .. } => {}
                 ItemKind::Mod(_) => {
                     // File-based mod: silent no-op (loader flattened it)
                 }
@@ -1300,10 +1307,15 @@ impl Checker {
                                 }
                             }
                             None => {
+                                // static mut globals — assignment always allowed (volatile in C)
+                                if self.globals.contains_key(name) {
+                                    // known global — OK
+                                } else {
                                 collector.emit(Diagnostic::error(
                                     format!("cannot assign to undefined name `{}`", name),
                                     stmt.span,
                                 ));
+                                }
                             }
                         }
                     }

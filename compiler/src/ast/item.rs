@@ -36,6 +36,13 @@ pub enum ItemKind {
     Hw(HwModule),
     /// An `impl Type { ... }` block.
     Impl(ImplBlock),
+    /// A `static mut NAME: TYPE = INIT;` global mutable binding.
+    /// Used for ISR-shared state; emitted as `static volatile`.
+    StaticMut {
+        name: String,
+        ty: super::Ty,
+        init: Expr,
+    },
     /// A `trait Name { ... }` definition.
     Trait(TraitDef),
     /// An `extern "C" { ... }` block (foreign fn declarations).

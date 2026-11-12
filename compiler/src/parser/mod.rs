@@ -1,4 +1,4 @@
-﻿//! Recursive-descent parser.
+//! Recursive-descent parser.
 
 mod decl;
 mod expr;
@@ -253,6 +253,33 @@ impl Parser {
         })
     }
 
+    fn parse_static_mut(&mut self) -> Option<Item> {
+        let start = self.current_span();
+        self.bump();   // consume `static`
+        if !self.eat(TokenKind::Mut) {
+            self.error("expected `mut` after `static` (Aster requires `static mut`)");
+            return None;
+        }
+        let name = match self.current().clone() {
+            TokenKind::Ident(s) => { self.bump(); s }
+            _ => {
+                self.error("expected identifier after `static mut`");
+                return None;
+            }
+        };
+        if !self.expect(TokenKind::Colon, "`:`") { return None; }
+        let ty = self.parse_ty();
+        if !self.expect(TokenKind::Assign, "`=`") { return None; }
+        let init = self.parse_expr(0);
+        if !self.expect(TokenKind::Semicolon, "`;`") { return None; }
+        let span = start.merge(self.prev_span());
+        Some(Item {
+            kind: ItemKind::StaticMut { name, ty, init },
+            span,
+            is_pub: false,
+            source_module: None,
+        })
+    }
     fn parse_item(&mut self) -> Option<Item> {
         // Phase 3 shot 2: consume optional `pub` prefix
         let is_pub = self.eat(TokenKind::Pub);
@@ -276,6 +303,8 @@ impl Parser {
             }
             TokenKind::Fn | TokenKind::FnBangla => self.parse_fn(),
             TokenKind::Struct | TokenKind::StructBangla => self.parse_struct(),
+            TokenKind::Static => self.parse_static_mut(),
+            TokenKind::Static => self.parse_static_mut(),
             TokenKind::Enum | TokenKind::EnumBangla => self.parse_enum(),
             TokenKind::Use | TokenKind::UseBangla => self.parse_use(),
             TokenKind::Mod | TokenKind::ModBangla => self.parse_mod(),
