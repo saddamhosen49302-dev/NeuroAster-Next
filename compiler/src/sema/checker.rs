@@ -1326,8 +1326,8 @@ impl Checker {
                                     ));
                                 }
                             }
-                            SemTy::Int => {
-                                // pointer-as-int case (FFI boundary) — allow
+                            SemTy::Int | SemTy::Float | SemTy::F32 | SemTy::Bool | SemTy::Char => {
+                                // pointer-as-int / scalar element - (FFI boundary) — allow
                             }
                             SemTy::Error => {}
                             _ => {
