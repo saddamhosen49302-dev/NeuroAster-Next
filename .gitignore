@@ -128,3 +128,8 @@ examples/stm32_onnx/*.elf
 # Test data (input tensors)
 examples/*.npy
 
+
+# Python bytecode
+__pycache__/
+*.pyc
+
