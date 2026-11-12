@@ -477,6 +477,7 @@ impl Checker {
                         "usize" | "size_t" => SemTy::Int,
                         "c_ulong" | "ulong" => SemTy::Int,
                         "float" => SemTy::Float,
+                        "f32" => SemTy::F32,
                         "bool" => SemTy::Bool,
                         "string" => SemTy::String,
                         "char" => SemTy::Char,
@@ -1005,7 +1006,15 @@ impl Checker {
                                 init.as_ref().map(|e| &e.kind),
                                 Some(ExprKind::Lit(crate::ast::Lit::Int(s))) if s == "0"
                             );
-                        if !is_null_init && d != SemTy::Error && i != SemTy::Error && d != i {
+                        // Numeric coercion: allow literal int/float to coerce
+                        // into a declared f32 or float binding (f32 = hardware float).
+                        let is_numeric_coercion = matches!((&d, &i),
+                            (SemTy::F32, SemTy::Float) |
+                            (SemTy::F32, SemTy::Int) |
+                            (SemTy::Float, SemTy::F32) |
+                            (SemTy::Float, SemTy::Int)
+                        );
+                        if !is_null_init && !is_numeric_coercion && d != SemTy::Error && i != SemTy::Error && d != i {
                             collector.emit(Diagnostic::error(
                                 format!(
                                     "type mismatch in `let {}`: declared {}, got {}",
@@ -1274,7 +1283,8 @@ impl Checker {
                                     ));
                                 }
                                 let lhs = info.ty.clone();
-                                if lhs != SemTy::Error && val_ty != SemTy::Error && lhs != val_ty {
+                                let f_ok = Self::is_float_compat(&lhs, &val_ty);
+                                if lhs != SemTy::Error && val_ty != SemTy::Error && lhs != val_ty && !f_ok {
                                     collector.emit(Diagnostic::error(
                                         format!(
                                             "assignment type mismatch: `{}` is {}, value is {}",
@@ -1431,7 +1441,8 @@ impl Checker {
                 let got = self.check_expr(e, collector);
                 self.check_return_ref(e, collector);
                 let exp = self.expected_ret.clone();
-                if got != SemTy::Error && exp != SemTy::Error && got != exp {
+                let f_ok = Self::is_float_compat(&exp, &got);
+                if got != SemTy::Error && exp != SemTy::Error && got != exp && !f_ok {
                     collector.emit(Diagnostic::error(
                         format!("return type mismatch: expected {}, got {}", exp, got),
                         stmt.span,
@@ -1554,6 +1565,13 @@ impl Checker {
                     | (SemTy::Float, SemTy::Int) | (SemTy::Float, SemTy::Float)
                     | (SemTy::Char, SemTy::Int) | (SemTy::Int, SemTy::Char)
                     | (SemTy::Bool, SemTy::Int) | (SemTy::Int, SemTy::Bool)
+                    // f32 <-> f64 (explicit narrowing/widening)
+                    | (SemTy::F32, SemTy::F32) | (SemTy::F32, SemTy::Float)
+                    | (SemTy::Float, SemTy::F32)
+                    // f32 <-> int, char, bool
+                    | (SemTy::F32, SemTy::Int) | (SemTy::Int, SemTy::F32)
+                    | (SemTy::F32, SemTy::Char) | (SemTy::Char, SemTy::F32)
+                    | (SemTy::F32, SemTy::Bool) | (SemTy::Bool, SemTy::F32)
                     | (SemTy::Error, _) | (_, SemTy::Error));
                 if !ok {
                     collector.emit(Diagnostic::error(
@@ -2524,6 +2542,16 @@ impl Checker {
         }
     }
 
+    /// True if `a` and `b` are both float-ish (f32 or f64).
+    /// Used for f32 <-> float coercion in arithmetic/return/assignment.
+    fn is_float_compat(a: &SemTy, b: &SemTy) -> bool {
+        matches!((a, b),
+            (SemTy::F32, SemTy::Float) |
+            (SemTy::Float, SemTy::F32) |
+            (SemTy::F32, SemTy::F32) |
+            (SemTy::Float, SemTy::Float))
+    }
+
     fn binary_ty(
         &self,
         op: BinOp,
@@ -2540,8 +2568,9 @@ impl Checker {
                 // Phase T1-5: String + String -> String (concatenation)
                 if l == &SemTy::String && r == &SemTy::String {
                     SemTy::String
-                } else if l == r && l.is_numeric() {
-                    l.clone()
+                } else if l.is_numeric() && r.is_numeric() && (l == r || Self::is_float_compat(l, r)) {
+                    // f32 and float literals mix: prefer f32 for MCU hardware FPU
+                    if matches!(l, SemTy::F32) || matches!(r, SemTy::F32) { SemTy::F32 } else { l.clone() }
                 } else {
                     collector.emit(Diagnostic::error(
                         format!("arithmetic between {} and {} (only String+String for concat)", l, r),
@@ -2551,8 +2580,8 @@ impl Checker {
                 }
             }
             BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Rem => {
-                if l == r && l.is_numeric() {
-                    l.clone()
+                if l.is_numeric() && r.is_numeric() && (l == r || Self::is_float_compat(l, r)) {
+                    if matches!(l, SemTy::F32) || matches!(r, SemTy::F32) { SemTy::F32 } else { l.clone() }
                 } else {
                     collector.emit(Diagnostic::error(
                         format!("arithmetic between {} and {}", l, r),
@@ -2562,7 +2591,7 @@ impl Checker {
                 }
             }
             BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
-                if l == r {
+                if l == r || Self::is_float_compat(l, r) {
                     SemTy::Bool
                 } else {
                     collector.emit(Diagnostic::error(

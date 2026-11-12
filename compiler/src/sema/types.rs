@@ -1,4 +1,4 @@
-﻿//! Semantic types.
+//! Semantic types.
 
 use std::fmt;
 
@@ -8,6 +8,7 @@ pub enum SemTy {
     Bool,
     Int,
     Float,
+    F32,
     String,
     Char,
     Fn(Vec<SemTy>, Box<SemTy>),
@@ -24,7 +25,7 @@ impl SemTy {
     }
 
     pub fn is_numeric(&self) -> bool {
-        matches!(self, SemTy::Int | SemTy::Float)
+        matches!(self, SemTy::Int | SemTy::Float | SemTy::F32)
     }
 
     /// True for types with Copy semantics (no move required).
@@ -41,6 +42,7 @@ impl fmt::Display for SemTy {
             SemTy::Bool => write!(f, "bool"),
             SemTy::Int => write!(f, "int"),
             SemTy::Float => write!(f, "float"),
+            SemTy::F32 => write!(f, "f32"),
             SemTy::String => write!(f, "string"),
             SemTy::Char => write!(f, "char"),
             SemTy::Struct(n) => write!(f, "{}", n),
