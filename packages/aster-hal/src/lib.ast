@@ -6,6 +6,13 @@ extern "C" {
     fn hal_gpio_clear(port: int, pin: int) -> int;
     fn hal_gpio_toggle(port: int, pin: int) -> int;
     fn hal_delay_ms(ms: int) -> int;
+    // Timer1 overflow mode (RTOS tick). Prescaler ∈ {1,8,64,256,1024}.
+    // At 16MHz: 256 -> ~1.048s overflow interval (~1 Hz).
+    // ISR handler on ATmega328P: fn __vector_13() { ... }
+    fn hal_timer1_init_ovf(prescaler: int) -> unit;
+    fn hal_timer1_stop() -> unit;
+    fn hal_sei() -> unit;
+    fn hal_timer1_count() -> int;
     fn aster_save_irq() -> int;
     fn aster_restore_irq(state: int) -> int;
 }
