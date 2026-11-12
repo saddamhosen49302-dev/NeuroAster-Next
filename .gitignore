@@ -124,3 +124,7 @@ examples/stm32_onnx/*.elf
 
 examples/stm32_onnx/.asterpkg/
 examples/stm32_onnx/*.elf
+
+# Test data (input tensors)
+examples/*.npy
+
