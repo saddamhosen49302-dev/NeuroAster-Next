@@ -115,7 +115,7 @@ Full: docs/benchmark_2026.md, CSV: bench/_run/bench_zigcc.csv
 
 | Commit | Work |
 |---|---|
-| aster-hal v0.1 | GpioOut trait + STM32F4 Pin impl (692 B blink) |
+| aster-hal v0.2 | GpioOut + Uart traits, STM32F4 (692 B blink, 1216 B UART echo) |
 | const T* FFI | Direct C stdlib calls (system, puts, strlen) — no shim |
 | [T; N] typed array | Explicit size: let a: [f32; 4] = [...]; |
 | Stack array | [1.0, 2.0] index inference fixed; no malloc for NN |

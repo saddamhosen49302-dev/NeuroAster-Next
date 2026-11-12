@@ -259,7 +259,7 @@ Provides `trait GpioOut` + `struct Pin { port, pin }` for STM32F4 GPIO.
 
 Verified: 692 B `.elf`, 115 instructions on STM32F4. Backed by
 `tools/mcu-stm32f4/gpio_hal.c` C shim (no volatile needed in Aster).
-UART, SPI traits planned v0.2.
+UART trait added in v0.2 (`Usart { id, tx_port, tx_pin, rx_port, rx_pin }`). SPI planned v0.3.
 ## License
 
 MIT.
