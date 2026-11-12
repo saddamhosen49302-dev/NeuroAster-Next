@@ -1,0 +1,9 @@
+fn main() -> int {
+    let mut sum: int = 0;
+    let mut i: int = 0;
+    while i < 10000000 {
+        sum = sum + i * 3 - 7;
+        i = i + 1;
+    }
+    return sum % 1000;
+}

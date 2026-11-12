@@ -1,0 +1,18 @@
+extern "C" {
+    fn malloc(n: int) -> *char;
+}
+fn main() -> int {
+    let s: *char = malloc(1000000);
+    let mut i: int = 0;
+    while i < 100000 {
+        s[i] = (65 + (i % 26)) as char;
+        i = i + 1;
+    }
+    let mut sum: int = 0;
+    i = 0;
+    while i < 100000 {
+        sum = sum + (s[i] as int);
+        i = i + 1;
+    }
+    return sum % 1000;
+}
