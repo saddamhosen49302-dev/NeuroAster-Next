@@ -115,6 +115,7 @@ Full: docs/benchmark_2026.md, CSV: bench/_run/bench_zigcc.csv
 
 | Commit | Work |
 |---|---|
+| f32 type | Hardware float, 14.6× faster on STM32F4 |
 | PROJECT_INDEX commit | This map |
 | 417e6e9 | aster-ml v0.1.0 (first published package) |
 | 6cf1418 | asterpkg strips mod/use before combining |

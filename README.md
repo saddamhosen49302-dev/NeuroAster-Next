@@ -238,6 +238,13 @@ Registry is **local filesystem** (no server). Override location with `ASTERPKG_R
 - Basic GPIO blink: `examples/stm32f4/blink.ast` — 592 B
 - AVR backend: 14/14 smoke tests
 
+**f32 vs f64 on STM32F4 (verified):**
+- f64 (soft-emulated): 94.64 μs for SNN 1000 steps
+- f32 (hardware FPU): **6.48 μs**
+- **14.6× faster** — Cortex-M4 hardware FPU supports single-precision only
+
+Use `f32` for MCU float math. Use `float` (f64) for host/server where
+double precision matters.
 ## License
 
 MIT.
