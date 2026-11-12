@@ -147,6 +147,12 @@ Full: docs/benchmark_2026.md, CSV: bench/_run/bench_zigcc.csv
 
 ---
 
+## Session 2026-11-12 — MCU honesty
+
+- Fixed false "464-byte NN" claim → real 3468 B (const-folded before)
+- Created snn_lif_mcu.ast (MCU-safe, no malloc)
+- Documented 4 MCU limitations: f64 emulation, no f32, no stack array, no const T*
+- Next priority: f32 type (2-4 weeks) → MCU speed 10-50× faster
 ## Next session candidates
 
 | Task | Effort | Priority |
