@@ -230,7 +230,7 @@ Registry is **local filesystem** (no server). Override location with `ASTERPKG_R
 **MCU limitations (Aster v0.1.0-alpha):**
 - `float` = C `double` (f64) → Cortex-M4 has no native f64 FPU → **software emulation, 10-50× slower than f32**
 - **No `f32` type yet** (future work: 2-4 weeks)
-- **No stack array literal** — `[1.0, 2.0]` not supported; use scalar vars or `malloc` (malloc unavailable bare-metal)
+- ✅ **Stack array literal** — `[1.0, 2.0]` supported; index reads type-infer to element type
 - **No `const T*` type** — FFI to `system()`, `fopen()`, `strcmp()` etc. needs a C shim (see `examples/gpu_shim.c`)
 
 **What actually works on MCU (verified):**
