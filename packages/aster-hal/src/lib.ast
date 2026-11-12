@@ -1,0 +1,36 @@
+// aster-hal v0.1 — Hardware Abstraction Layer for MCUs.
+
+extern "C" {
+    fn hal_gpio_init(port: int, pin: int) -> int;
+    fn hal_gpio_set(port: int, pin: int) -> int;
+    fn hal_gpio_clear(port: int, pin: int) -> int;
+    fn hal_gpio_toggle(port: int, pin: int) -> int;
+    fn hal_delay_ms(ms: int) -> int;
+}
+
+trait GpioOut {
+    fn init(self) -> int;
+    fn high(self) -> int;
+    fn low(self) -> int;
+    fn toggle(self) -> int;
+}
+
+struct Pin {
+    port: int,
+    pin: int,
+}
+
+impl GpioOut for Pin {
+    fn init(self) -> int {
+        return hal_gpio_init(self.port, self.pin);
+    }
+    fn high(self) -> int {
+        return hal_gpio_set(self.port, self.pin);
+    }
+    fn low(self) -> int {
+        return hal_gpio_clear(self.port, self.pin);
+    }
+    fn toggle(self) -> int {
+        return hal_gpio_toggle(self.port, self.pin);
+    }
+}
