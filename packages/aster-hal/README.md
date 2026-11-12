@@ -29,6 +29,25 @@ Hardware Abstraction Layer for MCUs. Trait-based peripheral abstraction.
 | D | 3 |
 | E | 4 |
 
+## AVR ATmega328P ports
+
+| Port | Value |
+|------|-------|
+| B (PB0-7, PB5 = Arduino onboard LED) | 0 |
+| C (PC0-6) | 1 |
+| D (PD0-7) | 2 |
+
+## Verified sizes
+
+| Demo | .elf text | .hex |
+|------|-----------|------|
+| STM32F4 GPIO blink | 692 B | — |
+| STM32F4 UART echo | 1216 B | — |
+| STM32F4 SPI | 960 B | — |
+| STM32F4 ADC | 564 B | — |
+| STM32F4 Timer PWM | 840 B | — |
+| **AVR blink (ATmega328P)** | **414 B** | **1200 B** |
+
 ## Verified sizes (STM32F4, bare-metal)
 
 | Demo | Text | Insns |

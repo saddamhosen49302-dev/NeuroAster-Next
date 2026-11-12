@@ -115,7 +115,7 @@ Full: docs/benchmark_2026.md, CSV: bench/_run/bench_zigcc.csv
 
 | Commit | Work |
 |---|---|
-| aster-hal v0.3 | GpioOut+Uart+Spi+Adc+Timer traits, STM32F4 (564-1216 B demos) |
+| aster-hal v0.4 | All 5 traits on STM32F4 + AVR ATmega328P (414-1216 B demos) |
 | const T* FFI | Direct C stdlib calls (system, puts, strlen) — no shim |
 | [T; N] typed array | Explicit size: let a: [f32; 4] = [...]; |
 | Stack array | [1.0, 2.0] index inference fixed; no malloc for NN |
