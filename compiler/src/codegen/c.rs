@@ -117,6 +117,9 @@ struct CEmitter {
     /// Bare-metal mode: skip libc includes + stdlib helpers, emit
     /// freestanding C only. Set by emit_c_bare().
     bare: bool,
+    /// True when emitting an expression whose target type is 32.
+    /// Used to emit 3.5f instead of 3.5 (C float literal vs double).
+    in_f32_context: bool,
 }
 
 impl CEmitter {
@@ -143,6 +146,7 @@ impl CEmitter {
             enum_string_scopes: Vec::new(),
             skipped_generics: std::collections::HashSet::new(),
             bare: false,
+            in_f32_context: false,
             indent: 0,
         }
     }
@@ -2535,7 +2539,45 @@ impl CEmitter {
         }
     }
 
+    /// True if this expression references any `f32` variable or cast.
+    /// Used to set `in_f32_context` even when infer_ty returns Float
+    /// (because a float literal is leftmost, e.g., `2.0 * x` where x is f32).
+    fn expr_has_f32(&self, e: &Expr) -> bool {
+        match &e.kind {
+            ExprKind::Path(segs) if segs.len() == 1 => {
+                self.locals.iter().rev()
+                    .find_map(|m| m.get(&segs[0]))
+                    .map(|t| matches!(t, CType::F32))
+                    .unwrap_or(false)
+            }
+            ExprKind::Cast { ty, .. } => matches!(&ty.kind,
+                crate::ast::ty::TyKind::Path(s) if s.len() == 1 && s[0] == "f32"),
+            ExprKind::Binary { left, right, .. } => {
+                self.expr_has_f32(left) || self.expr_has_f32(right)
+            }
+            ExprKind::Unary { expr, .. } => self.expr_has_f32(expr),
+            ExprKind::Paren(inner) => self.expr_has_f32(inner),
+            ExprKind::Index { object, index } => {
+                self.expr_has_f32(object) || self.expr_has_f32(index)
+            }
+            ExprKind::Field { object, .. } => self.expr_has_f32(object),
+            _ => false,
+        }
+    }
+    /// Wrapper around emit_expr_inner that manages `in_f32_context`.
+    /// If expression's inferred type is `f32`, float literals inside
+    /// this expression emit as `3.5f` (C float) instead of `3.5` (C double),
+    /// avoiding implicit double-promotion in C arithmetic.
     fn emit_expr(&mut self, e: &Expr) {
+        let saved = self.in_f32_context;
+        if self.in_f32_context || matches!(self.infer_ty(e), Some(CType::F32)) || self.expr_has_f32(e) {
+            self.in_f32_context = true;
+        }
+        self.emit_expr_inner(e);
+        self.in_f32_context = saved;
+    }
+
+    fn emit_expr_inner(&mut self, e: &Expr) {
         match &e.kind {
             ExprKind::Closure { .. } => {
                 let key = (e.span.start, e.span.end);
@@ -3320,7 +3362,23 @@ impl CEmitter {
     fn emit_lit(&mut self, l: &Lit) {
         match l {
             Lit::Int(s) => self.out.push_str(s),
-            Lit::Float(s) => self.out.push_str(s),
+            Lit::Float(s) => {
+                // In f32 context, emit "3.5f" so C treats as float literal.
+                // Without suffix, "3.5" is double -> promotes f32 ops to double
+                // -> 30%+ slowdown in float-heavy loops (Mandelbrot benchmark).
+                if self.in_f32_context {
+                    // Ensure a decimal point exists before appending 'f' (C requires 0.0f not 0f)
+                    if s.contains('.') || s.contains('e') || s.contains('E') {
+                        self.out.push_str(s);
+                    } else {
+                        self.out.push_str(s);
+                        self.out.push_str(".0");
+                    }
+                    self.out.push('f');
+                } else {
+                    self.out.push_str(s);
+                }
+            }
             Lit::Str(s) => self.escape_c_string(s),
             Lit::Char(c) => {
                 if !c.is_ascii() {
@@ -3629,6 +3687,7 @@ impl CEmitter {
                         Some(match segs[0].as_str() {
                             "int" => CType::Int,
                             "float" => CType::Float,
+                            "f32" => CType::F32,
                             "bool" => CType::Bool,
                             "char" => CType::Char,
                             _ => CType::Int,
