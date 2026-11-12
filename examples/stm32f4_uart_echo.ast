@@ -1,0 +1,47 @@
+// aster-hal UART demo: echo 5 chars on STM32F4 USART2 (PA2 TX, PA3 RX)
+extern "C" {
+    fn hal_usart_init(id: int, baud: int, tx_port: int, tx_pin: int, rx_port: int, rx_pin: int) -> int;
+    fn hal_usart_putc(id: int, c: int) -> int;
+    fn hal_usart_getc(id: int) -> int;
+    fn hal_usart_puts(id: int, s: *const char) -> int;
+}
+
+trait Uart {
+    fn init(self, baud: int) -> int;
+    fn putc(self, c: char) -> int;
+    fn getc(self) -> int;
+}
+
+struct Usart {
+    id: int,
+    tx_port: int,
+    tx_pin: int,
+    rx_port: int,
+    rx_pin: int,
+}
+
+impl Uart for Usart {
+    fn init(self, baud: int) -> int {
+        return hal_usart_init(self.id, baud, self.tx_port, self.tx_pin, self.rx_port, self.rx_pin);
+    }
+    fn putc(self, c: char) -> int {
+        return hal_usart_putc(self.id, c as int);
+    }
+    fn getc(self) -> int {
+        return hal_usart_getc(self.id);
+    }
+}
+
+fn main() -> int {
+    let uart = Usart { id: 2, tx_port: 0, tx_pin: 2, rx_port: 0, rx_pin: 3 };
+    uart.init(115200);
+    hal_usart_puts(2, "Aster UART ready\r\n");
+    let mut i = 0;
+    while i < 5 {
+        let c = uart.getc();
+        uart.putc(c as char);
+        i = i + 1;
+    }
+    hal_usart_puts(2, "\r\nDone\r\n");
+    return 0;
+}

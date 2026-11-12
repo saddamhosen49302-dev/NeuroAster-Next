@@ -34,3 +34,39 @@ impl GpioOut for Pin {
         return hal_gpio_toggle(self.port, self.pin);
     }
 }
+
+// ============================================================
+// Uart trait — serial port interface.
+// ============================================================
+extern "C" {
+    fn hal_usart_init(id: int, baud: int, tx_port: int, tx_pin: int, rx_port: int, rx_pin: int) -> int;
+    fn hal_usart_putc(id: int, c: int) -> int;
+    fn hal_usart_getc(id: int) -> int;
+    fn hal_usart_puts(id: int, s: *const char) -> int;
+}
+
+trait Uart {
+    fn init(self, baud: int) -> int;
+    fn putc(self, c: char) -> int;
+    fn getc(self) -> int;
+}
+
+struct Usart {
+    id: int,
+    tx_port: int,
+    tx_pin: int,
+    rx_port: int,
+    rx_pin: int,
+}
+
+impl Uart for Usart {
+    fn init(self, baud: int) -> int {
+        return hal_usart_init(self.id, baud, self.tx_port, self.tx_pin, self.rx_port, self.rx_pin);
+    }
+    fn putc(self, c: char) -> int {
+        return hal_usart_putc(self.id, c as int);
+    }
+    fn getc(self) -> int {
+        return hal_usart_getc(self.id);
+    }
+}
