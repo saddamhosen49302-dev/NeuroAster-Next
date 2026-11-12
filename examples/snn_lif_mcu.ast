@@ -1,0 +1,24 @@
+// SNN LIF — STM32F4 bare-metal variant of snn_lif.ast
+// MCU-safe: no malloc, no printf. Exit code = spike count verification.
+fn input0(t: int) -> float { let m: int = t % 10; if m < 5 { return 0.5; } return 0.0; }
+fn input1(t: int) -> float { return 0.15; }
+fn input2(t: int) -> float { let m: int = t % 3; if m == 0 { return 0.6; } return 0.0; }
+fn main() -> int {
+    let mut v0: float = 0.0;
+    let mut v1: float = 0.0;
+    let mut v2: float = 0.0;
+    let mut c0: int = 0;
+    let mut c1: int = 0;
+    let mut c2: int = 0;
+    let mut t: int = 0;
+    while t < 100 {
+        v0 = (v0 + input0(t)) * 0.9;
+        v1 = (v1 + input1(t)) * 0.9;
+        v2 = (v2 + input2(t)) * 0.9;
+        if v0 >= 1.0 { v0 = 0.0; c0 = c0 + 1; }
+        if v1 >= 1.0 { v1 = 0.0; c1 = c1 + 1; }
+        if v2 >= 1.0 { v2 = 0.0; c2 = c2 + 1; }
+        t = t + 1;
+    }
+    return c0 + c1 * 16 + c2 * 256;
+}

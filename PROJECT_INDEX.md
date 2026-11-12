@@ -50,7 +50,7 @@ This file is a map — where everything is. Any future session opens this first.
 - examples/snn_verilog_layer.ast — SNN 3 LIF neurons (Verilog RTL)
 - examples/cnn_inference.ast — CNN conv+ReLU+pool (classifies)
 - examples/xor_from_onnx.ast — ONNX model → native C (bit-match Python)
-- examples/xor_from_onnx_mcu.ast — ONNX model → STM32F4 .elf (464 bytes)
+- examples/xor_from_onnx_mcu.ast — ONNX model → STM32F4 .elf (3468 Bytes)
 - examples/xor_from_onnx_wasm.ast — ONNX model → WASM (682 bytes)
 
 **Package manager (asterpkg):**
@@ -120,7 +120,7 @@ Full: docs/benchmark_2026.md, CSV: bench/_run/bench_zigcc.csv
 | 6cf1418 | asterpkg strips mod/use before combining |
 | 6aadcf9 | ONNX → WASM |
 | b8c9d97 | WASM f64 ops (was always i64) |
-| 085387c | ONNX → STM32F4 .elf (464 bytes) |
+| 085387c | ONNX → STM32F4 .elf (3468 Bytes) |
 | b461123 | ONNX-to-Aster transpiler |
 | e456a21 | CNN inference demo |
 | 767fe2e | Index infer_ty fix |

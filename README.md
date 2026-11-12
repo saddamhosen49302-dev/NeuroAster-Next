@@ -217,6 +217,27 @@ powershell -File smoke.ps1 # 18 automated (C + WASM + AVR + PLC + Verilog)
 
 Registry is **local filesystem** (no server). Override location with `ASTERPKG_REGISTRY` env var. Full publish → add → build cycle verified end-to-end.
 
+## ML demo sizes (honest)
+
+| Demo | MCU `.elf` text | Instructions | Real? |
+|---|---|---|---|
+| `snn_lif_mcu.ast` | **2828 B** | 795 | ✅ Real code |
+| `xor_from_onnx_mcu.ast` | **3468 B** | 1014 | ✅ Real code |
+| STM32F407 flash budget | 1 MB | — | 0.27% / 0.33% used |
+
+**Note:** Earlier commits referenced a "464-byte NN". That number came from gcc `const-folding` when the demo used fixed inputs `(0, 1)`. With `-fno-ipa-cp -fno-inline-small-functions` (preventing fold), real XOR NN size = **3468 bytes**. Honest number।
+
+**MCU limitations (Aster v0.1.0-alpha):**
+- `float` = C `double` (f64) → Cortex-M4 has no native f64 FPU → **software emulation, 10-50× slower than f32**
+- **No `f32` type yet** (future work: 2-4 weeks)
+- **No stack array literal** — `[1.0, 2.0]` not supported; use scalar vars or `malloc` (malloc unavailable bare-metal)
+- **No `const T*` type** — FFI to `system()`, `fopen()`, `strcmp()` etc. needs a C shim (see `examples/gpu_shim.c`)
+
+**What actually works on MCU (verified):**
+- Scalar SNN: `snn_lif_mcu.ast` — 2.8 KB, ~7 μs @ 168 MHz (100 timesteps)
+- Basic GPIO blink: `examples/stm32f4/blink.ast` — 592 B
+- AVR backend: 14/14 smoke tests
+
 ## License
 
 MIT.
