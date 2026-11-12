@@ -2122,6 +2122,10 @@ impl Checker {
                 // Vec_f64 and `*T` function parameters it propagates T.
                 match obj_ty {
                     SemTy::Ref(inner) => (*inner).clone(),
+                    // Scalar pass-through: `[1.5, 2.5]` infers Float as its
+                    // element type, so `a[i]` on a float-array yields Float.
+                    // (`[T; N]` syntax not yet supported; array-ness is implicit.)
+                    SemTy::Int | SemTy::Float | SemTy::F32 | SemTy::Bool | SemTy::Char => obj_ty,
                     SemTy::Error => SemTy::Error,
                     _ => SemTy::Int,
                 }
