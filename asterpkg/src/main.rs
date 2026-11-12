@@ -48,7 +48,7 @@ fn print_usage() {
     eprintln!();
     eprintln!("commands:");
     eprintln!("  new <name>    scaffold a new Aster package");
-    eprintln!("  build [--target <name>]  build (default: host)");
+    eprintln!("  build [--target <name>]  build (host | stm32f4 | avr-elf)");
     eprintln!("  run   [--target <name>]  build + run (default: host)");
     eprintln!("  flash --target <name>    flash built .elf to target (stm32f4)");
     eprintln!("  publish                 publish current package to registry");
