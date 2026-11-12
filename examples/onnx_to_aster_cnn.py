@@ -1,3 +1,4 @@
+import numpy as np
 import onnx
 from onnx import numpy_helper
 import sys
@@ -222,3 +223,157 @@ if __name__ == '__main__':
     model_in = sys.argv[1] if len(sys.argv) > 1 else 'examples/cnn_multi.onnx'
     model_out = sys.argv[2] if len(sys.argv) > 2 else 'examples/cnn_multi_aster.ast'
     emit_aster(model_in, model_out)
+
+# ============================================================
+# INT8 quantization helpers
+# ============================================================
+
+def quantize_int8(arr_f32):
+    import numpy as np
+    a = np.array(arr_f32, dtype=np.float32)
+    max_abs = float(np.abs(a).max()) if a.size else 0.0
+    if max_abs < 1e-8:
+        return np.zeros_like(a, dtype=np.int8), 1.0
+    scale = 127.0 / max_abs
+    w_int8 = np.clip(np.round(a * scale), -127, 127).astype(np.int8)
+    return w_int8, scale
+
+def fmt_int8_char(arr_int8):
+    parts = []
+    for v in arr_int8.flatten():
+        v = int(v)
+        if v < 0:
+            parts.append('(0 - %d) as char' % (-v))
+        else:
+            parts.append('%d as char' % v)
+    return ', '.join(parts)
+
+def emit_conv2d_int8(lines, w_name, b_name, out_name, in_c, in_h, in_w, out_c, k_h, k_w, init, fixed_input):
+    import numpy as np
+    W_f32 = np.array(init[w_name])
+    B_f32 = init[b_name]
+    W_i8, scale_w = quantize_int8(W_f32)
+    X_i8, scale_x = quantize_int8(np.array(fixed_input))
+    scale_total = scale_w * scale_x
+    out_h = in_h - k_h + 1
+    out_w = in_w - k_w + 1
+    out_size = out_c * out_h * out_w
+    n_weights = W_i8.size
+    n_inputs = X_i8.size
+    in_hw = in_h * in_w
+    k_hw = k_h * k_w
+    out_hw = out_h * out_w
+    weight_stride = in_c * k_hw
+
+    lines.append('    // INT8 Conv: %dx%dx%d -> %dx%dx%d (scale=%.3f)' % (in_c, in_h, in_w, out_c, out_h, out_w, scale_total))
+    lines.append('    let W_q: [char; %d] = [%s];' % (n_weights, fmt_int8_char(W_i8)))
+    lines.append('    let X_q: [char; %d] = [%s];' % (n_inputs, fmt_int8_char(X_i8)))
+    lines.append('    let scale: f32 = %.9g;' % scale_total)
+    bias_str = ', '.join('%.9g' % float(v) for v in B_f32)
+    lines.append('    let B: [f32; %d] = [%s];' % (out_c, bias_str))
+    zeros = ', '.join(['0.0'] * out_size)
+    lines.append('    let mut %s: [f32; %d] = [%s];' % (out_name, out_size, zeros))
+
+    lines.append('    let mut _oc: int = 0;')
+    lines.append('    while _oc < %d {' % out_c)
+    lines.append('        let mut _i: int = 0;')
+    lines.append('        while _i < %d {' % out_h)
+    lines.append('            let mut _j: int = 0;')
+    lines.append('            while _j < %d {' % out_w)
+    lines.append('                let mut _sum_i: int = 0;')
+    lines.append('                let mut _ic: int = 0;')
+    lines.append('                while _ic < %d {' % in_c)
+    lines.append('                    let mut _ki: int = 0;')
+    lines.append('                    while _ki < %d {' % k_h)
+    lines.append('                        let mut _kj: int = 0;')
+    lines.append('                        while _kj < %d {' % k_w)
+    lines.append('                            _sum_i = _sum_i + (X_q[_ic * %d + (_i + _ki) * %d + (_j + _kj)] as int) * (W_q[_oc * %d + _ic * %d + _ki * %d + _kj] as int);' % (in_hw, in_w, weight_stride, k_hw, k_w))
+    lines.append('                            _kj = _kj + 1;')
+    lines.append('                        }')
+    lines.append('                        _ki = _ki + 1;')
+    lines.append('                    }')
+    lines.append('                    _ic = _ic + 1;')
+    lines.append('                }')
+    lines.append('                let _sum_f: f32 = (_sum_i as f32) / scale + B[_oc];')
+    lines.append('                if _sum_f < 0.0 {')
+    lines.append('                    %s[_oc * %d + _i * %d + _j] = 0.0;' % (out_name, out_hw, out_w))
+    lines.append('                } else {')
+    lines.append('                    %s[_oc * %d + _i * %d + _j] = _sum_f;' % (out_name, out_hw, out_w))
+    lines.append('                }')
+    lines.append('                _j = _j + 1;')
+    lines.append('            }')
+    lines.append('            _i = _i + 1;')
+    lines.append('        }')
+    lines.append('        _oc = _oc + 1;')
+    lines.append('    }')
+
+def emit_aster_int8(model_path, out_path):
+    import numpy as np
+    init, nodes = load_weights(model_path)
+    model = onnx.load(model_path)
+    input_info = model.graph.input[0]
+    dims = [d.dim_value for d in input_info.type.tensor_type.shape.dim]
+    _, in_c, in_h, in_w = dims
+    input_size = in_c * in_h * in_w
+    fixed_input = np.full(input_size, 0.5, dtype=np.float32)
+
+    lines = []
+    lines.append('// INT8 quantized CNN from %s' % model_path)
+    lines.append('fn forward() -> int {')
+
+    cur_c = in_c
+    cur_h = in_h
+    cur_w = in_w
+    cur_var = None
+    n_classes = None
+
+    for node in nodes:
+        if node.op_type == 'Conv':
+            w_name = node.input[1]
+            b_name = node.input[2]
+            W = init[w_name]
+            out_c, _, k_h, k_w = W.shape
+            emit_conv2d_int8(lines, w_name, b_name, 'conv_out',
+                             cur_c, cur_h, cur_w, out_c, k_h, k_w, init, fixed_input)
+            cur_var = 'conv_out'
+            cur_c = out_c
+            cur_h = cur_h - k_h + 1
+            cur_w = cur_w - k_w + 1
+        elif node.op_type in ('Relu', 'Flatten'):
+            pass
+        elif node.op_type == 'MaxPool':
+            k_h, k_w, stride = 2, 2, 2
+            for attr in node.attribute:
+                if attr.name == 'kernel_shape' and len(attr.ints) >= 2:
+                    k_h, k_w = int(attr.ints[0]), int(attr.ints[1])
+                elif attr.name == 'strides' and len(attr.ints) >= 1:
+                    stride = int(attr.ints[0])
+            emit_maxpool(lines, cur_var, 'pool_out', cur_c, cur_h, cur_w, k_h, k_w, stride)
+            cur_var = 'pool_out'
+            cur_h = (cur_h - k_h) // stride + 1
+            cur_w = (cur_w - k_w) // stride + 1
+        elif node.op_type == 'MatMul':
+            W_fc = init[node.input[1]]
+            fc_in, fc_out = W_fc.shape
+            fc_bias = None
+            for n2 in nodes:
+                if n2.op_type == 'Add' and n2.input[0] == node.output[0]:
+                    fc_bias = n2.input[1]
+                    break
+            if fc_bias:
+                emit_fc(lines, cur_var, node.input[1], fc_bias, 'logits', fc_in, fc_out, init)
+                n_classes = fc_out
+                break
+
+    emit_argmax(lines, 'logits', n_classes, 'ret')
+    lines.append('    return ret;')
+    lines.append('}')
+    lines.append('')
+    lines.append('fn main() -> int {')
+    lines.append('    return forward();')
+    lines.append('}')
+
+    with open(out_path, 'w', encoding='utf-8') as f:
+        f.write('\n'.join(lines) + '\n')
+    print('Generated: %s' % out_path)
+    print('  Lines: %d' % len(lines))

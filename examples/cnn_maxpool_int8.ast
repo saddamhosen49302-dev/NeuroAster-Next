@@ -1,0 +1,118 @@
+// INT8 quantized CNN from examples/cnn_maxpool.onnx
+fn forward() -> int {
+    // INT8 Conv: 3x8x8 -> 4x6x6 (scale=41044.705)
+    let W_q: [char; 108] = [24 as char, (0 - 7) as char, 31 as char, 74 as char, (0 - 11) as char, (0 - 11) as char, 77 as char, 37 as char, (0 - 23) as char, 26 as char, (0 - 22) as char, (0 - 23) as char, 12 as char, (0 - 93) as char, (0 - 84) as char, (0 - 27) as char, (0 - 49) as char, 15 as char, (0 - 44) as char, (0 - 68) as char, 71 as char, (0 - 11) as char, 3 as char, (0 - 69) as char, (0 - 26) as char, 5 as char, (0 - 56) as char, 18 as char, (0 - 29) as char, (0 - 14) as char, (0 - 29) as char, 90 as char, (0 - 1) as char, (0 - 51) as char, 40 as char, (0 - 59) as char, 10 as char, (0 - 95) as char, (0 - 64) as char, 10 as char, 36 as char, 8 as char, (0 - 6) as char, (0 - 15) as char, (0 - 72) as char, (0 - 35) as char, (0 - 22) as char, 51 as char, 17 as char, (0 - 85) as char, 16 as char, (0 - 19) as char, (0 - 33) as char, 30 as char, 50 as char, 45 as char, (0 - 41) as char, (0 - 15) as char, 16 as char, 47 as char, (0 - 23) as char, (0 - 9) as char, (0 - 54) as char, (0 - 58) as char, 39 as char, 66 as char, (0 - 3) as char, 49 as char, 18 as char, (0 - 31) as char, 18 as char, 75 as char, (0 - 2) as char, 76 as char, (0 - 127) as char, 40 as char, 4 as char, (0 - 14) as char, 4 as char, (0 - 96) as char, (0 - 11) as char, 17 as char, 72 as char, (0 - 25) as char, (0 - 39) as char, (0 - 24) as char, 44 as char, 16 as char, (0 - 26) as char, 25 as char, 5 as char, 47 as char, (0 - 34) as char, (0 - 16) as char, (0 - 19) as char, (0 - 71) as char, 14 as char, 13 as char, 0 as char, (0 - 11) as char, (0 - 69) as char, (0 - 20) as char, (0 - 17) as char, (0 - 39) as char, (0 - 8) as char, 20 as char, 91 as char, 8 as char];
+    let X_q: [char; 192] = [127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char];
+    let scale: f32 = 41044.7052;
+    let B: [f32; 4] = [0, 0, 0, 0];
+    let mut conv_out: [f32; 144] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+    let mut _oc: int = 0;
+    while _oc < 4 {
+        let mut _i: int = 0;
+        while _i < 6 {
+            let mut _j: int = 0;
+            while _j < 6 {
+                let mut _sum_i: int = 0;
+                let mut _ic: int = 0;
+                while _ic < 3 {
+                    let mut _ki: int = 0;
+                    while _ki < 3 {
+                        let mut _kj: int = 0;
+                        while _kj < 3 {
+                            _sum_i = _sum_i + (X_q[_ic * 64 + (_i + _ki) * 8 + (_j + _kj)] as int) * (W_q[_oc * 27 + _ic * 9 + _ki * 3 + _kj] as int);
+                            _kj = _kj + 1;
+                        }
+                        _ki = _ki + 1;
+                    }
+                    _ic = _ic + 1;
+                }
+                let _sum_f: f32 = (_sum_i as f32) / scale + B[_oc];
+                if _sum_f < 0.0 {
+                    conv_out[_oc * 36 + _i * 6 + _j] = 0.0;
+                } else {
+                    conv_out[_oc * 36 + _i * 6 + _j] = _sum_f;
+                }
+                _j = _j + 1;
+            }
+            _i = _i + 1;
+        }
+        _oc = _oc + 1;
+    }
+    // === MaxPool: 4ch x 6x6 -> 4ch x 3x3, kernel 2x2, stride 2 ===
+    let mut pool_out: [f32; 36] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+    let mut _mp_c: int = 0;
+    while _mp_c < 4 {
+        let mut _mp_i: int = 0;
+        while _mp_i < 3 {
+            let mut _mp_j: int = 0;
+            while _mp_j < 3 {
+                let mut _mp_max: f32 = -999999.0;
+                let mut _mp_ki: int = 0;
+                while _mp_ki < 2 {
+                    let mut _mp_kj: int = 0;
+                    while _mp_kj < 2 {
+                        let _mp_v: f32 = conv_out[_mp_c * 36 + (_mp_i * 2 + _mp_ki) * 6 + (_mp_j * 2 + _mp_kj)];
+                        if _mp_v > _mp_max { _mp_max = _mp_v; }
+                        _mp_kj = _mp_kj + 1;
+                    }
+                    _mp_ki = _mp_ki + 1;
+                }
+                pool_out[_mp_c * 9 + _mp_i * 3 + _mp_j] = _mp_max;
+                _mp_j = _mp_j + 1;
+            }
+            _mp_i = _mp_i + 1;
+        }
+        _mp_c = _mp_c + 1;
+    }
+    // === FC: 36 -> 4 ===
+    let W_fc_v: [f32; 144] = [
+        0.051510077, -0.0148891835, -0.383754253, -0.00530277519, 0.0120460419, 0.492648423, -0.0384721942, 0.0603094697,
+        -0.00694235414, -0.233735606, 0.228564575, 0.150386617, 0.158206388, -0.181877494, 0.280558884, -0.280370206,
+        0.117371418, 0.438091129, -0.198107272, -0.113259546, 0.0199302733, -0.100695133, -0.310132712, 0.0137125952,
+        -0.212460741, 0.0947184861, -0.183884844, 0.309986889, -0.156650662, -0.0644123033, 0.16270344, -0.24617286,
+        0.0454919897, 0.261428565, -0.321496665, 0.0369267724, 0.0519765615, 0.156364575, -0.247390151, -0.264091343,
+        0.104388312, 0.0593969338, 0.0500985682, 0.069289647, -0.136004955, 0.0464507416, 0.0586144924, -0.142870292,
+        0.373154908, 0.094766587, -0.238260701, 0.131310731, -0.194936335, 0.157416925, 0.231719121, -0.164136469,
+        0.192675218, 0.0825561881, 0.164412037, 0.379358619, -0.0490776263, -0.150747225, -0.177902892, -0.163162053,
+        -0.0154203419, 0.068230398, 0.0553381629, 0.165436655, 0.00260037836, 0.290706843, -0.0529313684, 0.544033825,
+        0.12513347, -0.171431512, -0.214178488, 0.0964944884, -0.0446925573, 0.142800108, 0.0946475267, -0.0145657826,
+        -0.169358745, -0.302969456, -0.0893029943, 0.171279773, 0.0428187512, -0.249147758, 0.0346361846, 0.0770634785,
+        -0.176771492, 0.0307450201, 0.0116417436, -0.228594065, 0.0715574771, 0.112156905, 0.216610238, 0.2107604,
+        -0.275533885, -0.187565014, 0.103007056, 0.102757193, 0.103009537, 0.770546317, 0.114178099, 0.227113128,
+        0.190800354, 0.13027826, -0.0630538464, 0.151793852, -0.154565051, -0.0473637246, -0.0970727131, 0.0163748283,
+        0.462931722, -0.373453051, 0.137252033, -0.322543174, -0.0943863764, 0.217790127, 0.0128560038, -0.215548947,
+        -0.143060744, 0.135919556, -0.146073326, 0.0432917178, 0.00911436882, -0.130320072, 0.428788811, 0.126783803,
+        -0.405028552, 0.0372908637, -0.132357284, 0.170486674, -0.158504158, -0.0229472872, 0.100997463, 0.173151046,
+        -0.240059286, -0.0669002458, -0.0949890614, -0.130665854, 0.353090852, 0.080996342, -0.252176791, 0.183572397
+    ];
+    let b_fc_v: [f32; 4] = [0, 0, 0, 0];
+    let mut logits: [f32; 4] = [0.0, 0.0, 0.0, 0.0];
+    let mut _fc_oc: int = 0;
+    while _fc_oc < 4 {
+        let mut _fc_sum: f32 = 0.0;
+        let mut _fc_k: int = 0;
+        while _fc_k < 36 {
+            _fc_sum = _fc_sum + pool_out[_fc_k] * W_fc_v[_fc_k * 4 + _fc_oc];
+            _fc_k = _fc_k + 1;
+        }
+        _fc_sum = _fc_sum + b_fc_v[_fc_oc];
+        logits[_fc_oc] = _fc_sum;
+        _fc_oc = _fc_oc + 1;
+    }
+    // === Argmax over 4 classes ===
+    let mut ret: int = 0;
+    let mut _best_v: f32 = logits[0];
+    let mut _idx: int = 1;
+    while _idx < 4 {
+        if logits[_idx] > _best_v {
+            _best_v = logits[_idx];
+            ret = _idx;
+        }
+        _idx = _idx + 1;
+    }
+    return ret;
+}
+
+fn main() -> int {
+    return forward();
+}
