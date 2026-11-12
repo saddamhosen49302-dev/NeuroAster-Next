@@ -253,7 +253,7 @@ impl Parser {
         })
     }
 
-    fn parse_static_mut(&mut self) -> Option<Item> {
+    fn parse_static_mut(&mut self, reg_addr: Option<(i64, u8)>) -> Option<Item> {
         let start = self.current_span();
         self.bump();   // consume `static`
         if !self.eat(TokenKind::Mut) {
@@ -269,12 +269,18 @@ impl Parser {
         };
         if !self.expect(TokenKind::Colon, "`:`") { return None; }
         let ty = self.parse_ty();
-        if !self.expect(TokenKind::Assign, "`=`") { return None; }
-        let init = self.parse_expr(0);
-        if !self.expect(TokenKind::Semicolon, "`;`") { return None; }
+        let (init, final_reg_addr) = if let Some(spec) = reg_addr {
+            if !self.expect(TokenKind::Semicolon, "`;`") { return None; }
+            (None, Some(spec))
+        } else {
+            if !self.expect(TokenKind::Assign, "`=`") { return None; }
+            let e = self.parse_expr(0);
+            if !self.expect(TokenKind::Semicolon, "`;`") { return None; }
+            (Some(e), None)
+        };
         let span = start.merge(self.prev_span());
         Some(Item {
-            kind: ItemKind::StaticMut { name, ty, init },
+            kind: ItemKind::StaticMut { name, ty, init, reg_addr: final_reg_addr },
             span,
             is_pub: false,
             source_module: None,
@@ -282,27 +288,55 @@ impl Parser {
     }
     fn parse_item(&mut self) -> Option<Item> {
         // Phase 3 shot 2: consume optional `pub` prefix
-        // NEW: parse optional `#[isr(VECTOR_NAME)]` attribute
+        // NEW: parse optional attributes — #[isr(VEC)] or #[reg8/16/32/64(ADDR)]
         let mut isr_vector: Option<String> = None;
+        let mut reg_spec: Option<(i64, u8)> = None;
         if matches!(self.current(), TokenKind::Hash) {
-            self.bump();   // '#'
+            self.bump();
             if !self.expect(TokenKind::LBracket, "`[`") { return None; }
             let attr = match self.current().clone() {
                 TokenKind::Ident(s) => { self.bump(); s }
                 _ => { self.error("expected attribute name after `#[`"); return None; }
             };
-            if attr != "isr" {
-                self.error(&format!("unknown attribute `#[{}]` (only `isr` supported)", attr));
-                return None;
-            }
             if !self.expect(TokenKind::LParen, "`(`") { return None; }
-            let vec = match self.current().clone() {
-                TokenKind::Ident(s) => { self.bump(); s }
-                _ => { self.error("expected vector name in `#[isr(...)]`"); return None; }
-            };
+            match attr.as_str() {
+                "isr" => {
+                    let vec = match self.current().clone() {
+                        TokenKind::Ident(s) => { self.bump(); s }
+                        _ => { self.error("expected vector name in `#[isr(...)]`"); return None; }
+                    };
+                    isr_vector = Some(vec);
+                }
+                "reg8" | "reg16" | "reg32" | "reg64" => {
+                    let width: u8 = match attr.as_str() {
+                        "reg8" => 8, "reg16" => 16, "reg32" => 32, "reg64" => 64,
+                        _ => unreachable!(),
+                    };
+                    let addr: i64 = match self.current().clone() {
+                        TokenKind::IntLit(s) => {
+                            self.bump();
+                            let v: Option<i64> = if s.starts_with("0x") || s.starts_with("0X") {
+                                i64::from_str_radix(&s[2..], 16).ok()
+                            } else if s.starts_with("0b") || s.starts_with("0B") {
+                                i64::from_str_radix(&s[2..], 2).ok()
+                            } else if s.starts_with("0o") || s.starts_with("0O") {
+                                i64::from_str_radix(&s[2..], 8).ok()
+                            } else {
+                                s.parse::<i64>().ok()
+                            };
+                            match v { Some(n) => n, None => { self.error(&format!("invalid integer `{}`", s)); return None; } }
+                        }
+                        _ => { self.error("expected integer address in `#[regN(...)]`"); return None; }
+                    };
+                    reg_spec = Some((addr, width));
+                }
+                _ => {
+                    self.error(&format!("unknown attribute `#[{}]`", attr));
+                    return None;
+                }
+            }
             if !self.expect(TokenKind::RParen, "`)`") { return None; }
             if !self.expect(TokenKind::RBracket, "`]`") { return None; }
-            isr_vector = Some(vec);
         }
         let is_pub = self.eat(TokenKind::Pub);
         let mut item = match self.current() {
@@ -325,7 +359,10 @@ impl Parser {
             }
             TokenKind::Fn | TokenKind::FnBangla => self.parse_fn(),
             TokenKind::Struct | TokenKind::StructBangla => self.parse_struct(),
-            TokenKind::Static => self.parse_static_mut(),
+            TokenKind::Static => {
+                let spec = reg_spec.take();
+                self.parse_static_mut(spec)
+            }
             TokenKind::Enum | TokenKind::EnumBangla => self.parse_enum(),
             TokenKind::Use | TokenKind::UseBangla => self.parse_use(),
             TokenKind::Mod | TokenKind::ModBangla => self.parse_mod(),
@@ -347,6 +384,11 @@ impl Parser {
                 return None;
             }
         }?;
+
+        if reg_spec.is_some() {
+            self.error("#[regN] can only be applied to `static mut`");
+            return None;
+        }
 
         // NEW: apply #[isr(VECTOR)] rename — ATmega328P vector map
         if let Some(vec) = isr_vector {

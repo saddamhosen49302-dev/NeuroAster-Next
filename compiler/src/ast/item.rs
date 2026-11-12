@@ -41,7 +41,8 @@ pub enum ItemKind {
     StaticMut {
         name: String,
         ty: super::Ty,
-        init: Expr,
+        init: Option<Expr>,
+        reg_addr: Option<(i64, u8)>,
     },
     /// A `trait Name { ... }` definition.
     Trait(TraitDef),

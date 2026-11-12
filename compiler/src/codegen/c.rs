@@ -479,11 +479,25 @@ impl CEmitter {
 
         // Emit `static mut` globals as volatile (ISR + main visible, no optimizer elision)
         for item in &file.items {
-            if let ItemKind::StaticMut { name, ty, init } = &item.kind {
-                let ct = self.ty_to_ctype(ty, item.span);
-                write!(self.out, "static volatile {} {} = ", ct.to_c(), Self::c_ident(name)).ok();
-                self.emit_expr(init);
-                self.out.push_str(";\n");
+            if let ItemKind::StaticMut { name, ty, init, reg_addr } = &item.kind {
+                if let Some((addr, width)) = reg_addr {
+                    let ctype = match width {
+                        8 => "uint8_t",
+                        16 => "uint16_t",
+                        32 => "uint32_t",
+                        64 => "int64_t",
+                        _ => "uint8_t",
+                    };
+                    writeln!(self.out, "#define {} (*(volatile {}*)(0x{:X}ULL))", Self::c_ident(name), ctype, addr).ok();
+                } else {
+                    let ct = self.ty_to_ctype(ty, item.span);
+                    write!(self.out, "static volatile {} {} = ", ct.to_c(), Self::c_ident(name)).ok();
+                    match init {
+                        Some(i) => self.emit_expr(i),
+                        None => self.out.push('0'),
+                    }
+                    self.out.push_str(";\n");
+                }
             }
         }
         // Stage D-2a: monomorphize generic fns (identity case)
