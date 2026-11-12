@@ -307,9 +307,10 @@ impl Parser {
                     };
                     isr_vector = Some(vec);
                 }
-                "reg8" | "reg16" | "reg32" | "reg64" => {
+                "reg8" | "reg16" | "reg32" | "reg64" | "io8" | "io16" => {
                     let width: u8 = match attr.as_str() {
                         "reg8" => 8, "reg16" => 16, "reg32" => 32, "reg64" => 64,
+                        "io8" => 8, "io16" => 16,
                         _ => unreachable!(),
                     };
                     let addr: i64 = match self.current().clone() {
@@ -328,7 +329,9 @@ impl Parser {
                         }
                         _ => { self.error("expected integer address in `#[regN(...)]`"); return None; }
                     };
-                    reg_spec = Some((addr, width));
+                    let is_io = attr.starts_with("io");
+                    let data_addr = if is_io { addr + 0x20 } else { addr };
+                    reg_spec = Some((data_addr, width));
                 }
                 _ => {
                     self.error(&format!("unknown attribute `#[{}]`", attr));
