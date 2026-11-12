@@ -6,6 +6,8 @@ extern "C" {
     fn hal_gpio_clear(port: int, pin: int) -> int;
     fn hal_gpio_toggle(port: int, pin: int) -> int;
     fn hal_delay_ms(ms: int) -> int;
+    fn aster_save_irq() -> int;
+    fn aster_restore_irq(state: int) -> int;
 }
 
 trait GpioOut {

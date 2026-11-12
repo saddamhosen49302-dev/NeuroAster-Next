@@ -2727,6 +2727,40 @@ impl CEmitter {
                 }
             }
             ExprKind::Call { callee, args } => {
+                // atomic_* builtins → __atomic_* (gcc intrinsic, no lib dependency)
+                if let ExprKind::Path(asegs) = &callee.kind {
+                    if asegs.len() == 1 {
+                        match asegs[0].as_str() {
+                            "atomic_load" => {
+                                self.out.push_str("__atomic_load_n(&");
+                                if !args.is_empty() { self.emit_expr(&args[0]); }
+                                self.out.push_str(", __ATOMIC_SEQ_CST)");
+                                return;
+                            }
+                            "atomic_store" => {
+                                self.out.push_str("__atomic_store_n(&");
+                                if args.len() >= 2 {
+                                    self.emit_expr(&args[0]);
+                                    self.out.push_str(", ");
+                                    self.emit_expr(&args[1]);
+                                    self.out.push_str(", __ATOMIC_SEQ_CST)");
+                                }
+                                return;
+                            }
+                            "atomic_add" => {
+                                self.out.push_str("__atomic_fetch_add(&");
+                                if args.len() >= 2 {
+                                    self.emit_expr(&args[0]);
+                                    self.out.push_str(", ");
+                                    self.emit_expr(&args[1]);
+                                    self.out.push_str(", __ATOMIC_SEQ_CST)");
+                                }
+                                return;
+                            }
+                            _ => {}
+                        }
+                    }
+                }
                 // Phase 3b-2-v: call to env-capturing fn var — pass &env
                 if let ExprKind::Path(segs) = &callee.kind {
                     if segs.len() == 1 {

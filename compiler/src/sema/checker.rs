@@ -1597,6 +1597,36 @@ impl Checker {
                 dst
             }
             ExprKind::Call { callee, args } => {
+                // atomic_* builtins — inline __atomic_* emission, no extern needed
+                if let ExprKind::Path(asegs) = &callee.kind {
+                    if asegs.len() == 1 {
+                        match asegs[0].as_str() {
+                            "atomic_load" => {
+                                if args.len() != 1 {
+                                    collector.emit(Diagnostic::error("atomic_load expects 1 arg (var)".to_string(), expr.span));
+                                }
+                                return SemTy::Int;
+                            }
+                            "atomic_store" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error("atomic_store expects 2 args (var, value)".to_string(), expr.span));
+                                } else {
+                                    let _ = self.check_expr(&args[1], collector);
+                                }
+                                return SemTy::Unit;
+                            }
+                            "atomic_add" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error("atomic_add expects 2 args (var, delta)".to_string(), expr.span));
+                                } else {
+                                    let _ = self.check_expr(&args[1], collector);
+                                }
+                                return SemTy::Int;
+                            }
+                            _ => {}
+                        }
+                    }
+                }
                 // P3b-p1: enforce `&'static` arg discipline
                 if let ExprKind::Path(csegs) = &callee.kind {
                     if csegs.len() == 1 {
