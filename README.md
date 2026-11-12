@@ -247,6 +247,15 @@ Registry is **local filesystem** (no server). Override location with `ASTERPKG_R
 Use `f32` for MCU float math. Use `float` (f64) for host/server where
 double precision matters.
 
+## ONNX CNN transpiler (v0.1)
+
+    python examples/onnx_to_aster_cnn.py
+    asterc examples/cnn_small_aster.ast -o cnn.c && gcc cnn.c -O3 -lm -o cnn
+
+Supports: Conv2d (with ReLU fusion), Flatten, FC, Argmax.
+Weights embedded as f32 stack arrays. Verified argmax matches Python
+onnxruntime on fixed input.
+
 ## aster-hal — HAL for MCUs
 
     asterpkg add aster-hal
