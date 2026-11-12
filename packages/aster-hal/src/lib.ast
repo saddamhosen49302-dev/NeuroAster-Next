@@ -70,3 +70,94 @@ impl Uart for Usart {
         return hal_usart_getc(self.id);
     }
 }
+// ============================================================
+// Spi trait — SPI master, byte transfers.
+// ============================================================
+extern "C" {
+    fn hal_spi_init(id: int, prescaler: int, sck_port: int, sck_pin: int,
+                    mosi_port: int, mosi_pin: int, miso_port: int, miso_pin: int) -> int;
+    fn hal_spi_transfer(id: int, byte: int) -> int;
+}
+
+trait Spi {
+    fn init(self, prescaler: int) -> int;
+    fn transfer(self, byte: int) -> int;
+}
+
+struct SpiBus {
+    id: int,
+    sck_port: int,
+    sck_pin: int,
+    mosi_port: int,
+    mosi_pin: int,
+    miso_port: int,
+    miso_pin: int,
+}
+
+impl Spi for SpiBus {
+    fn init(self, prescaler: int) -> int {
+        return hal_spi_init(self.id, prescaler, self.sck_port, self.sck_pin,
+                            self.mosi_port, self.mosi_pin, self.miso_port, self.miso_pin);
+    }
+    fn transfer(self, byte: int) -> int {
+        return hal_spi_transfer(self.id, byte);
+    }
+}
+
+// ============================================================
+// Adc trait — single-channel polled ADC (12-bit, 0-4095).
+// ============================================================
+extern "C" {
+    fn hal_adc_init(channel: int) -> int;
+    fn hal_adc_read() -> int;
+}
+
+trait Adc {
+    fn init(self, channel: int) -> int;
+    fn read(self) -> int;
+}
+
+struct AdcPin {
+    channel: int,
+}
+
+impl Adc for AdcPin {
+    fn init(self, ch: int) -> int {
+        return hal_adc_init(ch);
+    }
+    fn read(self) -> int {
+        return hal_adc_read();
+    }
+}
+
+// ============================================================
+// Timer trait — PWM output (0-100% duty).
+// ============================================================
+extern "C" {
+    fn hal_timer_pwm_init(id: int, prescaler: int, period: int, duty: int,
+                          out_port: int, out_pin: int) -> int;
+    fn hal_timer_set_duty(id: int, period: int, duty: int) -> int;
+}
+
+trait Timer {
+    fn init_pwm(self, duty: int) -> int;
+    fn set_duty(self, duty: int) -> int;
+}
+
+struct TimerPin {
+    id: int,
+    prescaler: int,
+    period: int,
+    out_port: int,
+    out_pin: int,
+}
+
+impl Timer for TimerPin {
+    fn init_pwm(self, duty: int) -> int {
+        return hal_timer_pwm_init(self.id, self.prescaler, self.period, duty,
+                                  self.out_port, self.out_pin);
+    }
+    fn set_duty(self, duty: int) -> int {
+        return hal_timer_set_duty(self.id, self.period, duty);
+    }
+}

@@ -344,7 +344,19 @@ fn build_stm32f4(project_dir: &Path) -> Result<PathBuf, String> {
     let mcu_dir = find_mcu_dir(&asterc)?;
     let startup_s = mcu_dir.join("startup_stm32f4.s");
     let linker_ld = mcu_dir.join("stm32f4.ld");
-    let gpio_hal_c = mcu_dir.join("gpio_hal.c");
+    // Glob all .c files in the MCU package (gpio_hal.c, uart_hal.c,
+    // spi_hal.c, adc_hal.c, timer_hal.c) so new peripherals are
+    // linked without editing asterpkg.
+    let mut mcu_c_files: Vec<PathBuf> = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(&mcu_dir) {
+        for entry in rd.flatten() {
+            let p = entry.path();
+            if p.extension().and_then(|e| e.to_str()) == Some("c") {
+                mcu_c_files.push(p);
+            }
+        }
+    }
+    mcu_c_files.sort();
 
     if !startup_s.exists() {
         return Err(format!("startup file not found: {}", startup_s.display()));
@@ -376,8 +388,8 @@ fn build_stm32f4(project_dir: &Path) -> Result<PathBuf, String> {
     cmd.arg(&linker_ld);
     cmd.arg("-I").arg(&mcu_dir);
     cmd.arg(&startup_s);
-    if gpio_hal_c.exists() {
-        cmd.arg(&gpio_hal_c);
+    for c in &mcu_c_files {
+        cmd.arg(c);
     }
     cmd.arg(&c_file);
     for lib in &ffi_libs {
