@@ -1,0 +1,88 @@
+// Pure-int8 CNN from examples\cnn_maxpool.onnx
+fn forward() -> int {
+    let X_q: [char; 192] = [127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char, 127 as char];
+    let W_q: [char; 108] = [24 as char, (0 - 7) as char, 31 as char, 74 as char, (0 - 11) as char, (0 - 11) as char, 77 as char, 37 as char, (0 - 23) as char, 26 as char, (0 - 22) as char, (0 - 23) as char, 12 as char, (0 - 93) as char, (0 - 84) as char, (0 - 27) as char, (0 - 49) as char, 15 as char, (0 - 44) as char, (0 - 68) as char, 71 as char, (0 - 11) as char, 3 as char, (0 - 69) as char, (0 - 26) as char, 5 as char, (0 - 56) as char, 18 as char, (0 - 29) as char, (0 - 14) as char, (0 - 29) as char, 90 as char, (0 - 1) as char, (0 - 51) as char, 40 as char, (0 - 59) as char, 10 as char, (0 - 95) as char, (0 - 64) as char, 10 as char, 36 as char, 8 as char, (0 - 6) as char, (0 - 15) as char, (0 - 72) as char, (0 - 35) as char, (0 - 22) as char, 51 as char, 17 as char, (0 - 85) as char, 16 as char, (0 - 19) as char, (0 - 33) as char, 30 as char, 50 as char, 45 as char, (0 - 41) as char, (0 - 15) as char, 16 as char, 47 as char, (0 - 23) as char, (0 - 9) as char, (0 - 54) as char, (0 - 58) as char, 39 as char, 66 as char, (0 - 3) as char, 49 as char, 18 as char, (0 - 31) as char, 18 as char, 75 as char, (0 - 2) as char, 76 as char, (0 - 127) as char, 40 as char, 4 as char, (0 - 14) as char, 4 as char, (0 - 96) as char, (0 - 11) as char, 17 as char, 72 as char, (0 - 25) as char, (0 - 39) as char, (0 - 24) as char, 44 as char, 16 as char, (0 - 26) as char, 25 as char, 5 as char, 47 as char, (0 - 34) as char, (0 - 16) as char, (0 - 19) as char, (0 - 71) as char, 14 as char, 13 as char, 0 as char, (0 - 11) as char, (0 - 69) as char, (0 - 20) as char, (0 - 17) as char, (0 - 39) as char, (0 - 8) as char, 20 as char, 91 as char, 8 as char];
+    let B_q: [int; 4] = [0, 0, 0, 0];
+    let mut conv_out: [int; 144] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let mut _oc: int = 0;
+    while _oc < 4 {
+        let mut _i: int = 0;
+        while _i < 6 {
+            let mut _j: int = 0;
+            while _j < 6 {
+                let mut _sum: int = 0;
+                let mut _ic: int = 0;
+                while _ic < 3 {
+                    let mut _ki: int = 0;
+                    while _ki < 3 {
+                        let mut _kj: int = 0;
+                        while _kj < 3 {
+                            _sum = _sum + (X_q[_ic * 64 + (_i + _ki) * 8 + (_j + _kj)] as int) * (W_q[_oc * 27 + _ic * 9 + _ki * 3 + _kj] as int);
+                            _kj = _kj + 1;
+                        }
+                        _ki = _ki + 1;
+                    }
+                    _ic = _ic + 1;
+                }
+                _sum = _sum + B_q[_oc];
+                if _sum < 0 { _sum = 0; }
+                conv_out[_oc * 36 + _i * 6 + _j] = _sum;
+                _j = _j + 1;
+            }
+            _i = _i + 1;
+        }
+        _oc = _oc + 1;
+    }
+    let mut pool_out: [int; 36] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let mut _mp_c: int = 0;
+    while _mp_c < 4 {
+        let mut _mp_i: int = 0;
+        while _mp_i < 3 {
+            let mut _mp_j: int = 0;
+            while _mp_j < 3 {
+                let mut _mp_max: int = conv_out[_mp_c * 36 + (_mp_i * 2) * 6 + _mp_j * 2];
+                let mut _mp_ki: int = 0;
+                while _mp_ki < 2 {
+                    let mut _mp_kj: int = 0;
+                    while _mp_kj < 2 {
+                        let _mp_v: int = conv_out[_mp_c * 36 + (_mp_i * 2 + _mp_ki) * 6 + (_mp_j * 2 + _mp_kj)];
+                        if _mp_v > _mp_max { _mp_max = _mp_v; }
+                        _mp_kj = _mp_kj + 1;
+                    }
+                    _mp_ki = _mp_ki + 1;
+                }
+                pool_out[_mp_c * 9 + _mp_i * 3 + _mp_j] = _mp_max;
+                _mp_j = _mp_j + 1;
+            }
+            _mp_i = _mp_i + 1;
+        }
+        _mp_c = _mp_c + 1;
+    }
+    let W_fc_q: [char; 144] = [8 as char, (0 - 2) as char, (0 - 63) as char, (0 - 1) as char, 2 as char, 81 as char, (0 - 6) as char, 10 as char, (0 - 1) as char, (0 - 39) as char, 38 as char, 25 as char, 26 as char, (0 - 30) as char, 46 as char, (0 - 46) as char, 19 as char, 72 as char, (0 - 33) as char, (0 - 19) as char, 3 as char, (0 - 17) as char, (0 - 51) as char, 2 as char, (0 - 35) as char, 16 as char, (0 - 30) as char, 51 as char, (0 - 26) as char, (0 - 11) as char, 27 as char, (0 - 41) as char, 7 as char, 43 as char, (0 - 53) as char, 6 as char, 9 as char, 26 as char, (0 - 41) as char, (0 - 44) as char, 17 as char, 10 as char, 8 as char, 11 as char, (0 - 22) as char, 8 as char, 10 as char, (0 - 24) as char, 62 as char, 16 as char, (0 - 39) as char, 22 as char, (0 - 32) as char, 26 as char, 38 as char, (0 - 27) as char, 32 as char, 14 as char, 27 as char, 63 as char, (0 - 8) as char, (0 - 25) as char, (0 - 29) as char, (0 - 27) as char, (0 - 3) as char, 11 as char, 9 as char, 27 as char, 0 as char, 48 as char, (0 - 9) as char, 90 as char, 21 as char, (0 - 28) as char, (0 - 35) as char, 16 as char, (0 - 7) as char, 24 as char, 16 as char, (0 - 2) as char, (0 - 28) as char, (0 - 50) as char, (0 - 15) as char, 28 as char, 7 as char, (0 - 41) as char, 6 as char, 13 as char, (0 - 29) as char, 5 as char, 2 as char, (0 - 38) as char, 12 as char, 18 as char, 36 as char, 35 as char, (0 - 45) as char, (0 - 31) as char, 17 as char, 17 as char, 17 as char, 127 as char, 19 as char, 37 as char, 31 as char, 21 as char, (0 - 10) as char, 25 as char, (0 - 25) as char, (0 - 8) as char, (0 - 16) as char, 3 as char, 76 as char, (0 - 62) as char, 23 as char, (0 - 53) as char, (0 - 16) as char, 36 as char, 2 as char, (0 - 36) as char, (0 - 24) as char, 22 as char, (0 - 24) as char, 7 as char, 2 as char, (0 - 21) as char, 71 as char, 21 as char, (0 - 67) as char, 6 as char, (0 - 22) as char, 28 as char, (0 - 26) as char, (0 - 4) as char, 17 as char, 29 as char, (0 - 40) as char, (0 - 11) as char, (0 - 16) as char, (0 - 22) as char, 58 as char, 13 as char, (0 - 42) as char, 30 as char];
+    let B_fc_q: [int; 4] = [0, 0, 0, 0];
+    let mut logits: [int; 4] = [0, 0, 0, 0];
+    let mut _fc_oc: int = 0;
+    while _fc_oc < 4 {
+        let mut _fc_sum: int = 0;
+        let mut _fc_k: int = 0;
+        while _fc_k < 36 {
+            _fc_sum = _fc_sum + (pool_out[_fc_k] as int) * (W_fc_q[_fc_k * 4 + _fc_oc] as int);
+            _fc_k = _fc_k + 1;
+        }
+        _fc_sum = _fc_sum + B_fc_q[_fc_oc];
+        logits[_fc_oc] = _fc_sum;
+        _fc_oc = _fc_oc + 1;
+    }
+    let mut ret: int = 0;
+    let mut _best: int = logits[0];
+    let mut _idx: int = 1;
+    while _idx < 4 {
+        if logits[_idx] > _best {
+            _best = logits[_idx];
+            ret = _idx;
+        }
+        _idx = _idx + 1;
+    }
+    return ret;
+}
+fn main() -> int { return forward(); }
