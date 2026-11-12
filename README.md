@@ -252,7 +252,7 @@ double precision matters.
     python examples/onnx_to_aster_cnn.py
     asterc examples/cnn_small_aster.ast -o cnn.c && gcc cnn.c -O3 -lm -o cnn
 
-Supports: Conv2d (with ReLU fusion), Flatten, FC, Argmax.
+Supports: Conv2d (single and multi-channel, with ReLU fusion), Flatten, FC, Argmax.
 Weights embedded as f32 stack arrays. Verified argmax matches Python
 onnxruntime on fixed input.
 

@@ -115,7 +115,7 @@ Full: docs/benchmark_2026.md, CSV: bench/_run/bench_zigcc.csv
 
 | Commit | Work |
 |---|---|
-| ONNX CNN transpiler | Conv+ReLU+Flatten+FC+Argmax (8x8 -> 4 classes) |
+| ONNX CNN transpiler | Conv(1ch & 3ch)+ReLU+Flatten+FC+Argmax (CNN v0.2) |
 | aster-hal v0.4 | All 5 traits on STM32F4 + AVR ATmega328P (414-1216 B demos) |
 | const T* FFI | Direct C stdlib calls (system, puts, strlen) — no shim |
 | [T; N] typed array | Explicit size: let a: [f32; 4] = [...]; |
