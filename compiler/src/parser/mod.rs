@@ -282,6 +282,28 @@ impl Parser {
     }
     fn parse_item(&mut self) -> Option<Item> {
         // Phase 3 shot 2: consume optional `pub` prefix
+        // NEW: parse optional `#[isr(VECTOR_NAME)]` attribute
+        let mut isr_vector: Option<String> = None;
+        if matches!(self.current(), TokenKind::Hash) {
+            self.bump();   // '#'
+            if !self.expect(TokenKind::LBracket, "`[`") { return None; }
+            let attr = match self.current().clone() {
+                TokenKind::Ident(s) => { self.bump(); s }
+                _ => { self.error("expected attribute name after `#[`"); return None; }
+            };
+            if attr != "isr" {
+                self.error(&format!("unknown attribute `#[{}]` (only `isr` supported)", attr));
+                return None;
+            }
+            if !self.expect(TokenKind::LParen, "`(`") { return None; }
+            let vec = match self.current().clone() {
+                TokenKind::Ident(s) => { self.bump(); s }
+                _ => { self.error("expected vector name in `#[isr(...)]`"); return None; }
+            };
+            if !self.expect(TokenKind::RParen, "`)`") { return None; }
+            if !self.expect(TokenKind::RBracket, "`]`") { return None; }
+            isr_vector = Some(vec);
+        }
         let is_pub = self.eat(TokenKind::Pub);
         let mut item = match self.current() {
             TokenKind::Async => {
@@ -304,7 +326,6 @@ impl Parser {
             TokenKind::Fn | TokenKind::FnBangla => self.parse_fn(),
             TokenKind::Struct | TokenKind::StructBangla => self.parse_struct(),
             TokenKind::Static => self.parse_static_mut(),
-            TokenKind::Static => self.parse_static_mut(),
             TokenKind::Enum | TokenKind::EnumBangla => self.parse_enum(),
             TokenKind::Use | TokenKind::UseBangla => self.parse_use(),
             TokenKind::Mod | TokenKind::ModBangla => self.parse_mod(),
@@ -326,6 +347,48 @@ impl Parser {
                 return None;
             }
         }?;
+
+        // NEW: apply #[isr(VECTOR)] rename — ATmega328P vector map
+        if let Some(vec) = isr_vector {
+            let target: &str = match vec.as_str() {
+                "INT0"         => "__vector_1",
+                "INT1"         => "__vector_2",
+                "PCINT0"       => "__vector_3",
+                "PCINT1"       => "__vector_4",
+                "PCINT2"       => "__vector_5",
+                "WDT"          => "__vector_6",
+                "TIMER2_COMPA" => "__vector_7",
+                "TIMER2_COMPB" => "__vector_8",
+                "TIMER2_OVF"   => "__vector_9",
+                "TIMER1_CAPT"  => "__vector_10",
+                "TIMER1_COMPA" => "__vector_11",
+                "TIMER1_COMPB" => "__vector_12",
+                "TIMER1_OVF"   => "__vector_13",
+                "TIMER0_COMPA" => "__vector_14",
+                "TIMER0_COMPB" => "__vector_15",
+                "TIMER0_OVF"   => "__vector_16",
+                "SPI_STC"      => "__vector_17",
+                "USART_RX"     => "__vector_18",
+                "USART_UDRE"   => "__vector_19",
+                "USART_TX"     => "__vector_20",
+                "ADC"          => "__vector_21",
+                "EE_READY"     => "__vector_22",
+                "ANALOG_COMP"  => "__vector_23",
+                "TWI"          => "__vector_24",
+                "SPM_READY"    => "__vector_25",
+                n if n.ends_with("_IRQHandler") => n,   // ARM passthrough
+                _ => {
+                    self.error(&format!("unknown ATmega328P vector `{}` for #[isr]", vec));
+                    return None;
+                }
+            };
+            if let crate::ast::ItemKind::Fn(ref mut sig) = item.kind {
+                sig.name = target.to_string();
+            } else {
+                self.error("#[isr] can only be applied to `fn`");
+                return None;
+            }
+        }
         if is_pub {
             item.is_pub = true;
         }

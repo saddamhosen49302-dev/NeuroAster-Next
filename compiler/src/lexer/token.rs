@@ -69,6 +69,7 @@ pub enum TokenKind {
     LParen, RParen, LBrace, RBrace, LBracket, RBracket,
     Comma, Semicolon, Colon,
     Underscore,
+    Hash,
 
     // Special
     Eof,

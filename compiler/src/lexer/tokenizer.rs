@@ -146,6 +146,10 @@ impl Lexer {
                     self.bump();
                     TokenKind::RBracket
                 }
+                '#' => {
+                    self.bump();
+                    TokenKind::Hash
+                }
                 ',' => {
                     self.bump();
                     TokenKind::Comma
