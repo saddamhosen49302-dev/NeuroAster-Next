@@ -21,7 +21,7 @@ fn main() {
 enum Target { Host, Verilog, Llvm, PlcSt, Avr, Wasm, Bare }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Emit { Source, Exe, Hex }
+enum Emit { Source, Exe, Hex, Ast }
 
 fn parse_target(v: &str) -> Result<Target, String> {
     match v {
@@ -41,6 +41,7 @@ fn parse_emit(v: &str) -> Result<Emit, String> {
         "c" | "source" => Ok(Emit::Source),
         "exe" => Ok(Emit::Exe),
         "hex" => Ok(Emit::Hex),
+        "ast" => Ok(Emit::Ast),
         o => Err(format!("unknown --emit value: {}", o)),
     }
 }
@@ -156,6 +157,12 @@ fn run() -> Result<(), String> {
     let bound_diags = aster_compiler::codegen::validate_generic_bounds(&file);
     if !bound_diags.is_empty() { return Err(fmt_diags("semantic", &bound_diags, &src, &input.display().to_string())); }
     let file = aster_compiler::codegen::specialize_generic_fns(&file);
+
+    if emit == Emit::Ast {
+        println!("{:#?}", &file);
+        return Ok(());
+    }
+
     if let Err(d) = check(&file) { return Err(fmt_diags("semantic", &d, &src, &input.display().to_string())); }
 
     match target {
