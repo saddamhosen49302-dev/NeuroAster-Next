@@ -6,16 +6,19 @@ Pipeline:  ONNX model -> Verilog HDL -> FPGA/ASIC
 
 Supported:
   Phase 1: MatMul (FC), Add, ReLU, Sigmoid, Tanh, Identity
-  Phase 2: Conv2d 1->1 channel (sliding-window + adder tree),
-           MaxPool (1 channel), Flatten, ReLU, Sigmoid, Tanh, Identity
+  Phase 2: Conv2d 1->1 channel, MaxPool 1-channel, Flatten
+  Phase 3: Conv2d multi-channel (Cin,Cout>1), MaxPool multi-channel
 
 Fixed-point Q-format with configurable width/fractional bits.
 Auto-generated testbench with reference comparison.
 
+NOTE: Output uses SystemVerilog unpacked array ports (input x [0:N-1]).
+      Validate with `iverilog -g2012` or vendor tools (Vivado, Quartus).
+
 Usage:
   python tools/onnx2verilog.py examples/xor.onnx -o xor_nn.v
   python tools/onnx2verilog.py examples/cnn_small.onnx -o cnn_small.v
-  python tools/onnx2verilog.py model.onnx -o model.v --bits 16 --frac 8
+  python tools/onnx2verilog.py examples/cnn_maxpool.onnx -o cnn_mp.v
 """
 import argparse
 import numpy as np
@@ -24,7 +27,6 @@ from onnx import numpy_helper
 
 
 def vlit(val, bits):
-    """Verilog signed literal. Negative: -[width]'sd[abs] not [width]'sd-[val]."""
     val = int(val)
     if val < 0:
         return f"-{bits}'sd{-val}"
@@ -45,14 +47,32 @@ def extract_layers(model):
     for node in model.graph.node:
         if node.op_type == "Conv":
             W = init_dict[node.input[1]]
-            b = init_dict[node.input[2]] if len(node.input) > 2 else np.zeros(W.shape[0])
-            layers.append({"type": "Conv", "W": W, "b": b, "act": None})
+            b = init_dict[node.input[2]] if len(node.input) > 2 and node.input[2] else np.zeros(W.shape[0])
+            attrs = {}
+            for a in node.attribute:
+                if a.type == onnx.AttributeProto.INTS:
+                    attrs[a.name] = list(a.ints)
+                elif a.type == onnx.AttributeProto.INT:
+                    attrs[a.name] = a.i
+            layers.append({
+                "type": "Conv", "W": W, "b": b, "act": None,
+                "strides": attrs.get("strides", [1, 1]),
+                "pads": attrs.get("pads", [0, 0, 0, 0]),
+                "group": attrs.get("group", 1),
+            })
         elif node.op_type == "MaxPool":
-            kshape = [2, 2]
-            for attr in node.attribute:
-                if attr.name == "kernel_shape":
-                    kshape = list(attr.ints)
-            layers.append({"type": "MaxPool", "kernel": kshape})
+            attrs = {}
+            for a in node.attribute:
+                if a.type == onnx.AttributeProto.INTS:
+                    attrs[a.name] = list(a.ints)
+                elif a.type == onnx.AttributeProto.INT:
+                    attrs[a.name] = a.i
+            layers.append({
+                "type": "MaxPool",
+                "kernel": attrs.get("kernel_shape", [2, 2]),
+                "strides": attrs.get("strides", attrs.get("kernel_shape", [2, 2])),
+                "pads": attrs.get("pads", [0, 0, 0, 0]),
+            })
         elif node.op_type == "Flatten":
             layers.append({"type": "Flatten"})
         elif node.op_type == "MatMul":
@@ -61,53 +81,12 @@ def extract_layers(model):
             layers.append({"type": "FC", "W": cur_w, "b": init_dict[node.input[1]], "act": None})
             cur_w = None
         elif node.op_type in ("Relu", "Sigmoid", "Tanh", "Identity"):
-            if layers and layers[-1].get("act") is None:
+            if layers and layers[-1].get("act") is None and layers[-1]["type"] in ("Conv", "FC"):
                 layers[-1]["act"] = node.op_type
     for layer in layers:
         if layer.get("act") is None and layer["type"] in ("Conv", "FC"):
             layer["act"] = "Identity"
     return layers
-
-
-def infer_shapes(model, layers):
-    """Walk layers to infer input/output flat sizes."""
-    inp = model.graph.input[0]
-    dims = [d.dim_value for d in inp.type.tensor_type.shape.dim]
-    cur_size = 1
-    for d in dims:
-        cur_size *= d
-    # Track spatial: assume (N,C,H,W) or (N,flat)
-    cur_hw = None
-    if len(dims) == 4:
-        cur_hw = (dims[2], dims[3])  # H, W
-    in_sizes = [cur_size]
-    hw = cur_hw
-    for layer in layers:
-        t = layer["type"]
-        if t == "Conv":
-            KH, KW = layer["W"].shape[2], layer["W"].shape[3]
-            n_out_ch = layer["W"].shape[0]
-            if hw:
-                h, w = hw
-                h, w = h - KH + 1, w - KW + 1
-                n = n_out_ch * h * w
-                hw = (h, w) if n_out_ch == 1 else None
-            else:
-                n = cur_size
-            cur_size = n
-        elif t == "MaxPool":
-            k = layer["kernel"][0]
-            if hw:
-                h, w = hw
-                h, w = h // k, w // k
-                cur_size = h * w
-                hw = (h, w)
-        elif t == "Flatten":
-            hw = None  # after flatten, 1D
-        elif t == "FC":
-            cur_size = layer["W"].shape[1]
-        in_sizes.append(cur_size)
-    return in_sizes
 
 
 def emit_activation(lines, src, dst, act, bits, frac):
@@ -127,8 +106,6 @@ def emit_activation(lines, src, dst, act, bits, frac):
 
 
 def emit_adder_tree(lines, leaves, prefix, bits):
-    """Emit balanced binary adder tree from leaf expressions.
-    Returns name of the root wire."""
     if len(leaves) == 0:
         return vlit(0, bits)
     if len(leaves) == 1:
@@ -150,84 +127,88 @@ def emit_adder_tree(lines, leaves, prefix, bits):
     return cur[0]
 
 
-def emit_conv_layer(lines, in_name, H, W, layer, prefix, bits, frac):
-    """Sliding-window conv with multiplier + adder tree."""
+def emit_conv_layer(lines, in_name, C, H, W, layer, prefix, bits, frac):
     Wt = layer["W"]
     b = layer["b"]
-    KH, KW = Wt.shape[2], Wt.shape[3]
-    n_out_ch = Wt.shape[0]
-    n_in_ch = Wt.shape[1]
-    if n_in_ch != 1 or n_out_ch != 1:
-        raise NotImplementedError(
-            f"Multi-channel Conv not yet supported (in_ch={n_in_ch}, out_ch={n_out_ch}). "
-            f"Phase 2 supports single-channel (MNIST-like) CNNs only. "
-            f"Current model requires Phase 3 (multi-channel), ~2 sessions."
-        )
-    OH, OW = H - KH + 1, W - KW + 1
-    n_out = OH * OW
+    Cout, Cin, KH, KW = Wt.shape  # ONNX Conv weight: (Cout, Cin, KH, KW)
+    stride_h, stride_w = layer["strides"]
+    pad_t, pad_l, pad_b, pad_r = layer["pads"]
+    if layer["group"] != 1:
+        raise NotImplementedError(f"grouped conv not supported (group={layer['group']})")
+    if pad_t != 0 or pad_b != 0 or pad_l != 0 or pad_r != 0:
+        raise NotImplementedError(f"padding not supported (pads={layer['pads']})")
 
-    Wq = quantize(Wt[0, 0], bits, frac)
-    bq = quantize(b, bits, frac)
+    OH = (H - KH) // stride_h + 1
+    OW = (W - KW) // stride_w + 1
+    n_out = Cout * OH * OW
 
-    # Pre-declare output wires
-    lines.append(f"    // === Conv2d: input {H}x{W} -> output {OH}x{OW}, kernel {KH}x{KW} ===")
+    Wq = quantize(Wt, bits, frac)  # (Cout, Cin, KH, KW)
+    bq = quantize(b, bits, frac)    # (Cout,)
+
+    lines.append(f"    // === Conv2d: in({C},{H},{W}) -> out({Cout},{OH},{OW}), k{KH}x{KW}, stride {stride_h}x{stride_w} ===")
     lines.append(f"    wire signed [{bits-1}:0] {prefix}_pre [0:{n_out-1}];")
     lines.append(f"    wire signed [{bits-1}:0] {prefix} [0:{n_out-1}];")
 
-    # For each output position: gather products + adder tree
-    for oy in range(OH):
-        for ox in range(OW):
-            o_idx = oy * OW + ox
-            products = []
+    for oc in range(Cout):
+        for oy in range(OH):
+            for ox in range(OW):
+                o_idx = oc * (OH * OW) + oy * OW + ox
+                products = []
+                for ic in range(Cin):
+                    for ky in range(KH):
+                        for kx in range(KW):
+                            ki = ((ic * KH) + ky) * KW + kx
+                            iy = oy * stride_h + ky
+                            ix = ox * stride_w + kx
+                            inp_idx = ic * (H * W) + iy * W + ix
+                            w = int(Wq[oc, ic, ky, kx])
+                            if w == 0:
+                                continue
+                            pf = f"{prefix}_p{oc}_{oy}_{ox}_{ki}_full"
+                            ps = f"{prefix}_p{oc}_{oy}_{ox}_{ki}"
+                            lines.append(f"    wire signed [{2*bits-1}:0] {pf};")
+                            lines.append(f"    assign {pf} = {vlit(w, bits)} * {in_name}[{inp_idx}];")
+                            lines.append(f"    wire signed [{bits-1}:0] {ps};")
+                            lines.append(f"    assign {ps} = {pf} >>> {frac};")
+                            products.append(ps)
 
-            for ky in range(KH):
-                for kx in range(KW):
-                    ki = ky * KW + kx
-                    inp_idx = (oy + ky) * W + (ox + kx)
-                    w = int(Wq[ky, kx])
-                    if w == 0:
-                        continue
-                    pf = f"{prefix}_p{oy}_{ox}_{ki}_full"
-                    ps = f"{prefix}_p{oy}_{ox}_{ki}"
-                    lines.append(f"    wire signed [{2*bits-1}:0] {pf};")
-                    lines.append(f"    assign {pf} = {vlit(w, bits)} * {in_name}[{inp_idx}];")
-                    lines.append(f"    wire signed [{bits-1}:0] {ps};")
-                    lines.append(f"    assign {ps} = {pf} >>> {frac};")
-                    products.append(ps)
-
-            # Bias is one leaf of the tree
-            leaves = [vlit(int(bq[0]), bits)] + products
-            root = emit_adder_tree(lines, leaves, f"{prefix}_a{oy}_{ox}", bits)
-            lines.append(f"    assign {prefix}_pre[{o_idx}] = {root};")
-            emit_activation(lines, f"{prefix}_pre[{o_idx}]", f"{prefix}[{o_idx}]", layer["act"], bits, frac)
+                leaves = [vlit(int(bq[oc]), bits)] + products
+                root = emit_adder_tree(lines, leaves, f"{prefix}_a{oc}_{oy}_{ox}", bits)
+                lines.append(f"    assign {prefix}_pre[{o_idx}] = {root};")
+                emit_activation(lines, f"{prefix}_pre[{o_idx}]", f"{prefix}[{o_idx}]", layer["act"], bits, frac)
         lines.append("")
 
-    return OH, OW, n_out
+    return Cout, OH, OW, n_out
 
 
-def emit_maxpool(lines, in_name, H, W, k, prefix, bits):
-    OH, OW = H // k, W // k
-    n_out = OH * OW
-    lines.append(f"    // === MaxPool {k}x{k}: {H}x{W} -> {OH}x{OW} ===")
+def emit_maxpool(lines, in_name, C, H, W, layer, prefix, bits):
+    KH, KW = layer["kernel"]
+    SH, SW = layer["strides"]
+    pad_t, pad_l, pad_b, pad_r = layer["pads"]
+    if pad_t or pad_b or pad_l or pad_r:
+        raise NotImplementedError(f"MaxPool padding not supported (pads={layer['pads']})")
+    OH = (H - KH) // SH + 1
+    OW = (W - KW) // SW + 1
+    n_out = C * OH * OW
+    lines.append(f"    // === MaxPool {KH}x{KW}/{SH}x{SW}: in({C},{H},{W}) -> out({C},{OH},{OW}) ===")
     lines.append(f"    wire signed [{bits-1}:0] {prefix} [0:{n_out-1}];")
-    for oy in range(OH):
-        for ox in range(OW):
-            o_idx = oy * OW + ox
-            m = f"{prefix}_m{oy}_{ox}"
-            vals = []
-            for ky in range(k):
-                for kx in range(k):
-                    inp_idx = (oy * k + ky) * W + (ox * k + kx)
-                    vals.append(f"{in_name}[{inp_idx}]")
-            # Chain of ternaries (simplest for max)
-            expr = vals[0]
-            for v in vals[1:]:
-                expr = f"({expr} > {v} ? {expr} : {v})"
-            lines.append(f"    wire signed [{bits-1}:0] {m};")
-            lines.append(f"    assign {m} = {expr};")
-            lines.append(f"    assign {prefix}[{o_idx}] = {m};")
+    for c in range(C):
+        for oy in range(OH):
+            for ox in range(OW):
+                o_idx = c * (OH * OW) + oy * OW + ox
+                vals = []
+                for ky in range(KH):
+                    for kx in range(KW):
+                        iy = oy * SH + ky
+                        ix = ox * SW + kx
+                        inp_idx = c * (H * W) + iy * W + ix
+                        vals.append(f"{in_name}[{inp_idx}]")
+                expr = vals[0]
+                for v in vals[1:]:
+                    expr = f"(({expr}) > ({v}) ? ({expr}) : ({v}))"
+                lines.append(f"    assign {prefix}[{o_idx}] = {expr};")
         lines.append("")
-    return OH, OW, n_out
+    return C, OH, OW, n_out
 
 
 def emit_fc(lines, in_name, n_in, layer, prefix, bits, frac):
@@ -237,7 +218,6 @@ def emit_fc(lines, in_name, n_in, layer, prefix, bits, frac):
     lines.append(f"    // === FC: {n_in} -> {n_out} ===")
     lines.append(f"    wire signed [{bits-1}:0] {prefix}_pre [0:{n_out-1}];")
     lines.append(f"    wire signed [{bits-1}:0] {prefix} [0:{n_out-1}];")
-
     for j in range(n_out):
         products = []
         for i in range(n_in):
@@ -260,21 +240,57 @@ def emit_fc(lines, in_name, n_in, layer, prefix, bits, frac):
     return n_out
 
 
-def emit_module(model, layers, bits, frac, module_name):
-    # Infer input shape
+def infer_shapes(model, layers):
     inp = model.graph.input[0]
     dims = [d.dim_value for d in inp.type.tensor_type.shape.dim]
-    n_input = 1
-    for d in dims:
-        n_input *= d
-    hw = (dims[2], dims[3]) if len(dims) == 4 else None
+    # Normalize to (C, H, W)
+    if len(dims) == 4:
+        c, h, w = dims[1], dims[2], dims[3]
+    elif len(dims) == 3:
+        c, h, w = dims[0], dims[1], dims[2]
+    elif len(dims) == 2:
+        c, h, w = 1, 1, dims[1]
+    else:
+        c, h, w = 1, 1, dims[0]
+    cur = (c, h, w)
 
-    # Infer final output size
-    out = model.graph.output[0]
-    odims = [d.dim_value for d in out.type.tensor_type.shape.dim]
-    n_output = 1
-    for d in odims:
-        n_output *= d
+    shapes = [cur]
+    for layer in layers:
+        t = layer["type"]
+        if t == "Conv":
+            Wt = layer["W"]
+            cout, cin, kh, kw = Wt.shape  # ONNX Conv weight: (Cout, Cin, KH, KW)
+            sh, sw = layer["strides"]
+            pt, pl, pb, pr = layer["pads"]
+            cin, H, W = cur
+            oh = (H + pt + pb - kh) // sh + 1
+            ow = (W + pl + pr - kw) // sw + 1
+            cur = (cout, oh, ow)
+        elif t == "MaxPool":
+            kh, kw = layer["kernel"]
+            sh, sw = layer["strides"]
+            pt, pl, pb, pr = layer["pads"]
+            C, H, W = cur
+            oh = (H + pt + pb - kh) // sh + 1
+            ow = (W + pl + pr - kw) // sw + 1
+            cur = (C, oh, ow)
+        elif t == "Flatten":
+            C, H, W = cur
+            cur = (1, 1, C * H * W)
+        elif t == "FC":
+            nin = layer["W"].shape[0]
+            nout = layer["W"].shape[1]
+            cur = (1, 1, nout)
+        shapes.append(cur)
+    return shapes
+
+
+def emit_module(model, layers, bits, frac, module_name):
+    shapes = infer_shapes(model, layers)
+    c0, h0, w0 = shapes[0]
+    n_input = c0 * h0 * w0
+    cN, hN, wN = shapes[-1]
+    n_output = cN * hN * wN
 
     lines = [
         f"// Auto-generated by onnx2verilog.py",
@@ -289,32 +305,27 @@ def emit_module(model, layers, bits, frac, module_name):
     lines.append("")
 
     cur_name = "x"
-    cur_n = n_input
-    cur_hw = hw
     last_name = None
-
     for li, layer in enumerate(layers):
         t = layer["type"]
         prefix = f"l{li}"
+        cur_shape = shapes[li]
         if t == "Conv":
-            H, W = cur_hw
-            OH, OW, n = emit_conv_layer(lines, cur_name, H, W, layer, prefix, bits, frac)
-            cur_name, cur_n, cur_hw = prefix, n, (OH, OW)
+            C, H, W = cur_shape
+            _, _, _, n = emit_conv_layer(lines, cur_name, C, H, W, layer, prefix, bits, frac)
+            cur_name = prefix
         elif t == "MaxPool":
-            H, W = cur_hw
-            k = layer["kernel"][0]
-            OH, OW, n = emit_maxpool(lines, cur_name, H, W, k, prefix, bits)
-            cur_name, cur_n, cur_hw = prefix, n, (OH, OW)
+            C, H, W = cur_shape
+            _, _, _, n = emit_maxpool(lines, cur_name, C, H, W, layer, prefix, bits)
+            cur_name = prefix
         elif t == "Flatten":
-            lines.append(f"    // === Flatten (identity, cur_n={cur_n}) ===")
-            cur_hw = None
-            # No actual change in wire name — just drop shape
+            lines.append(f"    // === Flatten (identity, shape preserved on wire) ===")
         elif t == "FC":
-            n = emit_fc(lines, cur_name, cur_n, layer, prefix, bits, frac)
-            cur_name, cur_n, cur_hw = prefix, n, None
+            n_in_flat = cur_shape[0] * cur_shape[1] * cur_shape[2]
+            n = emit_fc(lines, cur_name, n_in_flat, layer, prefix, bits, frac)
+            cur_name = prefix
         last_name = cur_name
 
-    # Tie outputs
     lines.append("    // === Output tie-off ===")
     for j in range(n_output):
         lines.append(f"    assign y[{j}] = {last_name}[{j}];")
@@ -323,25 +334,50 @@ def emit_module(model, layers, bits, frac, module_name):
     return "\n".join(lines) + "\n", n_input, n_output
 
 
-def ref_conv(in_q, H, W, layer, bits, frac):
+# ─── Reference (Python) implementations ─────────────────────────────
+def ref_conv(in_q, C, H, W, layer, bits, frac):
     Wt = layer["W"]
-    b = layer["b"]
-    KH, KW = Wt.shape[2], Wt.shape[3]
-    OH, OW = H - KH + 1, W - KW + 1
-    Wq = quantize(Wt[0, 0], bits, frac)
-    bq = int(quantize(b, bits, frac)[0])
+    Cout, Cin, KH, KW = Wt.shape  # ONNX Conv weight: (Cout, Cin, KH, KW)
+    sh, sw = layer["strides"]
+    OH = (H - KH) // sh + 1
+    OW = (W - KW) // sw + 1
+    Wq = quantize(Wt, bits, frac)
+    bq = quantize(layer["b"], bits, frac)
     act = layer["act"]
     out = []
-    for oy in range(OH):
-        for ox in range(OW):
-            acc = bq
-            for ky in range(KH):
-                for kx in range(KW):
-                    inp = in_q[(oy + ky) * W + (ox + kx)]
-                    acc += (int(Wq[ky, kx]) * inp) >> frac
-            if act == "Relu":
-                acc = max(0, acc)
-            out.append(acc)
+    for oc in range(Cout):
+        for oy in range(OH):
+            for ox in range(OW):
+                acc = int(bq[oc])
+                for ic in range(C):
+                    for ky in range(KH):
+                        for kx in range(KW):
+                            iy = oy * sh + ky
+                            ix = ox * sw + kx
+                            inp = in_q[ic * (H * W) + iy * W + ix]
+                            acc += (int(Wq[oc, ic, ky, kx]) * inp) >> frac
+                if act == "Relu":
+                    acc = max(0, acc)
+                out.append(acc)
+    return out
+
+
+def ref_maxpool(in_q, C, H, W, layer):
+    KH, KW = layer["kernel"]
+    SH, SW = layer["strides"]
+    OH = (H - KH) // SH + 1
+    OW = (W - KW) // SW + 1
+    out = []
+    for c in range(C):
+        for oy in range(OH):
+            for ox in range(OW):
+                vals = []
+                for ky in range(KH):
+                    for kx in range(KW):
+                        iy = oy * SH + ky
+                        ix = ox * SW + kx
+                        vals.append(in_q[c * (H * W) + iy * W + ix])
+                out.append(max(vals))
     return out
 
 
@@ -366,31 +402,19 @@ def ref_fc(in_q, layer, bits, frac):
     return out
 
 
-def ref_forward(layers, in_q, hw, bits, frac):
+def ref_forward(layers, shapes, in_q, bits, frac):
     cur = in_q
-    hw_cur = hw
-    for layer in layers:
+    for li, layer in enumerate(layers):
         t = layer["type"]
+        C, H, W = shapes[li]
         if t == "Conv":
-            H, W = hw_cur
-            cur = ref_conv(cur, H, W, layer, bits, frac)
-            KH, KW = layer["W"].shape[2], layer["W"].shape[3]
-            hw_cur = (H - KH + 1, W - KW + 1)
+            cur = ref_conv(cur, C, H, W, layer, bits, frac)
         elif t == "MaxPool":
-            H, W = hw_cur
-            k = layer["kernel"][0]
-            OH, OW = H // k, W // k
-            mp = []
-            for oy in range(OH):
-                for ox in range(OW):
-                    vals = [cur[(oy*k+ky)*W + (ox*k+kx)] for ky in range(k) for kx in range(k)]
-                    mp.append(max(vals))
-            cur, hw_cur = mp, (OH, OW)
+            cur = ref_maxpool(cur, C, H, W, layer)
         elif t == "Flatten":
-            hw_cur = None
+            pass
         elif t == "FC":
             cur = ref_fc(cur, layer, bits, frac)
-            hw_cur = None
     return cur
 
 
@@ -401,7 +425,7 @@ def emit_tb(module_name, n_in, n_out, bits, frac, vectors):
     L.append("")
     L.append(f"    {module_name} DUT (.x(x), .y(y));")
     L.append("")
-    L.append("    integer i, errors;")
+    L.append("    integer errors;")
     L.append("    initial begin")
     L.append("        errors = 0;")
     L.append(f"        $display(\"== {module_name} :: {len(vectors)} vectors ==\");")
@@ -444,35 +468,31 @@ def main():
         if t in ("Conv", "FC"):
             print(f"    L{i}: {t} W{l['W'].shape} act={l['act']}")
         elif t == "MaxPool":
-            print(f"    L{i}: MaxPool k={l['kernel']}")
+            print(f"    L{i}: MaxPool k={l['kernel']} stride={l['strides']}")
         else:
             print(f"    L{i}: {t}")
 
     print(f"Quantize Q{args.bits-args.frac}.{args.frac}")
     v, n_in, n_out = emit_module(model, layers, args.bits, args.frac, args.module)
     open(args.output, "w").write(v)
-    print(f"Wrote {args.output}")
+    print(f"Wrote {args.output} ({len(v)} bytes, {v.count(chr(10))} lines)")
 
     if not args.no_tb:
-        inp = model.graph.input[0]
-        dims = [d.dim_value for d in inp.type.tensor_type.shape.dim]
-        hw = (dims[2], dims[3]) if len(dims) == 4 else None
-
+        shapes = infer_shapes(model, layers)
         np.random.seed(42)
-        vecs = []
         cases = []
-        if hw:
-            # For CNN: use simple deterministic patterns
+        if shapes[0][1] > 1 or shapes[0][2] > 1:
             cases.append(("all_zeros", np.zeros(n_in)))
             cases.append(("all_half", np.full(n_in, 0.5)))
             cases.append(("random_1", np.random.randn(n_in) * 0.5))
-            cases.append(("random_2", np.random.randn(n_in) * 0.5))
         else:
             for _ in range(4):
-                cases.append((f"rand", np.random.randn(n_in)))
+                cases.append(("rand", np.random.randn(n_in)))
+
+        vecs = []
         for name, raw in cases:
             q_in = quantize(raw, args.bits, args.frac).tolist()
-            q_out = ref_forward(layers, q_in, hw, args.bits, args.frac)
+            q_out = ref_forward(layers, shapes, q_in, args.bits, args.frac)
             vecs.append((q_in, q_out))
             print(f"  vector {name} -> {q_out[:4]}{'...' if len(q_out) > 4 else ''}")
 
