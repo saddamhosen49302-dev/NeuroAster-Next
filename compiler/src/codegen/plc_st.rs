@@ -22,6 +22,58 @@ fn new() -> Self {
 Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String::from("_result") }
 }
 
+    // Recursively collect all Let bindings (top-level + nested in if/while/for)
+    fn collect_lets(block: &Block) -> Vec<(String, Option<Ty>, Option<Expr>)> {
+        let mut out = Vec::new();
+        Self::collect_lets_into(block, &mut out);
+        out
+    }
+
+    fn collect_lets_into(block: &Block, out: &mut Vec<(String, Option<Ty>, Option<Expr>)>) {
+        for stmt in &block.stmts {
+            match &stmt.kind {
+                StmtKind::Let { name, ty, init, .. } => {
+                    out.push((name.clone(), ty.clone(), init.clone()));
+                }
+                StmtKind::While { body, .. } => Self::collect_lets_into(body, out),
+                StmtKind::ForRange { body, .. } => Self::collect_lets_into(body, out),
+                StmtKind::Expr(e) => Self::collect_from_expr(e, out),
+                _ => {}
+            }
+        }
+    }
+
+    fn collect_from_expr(e: &Expr, out: &mut Vec<(String, Option<Ty>, Option<Expr>)>) {
+        match &e.kind {
+            ExprKind::If { then_block, else_branch, .. } => {
+                Self::collect_lets_into(then_block, out);
+                if let Some(eb) = else_branch {
+                    Self::collect_from_expr(eb, out);
+                }
+            }
+            ExprKind::Block(b) => Self::collect_lets_into(b, out),
+            _ => {}
+        }
+    }
+
+    // C-ABI calls with no PLC equivalent (malloc, print_*) — skip emission
+    fn is_st_skippable_call(e: &Expr) -> bool {
+        if let ExprKind::Call { callee, .. } = &e.kind {
+            if let ExprKind::Path(segs) = &callee.kind {
+                if segs.len() == 1 {
+                    let n = segs[0].as_str();
+                    return matches!(n,
+                        "malloc" | "calloc" | "realloc" | "free" |
+                        "print_int" | "print_float" | "print_str" |
+                        "print_bool" | "print_char" | "print" | "println" |
+                        "strlen" | "strcmp" | "memcpy" | "memset"
+                    );
+                }
+            }
+        }
+        false
+    }
+
     fn classify(sig: &FnSig) -> PouKind {
         // 1. Explicit attribute wins
         if let Some(k) = &sig.pou_kind {
@@ -152,6 +204,9 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
                 "string" => "STRING".to_string(),
                 _ => "DINT".to_string(),
             },
+            // Pointer types — PLC has no pointers; map to fixed ARRAY
+            TyKind::Ptr(inner) => format!("ARRAY[0..255] OF {}", self.ast_ty_to_st(inner)),
+            TyKind::ConstPtr(inner) => format!("ARRAY[0..255] OF {}", self.ast_ty_to_st(inner)),
             _ => "DINT".to_string(),
         }
     }
@@ -198,35 +253,21 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
             }
         }
 
+        let all_lets = Self::collect_lets(&sig.body);
         let mut hoisted: Vec<(String, String, Option<String>)> = Vec::new();
-        let mut post_body_assigns: Vec<(String, String)> = Vec::new();
-        for stmt in &sig.body.stmts {
-            if let StmtKind::Let { name, ty, init, .. } = &stmt.kind {
-                let st_ty = ty.as_ref().map(|t| self.ast_ty_to_st(t)).unwrap_or_else(|| "DINT".to_string());
-                let (keep_init, body_init): (Option<String>, Option<String>) = match init {
-                    Some(e) => {
-                        let is_literal = matches!(e.kind,
-                            ExprKind::Lit(_) |
-                            ExprKind::Unary { op: UnOp::Neg, .. } |
-                            ExprKind::Unary { op: UnOp::Not, .. }
-                        );
-                        if is_literal {
-                            (Some(self.expr_to_string(e)), None)
-                        } else {
-                            (None, Some(self.expr_to_string(e)))
-                        }
-                    }
-                    None => (None, None),
-                };
-                hoisted.push((name.clone(), st_ty, keep_init));
-                if let Some(be) = body_init {
-                    post_body_assigns.push((name.clone(), be));
-                }
-            }
+        let mut seen_names: std::collections::HashSet<String> = std::collections::HashSet::new();
+        for (name, ty, init) in &all_lets {
+            if !seen_names.insert(name.clone()) { continue; }
+            let st_ty = ty.as_ref().map(|t| self.ast_ty_to_st(t)).unwrap_or_else(|| "DINT".to_string());
+            let keep_init = match init {
+                Some(e) if matches!(e.kind, ExprKind::Lit(_)) => Some(self.expr_to_string(e)),
+                _ => None,
+            };
+            hoisted.push((name.clone(), st_ty, keep_init));
         }
-
         if !globals.is_empty() || !hoisted.is_empty() {
             writeln!(self.out, "VAR").ok();
+            if matches!(kind, PouKind::Program) { writeln!(self.out, "    stmt_temp : DINT;").ok(); }
             for (name, ty, init, plc_io) in globals {
                 let st_ty = self.ast_ty_to_st(ty);
                 let at = match plc_io {
@@ -256,6 +297,7 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
 
         for stmt in &sig.body.stmts {
             if let StmtKind::Let { name, init: Some(e), .. } = &stmt.kind {
+                if Self::is_st_skippable_call(e) { continue; }
                 let is_literal = matches!(e.kind,
                     ExprKind::Lit(_) |
                     ExprKind::Unary { op: UnOp::Neg, .. } |
@@ -444,7 +486,14 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
     fn emit_ast_stmt(&mut self, stmt: &Stmt, indent: usize) {
         let pad = "    ".repeat(indent);
         match &stmt.kind {
-            StmtKind::Let { .. } => { /* hoisted to VAR block */ }
+            StmtKind::Let { name, init: Some(e), .. } => {
+                if Self::is_st_skippable_call(e) { return; }
+                if Self::is_st_skippable_call(e) { return; }
+                write!(self.out, "{}{} := ", pad, name).ok();
+                self.emit_expr(e);
+                writeln!(self.out, ";").ok();
+            }
+            StmtKind::Let { .. } => {}
             StmtKind::Assign { target, value } => {
                 let tgt = self.expr_to_string(target);
                 write!(self.out, "{}{} := ", pad, tgt).ok();
@@ -468,7 +517,12 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                         }
                     }
                     _ => {
-                        write!(self.out, "{}", pad).ok();
+                        if Self::is_st_skippable_call(e) { return; }
+                        if matches!(e.kind, ExprKind::Call { .. }) {
+                            write!(self.out, "{}stmt_temp := ", pad).ok();
+                        } else {
+                            write!(self.out, "{}", pad).ok();
+                        }
                         self.emit_expr(e);
                         writeln!(self.out, ";").ok();
                     }
@@ -478,6 +532,7 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                 write!(self.out, "{}{} := ", pad, self.result_target).ok();
                 self.emit_expr(e);
                 writeln!(self.out, ";").ok();
+                writeln!(self.out, "{}RETURN;", pad).ok();
             }
             StmtKind::Return(None) => {}
             StmtKind::Break(_) => { writeln!(self.out, "{}EXIT;", pad).ok(); }
