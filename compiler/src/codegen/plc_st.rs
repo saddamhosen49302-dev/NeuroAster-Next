@@ -12,10 +12,30 @@ pub fn emit_plc_st(file: &File) -> Result<String, Vec<Diagnostic>> {
     if e.errors.is_empty() { Ok(e.out) } else { Err(e.errors) }
 }
 
-struct PlcEmitter { out: String, errors: Vec<Diagnostic>, emitted: usize }
+#[derive(Clone, Copy)]
+enum PouKind { Program, Function, FunctionBlock }
+
+struct PlcEmitter { out: String, errors: Vec<Diagnostic>, emitted: usize, result_target: String }
 
 impl PlcEmitter {
-    fn new() -> Self { Self { out: String::new(), errors: Vec::new(), emitted: 0 } }
+fn new() -> Self {
+Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String::from("_result") }
+}
+
+    fn classify(sig: &FnSig) -> PouKind {
+        if sig.name == "main" || sig.name.starts_with("main_") || sig.name.starts_with("__prog_") {
+            PouKind::Program
+        } else if sig.name.starts_with("__fb_") {
+            PouKind::FunctionBlock
+        } else if sig.name.starts_with("__fn_") {
+            PouKind::Function
+        } else if sig.ret.is_some() {
+            PouKind::Function
+        } else {
+            PouKind::FunctionBlock
+        }
+    }
+
     fn error(&mut self, msg: impl Into<String>, span: Span) {
         self.errors.push(Diagnostic::error(msg, span));
     }
@@ -77,9 +97,27 @@ impl PlcEmitter {
                 self.emitted += 1;
             }
         }
+        // Two-pass: emit FUNCTION/FB first, then PROGRAM (IEC order)
+        let mut fn_list: Vec<(&FnSig, PouKind)> = Vec::new();
         for item in &file.items {
             if let ItemKind::Fn(sig) = &item.kind {
-                self.emit_fn_as_program(sig, if self.emitted == 0 { &global_specs } else { &[] });
+                let k = Self::classify(sig);
+                fn_list.push((sig, k));
+            }
+        }
+        // Pass 1: FUNCTION / FUNCTION_BLOCK (no globals)
+        for (sig, kind) in &fn_list {
+            if !matches!(kind, PouKind::Program) {
+                self.emit_pou(sig, &[], *kind);
+                self.emitted += 1;
+            }
+        }
+        // Pass 2: PROGRAM (first one gets globals)
+        let mut globals_emitted = false;
+        for (sig, kind) in &fn_list {
+            if matches!(kind, PouKind::Program) {
+                let g: &[(String, Ty, Option<Expr>, Option<String>)] = if !globals_emitted { globals_emitted = true; &global_specs } else { &[] };
+                self.emit_pou(sig, g, *kind);
                 self.emitted += 1;
             }
         }
@@ -119,8 +157,25 @@ impl PlcEmitter {
         std::mem::replace(&mut self.out, saved)
     }
 
-    fn emit_fn_as_program(&mut self, sig: &FnSig, globals: &[(String, Ty, Option<Expr>, Option<String>)]) {
-        writeln!(self.out, "PROGRAM {}", sig.name).ok();
+    fn emit_pou(&mut self, sig: &FnSig, globals: &[(String, Ty, Option<Expr>, Option<String>)], kind: PouKind) {
+        let clean_name: String = sig.name
+            .trim_start_matches("__fn_")
+            .trim_start_matches("__fb_")
+            .trim_start_matches("__prog_")
+            .to_string();
+        self.result_target = match kind {
+            PouKind::Function => clean_name.clone(),
+            _ => "_result".to_string(),
+        };
+        let header = match kind {
+            PouKind::Program => format!("PROGRAM {}", clean_name),
+            PouKind::Function => {
+                let rt = sig.ret.as_ref().map(|t| self.ast_ty_to_st(t)).unwrap_or_else(|| "DINT".to_string());
+                format!("FUNCTION {} : {}", clean_name, rt)
+            }
+            PouKind::FunctionBlock => format!("FUNCTION_BLOCK {}", clean_name),
+        };
+        writeln!(self.out, "{}", header).ok();
 
         if !sig.params.is_empty() {
             writeln!(self.out, "VAR_INPUT").ok();
@@ -130,21 +185,38 @@ impl PlcEmitter {
             writeln!(self.out, "END_VAR").ok();
         }
 
-        if let Some(ret_ty) = &sig.ret {
-            writeln!(self.out, "VAR_OUTPUT").ok();
-            writeln!(self.out, "    _result : {};", self.ast_ty_to_st(ret_ty)).ok();
-            writeln!(self.out, "END_VAR").ok();
+        if !matches!(kind, PouKind::Function) {
+            if let Some(ret_ty) = &sig.ret {
+                writeln!(self.out, "VAR_OUTPUT").ok();
+                writeln!(self.out, "    _result : {};", self.ast_ty_to_st(ret_ty)).ok();
+                writeln!(self.out, "END_VAR").ok();
+            }
         }
 
         let mut hoisted: Vec<(String, String, Option<String>)> = Vec::new();
+        let mut post_body_assigns: Vec<(String, String)> = Vec::new();
         for stmt in &sig.body.stmts {
             if let StmtKind::Let { name, ty, init, .. } = &stmt.kind {
-                let st_ty = match ty {
-                    Some(t) => self.ast_ty_to_st(t),
-                    None => "DWORD".to_string(),
+                let st_ty = ty.as_ref().map(|t| self.ast_ty_to_st(t)).unwrap_or_else(|| "DINT".to_string());
+                let (keep_init, body_init): (Option<String>, Option<String>) = match init {
+                    Some(e) => {
+                        let is_literal = matches!(e.kind,
+                            ExprKind::Lit(_) |
+                            ExprKind::Unary { op: UnOp::Neg, .. } |
+                            ExprKind::Unary { op: UnOp::Not, .. }
+                        );
+                        if is_literal {
+                            (Some(self.expr_to_string(e)), None)
+                        } else {
+                            (None, Some(self.expr_to_string(e)))
+                        }
+                    }
+                    None => (None, None),
                 };
-                let init_str = init.as_ref().map(|e| self.expr_to_string(e));
-                hoisted.push((name.clone(), st_ty, init_str));
+                hoisted.push((name.clone(), st_ty, keep_init));
+                if let Some(be) = body_init {
+                    post_body_assigns.push((name.clone(), be));
+                }
             }
         }
 
@@ -152,7 +224,10 @@ impl PlcEmitter {
             writeln!(self.out, "VAR").ok();
             for (name, ty, init, plc_io) in globals {
                 let st_ty = self.ast_ty_to_st(ty);
-                let at = match plc_io { Some(io) => format!(" AT {}", self.io_addr_to_iec(io)), None => String::new() };
+                let at = match plc_io {
+                    Some(io) => format!(" AT {}", self.io_addr_to_iec(io)),
+                    None => String::new(),
+                };
                 match init {
                     Some(e) => {
                         let init_str = self.expr_to_string(e);
@@ -172,26 +247,38 @@ impl PlcEmitter {
             writeln!(self.out, "END_VAR").ok();
         }
 
-
         writeln!(self.out).ok();
 
         for stmt in &sig.body.stmts {
+            if let StmtKind::Let { name, init: Some(e), .. } = &stmt.kind {
+                let is_literal = matches!(e.kind,
+                    ExprKind::Lit(_) |
+                    ExprKind::Unary { op: UnOp::Neg, .. } |
+                    ExprKind::Unary { op: UnOp::Not, .. }
+                );
+                if !is_literal {
+                    let val_str = self.expr_to_string(e);
+                    write!(self.out, "    {} := {};", name, val_str).ok();
+                    writeln!(self.out).ok();
+                }
+                continue;
+            }
             if let StmtKind::Let { .. } = &stmt.kind { continue; }
             self.emit_ast_stmt(stmt, 1);
         }
 
         if let Some(tail) = &sig.body.tail {
             match &tail.kind {
-                ExprKind::If { cond, then_block, else_branch } => {
-                        self.emit_if_as_stmt(cond.as_ref(), then_block, else_branch, 1);
-                    }
                 ExprKind::Match { scrutinee, arms } => {
-                    let target = if sig.ret.is_some() { Some("_result") } else { None };
-                    self.emit_match_as_case(scrutinee.as_ref(), arms, "    ", target);
+                    let target = if sig.ret.is_some() { Some(self.result_target.clone()) } else { None };
+                    self.emit_match_as_case(scrutinee.as_ref(), arms, "    ", target.as_deref());
+                }
+                ExprKind::If { cond, then_block, else_branch } => {
+                    self.emit_if_as_stmt(cond.as_ref(), then_block, else_branch, 1);
                 }
                 _ => {
                     if sig.ret.is_some() {
-                        write!(self.out, "    _result := ").ok();
+                        write!(self.out, "    {} := ", self.result_target).ok();
                     } else {
                         write!(self.out, "    ").ok();
                     }
@@ -201,7 +288,12 @@ impl PlcEmitter {
             }
         }
 
-        writeln!(self.out, "END_PROGRAM").ok();
+        let footer = match kind {
+            PouKind::Program => "END_PROGRAM",
+            PouKind::Function => "END_FUNCTION",
+            PouKind::FunctionBlock => "END_FUNCTION_BLOCK",
+        };
+        writeln!(self.out, "{}", footer).ok();
         writeln!(self.out).ok();
     }
 
@@ -378,7 +470,7 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                 }
             }
             StmtKind::Return(Some(e)) => {
-                write!(self.out, "{}_result := ", pad).ok();
+                write!(self.out, "{}{} := ", pad, self.result_target).ok();
                 self.emit_expr(e);
                 writeln!(self.out, ";").ok();
             }
@@ -407,6 +499,7 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
     }
 
     fn emit_module(&mut self, m: &HwModule) {
+        let kind = PouKind::Program;
         writeln!(self.out, "PROGRAM {}", m.name).ok();
         let inputs: Vec<_> = m.ports.iter().filter(|p| matches!(p.dir, HwPortDir::Input)).collect();
         if !inputs.is_empty() {
@@ -450,7 +543,12 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
             writeln!(self.out).ok();
         }
         for stmt in &m.body { self.emit_stmt(stmt, 0); }
-        writeln!(self.out, "END_PROGRAM").ok();
+        let footer = match kind {
+            PouKind::Program => "END_PROGRAM",
+            PouKind::Function => "END_FUNCTION",
+            PouKind::FunctionBlock => "END_FUNCTION_BLOCK",
+        };
+        writeln!(self.out, "{}", footer).ok();
         writeln!(self.out).ok();
     }
 
