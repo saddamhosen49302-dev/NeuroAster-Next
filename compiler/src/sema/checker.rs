@@ -2506,6 +2506,14 @@ impl Checker {
                     ));
                     return SemTy::Error;
                 }
+
+                // NLL: reject read while mutably borrowed (Rust borrow rule)
+                if info.borrows.iter().any(|b| b.kind == BorrowKind::Mutable) {
+                    collector.emit(Diagnostic::error(
+                        format!("cannot use `{}` because it was mutably borrowed", name),
+                        span,
+                    ));
+                }
                 return info.ty.clone();
             }
             if let Some(ty) = self.globals.get(name).cloned() {
