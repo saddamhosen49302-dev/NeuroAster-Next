@@ -262,6 +262,7 @@ fn specialize_sig(sig: &FnSig, gname: &str, kind: LitKind, new_name: &str) -> Fn
         ret: new_ret,
         body: sig.body.clone(),
         is_async: sig.is_async,
+        pou_kind: sig.pou_kind.clone(),
     }
 }
 

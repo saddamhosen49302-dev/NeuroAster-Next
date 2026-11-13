@@ -81,6 +81,8 @@ pub struct FnSig {
     /// True if declared with `async` prefix (`async fn foo() {}`). Real
     /// async runtime is P5; flag enables future state-machine transform.
     pub is_async: bool,
+    /// IEC POU kind marker (#[function], #[function_block], #[plc_program])
+    pub pou_kind: Option<String>,
 }
 
 /// An `extern "C" { fn name(params) -> ret; ... }` block.

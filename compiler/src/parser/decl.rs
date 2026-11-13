@@ -1,4 +1,4 @@
-﻿//! Declaration parsing: `fn`, `struct`, `enum`, `use`.
+//! Declaration parsing: `fn`, `struct`, `enum`, `use`.
 
 use super::Parser;
 use crate::ast::{EnumDef, Field, FnSig, Item, ItemKind, StructDef, Variant};
@@ -140,6 +140,7 @@ impl Parser {
                 ret,
                 body,
                 is_async: false,
+                pou_kind: None,
             }),
             span,
         })
@@ -639,6 +640,7 @@ impl Parser {
             ret,
             body,
             is_async: false,
+            pou_kind: None,
         })
     }
 }
@@ -823,6 +825,7 @@ impl Parser {
             ret,
             body: empty_block,
             is_async: false,
+            pou_kind: None,
         })
     }
 }

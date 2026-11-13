@@ -23,17 +23,22 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
 }
 
     fn classify(sig: &FnSig) -> PouKind {
-        if sig.name == "main" || sig.name.starts_with("main_") || sig.name.starts_with("__prog_") {
-            PouKind::Program
-        } else if sig.name.starts_with("__fb_") {
-            PouKind::FunctionBlock
-        } else if sig.name.starts_with("__fn_") {
-            PouKind::Function
-        } else if sig.ret.is_some() {
-            PouKind::Function
-        } else {
-            PouKind::FunctionBlock
+        // 1. Explicit attribute wins
+        if let Some(k) = &sig.pou_kind {
+            return match k.as_str() {
+                "function_block" => PouKind::FunctionBlock,
+                "function" => PouKind::Function,
+                _ => PouKind::Program,
+            };
         }
+        // 2. Legacy prefix (backward compat)
+        if sig.name.starts_with("__fb_") { return PouKind::FunctionBlock; }
+        if sig.name.starts_with("__fn_") { return PouKind::Function; }
+        if sig.name.starts_with("__prog_") { return PouKind::Program; }
+        // 3. Heuristic: main* → PROGRAM; others with return → FUNCTION
+        if sig.name == "main" || sig.name.starts_with("main_") { return PouKind::Program; }
+        if sig.ret.is_some() { return PouKind::Function; }
+        PouKind::FunctionBlock
     }
 
     fn error(&mut self, msg: impl Into<String>, span: Span) {

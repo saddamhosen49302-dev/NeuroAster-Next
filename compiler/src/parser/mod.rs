@@ -205,6 +205,7 @@ impl Parser {
             ret,
             body: Block { stmts: Vec::new(), tail: None, span },
             is_async: false,
+            pou_kind: None,
         })
     }
 
@@ -302,6 +303,7 @@ impl Parser {
         let mut isr_vector: Option<String> = None;
         let mut reg_spec: Option<(i64, u8)> = None;
         let mut plc_io_spec: Option<String> = None;
+        let mut pou_kind_attr: Option<&'static str> = None;
         if matches!(self.current(), TokenKind::Hash) {
             self.bump();
             if !self.expect(TokenKind::LBracket, "`[`") { return None; }
@@ -309,8 +311,16 @@ impl Parser {
                 TokenKind::Ident(s) => { self.bump(); s }
                 _ => { self.error("expected attribute name after `#[`"); return None; }
             };
-            if !self.expect(TokenKind::LParen, "`(`") { return None; }
-            match attr.as_str() {
+            if attr == "function_block" || attr == "function" || attr == "plc_program" {
+                pou_kind_attr = Some(match attr.as_str() {
+                    "function_block" => "function_block",
+                    "function" => "function",
+                    _ => "plc_program",
+                });
+                if !self.expect(TokenKind::RBracket, "`]`") { return None; }
+            } else {
+                if !self.expect(TokenKind::LParen, "`(`") { return None; }
+                match attr.as_str() {
                 "plc_io" => {
                     let io_str = match self.current().clone() {
                         TokenKind::StringLit(s) => { self.bump(); s }
@@ -358,6 +368,7 @@ impl Parser {
             }
             if !self.expect(TokenKind::RParen, "`)`") { return None; }
             if !self.expect(TokenKind::RBracket, "`]`") { return None; }
+            }
         }
         let is_pub = self.eat(TokenKind::Pub);
         let mut item = match self.current() {
@@ -406,6 +417,16 @@ impl Parser {
                 return None;
             }
         }?;
+
+        // Apply POU kind attribute — set on sig.pou_kind, no rename
+        if let Some(kind_marker) = pou_kind_attr {
+            if let crate::ast::ItemKind::Fn(ref mut sig) = item.kind {
+                sig.pou_kind = Some(kind_marker.to_string());
+            } else {
+                self.error("#[function_block]/#[function]/#[plc_program] can only be applied to `fn`");
+                return None;
+            }
+        }
 
         if reg_spec.is_some() {
             self.error("#[regN] can only be applied to `static mut`");
