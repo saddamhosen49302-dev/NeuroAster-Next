@@ -80,7 +80,7 @@ function Check-Verilog {
         return "N/A"
     }
 
-    $ivOut = iverilog -o $outPath $vPath 2>&1 | Out-String
+    $ivOut = iverilog -g2012 -o $outPath $vPath 2>&1 | Out-String
     if ($LASTEXITCODE -eq 0) {
         Write-Host "  [verilog] PASS: iverilog RC:0" -ForegroundColor Green
         return "PASS"
