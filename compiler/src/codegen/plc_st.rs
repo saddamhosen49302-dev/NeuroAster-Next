@@ -15,11 +15,11 @@ pub fn emit_plc_st(file: &File) -> Result<String, Vec<Diagnostic>> {
 #[derive(Clone, Copy)]
 enum PouKind { Program, Function, FunctionBlock }
 
-struct PlcEmitter { out: String, errors: Vec<Diagnostic>, emitted: usize, result_target: String, fn_returns: std::collections::HashMap<String, Ty> }
+struct PlcEmitter { out: String, errors: Vec<Diagnostic>, emitted: usize, result_target: String, fn_returns: std::collections::HashMap<String, Ty>, var_types: std::collections::HashMap<String, String> }
 
 impl PlcEmitter {
 fn new() -> Self {
-Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String::from("_result"), fn_returns: std::collections::HashMap::new() }
+Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String::from("_result"), fn_returns: std::collections::HashMap::new(), var_types: std::collections::HashMap::new() }
 }
 
     // Recursively collect all Let bindings (top-level + nested in if/while/for)
@@ -72,6 +72,25 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
             }
         }
         false
+    }
+
+    // Emit assignment, expanding Array literal RHS to per-element assigns
+    // (MATIEC rejects "[a, b, c]" as an expression; only in VAR init is it valid)
+    fn emit_assign_value(&mut self, target: &str, value: &Expr, pad: &str) {
+        let base = target.split('[').next().unwrap_or(target).trim();
+        let tgt_ty = self.var_types.get(base).cloned().unwrap_or_default();
+        let val_ty = self.elem_ty(&tgt_ty);
+        if let ExprKind::Array(items) = &value.kind {
+            for (idx, item) in items.iter().enumerate() {
+                write!(self.out, "{}{}[{}] := ", pad, target, idx).ok();
+                self.emit_expr_typed(item, &val_ty);
+                writeln!(self.out, ";").ok();
+            }
+        } else {
+            write!(self.out, "{}{} := ", pad, target).ok();
+            self.emit_expr_typed(value, &val_ty);
+            writeln!(self.out, ";").ok();
+        }
     }
 
     fn classify(sig: &FnSig) -> PouKind {
@@ -218,15 +237,56 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
                 "bool" => "BOOL".to_string(),
                 "char" => "BYTE".to_string(),
                 "float" => "REAL".to_string(),
+                "f32" => "REAL".to_string(),
+                "f64" => "LREAL".to_string(),
                 "string" => "STRING".to_string(),
                 _ => "DINT".to_string(),
             },
             // Pointer types — PLC has no pointers; map to fixed ARRAY
-            TyKind::Ptr(inner) => format!("ARRAY[0..255] OF {}", self.ast_ty_to_st(inner)),
-            TyKind::ConstPtr(inner) => format!("ARRAY[0..255] OF {}", self.ast_ty_to_st(inner)),
+            TyKind::Array(inner, Some(_)) => format!("ARRAY[0..1023] OF {}", self.ast_ty_to_st(inner)),
+            TyKind::Array(inner, None) => format!("ARRAY[0..1023] OF {}", self.ast_ty_to_st(inner)),
+            TyKind::Ptr(inner) => format!("ARRAY[0..1023] OF {}", self.ast_ty_to_st(inner)),
+            TyKind::ConstPtr(inner) => format!("ARRAY[0..1023] OF {}", self.ast_ty_to_st(inner)),
             _ => "DINT".to_string(),
         }
     }
+
+    fn is_real_ty(&self, ty: &str) -> bool {
+        matches!(ty, "REAL" | "LREAL")
+    }
+
+    fn elem_ty(&self, ty: &str) -> String {
+        if let Some(pos) = ty.find(" OF ") { ty[pos + 4..].to_string() } else { ty.to_string() }
+    }
+
+    fn emit_expr_typed(&mut self, e: &Expr, expected_ty: &str) {
+        if self.is_real_ty(expected_ty) {
+            match &e.kind {
+                ExprKind::Lit(Lit::Int(s)) => {
+                    self.out.push_str(s);
+                    if !s.contains('.') { self.out.push_str(".0"); }
+                    return;
+                }
+                ExprKind::Unary { op: UnOp::Neg, expr: inner } => {
+                    if let ExprKind::Lit(Lit::Int(s)) = &inner.kind {
+                        self.out.push('-');
+                        self.out.push_str(s);
+                        if !s.contains('.') { self.out.push_str(".0"); }
+                        return;
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.emit_expr(e);
+    }
+
+    fn expr_to_string_typed(&mut self, e: &Expr, expected_ty: &str) -> String {
+        let saved = std::mem::take(&mut self.out);
+        self.emit_expr_typed(e, expected_ty);
+        std::mem::replace(&mut self.out, saved)
+    }
+
 
     fn expr_to_string(&mut self, e: &Expr) -> String {
         let saved = std::mem::take(&mut self.out);
@@ -326,10 +386,21 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
                 }
             };
             let keep_init = match init {
-                Some(e) if matches!(e.kind, ExprKind::Lit(_)) => Some(self.expr_to_string(e)),
+                Some(e) if matches!(e.kind, ExprKind::Lit(_)) => Some(self.expr_to_string_typed(e, &st_ty)),
                 _ => None,
             };
             hoisted.push((name.clone(), st_ty, keep_init));
+        }
+        // Populate var_types for downstream typed emission
+        self.var_types.clear();
+        for (pname, pty) in &sig.params {
+            self.var_types.insert(pname.clone(), self.ast_ty_to_st(pty));
+        }
+        for (gname, gty, _, _) in globals {
+            self.var_types.insert(gname.clone(), self.ast_ty_to_st(gty));
+        }
+        for (hname, hty, _) in &hoisted {
+            self.var_types.insert(hname.clone(), hty.clone());
         }
         if !globals.is_empty() || !hoisted.is_empty() {
             writeln!(self.out, "VAR").ok();
@@ -370,9 +441,7 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
                     ExprKind::Unary { op: UnOp::Not, .. }
                 );
                 if !is_literal {
-                    let val_str = self.expr_to_string(e);
-                    write!(self.out, "    {} := {};", name, val_str).ok();
-                    writeln!(self.out).ok();
+                    self.emit_assign_value(name, e, "    ");
                 }
                 continue;
             }
@@ -554,17 +623,12 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
         match &stmt.kind {
             StmtKind::Let { name, init: Some(e), .. } => {
                 if Self::is_st_skippable_call(e) { return; }
-                if Self::is_st_skippable_call(e) { return; }
-                write!(self.out, "{}{} := ", pad, name).ok();
-                self.emit_expr(e);
-                writeln!(self.out, ";").ok();
+                self.emit_assign_value(name, e, &pad);
             }
             StmtKind::Let { .. } => {}
             StmtKind::Assign { target, value } => {
                 let tgt = self.expr_to_string(target);
-                write!(self.out, "{}{} := ", pad, tgt).ok();
-                self.emit_expr(value);
-                writeln!(self.out, ";").ok();
+                self.emit_assign_value(&tgt, value, &pad);
             }
             StmtKind::Expr(e) => {
                 match &e.kind {
@@ -841,6 +905,19 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                 self.out.push('(');
                 for (i, a) in args.iter().enumerate() {
                     if i > 0 { self.out.push_str(", "); }
+                    // Strip &x[0] / *x / &x for array parameter passing (PLC arrays pass by ref)
+                    if let ExprKind::Unary { op: UnOp::Ref | UnOp::RefMut, expr: inner } = &a.kind {
+                        if let ExprKind::Index { object, .. } = &inner.kind {
+                            self.emit_expr(object);
+                            continue;
+                        }
+                        self.emit_expr(inner);
+                        continue;
+                    }
+                    if let ExprKind::Unary { op: UnOp::Deref, expr: inner } = &a.kind {
+                        self.emit_expr(inner);
+                        continue;
+                    }
                     self.emit_expr(a);
                 }
                 self.out.push(')');
@@ -886,13 +963,19 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                 }
                 self.out.push(']');
             }
-            ExprKind::Unary { op, expr } => {
+            ExprKind::Unary { op, expr: inner } => {
                 match op {
                     UnOp::Not => self.out.push_str("NOT "),
                     UnOp::Neg => self.out.push('-'),
-                    _ => { self.error("unsupported unary op in PLC", e.span); return; }
+                    UnOp::BitNot => self.out.push_str("NOT "),
+                    UnOp::Ref | UnOp::RefMut => {
+                        // PLC arrays pass by reference implicitly — strip &
+                    }
+                    UnOp::Deref => {
+                        // PLC has no explicit deref — implicit in array access
+                    }
                 }
-                self.emit_expr(expr);
+                self.emit_expr(inner);
             }
             _ => self.error("unsupported expression in PLC (ST has no equivalent for this construct)", e.span),
         }
