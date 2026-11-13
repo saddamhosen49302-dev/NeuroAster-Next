@@ -33,25 +33,6 @@ impl PlcEmitter {
                 }
             }
         }
-        if !global_specs.is_empty() {
-            writeln!(self.out, "VAR_GLOBAL").ok();
-            for (name, ty, init, plc_io) in &global_specs {
-                let st_ty = self.ast_ty_to_st(ty);
-                let at = match plc_io { Some(io) => format!(" AT {}", io), None => String::new() };
-                match init {
-                    Some(e) => {
-                        let init_str = self.expr_to_string(e);
-                        writeln!(self.out, "    {}{} : {} := {};", name, at, st_ty, init_str).ok();
-                    }
-                    None => {
-                        writeln!(self.out, "    {}{} : {};", name, at, st_ty).ok();
-                    }
-                }
-            }
-            writeln!(self.out, "END_VAR").ok();
-            writeln!(self.out).ok();
-        }
-
         // Type declarations (unit enums) before modules
         for item in &file.items {
             if let ItemKind::Enum(ed) = &item.kind {
@@ -98,7 +79,7 @@ impl PlcEmitter {
         }
         for item in &file.items {
             if let ItemKind::Fn(sig) = &item.kind {
-                self.emit_fn_as_program(sig);
+                self.emit_fn_as_program(sig, if self.emitted == 0 { &global_specs } else { &[] });
                 self.emitted += 1;
             }
         }
@@ -121,14 +102,14 @@ impl PlcEmitter {
     fn ast_ty_to_st(&self, ty: &Ty) -> String {
         match &ty.kind {
             TyKind::Path(segs) if segs.len() == 1 => match segs[0].as_str() {
-                "int" => "DWORD".to_string(),
+                "int" => "DINT".to_string(),
                 "bool" => "BOOL".to_string(),
                 "char" => "BYTE".to_string(),
                 "float" => "REAL".to_string(),
                 "string" => "STRING".to_string(),
-                _ => "DWORD".to_string(),
+                _ => "DINT".to_string(),
             },
-            _ => "DWORD".to_string(),
+            _ => "DINT".to_string(),
         }
     }
 
@@ -138,7 +119,7 @@ impl PlcEmitter {
         std::mem::replace(&mut self.out, saved)
     }
 
-    fn emit_fn_as_program(&mut self, sig: &FnSig) {
+    fn emit_fn_as_program(&mut self, sig: &FnSig, globals: &[(String, Ty, Option<Expr>, Option<String>)]) {
         writeln!(self.out, "PROGRAM {}", sig.name).ok();
 
         if !sig.params.is_empty() {
@@ -167,8 +148,21 @@ impl PlcEmitter {
             }
         }
 
-        if !hoisted.is_empty() {
+        if !globals.is_empty() || !hoisted.is_empty() {
             writeln!(self.out, "VAR").ok();
+            for (name, ty, init, plc_io) in globals {
+                let st_ty = self.ast_ty_to_st(ty);
+                let at = match plc_io { Some(io) => format!(" AT {}", self.io_addr_to_iec(io)), None => String::new() };
+                match init {
+                    Some(e) => {
+                        let init_str = self.expr_to_string(e);
+                        writeln!(self.out, "    {}{} : {} := {};", name, at, st_ty, init_str).ok();
+                    }
+                    None => {
+                        writeln!(self.out, "    {}{} : {};", name, at, st_ty).ok();
+                    }
+                }
+            }
             for (name, ty, init) in &hoisted {
                 match init {
                     Some(v) => writeln!(self.out, "    {} : {} := {};", name, ty, v).ok(),
@@ -177,6 +171,7 @@ impl PlcEmitter {
             }
             writeln!(self.out, "END_VAR").ok();
         }
+
 
         writeln!(self.out).ok();
 
@@ -210,7 +205,47 @@ impl PlcEmitter {
         writeln!(self.out).ok();
     }
 
-    fn pattern_to_st(&mut self, pat: &Pattern) -> String {
+    fn io_addr_to_iec(&self, io: &str) -> String {
+    // Transform user-friendly PLC address to MATIEC-expected format:
+    //   %I0.0  → %IX0.0   (bit input, X for bit)
+    //   %Q0.0  → %QX0.0   (bit output)
+    //   %MW0   → %MD0     (double word for 32-bit int)
+    //   %M0.0  → %MX0.0   (bit memory)
+    //   %MB0   → %MB0     (byte, unchanged)
+    //   %MD0   → %MD0     (double word, unchanged)
+    if !io.starts_with('%') { return io.to_string(); }
+    let rest = &io[1..];
+    let mut chars = rest.chars();
+    match chars.next() {
+        Some('I') | Some('Q') => {
+            // Bit addressing: %I/Q + digit + '.' + digit → %IX/QX...
+            if io.contains('.') {
+                format!("%{}X{}", rest.chars().next().unwrap(), &rest[1..])
+            } else {
+                io.to_string()
+            }
+        }
+        Some('M') => {
+            let after_m = &rest[1..];
+            let mut mchars = after_m.chars();
+            match mchars.next() {
+                Some('W') => format!("%MD{}", &after_m[1..]),   // %MW → %MD
+                Some('D') | Some('B') => io.to_string(),        // keep as-is
+                Some(c) if c.is_ascii_digit() => {
+                    // %M0.0 → %MX0.0 (bit memory)
+                    if after_m.contains('.') {
+                        format!("%MX{}", after_m)
+                    } else {
+                        io.to_string()
+                    }
+                }
+                _ => io.to_string(),
+            }
+        }
+        _ => io.to_string(),
+    }
+}
+fn pattern_to_st(&mut self, pat: &Pattern) -> String {
         match pat {
             Pattern::Wildcard => "_".to_string(),
             Pattern::Lit(Lit::Int(s)) => s.clone(),
