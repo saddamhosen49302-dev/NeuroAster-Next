@@ -77,7 +77,7 @@ fn format_item(item: &Item, out: &mut String, level: usize) {
         ItemKind::Impl(block) => format_impl(block, out, level),
         ItemKind::Trait(def) => format_trait(def, out, level),
         ItemKind::ExternBlock(eb) => format_extern(eb, out, level),
-        ItemKind::StaticMut { name, ty, init, reg_addr } => {
+        ItemKind::StaticMut { name, ty, init, reg_addr, .. } => {
             if let Some((addr, width)) = reg_addr {
                 out.push_str(&format!("#[reg{}] static mut {}: {:?}; /* 0x{:X} */\n", width, name, ty, addr));
             } else {

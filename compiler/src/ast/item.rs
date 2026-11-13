@@ -43,6 +43,8 @@ pub enum ItemKind {
         ty: super::Ty,
         init: Option<Expr>,
         reg_addr: Option<(i64, u8)>,
+        /// PLC I/O binding (e.g., "%I0.0").
+        plc_io: Option<String>,
     },
     /// A `trait Name { ... }` definition.
     Trait(TraitDef),

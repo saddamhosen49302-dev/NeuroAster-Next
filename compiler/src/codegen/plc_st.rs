@@ -25,25 +25,26 @@ impl PlcEmitter {
         writeln!(self.out).ok();
 
         // static mut -> VAR_GLOBAL
-        let mut global_specs: Vec<(String, Ty, Option<Expr>)> = Vec::new();
+        let mut global_specs: Vec<(String, Ty, Option<Expr>, Option<String>)> = Vec::new();
         for item in &file.items {
-            if let ItemKind::StaticMut { name, ty, init, reg_addr } = &item.kind {
+            if let ItemKind::StaticMut { name, ty, init, reg_addr, plc_io } = &item.kind {
                 if reg_addr.is_none() {
-                    global_specs.push((name.clone(), ty.clone(), init.clone()));
+                    global_specs.push((name.clone(), ty.clone(), init.clone(), plc_io.clone()));
                 }
             }
         }
         if !global_specs.is_empty() {
             writeln!(self.out, "VAR_GLOBAL").ok();
-            for (name, ty, init) in &global_specs {
+            for (name, ty, init, plc_io) in &global_specs {
                 let st_ty = self.ast_ty_to_st(ty);
+                let at = match plc_io { Some(io) => format!(" AT {}", io), None => String::new() };
                 match init {
                     Some(e) => {
                         let init_str = self.expr_to_string(e);
-                        writeln!(self.out, "    {} : {} := {};", name, st_ty, init_str).ok();
+                        writeln!(self.out, "    {}{} : {} := {};", name, at, st_ty, init_str).ok();
                     }
                     None => {
-                        writeln!(self.out, "    {} : {};", name, st_ty).ok();
+                        writeln!(self.out, "    {}{} : {};", name, at, st_ty).ok();
                     }
                 }
             }

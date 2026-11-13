@@ -479,7 +479,7 @@ impl CEmitter {
 
         // Emit `static mut` globals as volatile (ISR + main visible, no optimizer elision)
         for item in &file.items {
-            if let ItemKind::StaticMut { name, ty, init, reg_addr } = &item.kind {
+            if let ItemKind::StaticMut { name, ty, init, reg_addr, .. } = &item.kind {
                 if let Some((addr, width)) = reg_addr {
                     let ctype = match width {
                         8 => "uint8_t",

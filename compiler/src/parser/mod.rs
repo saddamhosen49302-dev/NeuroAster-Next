@@ -253,7 +253,7 @@ impl Parser {
         })
     }
 
-    fn parse_static_mut(&mut self, reg_addr: Option<(i64, u8)>) -> Option<Item> {
+    fn parse_static_mut(&mut self, reg_addr: Option<(i64, u8)>, plc_io: Option<String>) -> Option<Item> {
         let start = self.current_span();
         self.bump();   // consume `static`
         if !self.eat(TokenKind::Mut) {
@@ -272,6 +272,16 @@ impl Parser {
         let (init, final_reg_addr) = if let Some(spec) = reg_addr {
             if !self.expect(TokenKind::Semicolon, "`;`") { return None; }
             (None, Some(spec))
+        } else if plc_io.is_some() {
+            // I/O binding: allow optional init
+            if self.eat(TokenKind::Semicolon) {
+                (None, None)
+            } else {
+                if !self.expect(TokenKind::Assign, "`=`") { return None; }
+                let e = self.parse_expr(0);
+                if !self.expect(TokenKind::Semicolon, "`;`") { return None; }
+                (Some(e), None)
+            }
         } else {
             if !self.expect(TokenKind::Assign, "`=`") { return None; }
             let e = self.parse_expr(0);
@@ -280,7 +290,7 @@ impl Parser {
         };
         let span = start.merge(self.prev_span());
         Some(Item {
-            kind: ItemKind::StaticMut { name, ty, init, reg_addr: final_reg_addr },
+            kind: ItemKind::StaticMut { name, ty, init, reg_addr: final_reg_addr, plc_io },
             span,
             is_pub: false,
             source_module: None,
@@ -291,6 +301,7 @@ impl Parser {
         // NEW: parse optional attributes — #[isr(VEC)] or #[reg8/16/32/64(ADDR)]
         let mut isr_vector: Option<String> = None;
         let mut reg_spec: Option<(i64, u8)> = None;
+        let mut plc_io_spec: Option<String> = None;
         if matches!(self.current(), TokenKind::Hash) {
             self.bump();
             if !self.expect(TokenKind::LBracket, "`[`") { return None; }
@@ -300,6 +311,13 @@ impl Parser {
             };
             if !self.expect(TokenKind::LParen, "`(`") { return None; }
             match attr.as_str() {
+                "plc_io" => {
+                    let io_str = match self.current().clone() {
+                        TokenKind::StringLit(s) => { self.bump(); s }
+                        _ => { self.error("expected string literal in `#[plc_io(\"...\")]`"); return None; }
+                    };
+                    plc_io_spec = Some(io_str);
+                }
                 "isr" => {
                     let vec = match self.current().clone() {
                         TokenKind::Ident(s) => { self.bump(); s }
@@ -364,7 +382,8 @@ impl Parser {
             TokenKind::Struct | TokenKind::StructBangla => self.parse_struct(),
             TokenKind::Static => {
                 let spec = reg_spec.take();
-                self.parse_static_mut(spec)
+                let io = plc_io_spec.take();
+                self.parse_static_mut(spec, io)
             }
             TokenKind::Enum | TokenKind::EnumBangla => self.parse_enum(),
             TokenKind::Use | TokenKind::UseBangla => self.parse_use(),
