@@ -15,11 +15,11 @@ pub fn emit_plc_st(file: &File) -> Result<String, Vec<Diagnostic>> {
 #[derive(Clone, Copy)]
 enum PouKind { Program, Function, FunctionBlock }
 
-struct PlcEmitter { out: String, errors: Vec<Diagnostic>, emitted: usize, result_target: String, fn_returns: std::collections::HashMap<String, Ty>, var_types: std::collections::HashMap<String, String> }
+struct PlcEmitter { out: String, errors: Vec<Diagnostic>, emitted: usize, result_target: String, fn_returns: std::collections::HashMap<String, Ty>, var_types: std::collections::HashMap<String, String>, fb_names: std::collections::HashSet<String>, fb_params: std::collections::HashMap<String, Vec<String>> }
 
 impl PlcEmitter {
 fn new() -> Self {
-Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String::from("_result"), fn_returns: std::collections::HashMap::new(), var_types: std::collections::HashMap::new() }
+Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String::from("_result"), fn_returns: std::collections::HashMap::new(), var_types: std::collections::HashMap::new(), fb_names: std::collections::HashSet::new(), fb_params: std::collections::HashMap::new() }
 }
 
     // Recursively collect all Let bindings (top-level + nested in if/while/for)
@@ -131,6 +131,20 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
                         self.fn_returns.insert(f.name.clone(), ret.clone());
                     }
                 }
+
+        // Collect FUNCTION_BLOCK names + their param names
+        for item in &file.items {
+            if let ItemKind::Fn(sig) = &item.kind {
+                let is_fb = sig.pou_kind.as_deref() == Some("function_block")
+                    || (!sig.name.starts_with("main") && sig.ret.is_none() && sig.pou_kind.is_none());
+                if is_fb {
+                    self.fb_names.insert(sig.name.clone());
+                    let pnames: Vec<String> = sig.params.iter().map(|(n, _)| n.clone()).collect();
+                    self.fb_params.insert(sig.name.clone(), pnames);
+                }
+            }
+        }
+
             }
         }
 
