@@ -3739,6 +3739,9 @@ impl CEmitter {
             ExprKind::Unary { op, expr } => match op {
                 UnOp::Neg => self.infer_ty(expr),
                 UnOp::Not => Some(CType::Bool),
+                UnOp::BitNot => self.infer_ty(expr),
+                UnOp::BitNot => self.infer_ty(expr),
+                UnOp::BitNot => self.infer_ty(expr),
                 UnOp::Ref | UnOp::RefMut => {
                     self.infer_ty(expr).map(|t| CType::Ptr(Box::new(t)))
                 }
@@ -3894,6 +3897,9 @@ fn binop_to_c(op: BinOp) -> &'static str {
 fn unop_to_c(op: UnOp) -> &'static str {
     match op {
         UnOp::Neg => "-", UnOp::Not => "!", UnOp::Deref => "*",
+        UnOp::BitNot => "~",
+        UnOp::BitNot => "~",
+        UnOp::BitNot => "~",
         UnOp::Ref => "&", UnOp::RefMut => "&",
     }
 }

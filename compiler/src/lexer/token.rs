@@ -64,6 +64,7 @@ pub enum TokenKind {
     Dot, DotDot, DotDotDot,
     At,
     Question,
+    Tilde,
 
     // Delimiters
     LParen, RParen, LBrace, RBrace, LBracket, RBracket,

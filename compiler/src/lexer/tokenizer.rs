@@ -109,6 +109,10 @@ impl Lexer {
                 '&' => self.lex_amp(),
                 '|' => self.lex_pipe(),
                 '!' => self.lex_bang(),
+                '~' => {
+                    self.bump();
+                    TokenKind::Tilde
+                }
                 '=' => self.lex_eq(),
                 '<' => self.lex_lt(),
                 '>' => self.lex_gt(),

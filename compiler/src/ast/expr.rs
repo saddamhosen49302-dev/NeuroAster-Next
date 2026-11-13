@@ -13,7 +13,7 @@ pub enum BinOp {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnOp {
-    Neg, Not, Deref, Ref, RefMut,
+    Neg, Not, BitNot, Deref, Ref, RefMut,
 }
 
 #[derive(Debug, Clone, PartialEq)]
