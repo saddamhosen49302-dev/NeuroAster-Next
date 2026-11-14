@@ -2,6 +2,8 @@
 # Generate iCE40 UP5K bitstream from Verilog or .ast
 # NOTE: If your Verilog contains multiple modules (e.g., primitive library + top),
 # pass -Top explicitly (e.g., -Top snn_layer). Default -Top "top" may pick the wrong module.
+# NOTE: Multi-module Verilog — pass -Top explicitly (e.g., -Top snn_layer).
+# Default -Top "top" may pick the wrong module if file has multiple.
 param(
     [Parameter(Mandatory=$true)][string]$Input,
     [string]$Top = "top",
