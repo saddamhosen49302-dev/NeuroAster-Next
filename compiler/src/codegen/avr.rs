@@ -221,7 +221,7 @@ impl AvrEmitter {
             } else { Vec::new() };
             // Emit global declarations BEFORE setup()
             for (name, ct, init) in &global_lets {
-                self.out.push_str(&ct.to_c());
+                self.out.push_str(ct.to_c());
                 self.out.push(' ');
                 self.out.push_str(name);
                 if let Some(e) = init {
@@ -385,7 +385,7 @@ impl AvrEmitter {
                 self.out.push_str(ct.to_c());
                 self.out.push(' ');
                 self.out.push_str(name);
-                let is_array_init = init.as_ref().map_or(false, |e| matches!(&e.kind, ExprKind::Array(_)));
+                let is_array_init = init.as_ref().is_some_and(|e| matches!(&e.kind, ExprKind::Array(_)));
                 if is_array_init { self.out.push_str("[]"); }
                 match init {
                     Some(e) => {

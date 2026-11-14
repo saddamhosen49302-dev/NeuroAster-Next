@@ -63,7 +63,7 @@ impl Parser {
     fn parse_unary(&mut self, allow_struct_lit: bool) -> Expr {
         let start = self.current_span();
         match self.current() {
-            TokenKind::Or => return self.parse_closure(allow_struct_lit),
+            TokenKind::Or => self.parse_closure(allow_struct_lit),
             TokenKind::Minus => {
                 self.bump();
                 let inner = self.parse_unary(allow_struct_lit);

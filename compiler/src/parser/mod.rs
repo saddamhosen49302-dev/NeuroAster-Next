@@ -159,9 +159,9 @@ impl Parser {
         if !self.expect(TokenKind::LBrace, "`{`") { return None; }
         let mut fns = Vec::new();
         while !self.at(TokenKind::RBrace) && !matches!(self.current(), TokenKind::Eof) {
-            match self.parse_extern_fn_sig() {
-                Some(sig) => fns.push(sig),
-                None => return None,
+            {
+                let sig = self.parse_extern_fn_sig()?;
+                fns.push(sig)
             }
         }
         if !self.expect(TokenKind::RBrace, "`}`") { return None; }
@@ -353,7 +353,7 @@ impl Parser {
                             } else {
                                 s.parse::<i64>().ok()
                             };
-                            match v { Some(n) => n, None => { self.error(&format!("invalid integer `{}`", s)); return None; } }
+                            match v { Some(n) => n, None => { self.error(format!("invalid integer `{}`", s)); return None; } }
                         }
                         _ => { self.error("expected integer address in `#[regN(...)]`"); return None; }
                     };
@@ -362,7 +362,7 @@ impl Parser {
                     reg_spec = Some((data_addr, width));
                 }
                 _ => {
-                    self.error(&format!("unknown attribute `#[{}]`", attr));
+                    self.error(format!("unknown attribute `#[{}]`", attr));
                     return None;
                 }
             }
@@ -463,7 +463,7 @@ impl Parser {
                 "SPM_READY"    => "__vector_25",
                 n if n.ends_with("_IRQHandler") => n,   // ARM passthrough
                 _ => {
-                    self.error(&format!("unknown ATmega328P vector `{}` for #[isr]", vec));
+                    self.error(format!("unknown ATmega328P vector `{}` for #[isr]", vec));
                     return None;
                 }
             };

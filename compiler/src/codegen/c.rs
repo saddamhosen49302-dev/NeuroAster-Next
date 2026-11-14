@@ -434,7 +434,7 @@ impl CEmitter {
         self.out.push_str(") {\n");
         if has_env {
             for (cname, ctype) in captures {
-                write!(self.out, "    {} {} = __env->{};\n", ctype.to_c(), cname, cname).ok();
+                writeln!(self.out, "    {} {} = __env->{};", ctype.to_c(), cname, cname).ok();
             }
         }
         self.indent = 1;
@@ -3412,7 +3412,7 @@ impl CEmitter {
             ExprKind::Try { inner: _ } => {
                 // Slice B will implement: stmt-position desugar in StmtKind::Let.
                 self.error("`?` codegen not yet implemented (slice B)", e.span);
-                self.out.push_str("0");
+                self.out.push('0');
             }
             ExprKind::Cast { expr: inner, ty } => {
                 let ct = self.ty_to_ctype(ty, e.span);

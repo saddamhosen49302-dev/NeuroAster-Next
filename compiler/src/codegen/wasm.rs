@@ -516,7 +516,7 @@ impl WasmEmitter {
         // Not required for Aster programs (they call it internally), but
         // enables host-side allocation for FFI patterns (e.g., passing
         // buffers to C via WASM memory).
-        if self.structs.len() > 0 || self.enum_payloads.len() > 0 {
+        if !self.structs.is_empty() || !self.enum_payloads.is_empty() {
             self.ind();
             writeln!(self.out, "(export \"bump_malloc\" (func $bump_malloc))").ok();
         }
@@ -1211,7 +1211,7 @@ impl WasmEmitter {
                         }
                         // FFI extern functions: look up declared return type.
                         if let Some(ret) = self.extern_rets.get(&segs[0]) {
-                            return Some(ret.clone());
+                            return Some(*ret);
                         }
                     }
                 }

@@ -1320,8 +1320,8 @@ impl Checker {
                         }
                     }
                     ExprKind::Index { object, index } => {
-                        let obj_ty = self.check_expr(&**object, collector);
-                        let idx_ty = self.check_expr(&**index, collector);
+                        let obj_ty = self.check_expr(object, collector);
+                        let idx_ty = self.check_expr(index, collector);
                         if idx_ty != SemTy::Int && idx_ty != SemTy::Error {
                             collector.emit(Diagnostic::error(
                                 format!("array index must be int, got {}", idx_ty),
@@ -1865,7 +1865,7 @@ impl Checker {
                                 if let ExprKind::Path(objsegs) = &object.kind {
                                     if objsegs.len() == 1 {
                                         let rname = &objsegs[0];
-                                        let has_conflict = self.scopes.lookup(rname).map_or(false, |info| {
+                                        let has_conflict = self.scopes.lookup(rname).is_some_and(|info| {
                                             info.borrows.iter().any(|b| {
                                                 needs_mut || matches!(&b.kind, BorrowKind::Mutable)
                                             })

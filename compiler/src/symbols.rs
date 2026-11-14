@@ -375,11 +375,10 @@ fn collect_visible_lets_from_expr(
                 }
             }
         }
-        ExprKind::Block(b) => {
-            if b.span.start <= offset && offset <= b.span.end {
+        ExprKind::Block(b)
+            if b.span.start <= offset && offset <= b.span.end => {
                 collect_visible_lets(b, offset, out);
             }
-        }
         _ => {}
     }
 }

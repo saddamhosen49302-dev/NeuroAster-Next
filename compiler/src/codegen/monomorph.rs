@@ -973,7 +973,7 @@ fn rewrite_stmt_body_ctx(
         StmtKind::Let { ty, init, .. } => {
             let expected: Option<(String, String)> = ty
                 .as_ref()
-                .and_then(|t| extract_struct_spec(t));
+                .and_then(extract_struct_spec);
             if let Some(t) = ty.as_mut() {
                 rewrite_struct_paths(t, spec_map);
             }
