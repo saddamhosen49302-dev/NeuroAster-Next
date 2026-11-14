@@ -12,6 +12,11 @@ Supported:
 Fixed-point Q-format with configurable width/fractional bits.
 Auto-generated testbench with reference comparison.
 
+NOTE: Yosys synthesis options:
+       synth (full ABC):   production-ready, ~15K cells, ~60s (cnn_small)
+       synth -noabc:       fast (~40s), 2.7x MORE cells, iteration only
+       Vivado/Quartus:     recommended for production (native opt)
+
 NOTE: Output uses SystemVerilog unpacked array ports (input x [0:N-1]).
       Validate with `iverilog -g2012` or vendor tools (Vivado, Quartus).
 
