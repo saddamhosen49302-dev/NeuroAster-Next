@@ -272,7 +272,7 @@ impl WasmEmitter {
 
     fn collect_bind_names_in_stmt(s: &Stmt, out: &mut Vec<String>) {
         match &s.kind {
-            StmtKind::Let { init, .. } => if let Some(e) = init { Self::collect_bind_names_in_expr(e, out); },
+            StmtKind::Let { init: Some(e), .. } => Self::collect_bind_names_in_expr(e, out),
             StmtKind::Expr(e) => Self::collect_bind_names_in_expr(e, out),
             StmtKind::Return(Some(e)) => Self::collect_bind_names_in_expr(e, out),
             _ => {}

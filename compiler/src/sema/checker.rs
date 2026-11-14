@@ -2851,10 +2851,10 @@ fn stmt_diverges(stmt: &Stmt) -> bool {
 
 fn expr_diverges(e: &Expr) -> bool {
     match &e.kind {
-        ExprKind::If { then_block, else_branch, .. } => match else_branch {
-            Some(else_expr) => block_diverges(then_block) && expr_diverges(else_expr),
-            None => false,
-        },
+        ExprKind::If { then_block, else_branch: Some(else_expr), .. } => {
+            block_diverges(then_block) && expr_diverges(else_expr)
+        }
+        ExprKind::If { else_branch: None, .. } => false,
         ExprKind::Block(b) => block_diverges(b),
         // P5-p10-L3b: match diverges iff all arms diverge.
         ExprKind::Match { arms, .. } => {

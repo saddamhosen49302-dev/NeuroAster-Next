@@ -1,4 +1,4 @@
-﻿//! Hardware (RTL) AST nodes.
+//! Hardware (RTL) AST nodes.
 #![allow(missing_docs)]
 
 use super::Expr;
@@ -45,6 +45,7 @@ pub struct HwMatchArm {
     pub span: Span,
 }
 
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum HwStmt {
     Assign { target: String, value: Expr, span: Span },

@@ -86,6 +86,7 @@ struct CEmitter {
     fn_sigs: HashMap<String, (Vec<CType>, CType)>,
     closure_ids: HashMap<(usize, usize), String>,
     closure_counter: usize,
+    #[allow(clippy::type_complexity)]
     closure_defs: Vec<(String, Vec<(String, CType)>, Option<CType>, Expr, Vec<(String, CType)>)>,
     // P5-polish-5: closure-bound local name -> closure return type.
     // Populated in emit_stmt(Let) for `let f = |...| {...};`; consulted in
@@ -783,6 +784,7 @@ impl CEmitter {
             }
         }
         // Closures Shot 2c: emit closure fn definitions (before bodies)
+        #[allow(clippy::type_complexity)]
         let closures_snapshot: Vec<(String, Vec<(String, CType)>, Option<CType>, Expr, Vec<(String, CType)>)> = self.closure_defs.clone();
         for (id, _params, _ret, _body, captures) in &closures_snapshot {
             if !captures.is_empty() {
@@ -3942,10 +3944,10 @@ fn arm_body_is_statement_like(body: &Expr) -> bool {
 
 fn c_expr_diverges(e: &Expr) -> bool {
     match &e.kind {
-        ExprKind::If { then_block, else_branch, .. } => match else_branch {
-            Some(eb) => c_block_diverges(then_block) && c_expr_diverges(eb),
-            None => false,
-        },
+        ExprKind::If { then_block, else_branch: Some(eb), .. } => {
+            c_block_diverges(then_block) && c_expr_diverges(eb)
+        }
+        ExprKind::If { else_branch: None, .. } => false,
         ExprKind::Block(b) => c_block_diverges(b),
         // P5-p10-L3b-cg: match diverges iff all arms diverge (mirrors sema).
         ExprKind::Match { arms, .. } => {

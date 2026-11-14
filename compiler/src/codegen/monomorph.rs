@@ -919,9 +919,7 @@ fn rewrite_block_ty_annotations(block: &mut Block, spec_map: &HashMap<(String, S
 #[allow(dead_code)]
 fn rewrite_stmt_ty_annotations(stmt: &mut Stmt, spec_map: &HashMap<(String, String), String>) {
     match &mut stmt.kind {
-        StmtKind::Let { ty, .. } => {
-            if let Some(t) = ty { rewrite_struct_paths(t, spec_map); }
-        }
+        StmtKind::Let { ty: Some(t), .. } => rewrite_struct_paths(t, spec_map),
         StmtKind::While { body, .. } => rewrite_block_ty_annotations(body, spec_map),
         _ => {}
     }
