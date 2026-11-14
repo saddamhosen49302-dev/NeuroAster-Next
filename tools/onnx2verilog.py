@@ -346,13 +346,18 @@ def emit_module(model, layers, bits, frac, module_name):
 
 
 # ─── Reference (Python) implementations ─────────────────────────────
-def ref_conv(in_q, C, H, W, layer, bits, frac):
+def ref_conv(in_q, C, H, W, layer, bits, frac, int8=False):
     Wt = layer["W"]
-    Cout, Cin, KH, KW = Wt.shape  # ONNX Conv weight: (Cout, Cin, KH, KW)
+    Cout, Cin, KH, KW = Wt.shape
     sh, sw = layer["strides"]
     OH = (H - KH) // sh + 1
     OW = (W - KW) // sw + 1
-    Wq = quantize(Wt, bits, frac)
+    if int8:
+        Wq = quantize(Wt, 8, 3)
+        shift = 3
+    else:
+        Wq = quantize(Wt, bits, frac)
+        shift = frac
     bq = quantize(layer["b"], bits, frac)
     act = layer["act"]
     out = []
@@ -366,12 +371,11 @@ def ref_conv(in_q, C, H, W, layer, bits, frac):
                             iy = oy * sh + ky
                             ix = ox * sw + kx
                             inp = in_q[ic * (H * W) + iy * W + ix]
-                            acc += (int(Wq[oc, ic, ky, kx]) * inp) >> frac
+                            acc += (int(Wq[oc, ic, ky, kx]) * inp) >> shift
                 if act == "Relu":
                     acc = max(0, acc)
                 out.append(acc)
     return out
-
 
 def ref_maxpool(in_q, C, H, W, layer):
     KH, KW = layer["kernel"]
@@ -392,15 +396,20 @@ def ref_maxpool(in_q, C, H, W, layer):
     return out
 
 
-def ref_fc(in_q, layer, bits, frac):
-    Wq = quantize(layer["W"], bits, frac)
+def ref_fc(in_q, layer, bits, frac, int8=False):
+    if int8:
+        Wq = quantize(layer["W"], 8, 3)
+        shift = 3
+    else:
+        Wq = quantize(layer["W"], bits, frac)
+        shift = frac
     bq = quantize(layer["b"], bits, frac)
     act = layer["act"]
     out = []
     for j in range(Wq.shape[1]):
         acc = int(bq[j])
         for i in range(Wq.shape[0]):
-            acc += (int(Wq[i, j]) * in_q[i]) >> frac
+            acc += (int(Wq[i, j]) * in_q[i]) >> shift
         if act == "Relu":
             acc = max(0, acc)
         elif act == "Sigmoid":
@@ -412,20 +421,19 @@ def ref_fc(in_q, layer, bits, frac):
         out.append(acc)
     return out
 
-
-def ref_forward(layers, shapes, in_q, bits, frac):
+def ref_forward(layers, shapes, in_q, bits, frac, int8=False):
     cur = in_q
     for li, layer in enumerate(layers):
         t = layer["type"]
         C, H, W = shapes[li]
         if t == "Conv":
-            cur = ref_conv(cur, C, H, W, layer, bits, frac)
+            cur = ref_conv(cur, C, H, W, layer, bits, frac, int8)
         elif t == "MaxPool":
             cur = ref_maxpool(cur, C, H, W, layer)
         elif t == "Flatten":
             pass
         elif t == "FC":
-            cur = ref_fc(cur, layer, bits, frac)
+            cur = ref_fc(cur, layer, bits, frac, int8)
     return cur
 
 
@@ -464,19 +472,29 @@ def emit_tb(module_name, n_in, n_out, bits, frac, vectors):
     return "\n".join(L) + "\n"
 
 
-def emit_pipelined_module(model, layers, bits, frac, module_name):
+def emit_pipelined_module(model, layers, bits, frac, module_name, output_path=None, int8=False):
+    """Time-multiplexed single-MAC pipelined emitter.
+    int8=True: 8-bit weights (Q5.3), 16-bit activations (Q8.8).
+    int8=False: 16-bit weights (Q8.8), 16-bit activations (Q8.8).
+    """
+    # Quantization parameters
+    w_bits = 8 if int8 else bits
+    w_frac = 3 if int8 else frac
+
     shapes = infer_shapes(model, layers)
     c0, h0, w0 = shapes[0]
     n_input = c0 * h0 * w0
     cN, hN, wN = shapes[-1]
     n_output = cN * hN * wN
+
     layer_params, all_w, all_b = [], [], []
     w_off, b_off = 0, 0
     for li, layer in enumerate(layers):
         t = layer["type"]; C, H, W = shapes[li]
         if t == "Conv":
             Wt = layer["W"]; Cout, Cin, KH, KW = Wt.shape
-            Wq = quantize(Wt, bits, frac); bq = quantize(layer["b"], bits, frac)
+            Wq = quantize(Wt, w_bits, w_frac)
+            bq = quantize(layer["b"], bits, frac)
             for oc in range(Cout):
                 for ic in range(Cin):
                     for ky in range(KH):
@@ -485,29 +503,40 @@ def emit_pipelined_module(model, layers, bits, frac, module_name):
             for oc in range(Cout): all_b.append(int(bq[oc]))
             SH, SW = layer["strides"]
             OH = (H - KH) // SH + 1; OW = (W - KW) // SW + 1
-            layer_params.append({"type":"Conv","macs":Cin*KH*KW,"outs":Cout*OH*OW,"w_base":w_off,"b_base":b_off,"act":layer["act"],"cin":Cin,"cout":Cout,"kh":KH,"kw":KW,"h":H,"w":W,"oh":OH,"ow":OW,"sh":SH,"sw":SW})
+            layer_params.append({"type":"Conv","macs":Cin*KH*KW,"outs":Cout*OH*OW,
+                "w_base":w_off,"b_base":b_off,"act":layer["act"],
+                "cin":Cin,"cout":Cout,"kh":KH,"kw":KW,"h":H,"w":W,
+                "oh":OH,"ow":OW,"sh":SH,"sw":SW})
             w_off += Cout*Cin*KH*KW; b_off += Cout
         elif t == "MaxPool":
             KH, KW = layer["kernel"]; SH, SW = layer["strides"]
             OH = (H - KH) // SH + 1; OW = (W - KW) // SW + 1
-            layer_params.append({"type":"MaxPool","macs":KH*KW,"outs":C*OH*OW,"w_base":0,"b_base":0,"act":"Identity","kh":KH,"kw":KW,"h":H,"w":W,"oh":OH,"ow":OW,"sh":SH,"sw":SW,"c":C})
+            layer_params.append({"type":"MaxPool","macs":KH*KW,"outs":C*OH*OW,
+                "w_base":0,"b_base":0,"act":"Identity","kh":KH,"kw":KW,
+                "h":H,"w":W,"oh":OH,"ow":OW,"sh":SH,"sw":SW,"c":C})
         elif t == "FC":
-            Wq = quantize(layer["W"], bits, frac); bq = quantize(layer["b"], bits, frac)
+            Wq = quantize(layer["W"], w_bits, w_frac)
+            bq = quantize(layer["b"], bits, frac)
             nin, nout = Wq.shape
             for j in range(nout):
                 for i in range(nin):
                     all_w.append(int(Wq[i, j]))
             for j in range(nout): all_b.append(int(bq[j]))
-            layer_params.append({"type":"FC","macs":nin,"outs":nout,"w_base":w_off,"b_base":b_off,"act":layer["act"],"nin":nin,"nout":nout})
+            layer_params.append({"type":"FC","macs":nin,"outs":nout,
+                "w_base":w_off,"b_base":b_off,"act":layer["act"],
+                "nin":nin,"nout":nout})
             w_off += nin*nout; b_off += nout
+
     n_layers = len(layer_params)
     max_buf = max(n_input, max(p["outs"] for p in layer_params))
     use_final_buf_a = (n_layers % 2 == 0)
+
     one, two, half = 1<<frac, 2<<frac, 1<<(frac-1)
     act_map = {"Relu":0,"Identity":1,"Sigmoid":2,"Tanh":3}
+
     L = []
     L.append("// Auto-generated by onnx2verilog.py --pipelined")
-    L.append(f"// Time-multiplexed single-MAC design, Q{bits-frac}.{frac}, {n_layers} layers")
+    L.append(f"// Time-multiplexed single-MAC design, W=Q{w_bits-w_frac}.{w_frac} A=Q{bits-frac}.{frac}, {n_layers} layers")
     L.append(f"module {module_name} (")
     L.append("    input  wire                    clk,")
     L.append("    input  wire                    rst_n,")
@@ -518,27 +547,38 @@ def emit_pipelined_module(model, layers, bits, frac, module_name):
         L.append(f"    output wire signed [{bits-1}:0] y{j},")
     L.append("    output reg                     done")
     L.append(");")
-    # Internal alias arrays
+
+    # Internal aliases
     L.append(f"wire signed [{bits-1}:0] x [0:{n_input-1}];")
     for i in range(n_input):
         L.append(f"assign x[{i}] = x{i};")
     L.append(f"wire signed [{bits-1}:0] y [0:{n_output-1}];")
     for j in range(n_output):
         L.append(f"assign y{j} = y[{j}];")
-    L.append(f"localparam BITS = {bits};")
-    L.append(f"localparam FRAC = {frac};")
-    L.append(f"localparam N_LAYERS = {n_layers};")
-    L.append(f"localparam TOTAL_W = {len(all_w)};")
-    L.append(f"localparam TOTAL_B = {len(all_b)};")
-    L.append(f"localparam MAX_BUF = {max_buf};")
-    L.append("reg signed [BITS-1:0] W [0:TOTAL_W-1];")
+
+    # Localparams
+    L.append("localparam BITS = %d;" % bits)
+    L.append("localparam FRAC = %d;" % frac)
+    L.append("localparam W_BITS = %d;" % w_bits)
+    L.append("localparam W_FRAC = %d;" % w_frac)
+    L.append("localparam N_LAYERS = %d;" % n_layers)
+    L.append("localparam TOTAL_W = %d;" % len(all_w))
+    L.append("localparam TOTAL_B = %d;" % len(all_b))
+    L.append("localparam MAX_BUF = %d;" % max_buf)
+
+    # W register (uses W_BITS)
+    L.append("reg signed [W_BITS-1:0] W [0:TOTAL_W-1];")
     L.append("reg signed [BITS-1:0] B [0:TOTAL_B-1];")
     L.append("reg signed [BITS-1:0] buf_a [0:MAX_BUF-1];")
     L.append("reg signed [BITS-1:0] buf_b [0:MAX_BUF-1];")
+
+    # W/B init
     L.append("initial begin")
-    for i, w in enumerate(all_w): L.append(f"    W[{i}] = {vlit(w, bits)};")
+    for i, w in enumerate(all_w): L.append(f"    W[{i}] = {vlit(w, w_bits)};")
     for i, b in enumerate(all_b): L.append(f"    B[{i}] = {vlit(b, bits)};")
     L.append("end")
+
+    # FSM state
     L.append("localparam ST_IDLE = 2'd0;")
     L.append("localparam ST_MAC  = 2'd1;")
     L.append("localparam ST_DONE = 2'd2;")
@@ -569,6 +609,8 @@ def emit_pipelined_module(model, layers, bits, frac, module_name):
     L.append("        end")
     L.append("    endcase")
     L.append("end")
+
+    # Address computation
     L.append("wire [15:0] d_oc = (L_OH*L_OW==0) ? 0 : out_count / (L_OH*L_OW);")
     L.append("wire [15:0] d_oy = (L_OW==0) ? 0 : (out_count / L_OW) % L_OH;")
     L.append("wire [15:0] d_ox = (L_OW==0) ? 0 : out_count % L_OW;")
@@ -585,18 +627,27 @@ def emit_pipelined_module(model, layers, bits, frac, module_name):
     L.append("wire [15:0] in_addr = (L_TYPE==0) ? in_addr_conv : (L_TYPE==1) ? in_addr_fc : in_addr_pool;")
     L.append("wire use_buf_a = (layer[0]==1'b0);")
     L.append("wire signed [BITS-1:0] in_val = use_buf_a ? buf_a[in_addr] : buf_b[in_addr];")
-    L.append("wire signed [BITS-1:0] w_val = W[w_addr];")
+
+    # Bias indexing
     L.append("wire [15:0] bias_idx = (L_TYPE==0) ? d_oc : out_count;")
-    L.append(f"wire signed [BITS-1:0] bias_val = (L_TYPE==2) ? {vlit(0,bits)} : B[L_B_BASE + bias_idx];")
-    L.append("wire signed [2*BITS-1:0] prod_full = w_val * in_val;")
-    L.append("wire signed [BITS-1:0] prod_shr = prod_full >>> FRAC;")
+    L.append(f"wire signed [BITS-1:0] bias_val = (L_TYPE==2) ? {vlit(0, bits)} : B[L_B_BASE + bias_idx];")
+
+    # Multiply: W_BITS × BITS
+    L.append("wire signed [W_BITS-1:0] w_val = W[w_addr];")
+    L.append("wire signed [W_BITS+BITS-1:0] prod_full = w_val * in_val;")
+    L.append("wire signed [BITS-1:0] prod_shr = prod_full >>> W_FRAC;")
+
+    # Next acc / activation
     L.append("wire signed [BITS-1:0] next_acc = (L_TYPE==2) ? ((mac_count==0) ? in_val : ((in_val > pool_max) ? in_val : pool_max)) : ((mac_count==0) ? (bias_val + prod_shr) : (acc + prod_shr));")
     L.append(f"wire signed [BITS-1:0] act_out = (L_ACT==0) ? ((next_acc>0) ? next_acc : {vlit(0,bits)}) :")
     L.append(f"    (L_ACT==2) ? ((next_acc >= {vlit(two,bits)}) ? {vlit(one,bits)} : (next_acc <= {vlit(-two,bits)}) ? {vlit(0,bits)} : {vlit(half,bits)} + (next_acc>>>2)) :")
     L.append(f"    (L_ACT==3) ? ((next_acc >= {vlit(two,bits)}) ? {vlit(one,bits)} : (next_acc <= {vlit(-two,bits)}) ? {vlit(-one,bits)} : (next_acc>>>1)) : next_acc;")
+
     L.append("wire last_mac = (mac_count == L_MACS - 1);")
     L.append("wire last_out = (out_count == L_OUTS - 1);")
     L.append("wire last_layer = (layer == N_LAYERS - 1);")
+
+    # FSM
     L.append("integer i;")
     L.append("always @(posedge clk or negedge rst_n) begin")
     L.append("    if (!rst_n) begin")
@@ -605,7 +656,8 @@ def emit_pipelined_module(model, layers, bits, frac, module_name):
     L.append("        ST_IDLE: begin")
     L.append("            done<=0;")
     L.append("            if (start) begin")
-    L.append(f"                for (i=0; i<MAX_BUF; i=i+1) buf_a[i] <= (i < {n_input}) ? x[i] : {vlit(0,bits)};")
+    L.append(f"                for (i=0; i<{n_input}; i=i+1) buf_a[i] <= x[i];")
+    L.append(f"                for (i={n_input}; i<MAX_BUF; i=i+1) buf_a[i] <= {vlit(0,bits)};")
     L.append("                layer<=0; mac_count<=0; out_count<=0; acc<=0; state<=ST_MAC;")
     L.append("            end")
     L.append("        end")
@@ -625,6 +677,8 @@ def emit_pipelined_module(model, layers, bits, frac, module_name):
     L.append("        ST_DONE: begin done<=1; state<=ST_IDLE; end")
     L.append("    endcase")
     L.append("end")
+
+    # Output tie-off
     L.append("genvar g;")
     L.append("generate")
     L.append(f"    for (g=0; g<{n_output}; g=g+1) begin : OUT_TIE")
@@ -633,7 +687,9 @@ def emit_pipelined_module(model, layers, bits, frac, module_name):
     L.append("    end")
     L.append("endgenerate")
     L.append("endmodule")
+
     return "\n".join(L) + "\n", n_input, n_output
+
 
 
 def emit_pipelined_tb(module_name, n_in, n_out, bits, frac, vectors):
@@ -693,6 +749,7 @@ def main():
     ap.add_argument("--module", default="nn_top")
     ap.add_argument("--no-tb", action="store_true")
     ap.add_argument("--pipelined", action="store_true", help="Time-multiplexed MAC")
+    ap.add_argument("--int8", action="store_true", help="8-bit weights (Q4.4), 16-bit activations")
     args = ap.parse_args()
 
     print(f"Loading {args.input}...")
@@ -710,7 +767,7 @@ def main():
 
     print(f"Quantize Q{args.bits-args.frac}.{args.frac}")
     if args.pipelined:
-        v, n_in, n_out = emit_pipelined_module(model, layers, args.bits, args.frac, args.module)
+        v, n_in, n_out = emit_pipelined_module(model, layers, args.bits, args.frac, args.module, args.output, args.int8)
     else:
         v, n_in, n_out = emit_module(model, layers, args.bits, args.frac, args.module)
     open(args.output, "w").write(v)
@@ -731,7 +788,7 @@ def main():
         vecs = []
         for name, raw in cases:
             q_in = quantize(raw, args.bits, args.frac).tolist()
-            q_out = ref_forward(layers, shapes, q_in, args.bits, args.frac)
+            q_out = ref_forward(layers, shapes, q_in, args.bits, args.frac, args.int8)
             vecs.append((q_in, q_out))
             print(f"  vector {name} -> {q_out[:4]}{'...' if len(q_out) > 4 else ''}")
 
