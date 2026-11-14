@@ -138,7 +138,7 @@ fn run() -> Result<(), String> {
         match aster_compiler::parser::parse_source(&src) {
             Ok(file) => {
                 let formatted = aster_compiler::format::format_file(&file)
-                    .map_err(|e| format!("{}", e))?;
+                    .map_err(|e| e.to_string())?;
                 match &output {
                     Some(p) => fs::write(p, &formatted)
                         .map_err(|e| format!("cannot write {}: {}", p.display(), e))?,
@@ -159,7 +159,7 @@ fn run() -> Result<(), String> {
     let file = aster_compiler::codegen::specialize_generic_fns(&file);
 
     if emit == Emit::Ast {
-        println!("{:#?}", &file);
+        println!("{:#?}", file);
         return Ok(());
     }
 
@@ -433,9 +433,7 @@ fn suggest_name(message: &str, src: &str) -> Option<String> {
     if !is_lookup { return None; }
 
     let name = if let Some(start) = message.find("`") {
-        if let Some(end_rel) = message[start + 1..].find("`") {
-            Some(&message[start + 1..start + 1 + end_rel])
-        } else { None }
+        message[start + 1..].find("`").map(|end_rel| &message[start + 1..start + 1 + end_rel])
     } else { None };
 
     let name = name?;

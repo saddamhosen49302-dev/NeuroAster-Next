@@ -1,0 +1,438 @@
+
+
+===== A1. Backend count in README =====
+4: WebAssembly, AVR, PLC Structured Text, and Verilog. One source, five backends.
+8: Most languages pick one target. NeuroAster aims at software *and* hardware from
+31: target\release\asterc.exe hello.ast -o hello.c
+60: ## Backends
+62: | Target     | Flag               | Status                |
+64: | C (default)| --target host      | full                  |
+65: | WebAssembly| --target wasm      | struct/generic/return; closures unsupported (test 37) |
+66: | AVR        | --target avr       | MVP                   |
+67: | PLC ST     | --target plc-st    | MVP                   |
+68: | Verilog    | --target verilog   | struct/module         |
+69: | LLVM text  | --target llvm      | partial               |
+95: .\target\release\asterc.exe $f.FullName -o $c
+183: codegen/       Backends: c, wasm, avr, plc_st, verilog
+187: smoke_tests/       18 integration tests across targets
+200: powershell -File smoke.ps1 # 18 automated (C + WASM + AVR + PLC + Verilog)
+203: # available for targeted/manual runs — automated expansion in progress
+211: - `build [--target <name>]` — build host or stm32f4
+212: - `run [--target <name>]` — build + run
+213: - `flash --target stm32f4` — flash .elf via openocd
+226: | STM32F407 flash budget | 1 MB | — | 0.27% / 0.33% used |
+239: - Basic GPIO blink: `examples/stm32f4/blink.ast` — 592 B
+240: - AVR backend: 14/14 smoke tests
+242: **f32 vs f64 on STM32F4 (verified):**
+263: Provides `trait GpioOut` + `struct Pin { port, pin }` for STM32F4 GPIO.
+269: Verified: 692 B `.elf`, 115 instructions on STM32F4. Backed by
+270: `tools/mcu-stm32f4/gpio_hal.c` C shim (no volatile needed in Aster).
+
+===== A2. f32 mentions in README =====
+231: - `float` = C `double` (f64) ? Cortex-M4 has no native f64 FPU ? **software emulation, 10-50× slower than f32**
+232: - **No `f32` type yet** (future work: 2-4 weeks)
+234: - ? **`[T; N]` typed arrays** — `let a: [f32; 4] = [...];` for explicit element type + size
+242: **f32 vs f64 on STM32F4 (verified):**
+244: - f32 (hardware FPU): **6.48 µs**
+245: - **14.6× faster** — Cortex-M4 hardware FPU supports single-precision only
+247: Use `f32` for MCU float math. Use `float` (f64) for host/server where
+256: Weights embedded as f32 stack arrays. Verified argmax matches Python
+
+===== A3. Smoke test count in README =====
+187: smoke_tests/       18 integration tests across targets
+200: powershell -File smoke.ps1 # 18 automated (C + WASM + AVR + PLC + Verilog)
+201: # 112 smoke test files exist in smoke_tests/; 18 covered by smoke.ps1
+203: # available for targeted/manual runs — automated expansion in progress
+240: - AVR backend: 14/14 smoke tests
+
+===== A4. Unit test count in README =====
+194: cargo test --lib           # 633 unit tests
+195: cargo test --test e2e      # 37 end-to-end tests
+197: #   634 pass + 2 honest-gap #[ignore]:
+
+===== B1. Backend count in PROJECT_INDEX =====
+25: | compiler/ | Rust compiler (lexer, parser, sema, 7 codegen backends) |
+31: | tools/mcu-stm32f4/ | STM32F4 bare-metal (startup.s, linker.ld, gpio_hal.c) |
+32: | examples/ | ONNX, NN, SNN, CNN, STM32 demos |
+33: | smoke_tests/ | 121 tests (56 automated, 5 backends) |
+45: **Backends (7):** C (default), WASM, AVR, STM32F4 bare-metal, Verilog, PLC ST, LLVM
+53: - examples/xor_from_onnx_mcu.ast — ONNX model ? STM32F4 .elf (3468 Bytes)
+58: - build --target stm32f4 / flash --target stm32f4
+66: **Missing language features:** iterators (`for x in v`), string methods (`.len/.split/.trim`), `format!` macro, `mod` multi-file (asterpkg strips `mod X;`/`use X::Y;` before combining), tuple destructure `let (a,b) = pair`, closures (all backends), generic methods, associated types, HRTB (`for<'a>`, `#[ignore]`), covariance (`#[ignore]`), async/await (eager only)
+70: **Infra:** real STM32 flash not tested (needs OpenOCD + board), 94 orphan smoke tests (FFI/system-lib dependent), Android/Linux not in CI
+119: | aster-hal v0.4 | All 5 traits on STM32F4 + AVR ATmega328P (414-1216 B demos) |
+123: | f32 type | Hardware float, 14.6× faster on STM32F4 |
+129: | 085387c | ONNX ? STM32F4 .elf (3468 Bytes) |
+167: | Real STM32 flash (needs OpenOCD + board) | 30 min (with HW) | Medium |
+
+===== B2. f32 in PROJECT_INDEX =====
+121: | [T; N] typed array | Explicit size: let a: [f32; 4] = [...]; |
+123: | f32 type | Hardware float, 14.6× faster on STM32F4 |
+160: - Documented 4 MCU limitations: f64 emulation, no f32, no stack array, no const T*
+161: - Next priority: f32 type (2-4 weeks) ? MCU speed 10-50× faster
+
+===== B3. Test counts in PROJECT_INDEX =====
+33: | smoke_tests/ | 121 tests (56 automated, 5 backends) |
+70: **Infra:** real STM32 flash not tested (needs OpenOCD + board), 94 orphan smoke tests (FFI/system-lib dependent), Android/Linux not in CI
+78: | Lib | 634 pass + 2 ignored | cargo test --lib |
+79: | E2E | 37 pass | cargo test --test e2e |
+80: | LSP | 24 pass | cargo test -p aster-lsp |
+81: | asterpkg | 15 pass | cargo test -p asterpkg |
+82: | Smoke | 56/56 | powershell -File smoke.ps1 |
+131: | e456a21 | CNN inference demo |
+146: | Capabilities | This file + README.md + smoke_tests/ |
+147: | Tests | cargo test --lib, smoke.ps1, cargo test -p asterpkg |
+148: | Examples | examples/ + smoke_tests/ |
+
+===== C1. cargo test --lib (summary only) =====
+
+>>> cargo test --lib 2>&1 | Select-String 'test result'
+
+test result: FAILED. 631 passed; 3 failed; 2 ignored; 0 measured; 0 filtered out; finished in 7.73s
+
+
+
+
+===== C2. cargo test --test e2e (summary only) =====
+
+>>> cargo test --test e2e 2>&1 | Select-String 'test result'
+
+test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+
+
+
+===== C3. cargo test -p asterpkg (summary only) =====
+
+>>> cargo test -p asterpkg 2>&1 | Select-String 'test result'
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.26s
+
+
+
+
+===== C4. cargo test -p aster-lsp (summary only) =====
+
+>>> cargo test -p aster-lsp 2>&1 | Select-String 'test result'
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+
+
+===== D1. smoke_tests file count =====
+
+>>> (Get-ChildItem smoke_tests -File).Count
+222
+
+
+===== D2. smoke_tests by extension =====
+
+>>> Get-ChildItem smoke_tests -File | Group-Object Extension | ForEach-Object { '': 0'' }
+ERROR: At line:1 char:79
++ ... oke_tests -File | Group-Object Extension | ForEach-Object { '': 0'' }
++                                                                   ~
+Unexpected token ':' in expression or statement.
+
+===== D3. smoke.ps1 header (how many it runs) =====
+
+>>> Get-Content smoke.ps1 -TotalCount 60
+# Aster smoke test runner â€” expanded (18 -> ~57 tests)
+# Grouped by backend via filename prefix. FFI libs (41-120) skipped
+# (require system libs). Negative tests (37, 57) skipped.
+
+$root = "C:\Users\hp\NeuroAster-Next"
+Set-Location $root
+$asterc = "$root\target\release\asterc.exe"
+$smokeDir = "$root\smoke_tests"
+
+$pass = 0
+$fail = 0
+$skip = 0
+$failNames = @()
+
+function Test-One($baseName, $extraArgs, $outExt) {
+    $f = Get-ChildItem $smokeDir -Filter "$baseName`_*.ast" -EA SilentlyContinue |
+         Where-Object { $_.BaseName -match "^$baseName`_" } | Select-Object -First 1
+    if (-not $f) { $script:skip++; Write-Host "  SKIP  $baseName (file missing)" -ForegroundColor Gray; return }
+    $out = Join-Path $smokeDir ($f.BaseName + $outExt)
+    $runLog = "$root\smoke-run.log"
+    if ($extraArgs) {
+        cmd /c "`"$asterc`" `"$($f.FullName)`" $extraArgs -o `"$out`" 2>&1 > `"$runLog`""
+    } else {
+        cmd /c "`"$asterc`" `"$($f.FullName)`" -o `"$out`" 2>&1 > `"$runLog`""
+    }
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host ("  PASS  {0}" -f $f.BaseName) -ForegroundColor Green
+        $script:pass++
+    } else {
+        Write-Host ("  FAIL  {0}" -f $f.BaseName) -ForegroundColor Red
+        Get-Content $runLog -Tail 2 | ForEach-Object { Write-Host "        $_" -ForegroundColor Yellow }
+        $script:fail++
+        $script:failNames += $f.BaseName
+    }
+}
+
+# ---- C backend (01-14) ----
+Write-Host "`n=== C backend (01-14) ===" -ForegroundColor Cyan
+foreach ($n in 1..14) { Test-One ("{0:D2}" -f $n) "" ".c" }
+
+# 121+: extended tests
+Test-One "121" "" ".c"
+
+# ---- WASM ----
+Write-Host "`n=== WASM (14 tests) ===" -ForegroundColor Cyan
+foreach ($n in @('20','32','33','34','35','36','60','80','81','82','84','85','89','95')) { Test-One $n "--target wasm" ".wat" }
+
+# ---- AVR ----
+Write-Host "`n=== AVR (14 tests) ===" -ForegroundColor Cyan
+foreach ($n in @('21','28','29','61','62','75','86','87','88','90','91','92','93','97')) { Test-One $n "--target avr" ".ino" }
+
+# ---- PLC ST ----
+Write-Host "`n=== PLC ST (5 tests) ===" -ForegroundColor Cyan
+foreach ($n in @('22','30','31','76','77')) { Test-One $n "--target plc-st" ".st" }
+
+# ---- Verilog ----
+Write-Host "`n=== Verilog (6 tests) ===" -ForegroundColor Cyan
+foreach ($n in @('23','24','25','26','27','74')) { Test-One $n "--target verilog" ".v" }
+
+# ---- LLVM ----
+
+
+===== E1. tools/fpga contents =====
+
+>>> Get-ChildItem tools\fpga -Recurse -File | Select-Object FullName, Length
+
+FullName                                                               Length
+--------                                                               ------
+C:\Users\hp\NeuroAster-Next\tools\fpga\build-ice40.ps1                   1487
+C:\Users\hp\NeuroAster-Next\tools\fpga\icebreaker.pcf                     198
+C:\Users\hp\NeuroAster-Next\tools\fpga\examples\cnn_input_all_0x08.hex    192
+C:\Users\hp\NeuroAster-Next\tools\fpga\examples\cnn_top_tb.v              970
+C:\Users\hp\NeuroAster-Next\tools\fpga\examples\cnn_top_wrapper.v        2759
+
+
+
+
+===== E2. FPGA README present? =====
+
+>>> Test-Path tools\fpga\README.md
+False
+
+
+===== E3. Which top module? =====
+cnn_top_tb.v:2: module tb_cnn_top;
+cnn_top_tb.v:8: cnn_top DUT (
+cnn_top_tb.v:18: $display("=== cnn_top testbench (all 0x08 input) ===");
+cnn_top_wrapper.v:5: module cnn_top (
+cnn_top_wrapper.v:24: wire cnn_clk_en;
+cnn_top_wrapper.v:99: .clk_en(cnn_clk_en)
+
+===== E4. iCE40 vs ECP5 references =====
+build-ice40.ps1:1: # tools/fpga/build-ice40.ps1
+build-ice40.ps1:2: # Generate iCE40 UP5K bitstream from Verilog or .ast
+build-ice40.ps1:17: Write-Host "[1/4] synth_ice40 ($Input)..."
+build-ice40.ps1:18: & yosys -p "read_verilog -sv `"$Input`"; synth_ice40 -top $Top -json `"$json`""
+build-ice40.ps1:21: Write-Host "[2/4] nextpnr-ice40 ($Top)..."
+build-ice40.ps1:22: & nextpnr-ice40 --up5k --package sg48 --json $json --pcf $Pcf --asc $asc --freq 12 --timing-allow-fail --pcf-allow-unconstrained
+cnn_top_wrapper.v:1: // Auto-generated wrapper for cnn_small_int8 on ECP5
+
+===== F1. imports in onnx2verilog.py =====
+import argparse
+import numpy as np
+import onnx
+from onnx import numpy_helper
+
+===== F2. imports in examples\generate_*.py =====
+generate_cnn_maxpool_onnx.py: import numpy as np
+generate_cnn_maxpool_onnx.py: import onnx
+generate_cnn_maxpool_onnx.py: from onnx import helper, numpy_helper, TensorProto
+generate_cnn_maxpool_onnx.py: import onnxruntime as ort
+generate_cnn_multi_onnx.py: import numpy as np
+generate_cnn_multi_onnx.py: import onnx
+generate_cnn_multi_onnx.py: from onnx import helper, numpy_helper, TensorProto
+generate_cnn_multi_onnx.py: import onnxruntime as ort
+generate_cnn_onnx.py: import numpy as np
+generate_cnn_onnx.py: import onnx
+generate_cnn_onnx.py: from onnx import helper, numpy_helper, TensorProto
+generate_cnn_onnx.py: import onnxruntime as ort
+generate_lenet5_60k.py: import numpy as np
+generate_lenet5_60k.py: import onnx
+generate_lenet5_60k.py: from onnx import helper, numpy_helper, TensorProto
+generate_lenet5_60k.py: import onnxruntime as ort
+generate_single_conv_60k.py: import numpy as np
+generate_single_conv_60k.py: import onnx
+generate_single_conv_60k.py: from onnx import helper, numpy_helper, TensorProto
+generate_single_conv_60k.py: import onnxruntime as ort
+generate_xor_onnx.py: import numpy as np
+generate_xor_onnx.py: import onnx
+generate_xor_onnx.py: from onnx import helper, numpy_helper, TensorProto
+generate_xor_onnx.py: import onnxruntime as ort
+onnx_to_aster.py: import onnx
+onnx_to_aster.py: from onnx import numpy_helper
+onnx_to_aster_cnn.py: import numpy as np
+onnx_to_aster_cnn.py: import onnx
+onnx_to_aster_cnn.py: from onnx import numpy_helper
+onnx_to_aster_cnn.py: import sys
+onnx_to_aster_int8_pure.py: import numpy as np
+onnx_to_aster_int8_pure.py: import onnx
+onnx_to_aster_int8_pure.py: from onnx import numpy_helper
+onnx_to_aster_int8_pure.py: import sys
+
+===== F3. installed versions =====
+
+>>> python -c "import onnx, numpy; print('onnx', onnx.__version__); print('numpy', numpy.__version__)"
+onnx 1.23.2
+numpy 2.5.4
+
+
+===== G1. bench dir counts =====
+
+>>> ''bench files: '' + (Get-ChildItem bench -Recurse -File).Count
+ERROR: At line:1 char:3
++ ''bench files: '' + (Get-ChildItem bench -Recurse -File).Count
++   ~~~~~
+Unexpected token 'bench' in expression or statement.
+
+>>> ''benchmarks files: '' + (Get-ChildItem benchmarks -Recurse -File).Count
+ERROR: At line:1 char:3
++ ''benchmarks files: '' + (Get-ChildItem benchmarks -Recurse -File).Co ...
++   ~~~~~~~~~~
+Unexpected token 'benchmarks' in expression or statement.
+
+===== G2. bench CSVs at root =====
+
+>>> Get-ChildItem bench-results*.csv | Select-Object Name, Length, LastWriteTime
+
+Name                                 Length LastWriteTime       
+----                                 ------ -------------       
+bench-results-201-full.csv            17228 11/7/2026 9:49:08 PM
+bench-results-v2-201.csv               8003 11/7/2026 6:31:10 PM
+bench-results-v2-20261106-210602.csv   6810 11/6/2026 9:06:02 PM
+bench-results-v2.csv                   5544 11/7/2026 8:53:47 AM
+bench-results.csv                      3875 11/6/2026 5:47:52 PM
+
+
+
+
+===== G3. docs benchmark files =====
+
+>>> Get-ChildItem docs -Filter *.md | Select-Object Name, Length
+
+Name                              Length
+----                              ------
+B1_generic_enum_specialization.md   5789
+bare_metal_design.md                5479
+benchmark_2026.md                   2032
+cross_platform_plan.md              7063
+getting-started.md                  1687
+language-reference.md               3277
+LSP_design.md                       7733
+ROADMAP.md                          6637
+RTL_BACKEND_REPORT.md               4148
+wasm_closures_design.md             2669
+
+
+
+
+===== G4. referenced files exist? =====
+
+>>> Test-Path docs\benchmark_2026.md
+True
+
+
+>>> Test-Path bench\_run\bench_zigcc.csv
+True
+
+
+===== H1. Duplicate commit messages =====
+
+>>> git log --all --format='%s' | Group-Object | Where-Object Count -gt 1 | Select-Object Count, Name
+
+Count Name                                                                     
+----- ----                                                                     
+    2 fix(fpga): correct SNN bitstream GÇö top module was 'ton' not 'snn_layer'
+    2 n++stdlib: String Phase 4 GÇö dynamic char buffer via C helper           
+    2 test(ffi): real SQLite end-to-end GÇö **T + &var + real library proven   
+
+
+
+
+===== H2. Current tag & push status =====
+
+>>> git tag
+v0.1.0-alpha
+
+
+>>> git remote -v
+backup	C:\backup\aster.git (fetch)
+backup	C:\backup\aster.git (push)
+
+
+>>> git log origin/master..HEAD --oneline 2>&1
+git : fatal: ambiguous argument 'origin/master..HEAD': unknown revision or path not in the working tree.
+At line:1 char:1
++ git log origin/master..HEAD --oneline 2>&1
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (fatal: ambiguou...e working tree.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+
+
+===== I1. cookbook count =====
+
+>>> (Get-ChildItem examples\cookbook -Filter *.ast -ErrorAction SilentlyContinue).Count
+10
+
+
+===== I2. cookbook files =====
+
+>>> Get-ChildItem examples\cookbook -Filter *.ast -ErrorAction SilentlyContinue | Select-Object Name
+
+Name                 
+----                 
+01_hello.ast         
+02_functions.ast     
+03_structs.ast       
+04_methods.ast       
+05_traits.ast        
+06_generic_fn.ast    
+07_generic_struct.ast
+08_control_flow.ast  
+09_while.ast         
+10_trait_bound.ast   
+
+
+
+
+===== J1. CI workflow summary =====
+
+>>> Get-Content .github\workflows\ci.yml -TotalCount 50
+name: CI
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+    branches: [ master, main ]
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ ubuntu-latest, windows-latest ]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build (release)
+        run: cargo build --release
+      - name: Test (release)
+        run: cargo test --release
+
+
+===== J2. gh installed? =====
+
+>>> Get-Command gh -ErrorAction SilentlyContinue | Select-Object Name, Version
+

@@ -82,7 +82,7 @@ pub fn build(project_dir: &Path, target: &str) -> Result<PathBuf, String> {
             .map_err(|e| format!("cannot read dep {}: {}", node.name, e))?;
         combined.push_str(&format!("// === dep: {} ===\n", node.name));
         combined.push_str(&dep_src);
-        combined.push_str("\n");
+        combined.push('\n');
     }
     let main_clean = strip_mod_use(&main_content);
     combined.push_str(&main_clean);
