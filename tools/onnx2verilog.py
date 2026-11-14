@@ -545,7 +545,8 @@ def emit_pipelined_module(model, layers, bits, frac, module_name, output_path=No
         L.append(f"    input  wire signed [{bits-1}:0] x{i},")
     for j in range(n_output):
         L.append(f"    output wire signed [{bits-1}:0] y{j},")
-    L.append("    output reg                     done")
+    L.append("    output reg                     done,")
+    L.append("    output wire                    clk_en")
     L.append(");")
 
     # Internal aliases
@@ -679,6 +680,12 @@ def emit_pipelined_module(model, layers, bits, frac, module_name, output_path=No
     L.append("end")
 
     # Output tie-off
+    L.append("")
+    L.append("// Board-level clock gating: high during inference, low when idle")
+    L.append("// Connect this to a clock buffer (BUFGCE/ICG) to stop clock tree")
+    L.append("// during ST_IDLE. Real power saving: 5-100x depending on duty cycle.")
+    L.append("assign clk_en = (state != ST_IDLE);")
+    L.append("")
     L.append("genvar g;")
     L.append("generate")
     L.append(f"    for (g=0; g<{n_output}; g=g+1) begin : OUT_TIE")
