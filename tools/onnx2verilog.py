@@ -298,10 +298,19 @@ def emit_module(model, layers, bits, frac, module_name):
         ""
     ]
     lines.append(f"module {module_name} (")
-    ports = [f"    input  wire signed [{bits-1}:0] x [0:{n_input-1}]"]
-    ports.append(f"    output wire signed [{bits-1}:0] y [0:{n_output-1}]")
+    ports = []
+    for i in range(n_input):
+        ports.append(f"    input  wire signed [{bits-1}:0] x{i}")
+    for j in range(n_output):
+        ports.append(f"    output wire signed [{bits-1}:0] y{j}")
     lines.append(",\n".join(ports))
     lines.append(");")
+    lines.append("")
+    # Internal alias arrays (Yosys-friendly: unpacked arrays work internally)
+    lines.append(f"    wire signed [{bits-1}:0] x [0:{n_input-1}];")
+    for i in range(n_input):
+        lines.append(f"    assign x[{i}] = x{i};")
+    lines.append(f"    wire signed [{bits-1}:0] y [0:{n_output-1}];")
     lines.append("")
 
     cur_name = "x"
@@ -326,9 +335,11 @@ def emit_module(model, layers, bits, frac, module_name):
             cur_name = prefix
         last_name = cur_name
 
-    lines.append("    // === Output tie-off ===")
+    lines.append("    // === Output tie-off (internal array y -> port yN) ===")
     for j in range(n_output):
         lines.append(f"    assign y[{j}] = {last_name}[{j}];")
+    for j in range(n_output):
+        lines.append(f"    assign y{j} = y[{j}];")
     lines.append("")
     lines.append("endmodule")
     return "\n".join(lines) + "\n", n_input, n_output
@@ -423,7 +434,10 @@ def emit_tb(module_name, n_in, n_out, bits, frac, vectors):
     L.append(f"    reg signed [{bits-1}:0] x [0:{n_in-1}];")
     L.append(f"    wire signed [{bits-1}:0] y [0:{n_out-1}];")
     L.append("")
-    L.append(f"    {module_name} DUT (.x(x), .y(y));")
+    L.append(f"    {module_name} DUT (")
+    conns = [f"        .x{i}(x[{i}])" for i in range(n_in)] + [f"        .y{j}(y[{j}])" for j in range(n_out)]
+    L.append(",\n".join(conns))
+    L.append("    );")
     L.append("")
     L.append("    integer errors;")
     L.append("    initial begin")
@@ -498,10 +512,19 @@ def emit_pipelined_module(model, layers, bits, frac, module_name):
     L.append("    input  wire                    clk,")
     L.append("    input  wire                    rst_n,")
     L.append("    input  wire                    start,")
-    L.append(f"    input  wire signed [{bits-1}:0] x [0:{n_input-1}],")
-    L.append(f"    output wire signed [{bits-1}:0] y [0:{n_output-1}],")
+    for i in range(n_input):
+        L.append(f"    input  wire signed [{bits-1}:0] x{i},")
+    for j in range(n_output):
+        L.append(f"    output wire signed [{bits-1}:0] y{j},")
     L.append("    output reg                     done")
     L.append(");")
+    # Internal alias arrays
+    L.append(f"wire signed [{bits-1}:0] x [0:{n_input-1}];")
+    for i in range(n_input):
+        L.append(f"assign x[{i}] = x{i};")
+    L.append(f"wire signed [{bits-1}:0] y [0:{n_output-1}];")
+    for j in range(n_output):
+        L.append(f"assign y{j} = y[{j}];")
     L.append(f"localparam BITS = {bits};")
     L.append(f"localparam FRAC = {frac};")
     L.append(f"localparam N_LAYERS = {n_layers};")
@@ -619,7 +642,13 @@ def emit_pipelined_tb(module_name, n_in, n_out, bits, frac, vectors):
     L.append(f"    reg signed [{bits-1}:0] x [0:{n_in-1}];")
     L.append(f"    wire signed [{bits-1}:0] y [0:{n_out-1}];")
     L.append("    wire done;")
-    L.append(f"    {module_name} DUT (.clk(clk), .rst_n(rst_n), .start(start), .x(x), .y(y), .done(done));")
+    L.append(f"    {module_name} DUT (")
+    conns = ["        .clk(clk)", "        .rst_n(rst_n)", "        .start(start)"]
+    conns += [f"        .x{i}(x[{i}])" for i in range(n_in)]
+    conns += [f"        .y{j}(y[{j}])" for j in range(n_out)]
+    conns += ["        .done(done)"]
+    L.append(",\n".join(conns))
+    L.append("    );")
     L.append("    initial clk = 0;")
     L.append("    always #5 clk = ~clk;")
     L.append("    integer errors, timeout_cnt;")
