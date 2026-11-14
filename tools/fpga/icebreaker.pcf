@@ -1,0 +1,4 @@
+# iCEBreaker v1.0e minimal PCF — only clock constrained
+# Other pins auto-routed (--pcf-allow-unconstrained)
+# Full pinout available at: https://github.com/icebreaker-fpga/icebreaker
+set_io clk 35
