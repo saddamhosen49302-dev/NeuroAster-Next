@@ -2585,8 +2585,6 @@ impl Checker {
                 }
             }
             UnOp::BitNot => t,
-            UnOp::BitNot => t,
-            UnOp::BitNot => t,
             UnOp::Ref | UnOp::RefMut => SemTy::Ref(Box::new(t)),
             UnOp::Deref => {
                 if let SemTy::Ref(inner) = t {

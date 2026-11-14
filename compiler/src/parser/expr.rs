@@ -79,16 +79,6 @@ impl Parser {
                 let inner = self.parse_unary(allow_struct_lit);
                 Expr::new(ExprKind::Unary { op: UnOp::BitNot, expr: Box::new(inner) }, start.merge(self.prev_span()))
             }
-            TokenKind::Tilde => {
-                self.bump();
-                let inner = self.parse_unary(allow_struct_lit);
-                Expr::new(ExprKind::Unary { op: UnOp::BitNot, expr: Box::new(inner) }, start.merge(self.prev_span()))
-            }
-            TokenKind::Tilde => {
-                self.bump();
-                let inner = self.parse_unary(allow_struct_lit);
-                Expr::new(ExprKind::Unary { op: UnOp::BitNot, expr: Box::new(inner) }, start.merge(self.prev_span()))
-            }
             TokenKind::Star => {
                 self.bump();
                 let inner = self.parse_unary(allow_struct_lit);

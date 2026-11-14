@@ -1,0 +1,82 @@
+﻿# Changelog
+
+All notable changes to NeuroAster.
+
+## [v0.1.0-alpha] — 2026-11-14
+
+First alpha. Aster compiles one source to C, WASM, AVR, STM32F4, Verilog, PLC ST, and LLVM (partial). ML pipeline deploys XOR / SNN / CNN to real FPGA and MCU hardware.
+
+### Added — language
+
+- Functions, structs, enums (payload + generics), traits + impls
+- Pattern matching + guards + struct destructuring
+- Generics (fn + struct), trait bounds (`<T: Show>`)
+- `?` operator for Int/Float payload propagation
+- `as` numeric casts, `~` bitwise NOT
+- Stack arrays `[1.0, 2.0]` + typed `[f32; N]`
+- `f32` type (hardware float on STM32F4)
+- `const T*` FFI type — direct C stdlib calls without shim
+- Async/await (eager, undocumented)
+- String RAII, struct pattern destructuring
+
+### Added — backends (7)
+
+- **C** (default) — full
+- **WebAssembly** — struct/generic/return; closures unsupported (test 37)
+- **AVR** — MVP; 14/14 smoke tests
+- **STM32F4** bare-metal — startup.s + linker.ld
+- **Verilog** — struct/module
+- **PLC ST** — MATIEC-validated (POU, FUNCTION_BLOCK)
+- **LLVM** text — partial
+
+### Added — ML pipeline
+
+- ONNX → Verilog transpiler (`tools/onnx2verilog.py`, 740 LOC) — Conv2d, sliding window, adder tree, pipelined time-multiplexed MAC
+- ONNX → Aster (native C, WASM, STM32F4 `.elf`)
+- First CNN deployed to ECP5 FPGA — real bitstream (commit `aaed8f1`)
+- XOR NN on STM32F4 — 3468 bytes, bit-matches Python reference
+- SNN LIF on MCU — 2828 bytes, ~7 µs @ 168 MHz (100 timesteps)
+- PLC ST neural network + CNN inference pipelines (validated)
+- `f32` on STM32F4: 14.6× faster than f64 emulation
+
+### Added — tooling
+
+- `asterpkg` package manager — `new`, `build`, `run`, `flash`, `publish`, `add`, `search`
+- `aster-lsp` language server (24 tests)
+- `smoke.ps1` cross-target validation harness
+- `tools/verify.ps1` — one-command cross-target check
+- Levenshtein "did you mean" diagnostic hints
+- `asterc --emit ast` AST dump
+
+### Added — performance work
+
+- Board-level clock gating (`clk_en` output)
+- `-noabc` synthesis mode (1.55× faster, 2.7× more cells — honest trade-off)
+- INT8 weights (4-5% reduction)
+- AVR sleep modes for edge-AI SNN workloads
+
+### Known limitations
+
+- **NLL**: ~42% complete
+- **Not implemented**: iterators (`for x in v`), string methods (`.len`, `.split`, `.trim`), `format!` macro, multi-file `mod` (asterpkg strips `mod`/`use` before combining), closures (all backends), tuple destructure, generic methods, associated types, HRTB (`for<'a>`), covariance
+- **Async/await**: eager only, undocumented
+- **f32**: not exposed as first-class source type yet (2-4 weeks future work); `float` is f64
+- **Ecosystem**: 0 public published packages, 1 contributor (bus factor 1)
+- **CI**: Linux + Windows only; macOS untested
+- **Smoke tests**: 56/121 automated; 65 require external libs / hardware
+
+### Corrections from earlier claims
+
+- Earlier "464-byte NN" was gcc const-folding on fixed inputs. Real XOR NN = **3468 bytes**. Documented in README.
+
+### Fixed
+
+- WASM f64 ops were always emitted as i64
+- Top module name for SNN bitstream was `ton` not `snn_layer`
+- NLL read-while-mutably-borrowed gap
+- `-noabc` perf claim (was inaccurate — corrected to 1.55× / 2.7× cells)
+- `Index` type inference in PLC ST
+
+---
+
+[Unreleased]: https://github.com/<you>/NeuroAster/compare/v0.1.0-alpha...HEAD

@@ -653,8 +653,6 @@ fn format_unop(op: &UnOp, out: &mut String) {
         UnOp::Neg => "-",
         UnOp::Not => "!",
         UnOp::BitNot => "~",
-        UnOp::BitNot => "~",
-        UnOp::BitNot => "~",
         UnOp::Deref => "*",
         UnOp::Ref => "&",
         UnOp::RefMut => "&mut ",

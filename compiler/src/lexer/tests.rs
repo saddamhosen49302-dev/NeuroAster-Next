@@ -299,7 +299,9 @@ fn error_on_unterminated_string() {
 
 #[test]
 fn error_on_unknown_char() {
-    assert!(matches!(one("#"), TokenKind::Error(_)));
+    // `#` is now TokenKind::Hash (attribute marker, see parser/mod.rs:307).
+    // The _ => fallback fires only for characters that cannot begin any token.
+    assert!(matches!(one("\u{00A7}"), TokenKind::Error(_)));
 }
 
 #[test]

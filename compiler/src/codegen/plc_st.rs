@@ -897,10 +897,6 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                     BinOp::Lt => "<", BinOp::Le => "<=",
                     BinOp::Gt => ">", BinOp::Ge => ">=",
                     BinOp::Shl => "SHL", BinOp::Shr => "SHR", BinOp::Rem => "MOD",
-                    _ => {
-                        self.error("unsupported op in PLC", e.span);
-                        "?"
-                    }
                 };
                 self.out.push('(');
                 self.emit_expr(left);
