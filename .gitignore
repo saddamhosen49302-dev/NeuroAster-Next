@@ -133,3 +133,9 @@ examples/*.npy
 __pycache__/
 *.pyc
 
+
+# Session artifacts (never commit)
+AUDIT_*.md
+fulltest_*.md
+inspect_*.txt
+clippy.log
