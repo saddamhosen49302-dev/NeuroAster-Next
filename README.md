@@ -202,7 +202,7 @@ cargo test --test e2e      # 37 end-to-end tests
 #     - nested_disjoint_field_refs_ok       (NLL field-read gap, v0.1.1)
 powershell -File smoke.ps1 # 56 automated (C + WASM + AVR + PLC + Verilog + LLVM)
 # 113 .ast smoke tests exist in smoke_tests/; 56 covered by smoke.ps1
-# 94 additional files (FFI libs, SQLite, fnptr, Android, negative tests)
+# 166 additional files not yet in smoke.ps1 (FFI libs, SQLite, fnptr, Android, negative tests)
 # available for targeted/manual runs — automated expansion in progress
 ```
 
