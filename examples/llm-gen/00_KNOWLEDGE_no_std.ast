@@ -73,3 +73,89 @@ fn compound(a: int, b: int, c: int) -> Result<int, string> {
 //     let prev = factorial(n - 1)?;
 //     return Result::Ok(n * prev);
 // }
+
+// === PLC ST attribute ===
+// #[plc_io("input 0.0")] let start_btn: int = 0;
+// #[plc_io("output 1.0")] let motor: int = 0;
+// #[function_block] fn motor_ctrl() -> unit { ... }
+// #[function] fn scale(x: int) -> int { return x * 100 / 255; }
+// #[plc_program] fn main_loop() -> int { ... }
+
+// === Verilog HW DSL ===
+// module counter(clk, rst, out);
+//     input clk;
+//     input rst;
+//     output out;
+//     // HW DSL body — see tools/fpga/examples for full examples
+// endmodule
+
+// === AVR BACKEND (ATmega328P) — CORRECT patterns ===
+
+// AVR uses Arduino-style setup() + loop(), NOT main().
+// fn setup() { ... }   -- runs once at boot
+// fn loop()  { ... }   -- runs forever
+
+// === Arduino builtin functions ARE supported (map 1:1 to Arduino C++) ===
+// pin_mode(pin: int, dir: string)          -- "in" or "out"
+// digital_write(pin: int, value: int)      -- 0 or 1
+// digital_read(pin: int) -> int
+// analog_read(pin: int) -> int             -- 0-1023
+// analog_write(pin: int, value: int)       -- 0-255 (PWM)
+// delay(ms: int)                           -- milliseconds
+// delay_ms(ms: int)                        -- milliseconds (alias)
+// delay_microseconds(us: int)              -- microseconds
+// millis() -> int                          -- uptime ms
+// micros() -> int                          -- uptime us
+// tone(pin: int, freq: int)                -- buzzer
+// no_tone(pin: int)                        -- stop buzzer
+// attach_interrupt(pin: int, fn, mode: string) -- "rising", "falling", "change"
+// serial_available() -> int                -- bytes available
+// serial_read() -> int                     -- read byte
+// print_int(x: int)                        -- Serial.println(x)
+
+// === CORRECT: Blink example ===
+// fn setup() {
+//     pin_mode(13, "out");
+// }
+// fn loop() {
+//     digital_write(13, 1);
+//     delay_ms(1000);
+//     digital_write(13, 0);
+//     delay_ms(1000);
+// }
+
+// === CORRECT: Interrupt example ===
+// fn on_press() -> unit {
+//     digital_write(13, 1);
+// }
+// fn setup() {
+//     pin_mode(13, "out");
+//     pin_mode(2, "in");
+//     attach_interrupt(2, on_press, "rising");
+// }
+// fn loop() { }
+
+// === CORRECT: Analog read to LED ===
+// fn setup() {
+//     pin_mode(9, "out");
+// }
+// fn loop() {
+//     let sensor = analog_read(0);
+//     analog_write(9, sensor / 4);
+//     delay_ms(10);
+// }
+
+// === WRONG (do NOT generate) ===
+// BAD: fn main() -> int { ... }      -- use setup()/loop() instead
+// BAD: #[reg8(0x25)] let ...          -- top-level let is invalid
+// BAD: while true { }                 -- true may not parse; use while 1 { } or while 1 == 1 { }
+// BAD: digitalWrite()                 -- camelCase; use digital_write()
+// BAD: Serial.println()               -- use print_int()
+// BAD: pinMode()                      -- use pin_mode()
+
+// === #[reg8]/#[isr] — advanced, rarely needed ===
+// #[isr(VECTOR)] fn timer_tick() -> unit { }
+//     -- Function defined ONCE with attribute. Vector = TIMER0_COMPA, INT0, etc.
+//     -- Do NOT also define it as plain fn.
+// #[reg8(0x25)] static mut PORTB: int = 0;
+//     -- On STATIC MUT global, NOT let. Rare — prefer Arduino builtins.

@@ -16,6 +16,23 @@ Key facts:
 - NO for-loops (use while), NO format!, NO string methods
 - print_int(x) for output
 
+FOR AVR BACKEND: use Arduino-style setup/loop, NOT main().
+Use ONLY these Arduino builtins (map to Arduino C++):
+pin_mode(pin, "in"/"out"), digital_write(pin, v), digital_read(pin),
+analog_read(pin), analog_write(pin, v), delay(ms), delay_ms(ms),
+delay_microseconds(us), millis(), micros(), tone(pin, freq), no_tone(pin),
+attach_interrupt(pin, fn, "rising"/"falling"/"change"),
+serial_available(), serial_read(), print_int(x)
+
+CRITICAL: Do NOT invent functions. Do NOT use:
+- mcu_* functions (mcu_gpio_init, mcu_delay_ms, mcu_gpio_toggle)
+- digitalWrite (camelCase - use digital_write with underscore)
+- pinMode (camelCase - use pin_mode)
+- delay_ms is fine, but delay_cycles is NOT
+- Serial.println (use print_int)
+
+If unsure, use the closest Arduino builtin from the list above.
+
 Use the REAL NeuroAster examples below as reference. Match their style."""
 
 def ask(q, n=5):
@@ -34,4 +51,5 @@ else:
         q = input("\n> ").strip()
         if q.lower() in ("exit","quit"): break
         if q: print(ask(q))
+
 

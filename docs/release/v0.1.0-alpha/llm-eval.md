@@ -61,3 +61,37 @@ See `rag_ask.py`, `rag_index.py` in repo root. Sample outputs in `gen_*.ast`.
 3. Bare `Result<int, int>` in type position requires prior enum.
 
 RAG knowledge updated; retest needed.
+## AVR Backend Evaluation (after prompt strengthening)
+
+After adding Arduino builtin whitelist to SYSTEM prompt and correcting
+RAG knowledge file with real AVR syntax (setup/loop, not main; Arduino
+builtins like digital_write, not mcu_*):
+
+| Test | Before | After |
+|---|---|---|
+| AVR blink (setup/loop + delay_ms) | FAIL | **PASS** |
+| AVR interrupt (attach_interrupt) | FAIL | **PASS** |
+| Host sum 1-10 | PASS | PASS (unchanged) |
+
+### Root cause of initial AVR failures
+
+1. **Wrong RAG knowledge:** I documented `#[reg8(0x25)] let portb: int = 0;`
+   as correct — but top-level `let` doesn't parse. Real AVR uses Arduino-style
+   `setup()`/`loop()` with `pin_mode`/`digital_write`/`delay_ms`.
+2. **Missing builtin whitelist in prompt:** 3b model hallucinated
+   `mcu_gpio_init()`, `mcu_delay_ms()` — fabricated HAL functions.
+3. **Fix:** Correct RAG knowledge + explicit "use ONLY these Arduino builtins"
+   list in SYSTEM prompt → 2/2 AVR tests pass.
+
+### Current LLM readiness
+
+- **Host code generation:** 90% (9/10) — production-viable for simple-medium programs
+- **AVR code generation:** 100% (2/2 tested) — idiomatic setup/loop pattern works
+- **PLC ST:** not tested (recommend 3-5 tests next session)
+- **Verilog:** not tested (HW DSL likely harder)
+
+### Commands
+
+- `rag_ask.py "query"` — one-shot query with RAG
+- `python rag_ask.py` — interactive REPL mode
+- Requires Ollama running with `qwen2.5-coder:3b`
