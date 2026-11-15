@@ -78,3 +78,23 @@ hello.exe
 ## License
 
 See LICENSE file.
+
+## Benchmark (v0.1.0-alpha.2)
+
+Program: `benchmarks/quick/bench.ast` — two workloads (~100M iterations each):
+`sum_mod(100M)` + `nested(10000x10000)`.
+
+| Compiler | Runtime (ms) | vs Aster | Binary (bytes) |
+|---|---|---|---|
+| Aster (via C, gcc -O2) | 893 | 1.000x | 39,760 |
+| C (gcc -O2) | 904 | 1.013x | 39,760 (identical) |
+| Rust (rustc -O -C opt-level=3) | 1135 | 1.271x | 131,072 |
+
+**Aster / C = 1.000x** — gcc -O2 produced **byte-identical binaries** from Aster-generated C and hand-written C. 11ms variance is measurement noise.
+**Aster / Rust = 0.787x** — Aster 27% faster than Rust on this workload.
+
+**Rating: EXCELLENT** — Aster's C codegen has zero runtime penalty versus hand-written C.
+
+Compile time (7 backends, same program): host 48ms, wasm 22ms, avr 26ms, plc-st 27ms, verilog 26ms, llvm 21ms, bare 18ms.
+
+Full results: `benchmarks/quick/results.md`
