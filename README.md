@@ -39,10 +39,10 @@ hello.exe
 |-------------------------------|---------|
 | Functions, structs, enums     | done    |
 | Pattern matching, guards      | done    |
-| Traits + impl blocks          | done    |
+| Traits + impl blocks          | done (3/7 backends: host, verilog, bare) |
 | Generic functions (T)         | done    |
 | Generic structs (Pair<T>)     | done    |
-| Trait bounds (<T: Show>)      | done    |
+| Trait bounds (<T: Show>)      | done (3/7 backends: host, verilog, bare) |
 | Method calls on primitives    | done    |
 | Monomorphization fn + struct  | done    |
 | NLL + lifetime checking       | ~42%    |
@@ -68,6 +68,24 @@ hello.exe
 | PLC ST     | --target plc-st    | MVP                   |
 | Verilog    | --target verilog   | struct/module         |
 | LLVM text  | --target llvm      | partial               |
+
+## Feature x Backend matrix (verified)
+
+45 features x 7 backends = 315 cells, tested via `asterc --target <backend>`.
+Full matrix: `docs/release/v0.1.0-alpha/matrix.md`
+
+| backend | PASS | UNSUP | ERR | % PASS |
+|---|---|---|---|---|
+| host    | 40 | 0  | 5 | 88.9% |
+| verilog | 40 | 0  | 5 | 88.9% |
+| bare    | 40 | 0  | 5 | 88.9% |
+| avr     | 34 | 5  | 6 | 75.6% |
+| plc-st  | 33 | 5  | 7 | 73.3% |
+| wasm    | 22 | 16 | 7 | 48.9% |
+| llvm    | 22 | 16 | 7 | 48.9% |
+
+Universal ERR (all 7 backends): `tuple_destr`, `for_loop`,
+`format_mac`, `str_method`, `mod_system` - all documented as "not yet".
 
 ## Cookbook
 
