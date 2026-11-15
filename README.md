@@ -26,6 +26,11 @@ fn main() -> int {
 
 Requires Rust (build compiler) and GCC (link C output).
 
+For Python tools (ONNX transpiler `tools/onnx2verilog.py`, generators in `examples/generate_*.py`):
+```
+pip install -r tools/requirements.txt
+```
+
 ```
 cargo build --release -p asterc
 target\release\asterc.exe hello.ast -o hello.c

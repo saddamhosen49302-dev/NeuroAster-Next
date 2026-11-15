@@ -1,0 +1,9 @@
+﻿# Python dependencies for tools/onnx2verilog.py and examples/generate_*.py
+# Install: pip install -r tools/requirements.txt
+
+onnx>=1.15,<2.0
+numpy>=1.24,<3.0
+protobuf>=4.21,<6.0
+
+# Optional - only needed for onnx_to_aster_int8_pure.py validation
+onnxruntime>=1.16,<2.0
