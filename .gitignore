@@ -154,3 +154,13 @@ test_*.exe
 raw_output.md
 neuroaster_db/
 .venv-rag/
+
+# LLM training artifacts (abandoned experiment)
+.venv-train/
+training_data/
+prep_data.py
+train_neuroaster_0.5b.py
+merge_lora.py
+test_0.5b.py
+chat_0.5b.py
+Modelfile
