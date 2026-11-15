@@ -1,7 +1,7 @@
 //! Block and statement parsing.
 
 use super::Parser;
-use crate::ast::{Block, Expr, ExprKind, Lit, Stmt, StmtKind};
+use crate::ast::{BinOp, Block, Expr, ExprKind, Lit, Stmt, StmtKind};
 use crate::lexer::{Span, TokenKind};
 
 impl Parser {
@@ -182,16 +182,136 @@ impl Parser {
                 self.bump();
                 let name = self.expect_ident().unwrap_or_default();
                 self.expect(TokenKind::In, "`in`");
-                let start = self.parse_expr(0);
-                self.expect(TokenKind::DotDot, "`..`");
-                let end = self.parse_expr(0);
-                let body = self.parse_block();
-                StmtResult::Stmt(StmtKind::ForRange {
-                    name,
-                    start,
-                    end,
-                    body,
-                })
+                let iter_expr = self.parse_expr_cond(0);
+
+                // Range iteration: for i in 0..10 { ... }
+                if self.eat(TokenKind::DotDot) {
+                    let end = self.parse_expr_cond(0);
+                    let body = self.parse_block();
+                    return StmtResult::Stmt(StmtKind::ForRange {
+                        name,
+                        start: iter_expr,
+                        end,
+                        body,
+                    });
+                }
+
+                // Collection iteration (Slice 1): for x in [1, 2, 3] { ... }
+                if self.at(TokenKind::LBrace) {
+                    let body = self.parse_block();
+                    let array_len = if let ExprKind::Array(elems) = &iter_expr.kind {
+                        elems.len()
+                    } else {
+                        self.error("for x in <expr> only supports inline array literals [1, 2, 3] in this version; use `for i in 0..n` for indexed access");
+                        return StmtResult::Skipped;
+                    };
+                    let span = iter_expr.span;
+                    let id = self.for_counter;
+                    self.for_counter += 1;
+                    let idx_name = format!("__for_idx_{}", id);
+                    let arr_name = format!("__for_arr_{}", id);
+
+                    // let __for_arr_N = <array literal>;
+                    let arr_stmt = StmtKind::Let {
+                        mutable: false,
+                        name: arr_name.clone(),
+                        ty: None,
+                        init: Some(iter_expr.clone()),
+                    };
+
+                    // let mut __for_idx_N = 0;
+                    let init_stmt = StmtKind::Let {
+                        mutable: true,
+                        name: idx_name.clone(),
+                        ty: None,
+                        init: Some(Expr::new(
+                            ExprKind::Lit(Lit::Int("0".into())),
+                            span,
+                        )),
+                    };
+
+                    // cond: __for_idx_N < N
+                    let cond = Expr::new(
+                        ExprKind::Binary {
+                            op: BinOp::Lt,
+                            left: Box::new(Expr::new(
+                                ExprKind::Path(vec![idx_name.clone()]),
+                                span,
+                            )),
+                            right: Box::new(Expr::new(
+                                ExprKind::Lit(Lit::Int(array_len.to_string())),
+                                span,
+                            )),
+                        },
+                        span,
+                    );
+
+                    // while body (Vec<Stmt>, NOT Vec<StmtKind>):
+                    //   let x = iter_expr[idx];
+                    //   <original body stmts>
+                    //   idx = idx + 1;
+                    let mut while_stmts: Vec<Stmt> = Vec::new();
+                    while_stmts.push(Stmt {
+                        kind: StmtKind::Let {
+                            mutable: false,
+                            name: name.clone(),
+                            ty: None,
+                            init: Some(Expr::new(
+                                ExprKind::Index {
+                                    object: Box::new(Expr::new(
+                                        ExprKind::Path(vec![arr_name.clone()]),
+                                        span,
+                                    )),
+                                    index: Box::new(Expr::new(
+                                        ExprKind::Path(vec![idx_name.clone()]),
+                                        span,
+                                    )),
+                                },
+                                span,
+                            )),
+                        },
+                        span,
+                    });
+                    while_stmts.extend(body.stmts.iter().cloned());
+                    while_stmts.push(Stmt {
+                        kind: StmtKind::Assign {
+                            target: Expr::new(ExprKind::Path(vec![idx_name.clone()]), span),
+                            value: Expr::new(
+                                ExprKind::Binary {
+                                    op: BinOp::Add,
+                                    left: Box::new(Expr::new(
+                                        ExprKind::Path(vec![idx_name.clone()]),
+                                        span,
+                                    )),
+                                    right: Box::new(Expr::new(
+                                        ExprKind::Lit(Lit::Int("1".into())),
+                                        span,
+                                    )),
+                                },
+                                span,
+                            ),
+                        },
+                        span,
+                    });
+
+                    let while_body = Block {
+                        stmts: while_stmts,
+                        tail: body.tail,
+                        span: body.span,
+                    };
+
+                    return StmtResult::Stmts(vec![
+                        arr_stmt,
+                        init_stmt,
+                        StmtKind::While {
+                            cond,
+                            body: while_body,
+                        },
+                    ]);
+                }
+
+                self.error("expected `..` or `{` after `for ... in ...`");
+                StmtResult::Skipped
             }
             TokenKind::Return | TokenKind::ReturnBangla => {
                 self.bump();

@@ -30,6 +30,7 @@ pub struct Parser {
     current: Token,
     prev_span: Span,
     collector: Collector,
+    for_counter: usize,
 }
 
 impl Parser {
@@ -42,6 +43,7 @@ impl Parser {
             current,
             prev_span: Span::dummy(),
             collector: Collector::new(),
+            for_counter: 0,
         }
     }
 
