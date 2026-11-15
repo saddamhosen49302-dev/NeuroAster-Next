@@ -795,13 +795,20 @@ impl WasmEmitter {
                     BinOp::Sub => if is_float { "f64.sub" } else { "i64.sub" },
                     BinOp::Mul => if is_float { "f64.mul" } else { "i64.mul" },
                     BinOp::Div => if is_float { "f64.div" } else { "i64.div_s" },
+                    BinOp::Rem => if is_float { self.error("float % not supported in WASM", e.span); "i64.const 0" } else { "i64.rem_s" },
                     BinOp::Eq => if is_float { "f64.eq" } else { "i64.eq" },
                     BinOp::Ne => if is_float { "f64.ne" } else { "i64.ne" },
                     BinOp::Lt => if is_float { "f64.lt" } else { "i64.lt_s" },
                     BinOp::Le => if is_float { "f64.le" } else { "i64.le_s" },
                     BinOp::Gt => if is_float { "f64.gt" } else { "i64.gt_s" },
                     BinOp::Ge => if is_float { "f64.ge" } else { "i64.ge_s" },
-                    _ => { self.error("unsupported binop in WASM", e.span); "i64.const 0" }
+                    BinOp::And => "i32.and",
+                    BinOp::Or => "i32.or",
+                    BinOp::BitAnd => if is_float { self.error("float bitwise not supported in WASM", e.span); "i64.const 0" } else { "i64.and" },
+                    BinOp::BitOr => if is_float { self.error("float bitwise not supported in WASM", e.span); "i64.const 0" } else { "i64.or" },
+                    BinOp::BitXor => if is_float { self.error("float bitwise not supported in WASM", e.span); "i64.const 0" } else { "i64.xor" },
+                    BinOp::Shl => if is_float { self.error("float shift not supported in WASM", e.span); "i64.const 0" } else { "i64.shl" },
+                    BinOp::Shr => if is_float { self.error("float shift not supported in WASM", e.span); "i64.const 0" } else { "i64.shr_s" },
                 };
                 self.ind();
                 writeln!(self.out, "{}", op_str).ok();
