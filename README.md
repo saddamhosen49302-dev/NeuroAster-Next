@@ -50,7 +50,7 @@ hello.exe
 | Trait bounds (<T: Show>)      | done (3/7 backends: host, verilog, bare) |
 | Method calls on primitives    | done    |
 | Monomorphization fn + struct  | done    |
-| NLL + lifetime checking       | ~42%    |
+| NLL + lifetime checking       | ~50%    |
 | Enum generics (Result<T, E>)  | done    |
 | Struct pattern destructuring  | done    |
 | ? operator (error propagation)| done    |

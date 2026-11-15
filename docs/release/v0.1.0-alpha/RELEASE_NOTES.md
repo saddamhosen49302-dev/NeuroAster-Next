@@ -60,7 +60,7 @@ Evidence: logs in this directory (test-*.log, build.log, clippy.log)
 - PLC ST: 5 UNSUP (same as AVR + struct generics)
 - Traits: 3/7 backends only (host, verilog, bare)
 
-**NLL borrow checker:** ~42% complete
+**NLL borrow checker:** ~50% complete
 Field-level disjoint borrow read-side gap, deferred to v0.1.1
 
 **Not yet:**
