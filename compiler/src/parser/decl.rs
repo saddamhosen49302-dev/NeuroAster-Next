@@ -6,6 +6,7 @@ use crate::lexer::{Span, TokenKind};
 
 impl Parser {
     pub(crate) fn parse_fn(&mut self) -> Option<Item> {
+        self.array_lengths.clear();
         let start = self.current_span();
         self.bump();
         // Allow `loop` keyword as fn name (Arduino convention: `fn loop()`)

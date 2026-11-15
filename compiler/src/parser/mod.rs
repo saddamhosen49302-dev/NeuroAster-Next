@@ -31,6 +31,7 @@ pub struct Parser {
     prev_span: Span,
     collector: Collector,
     for_counter: usize,
+    array_lengths: std::collections::HashMap<String, usize>,
 }
 
 impl Parser {
@@ -44,6 +45,7 @@ impl Parser {
             prev_span: Span::dummy(),
             collector: Collector::new(),
             for_counter: 0,
+            array_lengths: std::collections::HashMap::new(),
         }
     }
 

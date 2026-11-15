@@ -165,6 +165,9 @@ impl Parser {
                     None
                 };
                 self.expect(TokenKind::Semicolon, "`;`");
+                if let Some(Expr { kind: ExprKind::Array(elems), .. }) = &init {
+                    self.array_lengths.insert(name.clone(), elems.len());
+                }
                 StmtResult::Stmt(StmtKind::Let {
                     mutable,
                     name,
@@ -199,11 +202,21 @@ impl Parser {
                 // Collection iteration (Slice 1): for x in [1, 2, 3] { ... }
                 if self.at(TokenKind::LBrace) {
                     let body = self.parse_block();
-                    let array_len = if let ExprKind::Array(elems) = &iter_expr.kind {
-                        elems.len()
-                    } else {
-                        self.error("for x in <expr> only supports inline array literals [1, 2, 3] in this version; use `for i in 0..n` for indexed access");
-                        return StmtResult::Skipped;
+                    let (array_len, index_source) = match &iter_expr.kind {
+                        ExprKind::Array(elems) => (elems.len(), None),
+                        ExprKind::Path(segs) if segs.len() == 1 => {
+                            match self.array_lengths.get(&segs[0]).copied() {
+                                Some(n) => (n, Some(segs[0].clone())),
+                                None => {
+                                    self.error(format!("for x in `{}`: variable not tracked as array literal; declare with `let {} = [literal];` before the loop, or use `for i in 0..n` for indexed access", segs[0], segs[0]));
+                                    return StmtResult::Skipped;
+                                }
+                            }
+                        }
+                        _ => {
+                            self.error("for x in <expr> only supports inline array literals [1, 2, 3] or variables bound with `let v = [...]`; use `for i in 0..n` for indexed access");
+                            return StmtResult::Skipped;
+                        }
                     };
                     let span = iter_expr.span;
                     let id = self.for_counter;
@@ -211,12 +224,20 @@ impl Parser {
                     let idx_name = format!("__for_idx_{}", id);
                     let arr_name = format!("__for_arr_{}", id);
 
-                    // let __for_arr_N = <array literal>;
-                    let arr_stmt = StmtKind::Let {
-                        mutable: false,
-                        name: arr_name.clone(),
-                        ty: None,
-                        init: Some(iter_expr.clone()),
+                    // For inline array literal: need temp binding (C backend rejects inline index).
+                    // For variable case: use directly (avoid move).
+                    let arr_stmt_opt: Option<StmtKind> = match &index_source {
+                        None => Some(StmtKind::Let {
+                            mutable: false,
+                            name: arr_name.clone(),
+                            ty: None,
+                            init: Some(iter_expr.clone()),
+                        }),
+                        Some(_) => None,
+                    };
+                    let arr_ref = match &index_source {
+                        None => Expr::new(ExprKind::Path(vec![arr_name.clone()]), span),
+                        Some(var) => Expr::new(ExprKind::Path(vec![var.clone()]), span),
                     };
 
                     // let mut __for_idx_N = 0;
@@ -258,10 +279,7 @@ impl Parser {
                             ty: None,
                             init: Some(Expr::new(
                                 ExprKind::Index {
-                                    object: Box::new(Expr::new(
-                                        ExprKind::Path(vec![arr_name.clone()]),
-                                        span,
-                                    )),
+                                    object: Box::new(arr_ref.clone()),
                                     index: Box::new(Expr::new(
                                         ExprKind::Path(vec![idx_name.clone()]),
                                         span,
@@ -300,14 +318,16 @@ impl Parser {
                         span: body.span,
                     };
 
-                    return StmtResult::Stmts(vec![
-                        arr_stmt,
-                        init_stmt,
-                        StmtKind::While {
-                            cond,
-                            body: while_body,
-                        },
-                    ]);
+                    let mut out_stmts = Vec::new();
+                    if let Some(arr_stmt) = arr_stmt_opt {
+                        out_stmts.push(arr_stmt);
+                    }
+                    out_stmts.push(init_stmt);
+                    out_stmts.push(StmtKind::While {
+                        cond,
+                        body: while_body,
+                    });
+                    return StmtResult::Stmts(out_stmts);
                 }
 
                 self.error("expected `..` or `{` after `for ... in ...`");
