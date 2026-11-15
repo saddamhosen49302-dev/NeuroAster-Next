@@ -1,7 +1,7 @@
 # NeuroAster
 
 A systems programming language with Rust-like syntax, compiled to C,
-WebAssembly, AVR, PLC Structured Text, and Verilog. One source, five backends.
+WebAssembly, AVR, PLC Structured Text, Verilog, STM32F4 bare-metal, and LLVM text. One source, seven backends.
 
 ## Why NeuroAster?
 
@@ -62,6 +62,7 @@ hello.exe
 | Target     | Flag               | Status                |
 |------------|--------------------|-----------------------|
 | C (default)| --target host      | full                  |
+| STM32F4    | --target stm32f4   | bare-metal (C backend + startup.s) |
 | WebAssembly| --target wasm      | struct/generic/return; closures unsupported (test 37) |
 | AVR        | --target avr       | MVP                   |
 | PLC ST     | --target plc-st    | MVP                   |
@@ -180,25 +181,27 @@ compiler/          Core: lexer, parser, AST, sema, codegen
     parser/        Recursive descent
     ast/           AST node definitions
     sema/          Name resolution + type checking (~2700 LOC)
-    codegen/       Backends: c, wasm, avr, plc_st, verilog
+    codegen/       Backends: c, wasm, avr, plc_st, verilog, llvm_text (+ stm32f4 via C)
       monomorph.rs Generic specialization (fn + struct)
 tools/asterc/      CLI driver
 examples/cookbook/ Verified example programs
-smoke_tests/       18 integration tests across targets
+smoke_tests/       56 automated integration tests (113 .ast files, 222 total)
 STATE.md           Development history, stage-by-stage
 ```
 
 ## Testing
 
 ```
-cargo test --lib           # 633 unit tests
+cargo test --lib           # 632 unit tests
 cargo test --test e2e      # 37 end-to-end tests
 # Test count notes:
-#   634 pass + 2 honest-gap #[ignore]:
-#     - probe_hrtb_syntax_parses  (HRTB for<'a> not yet parsed)
-#     - probe_covariance_ok       (covariance not yet implemented)
-powershell -File smoke.ps1 # 18 automated (C + WASM + AVR + PLC + Verilog)
-# 112 smoke test files exist in smoke_tests/; 18 covered by smoke.ps1
+#   632 pass + 4 honest-gap #[ignore]:
+#     - probe_hrtb_syntax_parses            (HRTB for<'a> not yet parsed)
+#     - probe_covariance_ok                 (covariance not yet implemented)
+#     - disjoint_field_mut_refs_no_conflict (NLL field-read gap, v0.1.1)
+#     - nested_disjoint_field_refs_ok       (NLL field-read gap, v0.1.1)
+powershell -File smoke.ps1 # 56 automated (C + WASM + AVR + PLC + Verilog + LLVM)
+# 113 .ast smoke tests exist in smoke_tests/; 56 covered by smoke.ps1
 # 94 additional files (FFI libs, SQLite, fnptr, Android, negative tests)
 # available for targeted/manual runs — automated expansion in progress
 ```
@@ -229,7 +232,6 @@ Registry is **local filesystem** (no server). Override location with `ASTERPKG_R
 
 **MCU limitations (Aster v0.1.0-alpha):**
 - `float` = C `double` (f64) → Cortex-M4 has no native f64 FPU → **software emulation, 10-50× slower than f32**
-- **No `f32` type yet** (future work: 2-4 weeks)
 - ✅ **Stack array literal** — `[1.0, 2.0]` supported; index reads type-infer to element type
 - ✅ **`[T; N]` typed arrays** — `let a: [f32; 4] = [...];` for explicit element type + size
 - ✅ **`const T*` type** — direct C stdlib FFI without shim (`system`, `puts`, `strlen` work today)

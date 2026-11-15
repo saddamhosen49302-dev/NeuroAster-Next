@@ -30,7 +30,7 @@ This file is a map — where everything is. Any future session opens this first.
 | stdlib/ | Core stdlib (.a archives: vec, string, hashmap) |
 | tools/mcu-stm32f4/ | STM32F4 bare-metal (startup.s, linker.ld, gpio_hal.c) |
 | examples/ | ONNX, NN, SNN, CNN, STM32 demos |
-| smoke_tests/ | 121 tests (56 automated, 5 backends) |
+| smoke_tests/ | 113 .ast files, 222 total (56 automated, 7 backends) |
 | bench/ | 100 microbenchmarks (Aster/C/Rust) |
 | docs/ | Design + benchmark reports |
 | STATE.md | Development history by stage |
@@ -67,7 +67,7 @@ This file is a map — where everything is. Any future session opens this first.
 
 **Ecosystem:** 0 public published packages (aster-ml local-only), 1 contributor (bus factor 1)
 
-**Infra:** real STM32 flash not tested (needs OpenOCD + board), 94 orphan smoke tests (FFI/system-lib dependent), Android/Linux not in CI
+**Infra:** real STM32 flash not tested (needs OpenOCD + board), 57 additional .ast tests not in smoke.ps1 (FFI/system-lib dependent), Android/Linux not in CI
 
 ---
 
@@ -75,7 +75,7 @@ This file is a map — where everything is. Any future session opens this first.
 
 | Suite | Count | Command |
 |---|---|---|
-| Lib | 634 pass + 2 ignored | cargo test --lib |
+| Lib | 632 pass + 4 ignored | cargo test --lib |
 | E2E | 37 pass | cargo test --test e2e |
 | LSP | 24 pass | cargo test -p aster-lsp |
 | asterpkg | 15 pass | cargo test -p asterpkg |
