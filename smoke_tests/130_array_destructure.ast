@@ -1,0 +1,5 @@
+﻿fn main() -> int {
+    let arr = [1, 2];
+    let (a, b) = arr;
+    return a + b;
+}

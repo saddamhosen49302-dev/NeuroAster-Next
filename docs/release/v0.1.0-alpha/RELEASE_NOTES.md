@@ -1,4 +1,4 @@
-﻿# NeuroAster v0.1.0-alpha - Release Notes
+# NeuroAster v0.1.0-alpha - Release Notes
 
 **Date:** 2026-11-15
 **Commit:** 0199e79
@@ -48,7 +48,7 @@ Evidence: logs in this directory (test-*.log, build.log, clippy.log)
 ## Known gaps (documented, not bugs)
 
 **Universal across all 7 backends:**
-- tuple_destr - let (a, b) = pair;
+- tuple literals `(1, 2)` not yet - use array literals `[1, 2]`; array destructure `let (a, b) = arr;` IS supported
 - for_loop - for x in v
 - format_mac - format! macro
 - str_method - .len(), .split(), .trim()

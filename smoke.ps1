@@ -40,6 +40,7 @@ foreach ($n in 1..14) { Test-One ("{0:D2}" -f $n) "" ".c" }
 
 # 121+: extended tests
 Test-One "121" "" ".c"
+Test-One "130" "" ".c"
 
 # ---- WASM ----
 Write-Host "`n=== WASM (14 tests) ===" -ForegroundColor Cyan

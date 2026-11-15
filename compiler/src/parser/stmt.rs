@@ -1,7 +1,7 @@
-﻿//! Block and statement parsing.
+//! Block and statement parsing.
 
 use super::Parser;
-use crate::ast::{Block, Expr, ExprKind, Stmt, StmtKind};
+use crate::ast::{Block, Expr, ExprKind, Lit, Stmt, StmtKind};
 use crate::lexer::{Span, TokenKind};
 
 impl Parser {
@@ -101,6 +101,45 @@ impl Parser {
             TokenKind::Let | TokenKind::LetBangla => {
                 self.bump();
                 let mutable = self.eat(TokenKind::Mut);
+                // Array destructure: let (a, b) = src; -> let a = src[0]; let b = src[1];
+                if self.at(TokenKind::LParen) {
+                    self.bump();
+                    let mut binds: Vec<String> = Vec::new();
+                    loop {
+                        if self.at(TokenKind::RParen) { break; }
+                        let (id, _) = self.take_ident_span();
+                        if id.is_empty() {
+                            self.error("expected identifier in array destructure");
+                            return StmtResult::Skipped;
+                        }
+                        binds.push(id);
+                        if !self.eat(TokenKind::Comma) { break; }
+                    }
+                    self.expect(TokenKind::RParen, ")");
+                    self.expect(TokenKind::Assign, "=");
+                    let source = self.parse_expr(0);
+                    self.expect(TokenKind::Semicolon, ";");
+                    let mut kinds = Vec::new();
+                    for (idx, bind) in binds.iter().enumerate() {
+                        let access = Expr::new(
+                            ExprKind::Index {
+                                object: Box::new(source.clone()),
+                                index: Box::new(Expr::new(
+                                    ExprKind::Lit(Lit::Int(idx.to_string())),
+                                    source.span,
+                                )),
+                            },
+                            source.span,
+                        );
+                        kinds.push(StmtKind::Let {
+                            mutable: false,
+                            name: bind.clone(),
+                            ty: None,
+                            init: Some(access),
+                        });
+                    }
+                    return StmtResult::Stmts(kinds);
+                }
                 let (name, _) = self.take_ident_span();
                 // Step 7b/7c: destructure `let Struct { f1, nested: N { f2 }, .. } = src;`
                 if self.at(TokenKind::LBrace) && !name.is_empty() {

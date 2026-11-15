@@ -89,7 +89,10 @@ Full matrix: `docs/release/v0.1.0-alpha/matrix.md`
 | wasm    | 22 | 16 | 7 | 48.9% |
 | llvm    | 22 | 16 | 7 | 48.9% |
 
-Universal ERR (all 7 backends): `tuple_destr`, `for_loop`,
+Array destructure `let (a, b) = arr;` is supported (desugars to `a = arr[0]`, `b = arr[1]`).
+Tuple *literals* `(1, 2)` are not yet supported - use array literals `[1, 2]`.
+
+Universal ERR (all 7 backends): `for_loop`,
 `format_mac`, `str_method`, `mod_system` - all documented as "not yet".
 
 ## Cookbook
