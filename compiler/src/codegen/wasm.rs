@@ -586,36 +586,7 @@ impl WasmEmitter {
         }
         self.indent += 1;
 
-        for stmt in &sig.body.stmts {
-            if let StmtKind::Let { name, ty, init, .. } = &stmt.kind {
-                if self.locals.last().expect("last() guard: caller verified non-empty").contains_key(name) { continue; }
-                let lty = match ty {
-                    Some(t) => self.ty_to_wasm(t),
-                    None => init.as_ref().and_then(|e| self.infer_ty(e)).unwrap_or(WasmTy::I64),
-                };
-                self.ind();
-                write!(self.out, "(local ${} {})", name, lty.wat()).ok();
-                self.out.push('\n');
-                self.locals.last_mut().expect("locals stack non-empty after push").insert(name.clone(), lty);
-                // Track struct vars
-                let struct_name_opt: Option<String> = match ty {
-                    Some(t) => match &t.kind {
-                        TyKind::Path(segs) if segs.len() == 1 && self.structs.contains_key(&segs[0]) => {
-                            Some(segs[0].clone())
-                        }
-                        _ => None,
-                    },
-                    None => init.as_ref().and_then(|e| {
-                        if let ExprKind::StructLit { name: sn, .. } = &e.kind {
-                            if self.structs.contains_key(sn) { Some(sn.clone()) } else { None }
-                        } else { None }
-                    }),
-                };
-                if let Some(sn) = struct_name_opt {
-                    self.struct_vars.last_mut().expect("last_mut() guard: caller verified non-empty").insert(name.clone(), sn);
-                }
-            }
-        }
+        self.declare_locals_recursive(&sig.body);
 
         // Temp locals for struct literal construction
         let num_tmps: usize = sig.body.stmts.iter().map(Self::count_struct_lits_in_stmt).sum::<usize>()
@@ -753,6 +724,54 @@ impl WasmEmitter {
         }
     }
 
+    fn declare_locals_recursive(&mut self, block: &crate::ast::Block) {
+        for stmt in &block.stmts {
+            match &stmt.kind {
+                StmtKind::Let { name, ty, init, .. } => {
+                    if self.locals.last().map_or(true, |l| l.contains_key(name)) { continue; }
+                    let lty = match ty {
+                        Some(t) => self.ty_to_wasm(t),
+                        None => init.as_ref().and_then(|e| self.infer_ty(e)).unwrap_or(WasmTy::I64),
+                    };
+                    self.ind();
+                    write!(self.out, "(local ${} {})", name, lty.wat()).ok();
+                    self.out.push('\n');
+                    if let Some(l) = self.locals.last_mut() { l.insert(name.clone(), lty); }
+                    let struct_name_opt: Option<String> = match ty {
+                        Some(t) => match &t.kind {
+                            TyKind::Path(segs) if segs.len() == 1 && self.structs.contains_key(&segs[0]) => {
+                                Some(segs[0].clone())
+                            }
+                            _ => None,
+                        },
+                        None => init.as_ref().and_then(|e| {
+                            if let ExprKind::StructLit { name: sn, .. } = &e.kind {
+                                if self.structs.contains_key(sn) { Some(sn.clone()) } else { None }
+                            } else { None }
+                        }),
+                    };
+                    if let Some(sn) = struct_name_opt {
+                        if let Some(sv) = self.struct_vars.last_mut() { sv.insert(name.clone(), sn); }
+                    }
+                }
+                StmtKind::While { body, .. } => self.declare_locals_recursive(body),
+                StmtKind::ForRange { body, .. } => self.declare_locals_recursive(body),
+                StmtKind::Expr(e) => match &e.kind {
+                    ExprKind::Block(b) => self.declare_locals_recursive(b),
+                    ExprKind::If { then_block, else_branch, .. } => {
+                        self.declare_locals_recursive(then_block);
+                        if let Some(eb) = else_branch {
+                            if let ExprKind::Block(b) = &eb.kind {
+                                self.declare_locals_recursive(b);
+                            }
+                        }
+                    }
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+    }
     fn emit_expr(&mut self, e: &Expr) {
         match &e.kind {
             ExprKind::Lit(l) => self.emit_lit(l),
