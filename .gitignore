@@ -139,3 +139,7 @@ AUDIT_*.md
 fulltest_*.md
 inspect_*.txt
 clippy.log
+
+# Temporary matrix runs
+MATRIX_*.md
+MATRIX_v2_*.md
