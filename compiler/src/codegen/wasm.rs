@@ -795,6 +795,17 @@ impl WasmEmitter {
                     self.ind();
                     writeln!(self.out, "i32.eqz").ok();
                 }
+                UnOp::BitNot => {
+                    let bt_ty = self.infer_ty(expr);
+                    if matches!(bt_ty, Some(WasmTy::F64)) {
+                        self.error("float bitwise not supported in WASM", e.span);
+                    }
+                    self.emit_expr(expr);
+                    self.ind();
+                    writeln!(self.out, "i64.const -1").ok();
+                    self.ind();
+                    writeln!(self.out, "i64.xor").ok();
+                }
                 // &var / &mut var: struct locals already hold the heap pointer
                 // (i32 offset), so `&p` = `local.get $p` at WASM level - no
                 // instruction needed. Primitives needing real address-of would
