@@ -19,6 +19,9 @@ pub(crate) struct Checker {
     generic_scopes: Vec<HashMap<String, Vec<String>>>,
     structs: HashMap<String, HashMap<String, SemTy>>,
     scopes: ScopeStack,
+    /// NLL: when reading `p.a`, set (base="p", path=["a"]) so path_ty
+    /// does field-aware conflict checks instead of blanket variable-level.
+    field_read_ctx: Option<(String, Vec<String>)>,
     expected_ret: SemTy,
     in_loop: usize,
     current_fn_param_depth: usize,
@@ -189,6 +192,7 @@ impl Checker {
         );
         Self {
             globals,
+            field_read_ctx: None,
             enums: HashMap::new(),
             enum_payloads: HashMap::new(),
             impls: HashMap::new(),
@@ -2041,7 +2045,16 @@ impl Checker {
             ExprKind::Paren(inner) => self.check_expr(inner, collector),
             ExprKind::Await { inner } => self.check_expr(inner, collector),
             ExprKind::Field { object, name } => {
+                let saved_ctx = self.field_read_ctx.take();
+                if saved_ctx.is_none() {
+                    if let Some((base, path)) = Self::extract_field_path(expr) {
+                        self.field_read_ctx = Some((base, path));
+                    }
+                } else {
+                    self.field_read_ctx = saved_ctx.clone();
+                }
                 let obj_ty = self.check_expr(object, collector);
+                self.field_read_ctx = saved_ctx;
                 match obj_ty {
                     SemTy::Struct(sname) => {
                         let result = self
@@ -2507,12 +2520,26 @@ impl Checker {
                     return SemTy::Error;
                 }
 
-                // NLL: reject read while mutably borrowed (Rust borrow rule)
-                if info.borrows.iter().any(|b| b.kind == BorrowKind::Mutable) {
-                    collector.emit(Diagnostic::error(
-                        format!("cannot use `{}` because it was mutably borrowed", name),
-                        span,
-                    ));
+                // NLL: field-aware check if in field-read context, else blanket
+                let in_field_ctx = self.field_read_ctx.as_ref()
+                    .filter(|(base, _)| base == name)
+                    .map(|(_, path)| path.clone());
+                if let Some(field_path) = in_field_ctx {
+                    if info.borrows.iter().any(|b| b.kind == BorrowKind::Mutable
+                        && b.conflicts_with_field(&Some(field_path.clone())))
+                    {
+                        collector.emit(Diagnostic::error(
+                            format!("cannot use `{}` because field is mutably borrowed", name),
+                            span,
+                        ));
+                    }
+                } else {
+                    if info.borrows.iter().any(|b| b.kind == BorrowKind::Mutable) {
+                        collector.emit(Diagnostic::error(
+                            format!("cannot use `{}` because it was mutably borrowed", name),
+                            span,
+                        ));
+                    }
                 }
                 return info.ty.clone();
             }
