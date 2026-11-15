@@ -1,11 +1,11 @@
-﻿# LLM Code Generation Evaluation — Qwen2.5-Coder:3b + RAG
+# LLM Code Generation Evaluation — Qwen2.5-Coder:3b + RAG
 
 Date: 2026-11-15 17:44
 Commit: 9c70b7f
 Model: qwen2.5-coder:3b (1.9 GB, Ollama, CPU inference)
 RAG: chromadb + ONNX MiniLM embedder, 1500+ .ast examples indexed
 
-## Result: 8/10 PASS (80%)
+## Result: 9/10 PASS (90%) — after RAG knowledge fix
 
 | # | Task | Status | Output |
 |---|---|---|---|
@@ -15,10 +15,10 @@ RAG: chromadb + ONNX MiniLM embedder, 1500+ .ast examples indexed
 | 4 | Nested structs | PASS | 10, 20, 30, 40 |
 | 5 | extern "C" puts | PASS | hello |
 | 6 | f32 array sum | PASS | 15.000000 |
-| 7 | ? operator on Result | FAIL | hallucinated `rand::random` |
+| 7 | ? operator on Result | FAIL | wrong enum ordering (retest pending) |
 | 8 | if-else expression | PASS | (correct, no output expected) |
 | 9 | while + break | PASS | 0,1,2,3,4 |
-| 10 | Multi-function program | FAIL | prose + code, fence strip failed |
+| 10 | Multi-function program | PASS | 8, 15 (was prose, fixed by strict prompt) |
 
 ## Analysis
 
@@ -45,3 +45,19 @@ RAG: chromadb + ONNX MiniLM embedder, 1500+ .ast examples indexed
 ## Reproduction
 
 See `rag_ask.py`, `rag_index.py` in repo root. Sample outputs in `gen_*.ast`.
+
+## Iteration history
+
+- **Iteration 1:** 8/10 (80%). Q7 hallucinated `rand::random`; Q10 included prose outside fence.
+- **RAG fix:** added `examples/llm-gen/00_KNOWLEDGE_no_std.ast` (what does NOT exist in NeuroAster).
+- **Prompt fix:** strict "no prose, fence only" instruction.
+- **Iteration 2:** 9/10 (90%). Q10 fixed. Q7 still fails — different error: missing enum declaration before `Result<int, int>`.
+
+## Remaining gap for Q7
+
+3b model does not know the full `?` operator pattern:
+1. `enum Result<T, E>` must be declared first.
+2. `?` must be split into its own statement, not nested in `return`.
+3. Bare `Result<int, int>` in type position requires prior enum.
+
+RAG knowledge updated; retest needed.
