@@ -1,0 +1,75 @@
+﻿// NeuroAster knowledge — what does NOT exist
+// This is a comment-only reference file, not compilable.
+
+// NOT available in NeuroAster v0.1.0-alpha.3:
+// - rand, rand::random (no random stdlib)
+// - Vec::new(), vec.push() (no std Vec)
+// - format! macro (documented gap)
+// - String methods (.len, .split, .trim)
+// - for x in v loops (use while)
+// - std::any, std::collections (no std namespace)
+// - println!, print!, eprintln! (use print_int, print_float, puts)
+
+// Question mark operator usage pattern:
+// fn try_op() -> Result<int, string> {
+//     let x = Result::Ok(5)?;  // must construct Result::Ok, not bare Ok()
+//     return Result::Ok(x);
+// }
+
+// print functions available:
+// print_int(x: int)
+// print_float(x: float)
+// puts(s: *char) via extern C
+
+// Result construction requires enum declared first:
+// enum Result<T, E> { Ok(T), Err(E) }
+// Then Result::Ok(v), Result::Err(e)
+
+// === Question mark operator (? operator) — CORRECT patterns ===
+
+// 1. Must declare enum FIRST:
+enum Result<T, E> {
+    Ok(T),
+    Err(E),
+}
+
+// 2. Function returns the enum:
+fn divide(a: int, b: int) -> Result<int, string> {
+    if b == 0 {
+        return Result::Err("divide by zero");
+    }
+    return Result::Ok(a / b);
+}
+
+// 3. Caller uses ? to propagate errors:
+fn main() -> int {
+    let value = divide(10, 2)?;    // if Err, propagates; if Ok, unwraps
+    print_int(value);
+    return 0;
+}
+
+// 4. Chain through functions:
+fn compound(a: int, b: int, c: int) -> Result<int, string> {
+    let x = divide(a, b)?;
+    let y = divide(x, c)?;
+    return Result::Ok(y);
+}
+
+// === WRONG patterns (do not generate) ===
+// BAD: no enum declaration before using Result<int, int>
+//   fn f() -> Result<int, int> { ... }   // ERROR
+//
+// BAD: ? in return expression
+//   return Result::Ok(n * factorial(n - 1)?);   // ERROR - split into two lines
+//
+// BAD: return type mismatch
+//   fn f() -> int { let x: Result<int, int> = ...; }  // wrong
+
+// === Correct factorial pattern ===
+// fn factorial(n: int) -> Result<int, string> {
+//     if n == 0 {
+//         return Result::Ok(1);
+//     }
+//     let prev = factorial(n - 1)?;
+//     return Result::Ok(n * prev);
+// }

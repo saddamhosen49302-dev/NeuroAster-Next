@@ -1,0 +1,23 @@
+﻿fn main() -> int {
+    let result = some_function_that_may_fail();
+    match result {
+        Ok(value) => {
+            print_int(value);
+            0
+        }
+        Err(error) => {
+            print_int(error);
+            1
+        }
+    }
+}
+
+fn some_function_that_may_fail() -> Result<int, int> {
+    // Simulate a function that may fail
+    if rand::random::<bool>() {
+        Ok(42)
+    } else {
+        Err(100)
+    }
+}
+

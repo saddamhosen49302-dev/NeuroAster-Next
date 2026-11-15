@@ -143,3 +143,14 @@ clippy.log
 # Temporary matrix runs
 MATRIX_*.md
 MATRIX_v2_*.md
+
+# LLM test artifacts
+gen_*.ast
+gen_*.c
+gen_*.exe
+test_*.ast
+test_*.c
+test_*.exe
+raw_output.md
+neuroaster_db/
+.venv-rag/

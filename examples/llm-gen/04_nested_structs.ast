@@ -1,0 +1,15 @@
+﻿struct Point { x: int, y: int }
+struct Rectangle { top_left: Point, bottom_right: Point }
+
+fn main() -> int {
+    let p = Point { x: 10, y: 20 };
+    let r = Rectangle { top_left: p, bottom_right: Point { x: 30, y: 40 } };
+
+    print_int(r.top_left.x);
+    print_int(r.top_left.y);
+    print_int(r.bottom_right.x);
+    print_int(r.bottom_right.y);
+
+    return 0;
+}
+

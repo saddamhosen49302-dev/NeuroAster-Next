@@ -1,0 +1,10 @@
+﻿fn id<T>(x: T) -> T {
+    x
+}
+
+fn main() -> int {
+    let a = id(7);
+    print_int(a);
+    return 0;
+}
+

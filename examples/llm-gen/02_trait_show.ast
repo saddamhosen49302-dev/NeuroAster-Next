@@ -1,0 +1,16 @@
+﻿trait Show {
+    fn show(self) -> int;
+}
+
+impl Show for int {
+    fn show(self) -> int {
+        return self;
+    }
+}
+
+fn main() -> int {
+    let x = 42;
+    print_int(x.show());
+    return 0;
+}
+

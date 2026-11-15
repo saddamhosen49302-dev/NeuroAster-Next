@@ -1,0 +1,12 @@
+﻿fn main() -> int {
+    let mut count = 0;
+    while count < 10 {
+        print_int(count);
+        count = count + 1;
+        if count == 5 {
+            break;
+        }
+    }
+    return 0;
+}
+
