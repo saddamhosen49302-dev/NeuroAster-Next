@@ -114,6 +114,25 @@ impl Parser {
                         continue;
                     }
                     let (name, _) = self.take_ident_span();
+                    // Slice A: `.len()` on a tracked const-array (Slice 2)
+                    // rewrites to `Lit::Int(count)` at parse time. No backend
+                    // change needed.
+                    if name == "len" && self.at(TokenKind::LParen) {
+                        if let ExprKind::Path(segs) = &expr.kind {
+                            if segs.len() == 1 {
+                                if let Some(&count) = self.array_lengths.get(&segs[0]) {
+                                    self.bump(); // consume `(`
+                                    self.expect(TokenKind::RParen, "`)`");
+                                    let span = expr.span.merge(self.prev_span());
+                                    expr = Expr::new(
+                                        ExprKind::Lit(Lit::Int(count.to_string())),
+                                        span,
+                                    );
+                                    continue;
+                                }
+                            }
+                        }
+                    }
                     let span = expr.span.merge(self.prev_span());
                     expr = Expr::new(ExprKind::Field { object: Box::new(expr), name }, span);
                 }
