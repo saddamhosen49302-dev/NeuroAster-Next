@@ -168,6 +168,10 @@ impl Parser {
                 if let Some(Expr { kind: ExprKind::Array(elems), .. }) = &init {
                     self.array_lengths.insert(name.clone(), elems.len());
                 }
+                // Slice B: track struct var candidates for Vec-style for-in
+                if ty.is_some() || matches!(init.as_ref().map(|e| &e.kind), Some(ExprKind::StructLit { .. })) {
+                    self.struct_var_candidates.insert(name.clone());
+                }
                 StmtResult::Stmt(StmtKind::Let {
                     mutable,
                     name,
@@ -202,19 +206,24 @@ impl Parser {
                 // Collection iteration (Slice 1): for x in [1, 2, 3] { ... }
                 if self.at(TokenKind::LBrace) {
                     let body = self.parse_block();
-                    let (array_len, index_source) = match &iter_expr.kind {
-                        ExprKind::Array(elems) => (elems.len(), None),
+                    // (array_len, index_source, is_vec)
+                    let (array_len, index_source, is_vec): (usize, Option<String>, bool) = match &iter_expr.kind {
+                        ExprKind::Array(elems) => (elems.len(), None, false),
                         ExprKind::Path(segs) if segs.len() == 1 => {
                             match self.array_lengths.get(&segs[0]).copied() {
-                                Some(n) => (n, Some(segs[0].clone())),
+                                Some(n) => (n, Some(segs[0].clone()), false),
+                                None if self.struct_var_candidates.contains(&segs[0]) => {
+                                    // Vec<T> style: use .length() and .get(i) at codegen
+                                    (0, Some(segs[0].clone()), true)
+                                }
                                 None => {
-                                    self.error(format!("for x in `{}`: variable not tracked as array literal; declare with `let {} = [literal];` before the loop, or use `for i in 0..n` for indexed access", segs[0], segs[0]));
+                                    self.error(format!("for x in `{}`: variable not tracked; use `let {} = [literal]` for arrays, or `let {}: Vec<T> = ...` for struct iteration", segs[0], segs[0], segs[0]));
                                     return StmtResult::Skipped;
                                 }
                             }
                         }
                         _ => {
-                            self.error("for x in <expr> only supports inline array literals [1, 2, 3] or variables bound with `let v = [...]`; use `for i in 0..n` for indexed access");
+                            self.error("for x in <expr> only supports inline array literals [1,2,3], `let v = [...]`, or Vec<T> struct variables");
                             return StmtResult::Skipped;
                         }
                     };
@@ -252,6 +261,24 @@ impl Parser {
                     };
 
                     // cond: __for_idx_N < N
+                    let cond_rhs = if is_vec {
+                        // v.length()
+                        Expr::new(
+                            ExprKind::Call {
+                                callee: Box::new(Expr::new(
+                                    ExprKind::Field {
+                                        object: Box::new(arr_ref.clone()),
+                                        name: "length".into(),
+                                    },
+                                    span,
+                                )),
+                                args: vec![],
+                            },
+                            span,
+                        )
+                    } else {
+                        Expr::new(ExprKind::Lit(Lit::Int(array_len.to_string())), span)
+                    };
                     let cond = Expr::new(
                         ExprKind::Binary {
                             op: BinOp::Lt,
@@ -259,10 +286,7 @@ impl Parser {
                                 ExprKind::Path(vec![idx_name.clone()]),
                                 span,
                             )),
-                            right: Box::new(Expr::new(
-                                ExprKind::Lit(Lit::Int(array_len.to_string())),
-                                span,
-                            )),
+                            right: Box::new(cond_rhs),
                         },
                         span,
                     );
@@ -271,22 +295,41 @@ impl Parser {
                     //   let x = iter_expr[idx];
                     //   <original body stmts>
                     //   idx = idx + 1;
+                    let iter_item_expr = if is_vec {
+                        // v.get(idx)
+                        Expr::new(
+                            ExprKind::Call {
+                                callee: Box::new(Expr::new(
+                                    ExprKind::Field {
+                                        object: Box::new(arr_ref.clone()),
+                                        name: "get".into(),
+                                    },
+                                    span,
+                                )),
+                                args: vec![Expr::new(ExprKind::Path(vec![idx_name.clone()]), span)],
+                            },
+                            span,
+                        )
+                    } else {
+                        // v[idx]
+                        Expr::new(
+                            ExprKind::Index {
+                                object: Box::new(arr_ref.clone()),
+                                index: Box::new(Expr::new(
+                                    ExprKind::Path(vec![idx_name.clone()]),
+                                    span,
+                                )),
+                            },
+                            span,
+                        )
+                    };
                     let mut while_stmts: Vec<Stmt> = Vec::new();
                     while_stmts.push(Stmt {
                         kind: StmtKind::Let {
                             mutable: false,
                             name: name.clone(),
                             ty: None,
-                            init: Some(Expr::new(
-                                ExprKind::Index {
-                                    object: Box::new(arr_ref.clone()),
-                                    index: Box::new(Expr::new(
-                                        ExprKind::Path(vec![idx_name.clone()]),
-                                        span,
-                                    )),
-                                },
-                                span,
-                            )),
+                            init: Some(iter_item_expr),
                         },
                         span,
                     });
