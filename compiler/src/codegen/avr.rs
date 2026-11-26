@@ -1,4 +1,4 @@
-﻿//! Arduino/AVR (C++) code generation.
+//! Arduino/AVR (C++) code generation.
 #![allow(missing_docs)]
 
 use crate::ast::{Pattern, 
@@ -925,6 +925,33 @@ impl AvrEmitter {
                 self.out.push('[');
                 self.emit_expr(index);
                 self.out.push(']');
+            }
+            ExprKind::If { cond, then_block, else_branch } => {
+                // If-expr in expression position: emit ternary when both
+                // arms are single-expression blocks (no statements).
+                // Multi-statement arms would need a temp var -- deferred.
+                let then_ok = then_block.stmts.is_empty() && then_block.tail.is_some();
+                let else_block_opt = match else_branch.as_deref() {
+                    Some(Expr { kind: ExprKind::Block(b), .. }) => Some(b),
+                    _ => None,
+                };
+                let else_ok = match else_block_opt {
+                    Some(b) => b.stmts.is_empty() && b.tail.is_some(),
+                    None => false,
+                };
+                if !then_ok || !else_ok {
+                    self.error("if-expression in AVR requires single-expression arms on both sides", e.span);
+                } else {
+                    let then_tail = then_block.tail.as_ref().unwrap();
+                    let else_tail = else_block_opt.unwrap().tail.as_ref().unwrap();
+                    self.out.push('(');
+                    self.emit_expr(cond);
+                    self.out.push_str(" ? ");
+                    self.emit_expr(then_tail);
+                    self.out.push_str(" : ");
+                    self.emit_expr(else_tail);
+                    self.out.push(')');
+                }
             }
             _ => self.error("unsupported expression in AVR backend", e.span),
         }
