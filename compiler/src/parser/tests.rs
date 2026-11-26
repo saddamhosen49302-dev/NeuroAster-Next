@@ -396,10 +396,32 @@ fn while_stmt() {
 fn for_range_stmt() {
     let f = parse_ok("fn f() { for i in 0..10 { } }");
     match &f.items[0].kind {
-        ItemKind::Fn(sig) => match &sig.body.stmts[0].kind {
-            StmtKind::ForRange { name, .. } => assert_eq!(name, "i"),
-            other => panic!("expected ForRange, got {:?}", other),
-        },
+        ItemKind::Fn(sig) => {
+            // Desugared shape:
+            //   stmt[0] = let mut __for_range_N = 0;
+            //   stmt[1] = while __for_range_N < 10 { let i = __for_range_N; ... }
+            assert!(
+                sig.body.stmts.len() >= 2,
+                "expected init + while, got {} stmts",
+                sig.body.stmts.len()
+            );
+            match &sig.body.stmts[0].kind {
+                StmtKind::Let { name, mutable, .. } => {
+                    assert!(name.starts_with("__for_range_"), "init name: {}", name);
+                    assert!(*mutable, "init must be mutable");
+                }
+                other => panic!("expected Let init, got {:?}", other),
+            }
+            match &sig.body.stmts[1].kind {
+                StmtKind::While { body, .. } => {
+                    match &body.stmts[0].kind {
+                        StmtKind::Let { name, .. } => assert_eq!(name, "i"),
+                        other => panic!("expected let i, got {:?}", other),
+                    }
+                }
+                other => panic!("expected While, got {:?}", other),
+            }
+        }
         _ => panic!(),
     }
 }

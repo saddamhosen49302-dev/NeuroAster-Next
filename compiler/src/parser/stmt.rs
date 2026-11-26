@@ -191,16 +191,99 @@ impl Parser {
                 self.expect(TokenKind::In, "`in`");
                 let iter_expr = self.parse_expr_cond(0);
 
-                // Range iteration: for i in 0..10 { ... }
+                // Range iteration (desugar to while + counter):
+                //   for i in START..END { body }
+                //     ↓
+                //   let mut __for_range_N = START;
+                //   while __for_range_N < END {
+                //       let i = __for_range_N;
+                //       body
+                //       __for_range_N = __for_range_N + 1;
+                //   }
+                // This makes range iteration work on every backend that
+                // supports while+let+assign (was previously ForRange-only-on-C).
                 if self.eat(TokenKind::DotDot) {
                     let end = self.parse_expr_cond(0);
                     let body = self.parse_block();
-                    return StmtResult::Stmt(StmtKind::ForRange {
-                        name,
-                        start: iter_expr,
-                        end,
-                        body,
+                    let span = iter_expr.span;
+
+                    let id = self.for_counter;
+                    self.for_counter += 1;
+                    let ctr_name = format!("__for_range_{}", id);
+
+                    // let mut __for_range_N = START;
+                    let init_stmt = StmtKind::Let {
+                        mutable: true,
+                        name: ctr_name.clone(),
+                        ty: None,
+                        init: Some(iter_expr),
+                    };
+
+                    // cond: __for_range_N < END
+                    let cond = Expr::new(
+                        ExprKind::Binary {
+                            op: BinOp::Lt,
+                            left: Box::new(Expr::new(
+                                ExprKind::Path(vec![ctr_name.clone()]),
+                                span,
+                            )),
+                            right: Box::new(end),
+                        },
+                        span,
+                    );
+
+                    // while body:
+                    //   let i = __for_range_N;
+                    //   <body stmts>
+                    //   __for_range_N = __for_range_N + 1;
+                    let mut while_stmts: Vec<Stmt> = Vec::new();
+                    while_stmts.push(Stmt {
+                        kind: StmtKind::Let {
+                            mutable: false,
+                            name: name.clone(),
+                            ty: None,
+                            init: Some(Expr::new(
+                                ExprKind::Path(vec![ctr_name.clone()]),
+                                span,
+                            )),
+                        },
+                        span,
                     });
+                    while_stmts.extend(body.stmts.iter().cloned());
+                    while_stmts.push(Stmt {
+                        kind: StmtKind::Assign {
+                            target: Expr::new(ExprKind::Path(vec![ctr_name.clone()]), span),
+                            value: Expr::new(
+                                ExprKind::Binary {
+                                    op: BinOp::Add,
+                                    left: Box::new(Expr::new(
+                                        ExprKind::Path(vec![ctr_name.clone()]),
+                                        span,
+                                    )),
+                                    right: Box::new(Expr::new(
+                                        ExprKind::Lit(Lit::Int("1".into())),
+                                        span,
+                                    )),
+                                },
+                                span,
+                            ),
+                        },
+                        span,
+                    });
+
+                    let while_body = Block {
+                        stmts: while_stmts,
+                        tail: body.tail,
+                        span: body.span,
+                    };
+
+                    return StmtResult::Stmts(vec![
+                        init_stmt,
+                        StmtKind::While {
+                            cond,
+                            body: while_body,
+                        },
+                    ]);
                 }
 
                 // Collection iteration (Slice 1): for x in [1, 2, 3] { ... }

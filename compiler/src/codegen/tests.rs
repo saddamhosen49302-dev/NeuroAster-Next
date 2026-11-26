@@ -1,4 +1,4 @@
-﻿//! Codegen unit tests.
+//! Codegen unit tests.
 
 use super::emit_c;
 use crate::parser::parse_source;
@@ -163,7 +163,10 @@ fn emit_while_loop() {
 #[test]
 fn emit_for_loop() {
     let c = emit_ok("fn f() { for i in 0..10 { let x = i; } }");
-    assert!(c.contains("for (int64_t i = 0; i < 10; i++)"), "c: {}", c);
+    // Desugared: for i in 0..10 desugars to while + counter at parse time
+    assert!(c.contains("__for_range_"), "expected counter var, c: {}", c);
+    assert!(c.contains("while ("), "expected while loop, c: {}", c);
+    assert!(c.contains("< 10"), "expected < 10 condition, c: {}", c);
 }
 
 #[test]
