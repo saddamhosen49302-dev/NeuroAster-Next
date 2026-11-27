@@ -125,6 +125,13 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
                     self.fn_returns.insert(sig.name.clone(), ret.clone());
                 }
             }
+            if let ItemKind::Impl(ib) = &item.kind {
+                for m in &ib.methods {
+                    if let Some(ret) = &m.ret {
+                        self.fn_returns.insert(format!("{}_{}", ib.type_name, m.name), ret.clone());
+                    }
+                }
+            }
             if let ItemKind::ExternBlock(eb) = &item.kind {
                 for f in &eb.fns {
                     if let Some(ret) = &f.ret {
@@ -205,11 +212,17 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
             }
         }
         // Two-pass: emit FUNCTION/FB first, then PROGRAM (IEC order)
-        let mut fn_list: Vec<(&FnSig, PouKind)> = Vec::new();
+        let mut fn_list: Vec<(FnSig, PouKind)> = Vec::new();
         for item in &file.items {
             if let ItemKind::Fn(sig) = &item.kind {
                 let k = Self::classify(sig);
-                fn_list.push((sig, k));
+                fn_list.push((sig.clone(), k));
+            } else if let ItemKind::Impl(ib) = &item.kind {
+                for m in &ib.methods {
+                    let mut renamed = m.clone();
+                    renamed.name = format!("{}_{}", ib.type_name, m.name);
+                    fn_list.push((renamed, PouKind::Function));
+                }
             }
         }
         // Pass 1: FUNCTION / FUNCTION_BLOCK (no globals)
@@ -332,6 +345,12 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
             writeln!(self.out, "VAR_INPUT").ok();
             for (pname, pty) in &sig.params {
                 writeln!(self.out, "    {} : {};", pname, self.ast_ty_to_st(pty)).ok();
+                let inner_ty = match &pty.kind { TyKind::Ref { inner, .. } => inner.as_ref(), _ => pty };
+                if let TyKind::Path(segs) = &inner_ty.kind {
+                    if segs.len() == 1 {
+                        self.var_types.insert(pname.clone(), segs[0].clone());
+                    }
+                }
             }
             writeln!(self.out, "END_VAR").ok();
         }
@@ -349,6 +368,18 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
         let mut seen_names: std::collections::HashSet<String> = std::collections::HashSet::new();
         for (name, ty, init) in &all_lets {
             if !seen_names.insert(name.clone()) { continue; }
+            if let Some(t) = ty {
+                let inner_ty = match &t.kind { TyKind::Ref { inner, .. } => inner.as_ref(), _ => t };
+                if let TyKind::Path(segs) = &inner_ty.kind {
+                    if segs.len() == 1 {
+                        self.var_types.insert(name.clone(), segs[0].clone());
+                    }
+                }
+            } else if let Some(init_e) = init {
+                if let ExprKind::StructLit { name: sname, .. } = &init_e.kind {
+                    self.var_types.insert(name.clone(), sname.clone());
+                }
+            }
             let st_ty = match ty {
                 Some(t) => self.ast_ty_to_st(t),
                 None => {
@@ -907,6 +938,25 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                 self.out.push(')');
             }
             ExprKind::Call { callee, args } => {
+                if let ExprKind::Field { object, name } = &callee.kind {
+                    let recv_type = match &object.kind {
+                        ExprKind::Path(segs) if segs.len() == 1 => {
+                            self.var_types.get(&segs[0]).cloned().unwrap_or_else(|| "int".to_string())
+                        }
+                        ExprKind::StructLit { name: sname, .. } => sname.clone(),
+                        ExprKind::Lit(Lit::Float(_)) => "f64".to_string(),
+                        ExprKind::Lit(Lit::Bool(_)) => "bool".to_string(),
+                        _ => "int".to_string(),
+                    };
+                    write!(self.out, "{}_{}(", recv_type, name).ok();
+                    self.emit_expr(object);
+                    for a in args {
+                        self.out.push_str(", ");
+                        self.emit_expr(a);
+                    }
+                    self.out.push(')');
+                    return;
+                }
                 let name = match &callee.kind {
                     ExprKind::Path(segs) if segs.len() == 1 => segs[0].clone(),
                     _ => { self.error("only direct calls supported in PLC", callee.span); return; }
