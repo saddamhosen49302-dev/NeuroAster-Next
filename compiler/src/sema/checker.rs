@@ -1,4 +1,4 @@
-//! The actual semantic checker implementation.
+﻿//! The actual semantic checker implementation.
 
 use super::context::{BorrowInfo, BorrowKind, OwnershipState, ScopeStack, VarInfo};
 use super::helpers::block_has_return;
@@ -535,7 +535,7 @@ impl Checker {
                 collector.emit(Diagnostic::error("this type is not yet supported", ty.span));
                 SemTy::Error
             }
-            // Fixed-size array `[T; N]` — element type T is the semty
+            // Fixed-size array `[T; N]` â€” element type T is the semty
             // (arrays decay to their element type for scalar ops).
             TyKind::Array(inner, _) => self.ty_to_semty(inner, collector),
         }
@@ -677,12 +677,12 @@ impl Checker {
                 }
                 let module = path[0].clone();
                 let name = path[path.len() - 1].clone();
-                // Phase 3d: wildcard `use foo::*;` — module must exist (any item with that source_module)
+                // Phase 3d: wildcard `use foo::*;` â€” module must exist (any item with that source_module)
                 if name == "*" {
                     let module_exists = items_exist.iter().any(|(m, _)| m.as_deref() == Some(module.as_str()));
                     if !module_exists {
                         collector.emit(Diagnostic::error(
-                            format!("`use {}::*` — module `{}` has no items", module, module),
+                            format!("`use {}::*` â€” module `{}` has no items", module, module),
                             item.span,
                         ));
                     }
@@ -919,7 +919,7 @@ impl Checker {
     }
 
     fn check_return_ref(&self, expr: &Expr, collector: &mut Collector) {
-        // P3c-p3 probe C: `return Wrap { r: &local }` — struct containing ref to
+        // P3c-p3 probe C: `return Wrap { r: &local }` â€” struct containing ref to
         // local would dangle on return. Same bug class as `return &local`,
         // wrapped in a struct. Catch before the direct-case check.
         if let ExprKind::StructLit { fields, .. } = &expr.kind {
@@ -1168,7 +1168,7 @@ impl Checker {
                 }
             }
             StmtKind::Assign { target, value } => {
-                // Phase T1-3: detect self-reassign `s = f(s)` — set context flag
+                // Phase T1-3: detect self-reassign `s = f(s)` â€” set context flag
                 let saved_reassign = self.reassign_target.take();
                 if let ExprKind::Path(tsegs) = &target.kind {
                     if tsegs.len() == 1 {
@@ -1311,9 +1311,9 @@ impl Checker {
                                 }
                             }
                             None => {
-                                // static mut globals — assignment always allowed (volatile in C)
+                                // static mut globals â€” assignment always allowed (volatile in C)
                                 if self.globals.contains_key(name) {
-                                    // known global — OK
+                                    // known global â€” OK
                                 } else {
                                 collector.emit(Diagnostic::error(
                                     format!("cannot assign to undefined name `{}`", name),
@@ -1343,7 +1343,7 @@ impl Checker {
                                 }
                             }
                             SemTy::Int | SemTy::Float | SemTy::F32 | SemTy::Bool | SemTy::Char => {
-                                // pointer-as-int / scalar element - (FFI boundary) — allow
+                                // pointer-as-int / scalar element - (FFI boundary) â€” allow
                             }
                             SemTy::Error => {}
                             _ => {
@@ -1601,7 +1601,7 @@ impl Checker {
                 dst
             }
             ExprKind::Call { callee, args } => {
-                // atomic_* builtins — inline __atomic_* emission, no extern needed
+                // atomic_* builtins â€” inline __atomic_* emission, no extern needed
                 if let ExprKind::Path(asegs) = &callee.kind {
                     if asegs.len() == 1 {
                         match asegs[0].as_str() {
@@ -1640,7 +1640,7 @@ impl Checker {
                     }
                 }
                 // Phase 3e: qualified call `module::fn(...)`
-                // Skip when `segs[0]` is an enum name — `E::V` is variant construction
+                // Skip when `segs[0]` is an enum name â€” `E::V` is variant construction
                 if let ExprKind::Path(csegs) = &callee.kind {
                     let is_enum_qualifier = csegs.len() == 2
                         && (self.enums.contains_key(&csegs[0])
@@ -2121,9 +2121,12 @@ impl Checker {
                             let fty = self.check_expr(fexpr, collector);
                             match types.get(fname) {
                                 Some(expected) => {
+                                    let is_null_ptr = matches!(expected, SemTy::Ref { .. })
+                                        && matches!(&fexpr.kind, ExprKind::Lit(Lit::Int(n)) if n == "0");
                                     if fty != SemTy::Error
                                         && *expected != SemTy::Error
                                         && fty != *expected
+                                        && !is_null_ptr
                                     {
                                         collector.emit(Diagnostic::error(
                                             format!(
@@ -2177,7 +2180,7 @@ impl Checker {
                     collector.emit(Diagnostic::error("index must be int", expr.span));
                 }
                 // Element type = deref pointer/ref once. Vec_int
-                // (`data: *int` => SemTy::Ref(Int)) yields Int — same as
+                // (`data: *int` => SemTy::Ref(Int)) yields Int â€” same as
                 // the old hardcoded fallback, behavior preserved. For
                 // Vec_f64 and `*T` function parameters it propagates T.
                 match obj_ty {
@@ -2233,7 +2236,7 @@ impl Checker {
                         }
                         let body_ty = self.check_expr(body, collector);
                         // P5-polish-4 (sema): body `{ return e; }` has block-type
-                        // Unit (no tail expr) — recover ret from last `return` stmt's
+                        // Unit (no tail expr) â€” recover ret from last `return` stmt's
                         // expr while closure params are still in scope. Mirrors the
                         // codegen fix in c.rs::collect_closures_in_expr.
                         let ret_ty = match &body.kind {
