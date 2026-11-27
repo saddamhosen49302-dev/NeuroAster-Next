@@ -1,4 +1,4 @@
-//! WebAssembly Text (WAT) code generation (MVP: int + bool + float).
+﻿//! WebAssembly Text (WAT) code generation (MVP: int + bool + float).
 #![allow(missing_docs)]
 
 use crate::ast::{BinOp, Expr, ExprKind, File, FnSig, ItemKind, Lit, MatchArm, Pattern, Stmt, StmtKind, Ty, TyKind, UnOp};
@@ -87,6 +87,8 @@ struct WasmEmitter {
     enum_sizes: HashMap<String, u32>,
     pending_pre_body: String,
     extern_rets: HashMap<String, WasmTy>,
+    addr_taken: std::collections::HashSet<String>,
+    addr_taken_tys: HashMap<String, WasmTy>,
 }
 
 impl WasmEmitter {
@@ -108,6 +110,8 @@ impl WasmEmitter {
             enum_sizes: HashMap::new(),
             pending_pre_body: String::new(),
             extern_rets: HashMap::new(),
+            addr_taken: std::collections::HashSet::new(),
+            addr_taken_tys: HashMap::new(),
         }
     }
 
@@ -455,6 +459,7 @@ impl WasmEmitter {
         let mut has_alloc_use = false;
         for item in &file.items {
             if let ItemKind::Fn(f) = &item.kind {
+                if Self::has_ref_in_block(&f.body) { has_alloc_use = true; break; }
                 for stmt in &f.body.stmts {
                     if Self::count_struct_lits_in_stmt(stmt) > 0 { has_alloc_use = true; break; }
                 }
@@ -542,7 +547,7 @@ impl WasmEmitter {
                 }
             },
             // FFI pointers: *T and &T both become i32 (WASM linear memory offset).
-            // Without this they fall through to I64 — wrong for strlen/malloc.
+            // Without this they fall through to I64 â€” wrong for strlen/malloc.
             TyKind::Ptr(_) | TyKind::ConstPtr(_) | TyKind::Ref { .. } => WasmTy::I32,
             _ => WasmTy::I64,
         }
@@ -586,6 +591,9 @@ impl WasmEmitter {
         }
         self.indent += 1;
 
+        self.addr_taken.clear();
+        self.addr_taken_tys.clear();
+        Self::collect_addr_taken_in_block(&sig.body, &mut self.addr_taken);
         self.declare_locals_recursive(&sig.body);
 
         // Temp locals for struct literal construction
@@ -643,40 +651,56 @@ impl WasmEmitter {
             StmtKind::Let { name, init, .. } => {
                 match init {
                     Some(e) => {
-                        // Coerce integer literal 0 to I32/F64 when target local
-                        // type differs (e.g. `let mut db: *char = 0` — Lit::Int
-                        // emits i64.const, but $db is i32 slot).
-                        let target_ty = self.locals.iter().rev()
-                            .find_map(|m| m.get(name).copied());
-                        let coerce_ok = matches!(
-                            (&target_ty, &e.kind),
-                            (Some(WasmTy::I32), ExprKind::Lit(Lit::Int(_)))
-                        );
-                        if coerce_ok {
-                            if let ExprKind::Lit(Lit::Int(s)) = &e.kind {
-                                self.ind();
-                                writeln!(self.out, "i32.const {}", s).ok();
-                            }
-                        } else {
+                        if let Some(&val_ty) = self.addr_taken_tys.get(name) {
+                            self.ind(); writeln!(self.out, "i32.const 8").ok();
+                            self.ind(); writeln!(self.out, "call $bump_malloc").ok();
+                            self.ind(); writeln!(self.out, "local.set ${}", name).ok();
+                            self.ind(); writeln!(self.out, "local.get ${}", name).ok();
                             self.emit_expr(e);
+                            self.ind(); writeln!(self.out, "{}", val_ty.store_op()).ok();
+                        } else {
+                            let target_ty = self.locals.iter().rev()
+                                .find_map(|m| m.get(name).copied());
+                            let coerce_ok = matches!(
+                                (&target_ty, &e.kind),
+                                (Some(WasmTy::I32), ExprKind::Lit(Lit::Int(_)))
+                            );
+                            if coerce_ok {
+                                if let ExprKind::Lit(Lit::Int(s)) = &e.kind {
+                                    self.ind();
+                                    writeln!(self.out, "i32.const {}", s).ok();
+                                }
+                            } else {
+                                self.emit_expr(e);
+                            }
+                            self.ind();
+                            writeln!(self.out, "local.set ${}", name).ok();
                         }
-                        self.ind();
-                        writeln!(self.out, "local.set ${}", name).ok();
                     }
                     None => self.error("`let` without init not supported in WASM MVP", stmt.span),
                 }
             }
             StmtKind::Assign { target, value } => {
-                if let ExprKind::Path(segs) = &target.kind {
-                    if segs.len() == 1 {
+                match &target.kind {
+                    ExprKind::Path(segs) if segs.len() == 1 => {
+                        if let Some(&val_ty) = self.addr_taken_tys.get(&segs[0]) {
+                            self.ind(); writeln!(self.out, "local.get ${}", segs[0]).ok();
+                            self.emit_expr(value);
+                            self.ind(); writeln!(self.out, "{}", val_ty.store_op()).ok();
+                        } else {
+                            self.emit_expr(value);
+                            self.ind();
+                            writeln!(self.out, "local.set ${}", segs[0]).ok();
+                        }
+                    }
+                    ExprKind::Unary { op: UnOp::Deref, expr: ptr_expr } => {
+                        let store_ty = self.infer_ty(value).unwrap_or(WasmTy::I64);
+                        self.emit_expr(ptr_expr);
                         self.emit_expr(value);
                         self.ind();
-                        writeln!(self.out, "local.set ${}", segs[0]).ok();
-                    } else {
-                        self.error("complex assignment target not supported in WASM", target.span);
+                        writeln!(self.out, "{}", store_ty.store_op()).ok();
                     }
-                } else {
-                    self.error("complex assignment target not supported in WASM", target.span);
+                    _ => self.error("complex assignment target not supported in WASM", target.span),
                 }
             }
             StmtKind::Expr(e) => {
@@ -729,9 +753,16 @@ impl WasmEmitter {
             match &stmt.kind {
                 StmtKind::Let { name, ty, init, .. } => {
                     if self.locals.last().map_or(true, |l| l.contains_key(name)) { continue; }
-                    let lty = match ty {
+                    let val_ty = match ty {
                         Some(t) => self.ty_to_wasm(t),
                         None => init.as_ref().and_then(|e| self.infer_ty(e)).unwrap_or(WasmTy::I64),
+                    };
+                    let is_struct = matches!(ty, Some(t) if matches!(&t.kind, TyKind::Path(segs) if segs.len() == 1 && self.structs.contains_key(&segs[0]))) || matches!(init, Some(e) if matches!(&e.kind, ExprKind::StructLit { name: sn, .. } if self.structs.contains_key(sn)));
+                    let lty = if self.addr_taken.contains(name) && !is_struct {
+                        self.addr_taken_tys.insert(name.clone(), val_ty);
+                        WasmTy::I32
+                    } else {
+                        val_ty
                     };
                     self.ind();
                     write!(self.out, "(local ${} {})", name, lty.wat()).ok();
@@ -778,6 +809,10 @@ impl WasmEmitter {
             ExprKind::Path(segs) if segs.len() == 1 => {
                 self.ind();
                 writeln!(self.out, "local.get ${}", segs[0]).ok();
+                if let Some(&val_ty) = self.addr_taken_tys.get(&segs[0]) {
+                    self.ind();
+                    writeln!(self.out, "{}", val_ty.load_op()).ok();
+                }
             }
             ExprKind::Paren(inner) => self.emit_expr(inner),
             ExprKind::Unary { op, expr } => match op {
@@ -811,9 +846,23 @@ impl WasmEmitter {
                 // instruction needed. Primitives needing real address-of would
                 // require alloca + store; deferred until there is a real case.
                 UnOp::Ref | UnOp::RefMut => {
-                    self.emit_expr(expr);
+                    if let ExprKind::Path(segs) = &expr.kind {
+                        if segs.len() == 1 && self.addr_taken_tys.contains_key(&segs[0]) {
+                            self.ind();
+                            writeln!(self.out, "local.get ${}", segs[0]).ok();
+                        } else {
+                            self.emit_expr(expr);
+                        }
+                    } else {
+                        self.emit_expr(expr);
+                    }
                 }
-                _ => self.error("unsupported unary op in WASM", e.span),
+                UnOp::Deref => {
+                    let load_ty = self.infer_ty(e).unwrap_or(WasmTy::I64);
+                    self.emit_expr(expr);
+                    self.ind();
+                    writeln!(self.out, "{}", load_ty.load_op()).ok();
+                }
             },
             ExprKind::Binary { op, left, right } => {
                 self.emit_expr(left);
@@ -1293,6 +1342,8 @@ impl WasmEmitter {
             }
             ExprKind::Paren(inner) => self.infer_ty(inner),
             ExprKind::Unary { op, expr } => match op {
+                UnOp::Ref | UnOp::RefMut => Some(WasmTy::I32),
+                UnOp::Deref => Some(WasmTy::I64),
                 UnOp::Not => Some(WasmTy::I32),
                 UnOp::Neg => self.infer_ty(expr).or(Some(WasmTy::I64)),
                 _ => None,
@@ -1323,6 +1374,68 @@ impl WasmEmitter {
                 None
             }
             _ => None,
+        }
+    }
+
+    fn has_ref_in_block(block: &crate::ast::Block) -> bool {
+        let mut set = std::collections::HashSet::new();
+        Self::collect_addr_taken_in_block(block, &mut set);
+        !set.is_empty()
+    }
+
+    fn collect_addr_taken_in_block(block: &crate::ast::Block, out: &mut std::collections::HashSet<String>) {
+        for stmt in &block.stmts { Self::collect_addr_taken_in_stmt(stmt, out); }
+        if let Some(t) = &block.tail { Self::collect_addr_taken_in_expr(t, out); }
+    }
+
+    fn collect_addr_taken_in_stmt(stmt: &Stmt, out: &mut std::collections::HashSet<String>) {
+        match &stmt.kind {
+            StmtKind::Let { init: Some(e), .. } | StmtKind::Expr(e) | StmtKind::Return(Some(e)) => {
+                Self::collect_addr_taken_in_expr(e, out);
+            }
+            StmtKind::Assign { target, value } => {
+                Self::collect_addr_taken_in_expr(target, out);
+                Self::collect_addr_taken_in_expr(value, out);
+            }
+            StmtKind::While { cond, body } => {
+                Self::collect_addr_taken_in_expr(cond, out);
+                Self::collect_addr_taken_in_block(body, out);
+            }
+            StmtKind::ForRange { start, end, body, .. } => {
+                Self::collect_addr_taken_in_expr(start, out);
+                Self::collect_addr_taken_in_expr(end, out);
+                Self::collect_addr_taken_in_block(body, out);
+            }
+            _ => {}
+        }
+    }
+
+    fn collect_addr_taken_in_expr(expr: &Expr, out: &mut std::collections::HashSet<String>) {
+        match &expr.kind {
+            ExprKind::Unary { op: UnOp::Ref | UnOp::RefMut, expr: inner } => {
+                if let ExprKind::Path(segs) = &inner.kind {
+                    if segs.len() == 1 { out.insert(segs[0].clone()); }
+                }
+                Self::collect_addr_taken_in_expr(inner, out);
+            }
+            ExprKind::Unary { expr: inner, .. } | ExprKind::Paren(inner) => {
+                Self::collect_addr_taken_in_expr(inner, out);
+            }
+            ExprKind::Binary { left, right, .. } => {
+                Self::collect_addr_taken_in_expr(left, out);
+                Self::collect_addr_taken_in_expr(right, out);
+            }
+            ExprKind::Block(b) => Self::collect_addr_taken_in_block(b, out),
+            ExprKind::If { cond, then_block, else_branch } => {
+                Self::collect_addr_taken_in_expr(cond, out);
+                Self::collect_addr_taken_in_block(then_block, out);
+                if let Some(eb) = else_branch { Self::collect_addr_taken_in_expr(eb, out); }
+            }
+            ExprKind::Call { callee, args } => {
+                Self::collect_addr_taken_in_expr(callee, out);
+                for a in args { Self::collect_addr_taken_in_expr(a, out); }
+            }
+            _ => {}
         }
     }
 }
