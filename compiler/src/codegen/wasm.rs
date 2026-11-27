@@ -127,7 +127,7 @@ impl WasmEmitter {
         for item in &file.items {
             if let ItemKind::Fn(sig) = &item.kind {
                 self.collect_strings_in_block(&sig.body);
-            }
+            } else if let ItemKind::Impl(ib) = &item.kind { for m in &ib.methods { self.collect_strings_in_block(&m.body); } }
         }
     }
 
@@ -507,6 +507,14 @@ impl WasmEmitter {
         for item in &file.items {
             if let ItemKind::Fn(sig) = &item.kind {
                 self.emit_fn(sig);
+            } else if let ItemKind::Impl(ib) = &item.kind {
+                for m in &ib.methods {
+                    let mut renamed = m.clone();
+                    renamed.name = format!("{}_{}", ib.type_name, m.name);
+                    let ret_ty = match &m.ret { Some(t) => self.ty_to_wasm(t), None => WasmTy::Void };
+                    self.extern_rets.insert(renamed.name.clone(), ret_ty);
+                    self.emit_fn(&renamed);
+                }
             }
         }
         // Export `main` so host (Node.js, wasmtime) can call it as entry point.
@@ -581,7 +589,8 @@ impl WasmEmitter {
         for (pname, pty) in &params {
             let pt = self.ty_to_wasm(pty);
             self.locals.last_mut().expect("locals stack non-empty after push").insert(pname.clone(), pt);
-            if let TyKind::Path(segs) = &pty.kind {
+            let inner_ty = match &pty.kind { TyKind::Ref { inner, .. } => inner.as_ref(), _ => pty };
+            if let TyKind::Path(segs) = &inner_ty.kind {
                 if segs.len() == 1 && self.structs.contains_key(&segs[0]) {
                     self.struct_vars
                         .last_mut().expect("locals stack non-empty after push")
@@ -923,6 +932,33 @@ impl WasmEmitter {
                             }
                         }
                     }
+                }
+                if let ExprKind::Field { object, name } = &callee.kind {
+                    let recv_type = match &object.kind {
+                        ExprKind::Path(segs) if segs.len() == 1 => {
+                            self.struct_vars.iter().rev()
+                                .find_map(|m| m.get(&segs[0]).cloned())
+                                .unwrap_or_else(|| match self.infer_ty(object) {
+                                    Some(WasmTy::F64) => "f64".to_string(),
+                                    Some(WasmTy::I32) => "bool".to_string(),
+                                    _ => "int".to_string(),
+                                })
+                        }
+                        ExprKind::StructLit { name: sname, .. } => sname.clone(),
+                        _ => match self.infer_ty(object) {
+                            Some(WasmTy::F64) => "f64".to_string(),
+                            Some(WasmTy::I32) => "bool".to_string(),
+                            _ => "int".to_string(),
+                        },
+                    };
+                    let mangled = format!("{}_{}", recv_type, name);
+                    self.emit_expr(object);
+                    for arg in args {
+                        self.emit_expr(arg);
+                    }
+                    self.ind();
+                    writeln!(self.out, "call ${}", mangled).ok();
+                    return;
                 }
                 let name = match &callee.kind {
                     ExprKind::Path(segs) if segs.len() == 1 => segs[0].clone(),
@@ -1346,7 +1382,22 @@ impl WasmEmitter {
                             _ => {}
                         }
                         // FFI extern functions: look up declared return type.
-                        if let Some(ret) = self.extern_rets.get(&segs[0]) {
+                        if let ExprKind::Field { object, name } = &callee.kind {
+                        let recv_type = match &object.kind {
+                            ExprKind::Path(segs) if segs.len() == 1 => {
+                                self.struct_vars.iter().rev()
+                                    .find_map(|m| m.get(&segs[0]).cloned())
+                                    .unwrap_or_else(|| "int".to_string())
+                            }
+                            ExprKind::StructLit { name: sname, .. } => sname.clone(),
+                            _ => "int".to_string(),
+                        };
+                        let mangled = format!("{}_{}", recv_type, name);
+                        if let Some(ret) = self.extern_rets.get(&mangled) {
+                            return Some(*ret);
+                        }
+                    }
+                    if let Some(ret) = self.extern_rets.get(&segs[0]) {
                             return Some(*ret);
                         }
                     }
