@@ -15,11 +15,11 @@ pub fn emit_plc_st(file: &File) -> Result<String, Vec<Diagnostic>> {
 #[derive(Clone, Copy)]
 enum PouKind { Program, Function, FunctionBlock }
 
-struct PlcEmitter { out: String, errors: Vec<Diagnostic>, emitted: usize, result_target: String, fn_returns: std::collections::HashMap<String, Ty>, var_types: std::collections::HashMap<String, String>, fb_names: std::collections::HashSet<String>, fb_params: std::collections::HashMap<String, Vec<String>> }
+struct PlcEmitter { out: String, errors: Vec<Diagnostic>, emitted: usize, result_target: String, fn_returns: std::collections::HashMap<String, Ty>, var_types: std::collections::HashMap<String, String>, fb_names: std::collections::HashSet<String>, fb_params: std::collections::HashMap<String, Vec<String>>, payload_enums: std::collections::HashMap<String, Vec<String>> }
 
 impl PlcEmitter {
 fn new() -> Self {
-Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String::from("_result"), fn_returns: std::collections::HashMap::new(), var_types: std::collections::HashMap::new(), fb_names: std::collections::HashSet::new(), fb_params: std::collections::HashMap::new() }
+Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String::from("_result"), fn_returns: std::collections::HashMap::new(), var_types: std::collections::HashMap::new(), fb_names: std::collections::HashSet::new(), fb_params: std::collections::HashMap::new(), payload_enums: std::collections::HashMap::new() }
 }
 
     // Recursively collect all Let bindings (top-level + nested in if/while/for)
@@ -172,10 +172,13 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
             if let ItemKind::Enum(ed) = &item.kind {
                 let has_payload = ed.variants.iter().any(|v| !v.payload.is_empty());
                 if has_payload {
-                    self.error(
-                        format!("enum `{}` has payload variants (not supported in PLC ST; use unit enums)", ed.name),
-                        item.span,
-                    );
+                    let variants: Vec<String> = ed.variants.iter().map(|v| v.name.clone()).collect();
+                    self.payload_enums.insert(ed.name.clone(), variants);
+                    writeln!(self.out, "TYPE {} : STRUCT", ed.name).ok();
+                    writeln!(self.out, "    tag : DINT;").ok();
+                    writeln!(self.out, "    payload : DINT;").ok();
+                    writeln!(self.out, "END_STRUCT; END_TYPE").ok();
+                    writeln!(self.out).ok();
                     continue;
                 }
                 let variants: Vec<String> = ed.variants.iter().map(|v| v.name.clone()).collect();
@@ -480,6 +483,23 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
         for stmt in &sig.body.stmts {
             if let StmtKind::Let { name, init: Some(e), .. } = &stmt.kind {
                 if Self::is_st_skippable_call(e) { continue; }
+                if let ExprKind::Try { inner } = &e.kind {
+                    let tmp = format!("__try_{}_{}", name, stmt.span.start);
+                    let res_ty = self.payload_enums.keys().next().cloned().unwrap_or_else(|| "DINT".to_string());
+                    writeln!(self.out, "    {} : {};", tmp, res_ty).ok();
+                    self.var_types.insert(tmp.clone(), res_ty);
+                    writeln!(self.out, "    {} := ", tmp).ok();
+                    let last_nl = self.out.rfind('\n').unwrap_or(0);
+                    self.out.truncate(last_nl + 5);
+                    self.emit_expr(inner);
+                    writeln!(self.out, ";").ok();
+                    writeln!(self.out, "    IF {}.tag = 1 THEN", tmp).ok();
+                    writeln!(self.out, "        {} := {};", self.result_target, tmp).ok();
+                    writeln!(self.out, "        RETURN;").ok();
+                    writeln!(self.out, "    END_IF;").ok();
+                    writeln!(self.out, "    {} := {}.payload;", name, tmp).ok();
+                    continue;
+                }
                 let is_literal = matches!(e.kind,
                     ExprKind::Lit(_) |
                     ExprKind::Unary { op: UnOp::Neg, .. } |
@@ -938,6 +958,25 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                 self.out.push(')');
             }
             ExprKind::Call { callee, args } => {
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 2 && self.payload_enums.contains_key(&segs[0]) {
+                        let idx = self.payload_enums.get(&segs[0])
+                            .and_then(|vs| vs.iter().position(|v| v == &segs[1]))
+                            .unwrap_or(0);
+                        self.out.push_str(&format!("(tag := {}, payload := ", idx));
+                        if let Some(first_arg) = args.first() {
+                            if matches!(first_arg.kind, ExprKind::Lit(Lit::Int(_)) | ExprKind::Path(_) | ExprKind::Binary { .. } | ExprKind::Unary { .. }) {
+                                self.emit_expr(first_arg);
+                            } else {
+                                self.out.push('0');
+                            }
+                        } else {
+                            self.out.push('0');
+                        }
+                        self.out.push(')');
+                        return;
+                    }
+                }
                 if let ExprKind::Field { object, name } = &callee.kind {
                     let recv_type = match &object.kind {
                         ExprKind::Path(segs) if segs.len() == 1 => {
@@ -1083,6 +1122,11 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                 } else {
                     self.emit_expr(expr);
                 }
+            }
+            ExprKind::Try { inner } => {
+                self.out.push('(');
+                self.emit_expr(inner);
+                self.out.push_str(").payload");
             }
             _ => self.error("unsupported expression in PLC (ST has no equivalent for this construct)", e.span),
         }

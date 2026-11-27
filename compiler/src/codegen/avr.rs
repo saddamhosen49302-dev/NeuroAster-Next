@@ -381,6 +381,41 @@ impl AvrEmitter {
     fn emit_stmt(&mut self, s: &Stmt) {
         match &s.kind {
             StmtKind::Let { mutable: _, name, ty, init } => {
+                if let Some(init_expr) = &init {
+                    if let ExprKind::Try { inner } = &init_expr.kind {
+                        let inner_ty = self.infer_ty(inner);
+                        let enum_name = match inner_ty {
+                            Some(CType::Struct(n)) => n,
+                            _ => {
+                                self.error("`?` requires inner to be an enum with Ok/Err variants", s.span);
+                                return;
+                            }
+                        };
+                        let err_idx = self.enums.get(&enum_name)
+                            .and_then(|vs| vs.iter().position(|v| v == "Err" || v == "None"))
+                            .unwrap_or(1);
+                        let ok_ct = self.enum_payloads.get(&enum_name)
+                            .and_then(|m| m.get("Ok").or_else(|| m.get("Some")))
+                            .and_then(|v| v.first().cloned())
+                            .unwrap_or(CType::Int);
+                        let bind_ct = match ty {
+                            Some(t) => self.ty_to_ctype(t),
+                            None => ok_ct,
+                        };
+                        let tmp = format!("__try_{}_{}", name, s.span.start);
+                        self.write_indent();
+                        writeln!(self.out, "{} {} = ", enum_name, tmp).ok();
+                        self.out.truncate(self.out.len() - 2);
+                        self.emit_expr(inner);
+                        self.out.push_str(";\n");
+                        self.write_indent();
+                        writeln!(self.out, "if ({}.tag == {}) return {};", tmp, err_idx, tmp).ok();
+                        self.write_indent();
+                        writeln!(self.out, "{} {} = {}.payload;", bind_ct.to_c(), name, tmp).ok();
+                        self.locals.last_mut().expect("locals stack non-empty after push").insert(name.clone(), bind_ct);
+                        return;
+                    }
+                }
                 let ct = match ty {
                     Some(t) => self.ty_to_ctype(t),
                     None => match init {
@@ -1051,7 +1086,29 @@ impl AvrEmitter {
             ExprKind::Lit(Lit::Bool(_)) => Some(CType::Bool),
             ExprKind::Lit(Lit::Char(_)) => Some(CType::Char),
             ExprKind::Lit(Lit::Str(_)) => Some(CType::String),
-            ExprKind::Path(segs) if segs.len() == 2 => Some(CType::Int),
+            ExprKind::Path(segs) if segs.len() == 2 => {
+                if self.enum_payloads.contains_key(&segs[0]) {
+                    Some(CType::Struct(segs[0].clone()))
+                } else {
+                    Some(CType::Int)
+                }
+            }
+            ExprKind::Call { callee, .. } => {
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 2 && self.enum_payloads.contains_key(&segs[0]) {
+                        return Some(CType::Struct(segs[0].clone()));
+                    }
+                }
+                None
+            }
+            ExprKind::Try { inner } => {
+                match self.infer_ty(inner) {
+                    Some(CType::Struct(sname)) => self.enum_payloads.get(&sname)
+                        .and_then(|m| m.get("Ok").or_else(|| m.get("Some")))
+                        .and_then(|v| v.first().cloned()),
+                    _ => None,
+                }
+            }
             ExprKind::Match { arms, .. } => arms.first().and_then(|a| self.infer_ty(&a.body)),
             _ => None,
         }

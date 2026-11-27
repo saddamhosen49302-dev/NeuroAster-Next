@@ -391,6 +391,7 @@ impl WasmEmitter {
                     + args.iter().map(Self::count_struct_lits_in_expr).sum::<usize>()
             }
             ExprKind::Paren(inner) => Self::count_struct_lits_in_expr(inner),
+            ExprKind::Try { inner } => 1 + Self::count_struct_lits_in_expr(inner),
             ExprKind::Field { object, .. } => Self::count_struct_lits_in_expr(object),
             ExprKind::If { cond, then_block, else_branch } => {
                 Self::count_struct_lits_in_expr(cond)
@@ -660,6 +661,27 @@ impl WasmEmitter {
             StmtKind::Let { name, init, .. } => {
                 match init {
                     Some(e) => {
+                        if let ExprKind::Try { inner } = &e.kind {
+                            let tmp = format!("$tmp_struct_{}", self.next_struct_tmp);
+                            self.next_struct_tmp += 1;
+                            let ok_ty = self.infer_ty(e).unwrap_or(WasmTy::I64);
+                            self.emit_expr(inner);
+                            self.ind(); writeln!(self.out, "local.set {}", tmp).ok();
+                            self.ind(); writeln!(self.out, "local.get {}", tmp).ok();
+                            self.ind(); writeln!(self.out, "i32.load offset=0").ok();
+                            self.ind(); writeln!(self.out, "i32.const 1").ok();
+                            self.ind(); writeln!(self.out, "i32.eq").ok();
+                            self.ind(); writeln!(self.out, "if").ok();
+                            self.indent += 1;
+                            self.ind(); writeln!(self.out, "local.get {}", tmp).ok();
+                            self.ind(); writeln!(self.out, "return").ok();
+                            self.indent -= 1;
+                            self.ind(); writeln!(self.out, "end").ok();
+                            self.ind(); writeln!(self.out, "local.get {}", tmp).ok();
+                            self.ind(); writeln!(self.out, "{} offset=8", ok_ty.load_op()).ok();
+                            self.ind(); writeln!(self.out, "local.set ${}", name).ok();
+                            return;
+                        }
                         if let Some(&val_ty) = self.addr_taken_tys.get(name) {
                             self.ind(); writeln!(self.out, "i32.const 8").ok();
                             self.ind(); writeln!(self.out, "call $bump_malloc").ok();
@@ -1162,6 +1184,11 @@ impl WasmEmitter {
                     self.emit_expr(tail);
                 }
             }
+            ExprKind::Try { inner } => {
+                let ok_ty = self.infer_ty(e).unwrap_or(WasmTy::I64);
+                self.emit_expr(inner);
+                self.ind(); writeln!(self.out, "{} offset=8", ok_ty.load_op()).ok();
+            }
             ExprKind::Closure { .. } => self.error("closures not yet supported in WASM backend (planned Phase 5)", e.span),
             ExprKind::Cast { expr, ty } => {
                 let src_ty = self.infer_ty(expr).unwrap_or(WasmTy::I64);
@@ -1368,6 +1395,11 @@ impl WasmEmitter {
             }
             ExprKind::Call { callee, args } => {
                 if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 2 && self.enum_payloads.contains_key(&segs[0]) {
+                        return Some(WasmTy::I32);
+                    }
+                }
+                if let ExprKind::Path(segs) = &callee.kind {
                     if segs.len() == 2 && !args.is_empty()
                         && self.enum_payloads.get(&segs[0])
                             .and_then(|m| m.get(&segs[1]))
@@ -1419,6 +1451,21 @@ impl WasmEmitter {
                 BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => Some(WasmTy::I32),
             _ => self.infer_ty(left).or_else(|| self.infer_ty(right)).or(Some(WasmTy::I64)),
             },
+            ExprKind::Try { inner } => {
+                if let ExprKind::Call { callee, .. } = &inner.kind {
+                    if let ExprKind::Path(segs) = &callee.kind {
+                        if segs.len() == 2 {
+                            if let Some(wty) = self.enum_payloads.get(&segs[0])
+                                .and_then(|m| m.get(&segs[1]).or_else(|| m.get("Ok")).or_else(|| m.get("Some")))
+                                .and_then(|v| v.first().copied())
+                            {
+                                return Some(wty);
+                            }
+                        }
+                    }
+                }
+                Some(WasmTy::I64)
+            }
             ExprKind::Array(_) => Some(WasmTy::I32),
             ExprKind::Index { .. } => Some(WasmTy::I64),
             ExprKind::If { then_block, .. } => then_block.tail.as_ref().and_then(|t| self.infer_ty(t)),
