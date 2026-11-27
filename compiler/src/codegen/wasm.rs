@@ -1012,11 +1012,24 @@ impl WasmEmitter {
                 }
             }
             ExprKind::Match { scrutinee, arms } => {
-                let result_ty = arms
-                    .first()
-                    .and_then(|a| self.infer_ty(&a.body))
-                    .unwrap_or(WasmTy::Void);
+                // Detect fully-diverging match (all arm bodies end in
+                // return/break/continue). Such a match produces Void and must
+                // be followed by `unreachable` so the enclosing function's
+                // result type is satisfied.
+                let all_diverge = !arms.is_empty()
+                    && arms.iter().all(|a| Self::wasm_body_diverges(&a.body));
+                let result_ty = if all_diverge {
+                    WasmTy::Void
+                } else {
+                    arms.first()
+                        .and_then(|a| self.infer_ty(&a.body))
+                        .unwrap_or(WasmTy::Void)
+                };
                 self.emit_match_chain(scrutinee, arms, result_ty);
+                if all_diverge {
+                    self.ind();
+                    writeln!(self.out, "unreachable").ok();
+                }
             }
             ExprKind::Array(items) => {
                 let elem_size = 8u32;
@@ -1053,6 +1066,16 @@ impl WasmEmitter {
                 writeln!(self.out, "i32.add").ok();
                 self.ind();
                 writeln!(self.out, "i64.load").ok();
+            }
+            ExprKind::Block(b) => {
+                // Block in expression position (e.g. match-arm `return e`
+                // wrapped by parser into Block{stmts:[Return(e)],tail:None})
+                for st in &b.stmts {
+                    self.emit_stmt(st);
+                }
+                if let Some(tail) = &b.tail {
+                    self.emit_expr(tail);
+                }
             }
             ExprKind::Closure { .. } => self.error("closures not yet supported in WASM backend (planned Phase 5)", e.span),
             _ => self.error("unsupported expression in WASM backend", e.span),
@@ -1187,6 +1210,17 @@ impl WasmEmitter {
         self.indent -= 1;
         self.ind();
         writeln!(self.out, "end").ok();
+    }
+
+    fn wasm_body_diverges(e: &Expr) -> bool {
+        match &e.kind {
+            ExprKind::Block(b) => {
+                if b.tail.is_some() { return false; }
+                b.stmts.iter().any(|s| matches!(s.kind,
+                    StmtKind::Return(_) | StmtKind::Break(_) | StmtKind::Continue))
+            }
+            _ => false,
+        }
     }
 
     fn emit_lit(&mut self, l: &Lit) {
