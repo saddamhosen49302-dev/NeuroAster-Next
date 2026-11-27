@@ -144,11 +144,21 @@ impl AvrEmitter {
         for item in &file.items {
             if let ItemKind::Fn(sig) = &item.kind {
                 self.emit_fn(sig);
+            } else if let ItemKind::Impl(ib) = &item.kind {
+                for m in &ib.methods {
+                    let mut renamed = m.clone();
+                    renamed.name = format!("{}_{}", ib.type_name, m.name);
+                    self.emit_fn(&renamed);
+                }
             }
         }
     }
 
     fn ty_to_ctype(&self, ty: &Ty) -> CType {
+        let ty = match &ty.kind {
+            TyKind::Ref { inner, .. } => inner.as_ref(),
+            _ => ty,
+        };
         match &ty.kind {
             TyKind::Unit => CType::Unit,
             TyKind::Path(segs) if segs.len() == 1 => match segs[0].as_str() {
@@ -160,7 +170,7 @@ impl AvrEmitter {
                 "unit" => CType::Unit,
                 _ => {
                     // P5-avr-enum-payload-L1: payload enum name -> Struct
-                    if self.enum_payloads.contains_key(&segs[0]) {
+                    if self.enum_payloads.contains_key(&segs[0]) || segs[0].chars().next().map(|c| c.is_uppercase()).unwrap_or(false) {
                         CType::Struct(segs[0].clone())
                     } else {
                         CType::Int
@@ -654,6 +664,37 @@ impl AvrEmitter {
                             }
                         }
                     }
+                }
+                if let ExprKind::Field { object, name } = &callee.kind {
+                    let recv_type = match &object.kind {
+                        ExprKind::Path(segs) if segs.len() == 1 => {
+                            let mut found = None;
+                            for scope in self.locals.iter().rev() {
+                                if let Some(ct) = scope.get(&segs[0]) {
+                                    found = Some(match ct {
+                                        CType::Struct(s) => s.clone(),
+                                        CType::Float => "f64".to_string(),
+                                        CType::Bool => "bool".to_string(),
+                                        _ => "int".to_string(),
+                                    });
+                                    break;
+                                }
+                            }
+                            found.unwrap_or_else(|| "int".to_string())
+                        }
+                        ExprKind::StructLit { name: sname, .. } => sname.clone(),
+                        ExprKind::Lit(Lit::Float(_)) => "f64".to_string(),
+                        ExprKind::Lit(Lit::Bool(_)) => "bool".to_string(),
+                        _ => "int".to_string(),
+                    };
+                    write!(self.out, "{}_{}(", recv_type, name).ok();
+                    self.emit_expr(object);
+                    for a in args {
+                        self.out.push_str(", ");
+                        self.emit_expr(a);
+                    }
+                    self.out.push(')');
+                    return;
                 }
                 let name = match &callee.kind {
                     ExprKind::Path(segs) if segs.len() == 1 => segs[0].clone(),
