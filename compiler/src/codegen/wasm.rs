@@ -864,6 +864,7 @@ impl WasmEmitter {
     }
     fn emit_expr(&mut self, e: &Expr) {
         match &e.kind {
+            ExprKind::Await { inner } => self.emit_expr(inner),
             ExprKind::Call { callee, args } if matches!(&callee.kind, ExprKind::Path(segs) if segs.len() == 1 && self.closures.contains_key(&segs[0])) => {
                 if let ExprKind::Path(segs) = &callee.kind {
                     if let Some((c_params, c_body)) = self.closures.get(&segs[0]).cloned() {

@@ -670,6 +670,7 @@ impl AvrEmitter {
 
     fn emit_expr(&mut self, e: &Expr) {
         match &e.kind {
+            ExprKind::Await { inner } => self.emit_expr(inner),
             ExprKind::Lit(l) => self.emit_lit(l),
             ExprKind::Path(segs) if segs.len() == 1 => self.out.push_str(&segs[0]),
             ExprKind::Paren(inner) => {
