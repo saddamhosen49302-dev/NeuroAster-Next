@@ -15,11 +15,11 @@ pub fn emit_plc_st(file: &File) -> Result<String, Vec<Diagnostic>> {
 #[derive(Clone, Copy)]
 enum PouKind { Program, Function, FunctionBlock }
 
-struct PlcEmitter { out: String, errors: Vec<Diagnostic>, emitted: usize, result_target: String, fn_returns: std::collections::HashMap<String, Ty>, var_types: std::collections::HashMap<String, String>, fb_names: std::collections::HashSet<String>, fb_params: std::collections::HashMap<String, Vec<String>>, payload_enums: std::collections::HashMap<String, Vec<String>> }
+struct PlcEmitter { out: String, errors: Vec<Diagnostic>, emitted: usize, result_target: String, fn_returns: std::collections::HashMap<String, Ty>, var_types: std::collections::HashMap<String, String>, fb_names: std::collections::HashSet<String>, fb_params: std::collections::HashMap<String, Vec<String>>, payload_enums: std::collections::HashMap<String, Vec<String>>, closures: std::collections::HashMap<String, (Vec<(String, Ty)>, Box<Expr>)> }
 
 impl PlcEmitter {
 fn new() -> Self {
-Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String::from("_result"), fn_returns: std::collections::HashMap::new(), var_types: std::collections::HashMap::new(), fb_names: std::collections::HashSet::new(), fb_params: std::collections::HashMap::new(), payload_enums: std::collections::HashMap::new() }
+Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String::from("_result"), fn_returns: std::collections::HashMap::new(), var_types: std::collections::HashMap::new(), fb_names: std::collections::HashSet::new(), fb_params: std::collections::HashMap::new(), payload_enums: std::collections::HashMap::new(), closures: std::collections::HashMap::new(), }
 }
 
     // Recursively collect all Let bindings (top-level + nested in if/while/for)
@@ -33,6 +33,11 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
         for stmt in &block.stmts {
             match &stmt.kind {
                 StmtKind::Let { name, ty, init, .. } => {
+                    if let Some(init_e) = init {
+                        if matches!(&init_e.kind, ExprKind::Closure { .. }) {
+                            continue;
+                        }
+                    }
                     out.push((name.clone(), ty.clone(), init.clone()));
                 }
                 StmtKind::While { body, .. } => Self::collect_lets_into(body, out),
@@ -482,6 +487,10 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
 
         for stmt in &sig.body.stmts {
             if let StmtKind::Let { name, init: Some(e), .. } = &stmt.kind {
+                if let ExprKind::Closure { params, body, .. } = &e.kind {
+                    self.closures.insert(name.clone(), (params.clone(), body.clone()));
+                    continue;
+                }
                 if Self::is_st_skippable_call(e) { continue; }
                 if let ExprKind::Try { inner } = &e.kind {
                     let tmp = format!("__try_{}_{}", name, stmt.span.start);
@@ -687,6 +696,10 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
         let pad = "    ".repeat(indent);
         match &stmt.kind {
             StmtKind::Let { name, init: Some(e), .. } => {
+                if let ExprKind::Closure { params, body, .. } = &e.kind {
+                    self.closures.insert(name.clone(), (params.clone(), body.clone()));
+                    return;
+                }
                 if Self::is_st_skippable_call(e) { return; }
                 self.emit_assign_value(name, e, &pad);
             }
@@ -917,8 +930,33 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
         }
     }
 
+        fn substitute_binding_plc(&self, e: &Expr, name: &str, sub: &Expr) -> Expr {
+        match &e.kind {
+            ExprKind::Path(segs) if segs.len() == 1 && segs[0] == name => sub.clone(),
+            ExprKind::Paren(inner) => Expr::new(ExprKind::Paren(Box::new(self.substitute_binding_plc(inner, name, sub))), e.span),
+            ExprKind::Unary { op, expr } => Expr::new(ExprKind::Unary { op: *op, expr: Box::new(self.substitute_binding_plc(expr, name, sub)) }, e.span),
+            ExprKind::Binary { op, left, right } => Expr::new(ExprKind::Binary { op: *op, left: Box::new(self.substitute_binding_plc(left, name, sub)), right: Box::new(self.substitute_binding_plc(right, name, sub)) }, e.span),
+            ExprKind::Call { callee, args } => Expr::new(ExprKind::Call { callee: Box::new(self.substitute_binding_plc(callee, name, sub)), args: args.iter().map(|a| self.substitute_binding_plc(a, name, sub)).collect() }, e.span),
+            _ => e.clone(),
+        }
+    }
+
     fn emit_expr(&mut self, e: &Expr) {
         match &e.kind {
+            ExprKind::Call { callee, args } if matches!(&callee.kind, ExprKind::Path(segs) if segs.len() == 1 && self.closures.contains_key(&segs[0])) => {
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if let Some((c_params, c_body)) = self.closures.get(&segs[0]).cloned() {
+                        let mut subst = (*c_body).clone();
+                        for ((pname, _), arg) in c_params.iter().zip(args.iter()) {
+                            subst = self.substitute_binding_plc(&subst, pname, arg);
+                        }
+                        self.out.push('(');
+                        self.emit_expr(&subst);
+                        self.out.push(')');
+                    }
+                }
+                return;
+            }
             ExprKind::Lit(Lit::Int(s)) => self.out.push_str(s),
             ExprKind::Lit(Lit::Bool(b)) => self.out.push_str(if *b { "TRUE" } else { "FALSE" }),
             ExprKind::Path(segs) if segs.len() == 1 => self.out.push_str(&segs[0]),

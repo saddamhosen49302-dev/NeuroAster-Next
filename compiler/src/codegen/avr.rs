@@ -41,6 +41,7 @@ struct AvrEmitter {
     enums: HashMap<String, Vec<String>>,
     // P5-avr-enum-payload-L1: name -> (variant -> payload types)
     enum_payloads: HashMap<String, HashMap<String, Vec<CType>>>,
+    closures: std::collections::HashMap<String, (Vec<(String, CType)>, Box<Expr>)>,
 }
 
 impl AvrEmitter {
@@ -52,6 +53,7 @@ impl AvrEmitter {
             locals: Vec::new(),
             enums: HashMap::new(),
             enum_payloads: HashMap::new(),
+            closures: std::collections::HashMap::new(),
         }
     }
 
@@ -382,6 +384,24 @@ impl AvrEmitter {
         match &s.kind {
             StmtKind::Let { mutable: _, name, ty, init } => {
                 if let Some(init_expr) = &init {
+                    let closure_opt = match &init_expr.kind {
+                        ExprKind::Closure { params, body, .. } => Some((params.clone(), body.clone())),
+                        ExprKind::Paren(inner) => match &inner.kind {
+                            ExprKind::Closure { params, body, .. } => Some((params.clone(), body.clone())),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    if let Some((c_params, c_body)) = closure_opt {
+                        let mapped_params: Vec<(String, CType)> = c_params.into_iter()
+                            .map(|(p, t)| (p, self.ty_to_ctype(&t)))
+                            .collect();
+                        self.closures.insert(name.clone(), (mapped_params, c_body));
+                        self.locals.last_mut().expect("locals stack non-empty after push").insert(name.clone(), CType::Int);
+                        return;
+                    }
+                }
+                if let Some(init_expr) = &init {
                     if let ExprKind::Try { inner } = &init_expr.kind {
                         let inner_ty = self.infer_ty(inner);
                         let enum_name = match inner_ty {
@@ -486,6 +506,15 @@ impl AvrEmitter {
                 }
             },
             StmtKind::Return(Some(e)) => {
+                if let ExprKind::Call { callee, args: _ } = &e.kind { if let ExprKind::Path(segs) = &callee.kind { if segs.len() == 1 && self.closures.contains_key(&segs[0]) {
+                            self.write_indent();
+                            self.out.push_str("return ");
+                            self.emit_expr(e);
+                            self.out.push_str(";\n");
+                            return;
+                        }
+                    }
+                }
                 self.write_indent();
                 self.out.push_str("return ");
                 self.emit_expr(e);
@@ -676,6 +705,20 @@ impl AvrEmitter {
                 self.out.push(')');
             }
             ExprKind::Call { callee, args } => {
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 1 {
+                        if let Some((c_params, c_body)) = self.closures.get(&segs[0]).cloned() {
+                            let mut subst = (*c_body).clone();
+                            for ((pname, _), arg) in c_params.iter().zip(args.iter()) {
+                                subst = self.substitute_binding(&subst, pname, arg);
+                            }
+                            self.out.push('(');
+                            self.emit_expr(&subst);
+                            self.out.push(')');
+                            return;
+                        }
+                    }
+                }
                 // P5-avr-enum-payload-L2: Option::Some(42) ->
                 //   (Option){ .tag = 0, .payload = 42 }
                 if let ExprKind::Path(segs) = &callee.kind {

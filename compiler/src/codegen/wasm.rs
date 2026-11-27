@@ -89,6 +89,7 @@ struct WasmEmitter {
     extern_rets: HashMap<String, WasmTy>,
     addr_taken: std::collections::HashSet<String>,
     addr_taken_tys: HashMap<String, WasmTy>,
+    closures: std::collections::HashMap<String, (Vec<(String, WasmTy)>, Box<Expr>)>,
 }
 
 impl WasmEmitter {
@@ -112,6 +113,7 @@ impl WasmEmitter {
             extern_rets: HashMap::new(),
             addr_taken: std::collections::HashSet::new(),
             addr_taken_tys: HashMap::new(),
+            closures: std::collections::HashMap::new(),
         }
     }
 
@@ -656,8 +658,34 @@ impl WasmEmitter {
         writeln!(self.out, ")").ok();
     }
 
+        fn substitute_binding_wasm(&self, e: &Expr, name: &str, sub: &Expr) -> Expr {
+        match &e.kind {
+            ExprKind::Path(segs) if segs.len() == 1 && segs[0] == name => sub.clone(),
+            ExprKind::Paren(inner) => Expr::new(ExprKind::Paren(Box::new(self.substitute_binding_wasm(inner, name, sub))), e.span),
+            ExprKind::Unary { op, expr } => Expr::new(ExprKind::Unary { op: *op, expr: Box::new(self.substitute_binding_wasm(expr, name, sub)) }, e.span),
+            ExprKind::Binary { op, left, right } => Expr::new(ExprKind::Binary { op: *op, left: Box::new(self.substitute_binding_wasm(left, name, sub)), right: Box::new(self.substitute_binding_wasm(right, name, sub)) }, e.span),
+            ExprKind::Call { callee, args } => Expr::new(ExprKind::Call { callee: Box::new(self.substitute_binding_wasm(callee, name, sub)), args: args.iter().map(|a| self.substitute_binding_wasm(a, name, sub)).collect() }, e.span),
+            _ => e.clone(),
+        }
+    }
+
     fn emit_stmt(&mut self, stmt: &Stmt) {
         match &stmt.kind {
+            StmtKind::Let { name, init: Some(e), .. } if matches!(&e.kind, ExprKind::Closure { .. }) => {
+                if let ExprKind::Closure { params, body, .. } = &e.kind {
+                    let mapped: Vec<(String, WasmTy)> = params.iter()
+                        .map(|(p, t)| (p.clone(), self.ty_to_wasm(t)))
+                        .collect();
+                    self.closures.insert(name.clone(), (mapped, body.clone()));
+                }
+                return;
+            }
+            StmtKind::Return(Some(e)) if matches!(&e.kind, ExprKind::Call { callee, .. } if matches!(&callee.kind, ExprKind::Path(segs) if segs.len() == 1 && self.closures.contains_key(&segs[0]))) => {
+                self.emit_expr(e);
+                self.ind();
+                writeln!(self.out, "return").ok();
+                return;
+            }
             StmtKind::Let { name, init, .. } => {
                 match init {
                     Some(e) => {
@@ -836,6 +864,18 @@ impl WasmEmitter {
     }
     fn emit_expr(&mut self, e: &Expr) {
         match &e.kind {
+            ExprKind::Call { callee, args } if matches!(&callee.kind, ExprKind::Path(segs) if segs.len() == 1 && self.closures.contains_key(&segs[0])) => {
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if let Some((c_params, c_body)) = self.closures.get(&segs[0]).cloned() {
+                        let mut subst = (*c_body).clone();
+                        for ((pname, _), arg) in c_params.iter().zip(args.iter()) {
+                            subst = self.substitute_binding_wasm(&subst, pname, arg);
+                        }
+                        self.emit_expr(&subst);
+                    }
+                }
+                return;
+            }
             ExprKind::Lit(l) => self.emit_lit(l),
             ExprKind::Path(segs) if segs.len() == 1 => {
                 self.ind();
@@ -1189,7 +1229,6 @@ impl WasmEmitter {
                 self.emit_expr(inner);
                 self.ind(); writeln!(self.out, "{} offset=8", ok_ty.load_op()).ok();
             }
-            ExprKind::Closure { .. } => self.error("closures not yet supported in WASM backend (planned Phase 5)", e.span),
             ExprKind::Cast { expr, ty } => {
                 let src_ty = self.infer_ty(expr).unwrap_or(WasmTy::I64);
                 let dst_ty = self.ty_to_wasm(ty);
