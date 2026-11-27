@@ -1,4 +1,4 @@
-//! IEC 61131-3 Structured Text generation for PLCs.
+﻿//! IEC 61131-3 Structured Text generation for PLCs.
 #![allow(missing_docs)]
 
 use crate::ast::{Pattern, BinOp, Block, Expr, ExprKind, File, FnSig, HwCounterKind, HwEdgeTrigKind, HwLatchKind, HwModule, HwPortDir, HwStmt, HwTimerKind, ItemKind, Lit, Stmt, StmtKind, Ty, TyKind, UnOp};
@@ -56,7 +56,7 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
         }
     }
 
-    // C-ABI calls with no PLC equivalent (malloc, print_*) — skip emission
+    // C-ABI calls with no PLC equivalent (malloc, print_*) â€” skip emission
     fn is_st_skippable_call(e: &Expr) -> bool {
         if let ExprKind::Call { callee, .. } = &e.kind {
             if let ExprKind::Path(segs) = &callee.kind {
@@ -106,7 +106,7 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
         if sig.name.starts_with("__fb_") { return PouKind::FunctionBlock; }
         if sig.name.starts_with("__fn_") { return PouKind::Function; }
         if sig.name.starts_with("__prog_") { return PouKind::Program; }
-        // 3. Heuristic: main* → PROGRAM; others with return → FUNCTION
+        // 3. Heuristic: main* â†’ PROGRAM; others with return â†’ FUNCTION
         if sig.name == "main" || sig.name.starts_with("main_") { return PouKind::Program; }
         if sig.ret.is_some() { return PouKind::Function; }
         PouKind::FunctionBlock
@@ -256,7 +256,7 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
                 "string" => "STRING".to_string(),
                 _ => "DINT".to_string(),
             },
-            // Pointer types — PLC has no pointers; map to fixed ARRAY
+            // Pointer types â€” PLC has no pointers; map to fixed ARRAY
             TyKind::Array(inner, Some(_)) => format!("ARRAY[0..1023] OF {}", self.ast_ty_to_st(inner)),
             TyKind::Array(inner, None) => format!("ARRAY[0..1023] OF {}", self.ast_ty_to_st(inner)),
             TyKind::Ptr(inner) => format!("ARRAY[0..1023] OF {}", self.ast_ty_to_st(inner)),
@@ -495,18 +495,18 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
 
     fn io_addr_to_iec(&self, io: &str) -> String {
     // Transform user-friendly PLC address to MATIEC-expected format:
-    //   %I0.0  → %IX0.0   (bit input, X for bit)
-    //   %Q0.0  → %QX0.0   (bit output)
-    //   %MW0   → %MD0     (double word for 32-bit int)
-    //   %M0.0  → %MX0.0   (bit memory)
-    //   %MB0   → %MB0     (byte, unchanged)
-    //   %MD0   → %MD0     (double word, unchanged)
+    //   %I0.0  â†’ %IX0.0   (bit input, X for bit)
+    //   %Q0.0  â†’ %QX0.0   (bit output)
+    //   %MW0   â†’ %MD0     (double word for 32-bit int)
+    //   %M0.0  â†’ %MX0.0   (bit memory)
+    //   %MB0   â†’ %MB0     (byte, unchanged)
+    //   %MD0   â†’ %MD0     (double word, unchanged)
     if !io.starts_with('%') { return io.to_string(); }
     let rest = &io[1..];
     let mut chars = rest.chars();
     match chars.next() {
         Some('I') | Some('Q') => {
-            // Bit addressing: %I/Q + digit + '.' + digit → %IX/QX...
+            // Bit addressing: %I/Q + digit + '.' + digit â†’ %IX/QX...
             if io.contains('.') {
                 format!("%{}X{}", rest.chars().next().unwrap(), &rest[1..])
             } else {
@@ -517,10 +517,10 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
             let after_m = &rest[1..];
             let mut mchars = after_m.chars();
             match mchars.next() {
-                Some('W') => format!("%MD{}", &after_m[1..]),   // %MW → %MD
+                Some('W') => format!("%MD{}", &after_m[1..]),   // %MW â†’ %MD
                 Some('D') | Some('B') => io.to_string(),        // keep as-is
                 Some(c) if c.is_ascii_digit() => {
-                    // %M0.0 → %MX0.0 (bit memory)
+                    // %M0.0 â†’ %MX0.0 (bit memory)
                     if after_m.contains('.') {
                         format!("%MX{}", after_m)
                     } else {
@@ -979,17 +979,17 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                     UnOp::Neg => self.out.push('-'),
                     UnOp::BitNot => self.out.push_str("NOT "),
                     UnOp::Ref | UnOp::RefMut => {
-                        // PLC arrays pass by reference implicitly — strip &
+                        // PLC arrays pass by reference implicitly â€” strip &
                     }
                     UnOp::Deref => {
-                        // PLC has no explicit deref — implicit in array access
+                        // PLC has no explicit deref â€” implicit in array access
                     }
                 }
                 self.emit_expr(inner);
             }
             ExprKind::If { cond, then_block, else_branch } => {
                 // If-expr in expression position: IEC 61131-3 has no ternary,
-                // so use SEL(G, IN0, IN1) — returns IN0 when G=FALSE, IN1 when G=TRUE.
+                // so use SEL(G, IN0, IN1) â€” returns IN0 when G=FALSE, IN1 when G=TRUE.
                 // Thus: if cond { then } else { els }  ->  SEL(cond, els, then)
                 let then_ok = then_block.stmts.is_empty() && then_block.tail.is_some();
                 let else_block_opt = match else_branch.as_deref() {
@@ -1012,6 +1012,26 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                     self.out.push_str(", ");
                     self.emit_expr(then_tail);
                     self.out.push(')');
+                }
+            }
+            ExprKind::Cast { expr, ty } => {
+                let is_float = matches!(&ty.kind, TyKind::Path(segs) if segs.len() == 1 && (segs[0] == "f32" || segs[0] == "f64" || segs[0] == "float"));
+                let is_bool = matches!(&ty.kind, TyKind::Path(segs) if segs.len() == 1 && segs[0] == "bool");
+                let is_int = matches!(&ty.kind, TyKind::Path(segs) if segs.len() == 1 && (segs[0] == "int" || segs[0] == "i32" || segs[0] == "i64" || segs[0] == "u32" || segs[0] == "u64"));
+                if is_float {
+                    self.out.push_str("DINT_TO_REAL(");
+                    self.emit_expr(expr);
+                    self.out.push(')');
+                } else if is_bool {
+                    self.out.push_str("DINT_TO_BOOL(");
+                    self.emit_expr(expr);
+                    self.out.push(')');
+                } else if is_int {
+                    self.out.push_str("REAL_TO_DINT(");
+                    self.emit_expr(expr);
+                    self.out.push(')');
+                } else {
+                    self.emit_expr(expr);
                 }
             }
             _ => self.error("unsupported expression in PLC (ST has no equivalent for this construct)", e.span),

@@ -1,4 +1,4 @@
-//! Arduino/AVR (C++) code generation.
+﻿//! Arduino/AVR (C++) code generation.
 #![allow(missing_docs)]
 
 use crate::ast::{Pattern, 
@@ -183,7 +183,7 @@ impl AvrEmitter {
     }
 
     fn emit_fn(&mut self, sig: &FnSig) {
-        // Arduino: main() has no equivalent — core provides int main()
+        // Arduino: main() has no equivalent â€” core provides int main()
         // that calls setup() once then loops loop() forever.
         // Translate Aster `fn main() -> int { ... }` into:
         //   void setup() { Serial.begin(9600); <body sans return> }
@@ -338,7 +338,7 @@ impl AvrEmitter {
         if let Some(tail) = &sig.body.tail {
             // P5-avr-match-fntail: match-as-tail with stmt-block arms
             // diverges; delegate to emit_match_stmt (if/else chain, no
-            // `return` prefix — arms carry their own return).
+            // `return` prefix â€” arms carry their own return).
             if let ExprKind::Match { scrutinee, arms } = &tail.kind {
                 if Self::match_has_stmt_block_arm(arms) {
                     self.emit_match_stmt(scrutinee, arms);
@@ -952,6 +952,23 @@ impl AvrEmitter {
                     self.emit_expr(else_tail);
                     self.out.push(')');
                 }
+            }
+            ExprKind::Cast { expr, ty } => {
+                let ctype = self.ty_to_ctype(ty);
+                let c_ty_str = match &ctype {
+                    CType::Float => "float",
+                    CType::Int => "int32_t",
+                    CType::Bool => "bool",
+                    CType::Char => "char",
+                    CType::String => "const char*",
+                    CType::Unit => "void",
+                    CType::Struct(ref s) => s.as_str(),
+                };
+                self.out.push_str("((");
+                self.out.push_str(c_ty_str);
+                self.out.push_str(")(");
+                self.emit_expr(expr);
+                self.out.push_str("))");
             }
             _ => self.error("unsupported expression in AVR backend", e.span),
         }

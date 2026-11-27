@@ -1127,6 +1127,21 @@ impl WasmEmitter {
                 }
             }
             ExprKind::Closure { .. } => self.error("closures not yet supported in WASM backend (planned Phase 5)", e.span),
+            ExprKind::Cast { expr, ty } => {
+                let src_ty = self.infer_ty(expr).unwrap_or(WasmTy::I64);
+                let dst_ty = self.ty_to_wasm(ty);
+                self.emit_expr(expr);
+                self.ind();
+                match (src_ty, dst_ty) {
+                    (WasmTy::I64, WasmTy::F64) => { writeln!(self.out, "f64.convert_i64_s").ok(); }
+                    (WasmTy::I32, WasmTy::F64) => { writeln!(self.out, "f64.convert_i32_s").ok(); }
+                    (WasmTy::F64, WasmTy::I64) => { writeln!(self.out, "i64.trunc_f64_s").ok(); }
+                    (WasmTy::F64, WasmTy::I32) => { writeln!(self.out, "i32.trunc_f64_s").ok(); }
+                    (WasmTy::I64, WasmTy::I32) => { writeln!(self.out, "i32.wrap_i64").ok(); }
+                    (WasmTy::I32, WasmTy::I64) => { writeln!(self.out, "i64.extend_i32_s").ok(); }
+                    _ => {}
+                }
+            }
             _ => self.error("unsupported expression in WASM backend", e.span),
         }
     }
@@ -1304,6 +1319,7 @@ impl WasmEmitter {
         match &e.kind {
             ExprKind::Lit(Lit::Int(_)) => Some(WasmTy::I64),
             ExprKind::Lit(Lit::Bool(_)) => Some(WasmTy::I32),
+            ExprKind::Cast { ty, .. } => Some(self.ty_to_wasm(ty)),
             ExprKind::Lit(Lit::Float(_)) => Some(WasmTy::F64),
             ExprKind::Lit(Lit::Str(_)) => Some(WasmTy::I32),
             ExprKind::Lit(_) => Some(WasmTy::Void),
