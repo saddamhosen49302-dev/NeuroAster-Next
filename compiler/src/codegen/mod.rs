@@ -1,4 +1,4 @@
-//! Code generation (C, Verilog, LLVM text, PLC ST, AVR/Arduino, WASM).
+﻿//! Code generation (C, Verilog, LLVM text, PLC ST, AVR/Arduino, WASM).
 
 mod avr;
 mod avr_compile;
@@ -16,7 +16,7 @@ mod tests;
 
 pub use avr::emit_avr;
 pub use avr_compile::{compile_ino_to_hex, mcu_to_fqbn};
-pub use c::{emit_c, emit_c_bare};
+pub use c::{emit_c, emit_c_bare, emit_c_with_source};
 pub use llvm_text::emit_llvm;
 pub use plc_st::emit_plc_st;
 pub use verilog::emit_verilog;

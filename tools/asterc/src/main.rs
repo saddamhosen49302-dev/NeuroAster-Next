@@ -1,11 +1,11 @@
-//! # asterc â€” NeuroAster CLI
+﻿//! # asterc Ã¢â‚¬â€ NeuroAster CLI
 
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use aster_compiler::codegen::{compile_ino_to_hex, emit_avr, emit_c, emit_llvm, emit_plc_st, emit_verilog, emit_wasm, wat_to_wasm};
+use aster_compiler::codegen::{compile_ino_to_hex, emit_avr, emit_c_with_source, emit_llvm, emit_plc_st, emit_verilog, emit_wasm, wat_to_wasm};
 use aster_compiler::diagnostics::Diagnostic;
 use aster_compiler::diagnostics::Severity;
 use aster_compiler::sema::check;
@@ -226,10 +226,10 @@ fn run() -> Result<(), String> {
             println!("wrote {} (bare, no link)", c_path.display());
         }
         Target::Host => {
-            let c_src = emit_c(&file).map_err(|d| fmt_diags("C", &d, &src, &input.display().to_string()))?;
+            let c_src = emit_c_with_source(&file, &input.display().to_string(), &src).map_err(|d| fmt_diags("C", &d, &src, &input.display().to_string()))?;
             // If user passes `-o foo.exe`, treat as final exe path; write
             // intermediate C to `foo.c` (gcc refuses input==output). Without
-            // --link, `-o *.exe` is a mistake — error out rather than write C
+            // --link, `-o *.exe` is a mistake â€” error out rather than write C
             // source into a file the OS will try to execute.
             let exe_override: Option<PathBuf> = output.as_ref().and_then(|p| {
                 p.extension()
