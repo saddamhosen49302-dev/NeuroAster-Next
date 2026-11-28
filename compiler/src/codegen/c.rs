@@ -2361,7 +2361,90 @@ impl CEmitter {
         }
     }
 
+    fn is_pure_c_expr(e: &Expr) -> bool {
+        match &e.kind {
+            ExprKind::Lit(_) | ExprKind::Path(_) => true,
+            ExprKind::Paren(inner) | ExprKind::Unary { expr: inner, .. } => Self::is_pure_c_expr(inner),
+            ExprKind::Binary { left, right, .. } => Self::is_pure_c_expr(left) && Self::is_pure_c_expr(right),
+            _ => false,
+        }
+    }
+
+    fn extract_single_assign(blk: &Block) -> Option<(&str, &Expr)> {
+        if blk.tail.is_none() && blk.stmts.len() == 1 {
+            if let StmtKind::Assign { target, value, .. } = &blk.stmts[0].kind {
+                if let ExprKind::Path(segs) = &target.kind {
+                    if segs.len() == 1 && Self::is_pure_c_expr(value) {
+                        return Some((segs[0].as_str(), value));
+                    }
+                }
+            }
+        }
+        None
+    }
+
     fn emit_if_stmt(&mut self, cond: &Expr, then_b: &Block, else_b: Option<&Expr>) {
+        if let Some(eb) = else_b {
+            if let ExprKind::Block(else_blk) = &eb.kind {
+                if let (Some((lhs_t, rhs_t)), Some((lhs_e, rhs_e))) =
+                    (Self::extract_single_assign(then_b), Self::extract_single_assign(else_blk))
+                {
+                    if lhs_t == lhs_e && Self::is_pure_c_expr(cond) {
+                        self.write_indent();
+                        self.out.push_str(lhs_t);
+                        self.out.push_str(" = ((");
+                        self.emit_expr(cond);
+                        self.out.push_str(") ? ");
+                        self.emit_expr(rhs_t);
+                        self.out.push_str(" : ");
+                        self.emit_expr(rhs_e);
+                        self.out.push_str(");\n");
+                        return;
+                    }
+                }
+            }
+        }
+
+        if let Some(eb) = else_b {
+
+            if let ExprKind::Block(else_blk) = &eb.kind {
+
+                if let (Some((lhs_t, rhs_t)), Some((lhs_e, rhs_e))) =
+
+                    (Self::extract_single_assign(then_b), Self::extract_single_assign(else_blk))
+
+                {
+
+                    if lhs_t == lhs_e && Self::is_pure_c_expr(cond) {
+
+                        self.write_indent();
+
+                        self.out.push_str(lhs_t);
+
+                        self.out.push_str(" = ((");
+
+                        self.emit_expr(cond);
+
+                        self.out.push_str(") ? ");
+
+                        self.emit_expr(rhs_t);
+
+                        self.out.push_str(" : ");
+
+                        self.emit_expr(rhs_e);
+
+                        self.out.push_str(");\n");
+
+                        return;
+
+                    }
+
+                }
+
+            }
+
+        }
+
         self.write_indent();
         self.out.push_str("if (");
         self.emit_expr(cond);
@@ -2745,6 +2828,45 @@ impl CEmitter {
                     self.out.push_str(", ");
                     self.emit_expr(right);
                     self.out.push(')');
+                } else if {
+                    let mut r_unwrapped = right.as_ref();
+                    while let ExprKind::Paren(inner) = &r_unwrapped.kind {
+                        r_unwrapped = inner.as_ref();
+                    }
+                    (*op == BinOp::Add || *op == BinOp::Sub)
+                        && matches!(&r_unwrapped.kind, ExprKind::Unary { op: UnOp::Neg, .. })
+                } {
+                    let mut r_unwrapped = right.as_ref();
+                    while let ExprKind::Paren(inner) = &r_unwrapped.kind {
+                        r_unwrapped = inner.as_ref();
+                    }
+                    if let ExprKind::Unary { expr: inner_r, .. } = &r_unwrapped.kind {
+                        let flipped = if *op == BinOp::Add { "-" } else { "+" };
+                        self.out.push('(');
+                        self.emit_expr(left);
+                        self.out.push(' ');
+                        self.out.push_str(flipped);
+                        self.out.push(' ');
+                        self.emit_expr(inner_r);
+                        self.out.push(')');
+                    }
+                } else if {
+                    let mut r_unwrapped = right.as_ref();
+                    while let ExprKind::Paren(inner) = &r_unwrapped.kind {
+                        r_unwrapped = inner.as_ref();
+                    }
+                    (*op == BinOp::Add || *op == BinOp::Sub)
+                        && matches!(&r_unwrapped.kind, ExprKind::Lit(Lit::Int(s)) if s.as_str() == "0")
+                } {
+                    self.emit_expr(left);
+                } else if {
+                    let mut r_unwrapped = right.as_ref();
+                    while let ExprKind::Paren(inner) = &r_unwrapped.kind {
+                        r_unwrapped = inner.as_ref();
+                    }
+                    *op == BinOp::Mul && matches!(&r_unwrapped.kind, ExprKind::Lit(Lit::Int(s)) if s.as_str() == "1")
+                } {
+                    self.emit_expr(left);
                 } else {
                     self.out.push('(');
                     self.emit_expr(left);
