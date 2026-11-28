@@ -2366,6 +2366,27 @@ impl CEmitter {
         }
     }
 
+    fn eval_const_i64(e: &Expr) -> Option<i64> {
+        match &e.kind {
+            ExprKind::Lit(Lit::Int(s)) => s.parse::<i64>().ok(),
+            ExprKind::Paren(inner) => Self::eval_const_i64(inner),
+            ExprKind::Unary { op: UnOp::Neg, expr } => Self::eval_const_i64(expr).and_then(|v| v.checked_neg()),
+            ExprKind::Binary { op, left, right } => {
+                let l = Self::eval_const_i64(left)?;
+                let r = Self::eval_const_i64(right)?;
+                match op {
+                    BinOp::Add => l.checked_add(r),
+                    BinOp::Sub => l.checked_sub(r),
+                    BinOp::Mul => l.checked_mul(r),
+                    BinOp::Div if r != 0 => l.checked_div(r),
+                    BinOp::Rem if r != 0 => l.checked_rem(r),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
     fn is_pure_c_expr(e: &Expr) -> bool {
         match &e.kind {
             ExprKind::Lit(_) | ExprKind::Path(_) => true,
@@ -2389,6 +2410,22 @@ impl CEmitter {
     }
 
     fn emit_if_stmt(&mut self, cond: &Expr, then_b: &Block, else_b: Option<&Expr>) {
+        if else_b.is_none() {
+            if let Some((lhs_t, rhs_t)) = Self::extract_single_assign(then_b) {
+                if Self::is_pure_c_expr(cond) {
+                    self.write_indent();
+                    self.out.push_str(lhs_t);
+                    self.out.push_str(" = ((");
+                    self.emit_expr(cond);
+                    self.out.push_str(") ? ");
+                    self.emit_expr(rhs_t);
+                    self.out.push_str(" : ");
+                    self.out.push_str(lhs_t);
+                    self.out.push_str(");\n");
+                    return;
+                }
+            }
+        }
         if let Some(eb) = else_b {
             if let ExprKind::Block(else_blk) = &eb.kind {
                 if let (Some((lhs_t, rhs_t)), Some((lhs_e, rhs_e))) =
@@ -2816,6 +2853,24 @@ impl CEmitter {
                 self.out.push(')');
             }
             ExprKind::Binary { op, left, right } => {
+                if let (Some(lv), Some(rv)) = (Self::eval_const_i64(left), Self::eval_const_i64(right)) {
+                    let folded = match op {
+                        BinOp::Add => lv.checked_add(rv),
+                        BinOp::Sub => lv.checked_sub(rv),
+                        BinOp::Mul => lv.checked_mul(rv),
+                        BinOp::Div if rv != 0 => lv.checked_div(rv),
+                        BinOp::Rem if rv != 0 => lv.checked_rem(rv),
+                        _ => None,
+                    };
+                    if let Some(val) = folded {
+                        if val < 0 {
+                            write!(self.out, "({})", val).ok();
+                        } else {
+                            write!(self.out, "{}", val).ok();
+                        }
+                        return;
+                    }
+                }
                 // Phase T1-5: string concatenation special case
                 let is_string_concat = *op == BinOp::Add
                     && self.infer_ty(left) == Some(CType::String)
