@@ -8,6 +8,7 @@ impl Parser {
     pub(crate) fn parse_fn(&mut self) -> Option<Item> {
         self.array_lengths.clear();
         self.struct_var_candidates.clear();
+        self.string_vars.clear();
         let start = self.current_span();
         self.bump();
         // Allow `loop` keyword as fn name (Arduino convention: `fn loop()`)

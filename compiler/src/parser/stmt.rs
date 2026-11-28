@@ -168,6 +168,9 @@ impl Parser {
                 if let Some(Expr { kind: ExprKind::Array(elems), .. }) = &init {
                     self.array_lengths.insert(name.clone(), elems.len());
                 }
+                if matches!(init.as_ref().map(|e| &e.kind), Some(ExprKind::Lit(Lit::Str(_)))) {
+                    self.string_vars.insert(name.clone());
+                }
                 // Slice B: track struct var candidates for Vec-style for-in
                 if ty.is_some() || matches!(init.as_ref().map(|e| &e.kind), Some(ExprKind::StructLit { .. })) {
                     self.struct_var_candidates.insert(name.clone());

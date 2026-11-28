@@ -114,6 +114,28 @@ impl Parser {
                         continue;
                     }
                     let (name, _) = self.take_ident_span();
+                    // Track #4: `.len()` on string-typed variable -> strlen(s)
+                    if name == "len" && self.at(TokenKind::LParen) {
+                        if let ExprKind::Path(segs) = &expr.kind {
+                            if segs.len() == 1 && self.string_vars.contains(&segs[0]) {
+                                self.bump();
+                                self.expect(TokenKind::RParen, "`)`");
+                                let span = expr.span.merge(self.prev_span());
+                                let var_expr = expr.clone();
+                                expr = Expr::new(
+                                    ExprKind::Call {
+                                        callee: Box::new(Expr::new(
+                                            ExprKind::Path(vec!["strlen".into()]),
+                                            span,
+                                        )),
+                                        args: vec![var_expr],
+                                    },
+                                    span,
+                                );
+                                continue;
+                            }
+                        }
+                    }
                     // Slice A: `.len()` on a tracked const-array (Slice 2)
                     // rewrites to `Lit::Int(count)` at parse time. No backend
                     // change needed.

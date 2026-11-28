@@ -33,6 +33,7 @@ pub struct Parser {
     for_counter: usize,
     array_lengths: std::collections::HashMap<String, usize>,
     struct_var_candidates: std::collections::HashSet<String>,
+    string_vars: std::collections::HashSet<String>,
 }
 
 impl Parser {
@@ -48,6 +49,7 @@ impl Parser {
             for_counter: 0,
             array_lengths: std::collections::HashMap::new(),
             struct_var_candidates: std::collections::HashSet::new(),
+            string_vars: std::collections::HashSet::new(),
         }
     }
 

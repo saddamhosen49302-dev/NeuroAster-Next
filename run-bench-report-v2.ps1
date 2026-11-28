@@ -77,6 +77,7 @@ foreach ($b in $allBenches) {
     if ($a -lt 0 -or $c -lt 0 -or $r -lt 0) { $failList += $b; continue }
 
     $results[$b] = @{ Aster = $a; C = $c; Rust = $r }
+    Write-Host ("  [{0,3}/{1}] {2,-22} Aster={3:N1}ms | C={4:N1}ms | Rust={5:N1}ms" -f $results.Count, $allBenches.Count, $b, $a, $c, $r) -ForegroundColor DarkGray
 }
 
 if ($failList.Count -gt 0) {
