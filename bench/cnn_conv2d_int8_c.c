@@ -1,4 +1,4 @@
-#include <stdint.h>
+﻿#include <stdint.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdbool.h>
@@ -7,7 +7,7 @@
 #include <string.h>
 
 
-int64_t forward(void);
+int64_t forward(int64_t seed);
 int main(void);
 
 #include <stdlib.h>
@@ -48,9 +48,10 @@ __attribute__((unused)) static char aster_await_char(char v) { return v; }
 __attribute__((unused)) static char* aster_await_string(char* v) { return v; }
 __attribute__((unused)) static void aster_await_unit(void) { }
 
-int64_t forward(void) {
+int64_t forward(int64_t seed) {
     char X_q[192] = {((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127)), ((char)(127))};
     char W_q[108] = {((char)(24)), ((char)(((0 - 7)))), ((char)(31)), ((char)(74)), ((char)(((0 - 11)))), ((char)(((0 - 11)))), ((char)(77)), ((char)(37)), ((char)(((0 - 23)))), ((char)(26)), ((char)(((0 - 22)))), ((char)(((0 - 23)))), ((char)(12)), ((char)(((0 - 93)))), ((char)(((0 - 84)))), ((char)(((0 - 27)))), ((char)(((0 - 49)))), ((char)(15)), ((char)(((0 - 44)))), ((char)(((0 - 68)))), ((char)(71)), ((char)(((0 - 11)))), ((char)(3)), ((char)(((0 - 69)))), ((char)(((0 - 26)))), ((char)(5)), ((char)(((0 - 56)))), ((char)(18)), ((char)(((0 - 29)))), ((char)(((0 - 14)))), ((char)(((0 - 29)))), ((char)(90)), ((char)(((0 - 1)))), ((char)(((0 - 51)))), ((char)(40)), ((char)(((0 - 59)))), ((char)(10)), ((char)(((0 - 95)))), ((char)(((0 - 64)))), ((char)(10)), ((char)(36)), ((char)(8)), ((char)(((0 - 6)))), ((char)(((0 - 15)))), ((char)(((0 - 72)))), ((char)(((0 - 35)))), ((char)(((0 - 22)))), ((char)(51)), ((char)(17)), ((char)(((0 - 85)))), ((char)(16)), ((char)(((0 - 19)))), ((char)(((0 - 33)))), ((char)(30)), ((char)(50)), ((char)(45)), ((char)(((0 - 41)))), ((char)(((0 - 15)))), ((char)(16)), ((char)(47)), ((char)(((0 - 23)))), ((char)(((0 - 9)))), ((char)(((0 - 54)))), ((char)(((0 - 58)))), ((char)(39)), ((char)(66)), ((char)(((0 - 3)))), ((char)(49)), ((char)(18)), ((char)(((0 - 31)))), ((char)(18)), ((char)(75)), ((char)(((0 - 2)))), ((char)(76)), ((char)(((0 - 127)))), ((char)(40)), ((char)(4)), ((char)(((0 - 14)))), ((char)(4)), ((char)(((0 - 96)))), ((char)(((0 - 11)))), ((char)(17)), ((char)(72)), ((char)(((0 - 25)))), ((char)(((0 - 39)))), ((char)(((0 - 24)))), ((char)(44)), ((char)(16)), ((char)(((0 - 26)))), ((char)(25)), ((char)(5)), ((char)(47)), ((char)(((0 - 34)))), ((char)(((0 - 16)))), ((char)(((0 - 19)))), ((char)(((0 - 71)))), ((char)(14)), ((char)(13)), ((char)(0)), ((char)(((0 - 11)))), ((char)(((0 - 69)))), ((char)(((0 - 20)))), ((char)(((0 - 17)))), ((char)(((0 - 39)))), ((char)(((0 - 8)))), ((char)(20)), ((char)(91)), ((char)(8))};
+    X_q[seed % 192] = (char)((seed * 31) % 127);
     int64_t B_q[4] = {0};
     int64_t conv_out[144] = {0};
     int64_t _oc = 0;
@@ -143,7 +144,7 @@ int main(void) {
     int64_t acc = 0;
     int64_t iter = 0;
     while ((iter < 100000)) {
-        acc = (acc + forward());
+        acc = (acc + forward(iter));
         iter = (iter + 1);
     }
     return (acc % 10000);
