@@ -2042,6 +2042,11 @@ impl CEmitter {
                 }
             }
             StmtKind::Assign { target, value } => {
+                if let (ExprKind::Path(ts), ExprKind::Path(vs)) = (&target.kind, &value.kind) {
+                    if ts.len() == 1 && vs.len() == 1 && ts[0] == vs[0] {
+                        return;
+                    }
+                }
                 self.write_indent();
                 self.emit_expr(target);
                 self.out.push_str(" = ");
