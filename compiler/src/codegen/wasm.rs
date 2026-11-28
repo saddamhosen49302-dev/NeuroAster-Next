@@ -424,6 +424,8 @@ impl WasmEmitter {
         writeln!(self.out, "(import \"env\" \"print_str\" (func $print_str (param i32)))").ok();
         self.ind();
         writeln!(self.out, "(import \"env\" \"print_int\" (func $print_int (param i64)))").ok();
+        self.ind();
+        writeln!(self.out, "(import \"env\" \"strlen\" (func $strlen (param i32) (result i64)))").ok();
         // FFI: emit imports for extern "C" fns so `call $NAME` resolves.
         // W-1: signatures only; string/heap interactions handled later.
         for item in &file.items {
@@ -1451,6 +1453,7 @@ impl WasmEmitter {
                     if segs.len() == 1 {
                         match segs[0].as_str() {
                             "print" | "print_int" => return Some(WasmTy::Void),
+                            "strlen" => return Some(WasmTy::I64),
                             _ => {}
                         }
                         // FFI extern functions: look up declared return type.

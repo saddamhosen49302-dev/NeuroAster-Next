@@ -1,4 +1,4 @@
-//! The C emitter.
+﻿//! The C emitter.
 
 use crate::ast::{Pattern,
     BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, StructDef, Ty, TyKind, UnOp,
@@ -67,7 +67,7 @@ pub fn emit_c(file: &File) -> Result<String, Vec<Diagnostic>> {
 
 /// Bare-metal variant: emits freestanding C with no libc includes and no
 /// stdlib helpers (strdup, strcat, arena boxing). For programs that use
-/// only scalars, structs, enums, generics, FFI — no String/Vec/print_*.
+/// only scalars, structs, enums, generics, FFI â€” no String/Vec/print_*.
 /// User provides runtime via extern "C" declarations wired to MCU HAL.
 pub fn emit_c_bare(file: &File) -> Result<String, Vec<Diagnostic>> {
     let mut e = CEmitter::new();
@@ -475,7 +475,7 @@ impl CEmitter {
 
     fn emit_file(&mut self, file: &File) {
 
-        // Ensure stdint for static decls (idempotent include — gcc dedups)
+        // Ensure stdint for static decls (idempotent include â€” gcc dedups)
         self.out.push_str("#include <stdint.h>\n#include <stdbool.h>\n");
 
         // Emit `static mut` globals as volatile (ISR + main visible, no optimizer elision)
@@ -636,6 +636,7 @@ impl CEmitter {
             writeln!(self.out, "#include <stdio.h>").ok();
         }
         writeln!(self.out, "#include <stddef.h>").ok();
+        writeln!(self.out, "#include <string.h>").ok();
         writeln!(self.out).ok();
 
         // Emit enum typedefs
@@ -683,9 +684,9 @@ impl CEmitter {
         // Must come AFTER struct/enum typedefs so foreign fn signatures can
         // reference Aster-defined types.
         //
-        // BUT skip libc functions — system headers (<string.h>, <stdlib.h>, etc.)
+        // BUT skip libc functions â€” system headers (<string.h>, <stdlib.h>, etc.)
         // already declare them with `const char*`, and our `char*` would conflict
-        // ("conflicting types for 'strlen'" — hit in test 54).
+        // ("conflicting types for 'strlen'" â€” hit in test 54).
         let libc_funcs: &[&str] = &[
             "strlen", "strcpy", "strncpy", "strcat", "strncat",
             "strcmp", "strncmp", "strchr", "strrchr", "strstr", "strdup",
@@ -714,7 +715,7 @@ impl CEmitter {
         }
 
         // P5-alpha6-slice1: future struct typedefs for async fns (infrastructure
-        // only — poll function NOT emitted yet, await still eager-identity).
+        // only â€” poll function NOT emitted yet, await still eager-identity).
         let async_fns_snap: Vec<FnSig> = file.items.iter().filter_map(|it| match &it.kind {
             ItemKind::Fn(sig) if sig.is_async && sig.generic_params.is_empty() => Some(sig.clone()),
             _ => None,
@@ -722,7 +723,7 @@ impl CEmitter {
         // P5-alpha6-slice4: classify async fns whose body has NO tail and
         // DIVERGES (last stmt Return, or If-else with both arms returning).
         // Multi-stmt bodies (fact, `let a = g().await; return a;`) now eligible.
-        // Await allowed anywhere — poll body rewrites Return via in_async_poll.
+        // Await allowed anywhere â€” poll body rewrites Return via in_async_poll.
         for sig in &async_fns_snap {
             if sig.body.tail.is_some() { continue; }
             if !c_block_diverges(&sig.body) { continue; }
@@ -1479,7 +1480,7 @@ impl CEmitter {
             self.out.push_str("__attribute__((unused)) static char* aster_enum_str(int64_t v) {\n");
             self.out.push_str("    return (char*)(intptr_t)v;\n");
             self.out.push_str("}\n\n");
-            // P5-async-MVP: eager await helpers (identity — assumes Ready).
+            // P5-async-MVP: eager await helpers (identity â€” assumes Ready).
             self.out.push_str("__attribute__((unused)) static int64_t aster_await_int(int64_t v) { return v; }\n");
             self.out.push_str("__attribute__((unused)) static double aster_await_float(double v) { return v; }\n");
             self.out.push_str("__attribute__((unused)) static bool aster_await_bool(bool v) { return v; }\n");
@@ -1592,7 +1593,7 @@ impl CEmitter {
             Some(tail) => {
                 if ret == CType::Unit {
                     if let ExprKind::Block(b) = &tail.kind {
-                        // Step 6b: Block-as-tail — emit as statement with scope
+                        // Step 6b: Block-as-tail â€” emit as statement with scope
                         self.write_indent();
                         self.out.push_str("{\n");
                         self.indent += 1;
@@ -2213,7 +2214,7 @@ impl CEmitter {
                 }
                 // C ternary requires a final `: else` when the last arm
                 // isn't catch-all. Default to 0 for statement-position
-                // matches (value discarded — no reader observes it).
+                // matches (value discarded â€” no reader observes it).
                 if !arms.is_empty()
                     && !matches!(&arms.last().expect("arms.is_empty() guard above").pattern,
                         Pattern::Wildcard | Pattern::Bind(_))
@@ -2539,7 +2540,7 @@ impl CEmitter {
                 }
                 // C ternary requires a final `: else` when the last arm
                 // isn't catch-all. Default to 0 for statement-position
-                // matches (value discarded — no reader observes it).
+                // matches (value discarded â€” no reader observes it).
                 if !arms.is_empty()
                     && !matches!(&arms.last().expect("arms.is_empty() guard above").pattern,
                         Pattern::Wildcard | Pattern::Bind(_))
@@ -2687,7 +2688,7 @@ impl CEmitter {
                         }
                     }
                 }
-                // P5-async-MVP: eager await — identity helper call.
+                // P5-async-MVP: eager await â€” identity helper call.
                 let inner_ct = self.infer_ty(inner).unwrap_or(CType::Int);
                 // P5-polish-3: struct/pointer types have no matching aster_await_*
                 // helper. Since eager await is identity, emit inner directly.
@@ -2743,7 +2744,7 @@ impl CEmitter {
                 }
             }
             ExprKind::Call { callee, args } => {
-                // atomic_* builtins → __atomic_* (gcc intrinsic, no lib dependency)
+                // atomic_* builtins â†’ __atomic_* (gcc intrinsic, no lib dependency)
                 if let ExprKind::Path(asegs) = &callee.kind {
                     if asegs.len() == 1 {
                         match asegs[0].as_str() {
@@ -2777,7 +2778,7 @@ impl CEmitter {
                         }
                     }
                 }
-                // Phase 3b-2-v: call to env-capturing fn var — pass &env
+                // Phase 3b-2-v: call to env-capturing fn var â€” pass &env
                 if let ExprKind::Path(segs) = &callee.kind {
                     if segs.len() == 1 {
                         if let Some(env_var) = self.env_vars.get(&segs[0]).cloned() {
@@ -2938,7 +2939,7 @@ impl CEmitter {
                         let is_self_ref = self.impl_self_ref.get(&(tname.clone(), method_name.clone())).copied().unwrap_or(false);
                         write!(self.out, "{}_{}(", tname, method_name).ok();
                         // Skip `&` when the receiver is already a pointer (e.g.
-                        // `f: &mut F; f.poll()` — f is F* already).
+                        // `f: &mut F; f.poll()` â€” f is F* already).
                         if is_self_ref && !recv_is_ptr {
                             self.out.push('&');
                         }
@@ -3001,7 +3002,7 @@ impl CEmitter {
                 // returned early), report a clear error at the call site.
                 if let Some(_sig) = self.fn_sigs.get(&name).cloned() {
                     // fn_sigs stores (params, ret); we need the FnSig's generics.
-                    // Simpler: check if any original fn had generics — but we don't
+                    // Simpler: check if any original fn had generics â€” but we don't
                     // have that here. Use fn_param_static presence as proxy:
                     // generic fns were not registered with fn_sigs (only specialized
                     // ones are). So if `apply` is in fn_sigs, it's OK; if it's the
@@ -3088,7 +3089,7 @@ impl CEmitter {
             ExprKind::Field { object, name } => {
                 // P5-p9c: auto-deref Ptr-typed field access. Covers `self: &mut Self`,
                 // `c: &mut T` fn params, and Ptr-typed struct fields. Emits `(*obj).name`
-                // when the object's C type is a pointer — matches the pre-existing
+                // when the object's C type is a pointer â€” matches the pre-existing
                 // `self` special case (generalized to any Ptr-typed object).
                 let obj_ty = self.infer_ty(object);
                 if matches!(obj_ty, Some(CType::Ptr(_))) {
@@ -3295,7 +3296,7 @@ impl CEmitter {
                 // statement-position matches (value discarded, no side effects).
                 // C ternary requires a final `: else` when the last arm
                 // isn't catch-all. Default to 0 for statement-position
-                // matches (value discarded — no reader observes it).
+                // matches (value discarded â€” no reader observes it).
                 if !arms.is_empty()
                     && !matches!(&arms.last().expect("arms.is_empty() guard above").pattern,
                         Pattern::Wildcard | Pattern::Bind(_))
@@ -3396,7 +3397,7 @@ impl CEmitter {
                 } else if b.tail.is_none() && c_block_diverges(b) {
                     // P5-p10-L3a: diverging block `{ ...; return x; }` in expression
                     // position (e.g. match arm `pat => return v`). Emit statements
-                    // inline — control flow leaves function before a value is needed.
+                    // inline â€” control flow leaves function before a value is needed.
                     for stmt in &b.stmts {
                         self.emit_stmt(stmt);
                     }
@@ -3732,7 +3733,7 @@ impl CEmitter {
             ExprKind::Paren(inner) => self.infer_ty(inner),
             ExprKind::Await { inner } => self.infer_ty(inner),
             ExprKind::Block(b) => {
-                // P3c-p4: block-as-value — type inferred from tail expression.
+                // P3c-p4: block-as-value â€” type inferred from tail expression.
                 match &b.tail {
                     Some(t) => self.infer_ty(t),
                     None => Some(CType::Unit),
@@ -3795,14 +3796,14 @@ impl CEmitter {
                         if let Some((_, ret)) = self.fn_sigs.get(&segs[0]) {
                             return Some(ret.clone());
                         }
-                        // P5-polish-5: closure-bound local — `f()` where
+                        // P5-polish-5: closure-bound local â€” `f()` where
                         // `f` is `let f = |...| {...};`. Type = closure ret.
                         if let Some(rt) = self.closure_locals.get(&segs[0]) {
                             return Some(rt.clone());
                         }
                     }
                 }
-                // P5-polish: method call `obj.method(...)` — lookup return type
+                // P5-polish: method call `obj.method(...)` â€” lookup return type
                 // from impl_method_returns registry.
                 if let ExprKind::Field { object, name: method_name } = &callee.kind {
                     let obj_ty = self.infer_ty(object);

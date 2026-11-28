@@ -71,7 +71,7 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
                         "malloc" | "calloc" | "realloc" | "free" |
                         "print_int" | "print_float" | "print_str" |
                         "print_bool" | "print_char" | "print" | "println" |
-                        "strlen" | "strcmp" | "memcpy" | "memset"
+                        "strcmp" | "memcpy" | "memset"
                     );
                 }
             }
@@ -997,6 +997,14 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                 self.out.push(')');
             }
             ExprKind::Call { callee, args } => {
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 1 && segs[0] == "strlen" && args.len() == 1 {
+                        self.out.push_str("LEN(");
+                        self.emit_expr(&args[0]);
+                        self.out.push(')');
+                        return;
+                    }
+                }
                 if let ExprKind::Path(segs) = &callee.kind {
                     if segs.len() == 2 && self.payload_enums.contains_key(&segs[0]) {
                         let idx = self.payload_enums.get(&segs[0])
