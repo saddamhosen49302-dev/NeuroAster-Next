@@ -65,6 +65,17 @@ pub fn emit_c(file: &File) -> Result<String, Vec<Diagnostic>> {
     }
 }
 
+pub fn emit_c_with_source(file: &File, source_name: &str, source_text: &str) -> Result<String, Vec<Diagnostic>> {
+    let mut e = CEmitter::new();
+    e.set_source_map(source_name, source_text);
+    e.emit_file(file);
+    if e.errors.is_empty() {
+        Ok(e.out)
+    } else {
+        Err(e.errors)
+    }
+}
+
 /// Bare-metal variant: emits freestanding C with no libc includes and no
 /// stdlib helpers (strdup, strcat, arena boxing). For programs that use
 /// only scalars, structs, enums, generics, FFI â€” no String/Vec/print_*.
@@ -121,6 +132,9 @@ struct CEmitter {
     /// True when emitting an expression whose target type is 32.
     /// Used to emit 3.5f instead of 3.5 (C float literal vs double).
     in_f32_context: bool,
+    source_name: Option<String>,
+    line_starts: Vec<usize>,
+    last_emitted_line: usize,
 }
 
 impl CEmitter {
@@ -146,9 +160,42 @@ impl CEmitter {
             string_scopes: Vec::new(),            struct_scopes: Vec::new(),
             enum_string_scopes: Vec::new(),
             skipped_generics: std::collections::HashSet::new(),
+            indent: 0,
             bare: false,
             in_f32_context: false,
-            indent: 0,
+            source_name: None,
+            line_starts: Vec::new(),
+            last_emitted_line: 0,
+        }
+    }
+
+    fn set_source_map(&mut self, name: &str, text: &str) {
+        let escaped = name.replace('\\', "/").replace('"', "\\\"");
+        self.source_name = Some(escaped);
+        let mut starts = vec![0usize];
+        for (idx, b) in text.bytes().enumerate() {
+            if b == b'\n' {
+                starts.push(idx + 1);
+            }
+        }
+        self.line_starts = starts;
+    }
+
+    fn emit_line_directive(&mut self, span: Span) {
+        if span.start == 0 {
+            return;
+        }
+        let Some(ref src_name) = self.source_name else { return; };
+        if self.line_starts.is_empty() {
+            return;
+        }
+        let line = match self.line_starts.binary_search(&span.start) {
+            Ok(i) => i + 1,
+            Err(i) => i,
+        };
+        if line > 0 && line != self.last_emitted_line {
+            self.last_emitted_line = line;
+            writeln!(self.out, "#line {} \"{}\"", line, src_name).ok();
         }
     }
 
@@ -1045,6 +1092,15 @@ impl CEmitter {
                 if let Some(CType::Struct(sname)) =
                     self.locals.iter().rev().find_map(|m| m.get(vname).cloned())
                 {
+                    if sname.starts_with("Vec_") {
+                        self.write_indent();
+                        writeln!(
+                            self.out,
+                            "free({0}.data); {0}.data = NULL; {0}.len = 0; {0}.cap = 0;",
+                            vname
+                        ).ok();
+                    }
+
                     let paths = self.string_field_paths_of(&sname);
                     for path in paths {
                         let accessor = format!("{}.{}", vname, path.join("."));
@@ -1074,6 +1130,15 @@ impl CEmitter {
         if let Some(scope) = self.struct_scopes.pop() {
             for vname in scope.iter().rev() {
                 if let Some(CType::Struct(sname)) = self.locals.iter().rev().find_map(|m| m.get(vname).cloned()) {
+                    if sname.starts_with("Vec_") {
+                        self.write_indent();
+                        writeln!(
+                            self.out,
+                            "free({0}.data); {0}.data = NULL; {0}.len = 0; {0}.cap = 0;",
+                            vname
+                        ).ok();
+                    }
+
                     let paths = self.string_field_paths_of(&sname);
                     for path in paths {
                         let accessor = format!("{}.{}", vname, path.join("."));
@@ -1651,6 +1716,7 @@ impl CEmitter {
     }
 
     fn emit_stmt(&mut self, s: &Stmt) {
+        self.emit_line_directive(s.span);
         // P3b-p9b: emit frees for in-scope cleanup vars BEFORE any return.
         // Handles nested returns (inside if/while blocks). The existing
         // p9 hoist + fn-end pop still cover the normal path (double emission
@@ -3220,6 +3286,15 @@ impl CEmitter {
                                 } else if let Some(CType::Struct(sname)) =
                                     self.locals.iter().rev().find_map(|m| m.get(&vname).cloned())
                                 {
+                    if sname.starts_with("Vec_") {
+                        self.write_indent();
+                        writeln!(
+                            self.out,
+                            "free({0}.data); {0}.data = NULL; {0}.len = 0; {0}.cap = 0;",
+                            vname
+                        ).ok();
+                    }
+
                                     let paths = self.string_field_paths_of(&sname);
                                     if !paths.is_empty() {
                                         for (i, path) in paths.iter().enumerate() {

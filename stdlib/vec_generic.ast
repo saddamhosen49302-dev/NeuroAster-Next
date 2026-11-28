@@ -1,0 +1,72 @@
+﻿extern "C" {
+    fn aster_vec_alloc(cap: int, elem_size: int) -> *int;
+    fn aster_vec_realloc(ptr: *int, cap: int, elem_size: int) -> *int;
+    fn aster_vec_free(ptr: *int) -> unit;
+    fn aster_vec_alloc_f64(cap: int, elem_size: int) -> *float;
+    fn aster_vec_realloc_f64(ptr: *float, cap: int, elem_size: int) -> *float;
+}
+
+struct Vec<T> {
+    data: *T,
+    len: int,
+    cap: int,
+}
+
+impl Vec<T> {
+    fn push(self: &mut Vec<T>, x: T) -> unit {
+        if self.len >= self.cap {
+            let new_cap = if self.cap == 0 { 4 } else { self.cap * 2 };
+            self.data = aster_vec_realloc(self.data, new_cap, 8);
+            self.cap = new_cap;
+        }
+        self.data[self.len] = x;
+        self.len = self.len + 1;
+    }
+
+    fn get(self: &Vec<T>, i: int) -> T {
+        return self.data[i];
+    }
+
+    fn set(self: &mut Vec<T>, i: int, x: T) -> unit {
+        self.data[i] = x;
+    }
+
+    fn pop(self: &mut Vec<T>) -> T {
+        self.len = self.len - 1;
+        return self.data[self.len];
+    }
+
+    fn length(self: &Vec<T>) -> int {
+        return self.len;
+    }
+}
+
+fn demo_scope_auto_drop() -> int {
+    let mut nums: Vec<int> = Vec {
+        data: aster_vec_alloc(0, 8),
+        len: 0,
+        cap: 0,
+    };
+    nums.push(10);
+    nums.push(20);
+    nums.push(30);
+    nums.set(1, 99);
+    print_int(nums.length());
+    print_int(nums.get(1));
+    print_int(nums.pop());
+    print_int(nums.length());
+
+    let mut floats: Vec<float> = Vec {
+        data: aster_vec_alloc_f64(0, 8),
+        len: 0,
+        cap: 0,
+    };
+    floats.set(0, 3.5);
+    print_float(floats.get(0));
+    // কোনো .free() কল ছাড়াই স্কোপ শেষে nums ও floats অটো-ড্রপ হবে!
+    return 0;
+}
+
+fn main() -> int {
+    return demo_scope_auto_drop();
+}

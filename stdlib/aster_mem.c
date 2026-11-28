@@ -1,4 +1,4 @@
-#include <stdint.h>
+﻿#include <stdint.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -53,3 +53,20 @@ char* fmt_float(double v) {
 
 
 double  sqrt_f(double x)      { return sqrt(x); }
+
+// Generic vector byte-buffer helpers (supports any element size)
+void* aster_vec_alloc(int64_t cap, int64_t elem_size) {
+    size_t n = (cap > 0 ? (size_t)cap : 1) * (elem_size > 0 ? (size_t)elem_size : 1);
+    return calloc(1, n);
+}
+void* aster_vec_realloc(void* ptr, int64_t cap, int64_t elem_size) {
+    size_t n = (cap > 0 ? (size_t)cap : 1) * (elem_size > 0 ? (size_t)elem_size : 1);
+    return realloc(ptr, n);
+}
+void aster_vec_free(void* ptr) {
+    free(ptr);
+}
+double* aster_vec_alloc_f64(int64_t cap, int64_t elem_size) {
+    size_t n = (cap > 0 ? (size_t)cap : 1) * (elem_size > 0 ? (size_t)elem_size : 1);
+    return (double*)calloc(1, n);
+}

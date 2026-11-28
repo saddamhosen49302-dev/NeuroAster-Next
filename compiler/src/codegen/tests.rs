@@ -1,4 +1,4 @@
-//! Codegen unit tests.
+﻿//! Codegen unit tests.
 
 use super::emit_c;
 use crate::parser::parse_source;
@@ -117,7 +117,7 @@ fn string_literal_escaped() {
 fn bangla_string_utf8_octal() {
     let src = "fn f() { \"\\u{09AC}\\u{09BE}\"; }";
     let c = emit_ok(src);
-    // 'à¦¬' = U+09AC = E0 A6 AC = \340\246\254
+    // 'Ã Â¦Â¬' = U+09AC = E0 A6 AC = \340\246\254
     assert!(c.contains("\\340\\246"), "c: {}", c);
 }
 
@@ -133,8 +133,10 @@ fn multiple_functions_declared_before_defs() {
 
 #[test]
 fn complex_arithmetic() {
-    let c = emit_ok("fn f() -> int { 1 + 2 * 3 }");
-    assert!(c.contains("(1 + (2 * 3))"), "c: {}", c);
+    let c = emit_ok("fn f(a: int, b: int, d: int) -> int { a + b * d }");
+    assert!(c.contains("(a + (b * d))"), "c: {}", c);
+    let c_fold = emit_ok("fn f() -> int { 1 + 2 * 3 }");
+    assert!(c_fold.contains("return 7;"), "c_fold: {}", c_fold);
 }
 
 
@@ -441,7 +443,7 @@ fn llvm_binary_mul() {
 #[test]
 fn llvm_binary_nested() {
     let ll = emit_llvm_ok("fn main() -> int { let a = 1; let b = 2; let c = 3; return (a + b) * c; }");
-    // (a+b) â†’ %tmp0 = add i64 %a, %b ; then * c
+    // (a+b) Ã¢â€ â€™ %tmp0 = add i64 %a, %b ; then * c
     assert!(ll.contains("= add i64 %a, %b"), "ll: {}", ll);
     assert!(ll.contains("= mul i64"), "ll: {}", ll);
 }
