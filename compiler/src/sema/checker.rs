@@ -1,4 +1,4 @@
-//! The actual semantic checker implementation.
+﻿//! The actual semantic checker implementation.
 
 use super::context::{BorrowInfo, BorrowKind, OwnershipState, ScopeStack, VarInfo};
 use super::helpers::block_has_return;
@@ -539,7 +539,7 @@ impl Checker {
                 collector.emit(Diagnostic::error("this type is not yet supported", ty.span));
                 SemTy::Error
             }
-            // Fixed-size array `[T; N]` â€” element type T is the semty
+            // Fixed-size array `[T; N]` Ã¢â‚¬â€ element type T is the semty
             // (arrays decay to their element type for scalar ops).
             TyKind::Array(inner, _) => self.ty_to_semty(inner, collector),
         }
@@ -681,12 +681,12 @@ impl Checker {
                 }
                 let module = path[0].clone();
                 let name = path[path.len() - 1].clone();
-                // Phase 3d: wildcard `use foo::*;` â€” module must exist (any item with that source_module)
+                // Phase 3d: wildcard `use foo::*;` Ã¢â‚¬â€ module must exist (any item with that source_module)
                 if name == "*" {
                     let module_exists = items_exist.iter().any(|(m, _)| m.as_deref() == Some(module.as_str()));
                     if !module_exists {
                         collector.emit(Diagnostic::error(
-                            format!("`use {}::*` â€” module `{}` has no items", module, module),
+                            format!("`use {}::*` Ã¢â‚¬â€ module `{}` has no items", module, module),
                             item.span,
                         ));
                     }
@@ -923,7 +923,7 @@ impl Checker {
     }
 
     fn check_return_ref(&self, expr: &Expr, collector: &mut Collector) {
-        // P3c-p3 probe C: `return Wrap { r: &local }` â€” struct containing ref to
+        // P3c-p3 probe C: `return Wrap { r: &local }` Ã¢â‚¬â€ struct containing ref to
         // local would dangle on return. Same bug class as `return &local`,
         // wrapped in a struct. Catch before the direct-case check.
         if let ExprKind::StructLit { fields, .. } = &expr.kind {
@@ -1172,7 +1172,7 @@ impl Checker {
                 }
             }
             StmtKind::Assign { target, value } => {
-                // Phase T1-3: detect self-reassign `s = f(s)` â€” set context flag
+                // Phase T1-3: detect self-reassign `s = f(s)` Ã¢â‚¬â€ set context flag
                 let saved_reassign = self.reassign_target.take();
                 if let ExprKind::Path(tsegs) = &target.kind {
                     if tsegs.len() == 1 {
@@ -1315,9 +1315,9 @@ impl Checker {
                                 }
                             }
                             None => {
-                                // static mut globals â€” assignment always allowed (volatile in C)
+                                // static mut globals Ã¢â‚¬â€ assignment always allowed (volatile in C)
                                 if self.globals.contains_key(name) {
-                                    // known global â€” OK
+                                    // known global Ã¢â‚¬â€ OK
                                 } else {
                                 collector.emit(Diagnostic::error(
                                     format!("cannot assign to undefined name `{}`", name),
@@ -1337,6 +1337,25 @@ impl Checker {
                             ));
                         }
                         match &obj_ty {
+                            SemTy::Struct(sname) if sname.starts_with("Vec_") => {
+                                let elem_ty: SemTy = self.structs.get(sname)
+                                    .and_then(|fields| fields.get("data"))
+                                    .and_then(|fty| if let SemTy::Ref(inner) = fty { Some((**inner).clone()) } else { None })
+                                    .unwrap_or_else(|| match sname.as_str() {
+                                        "Vec_float" | "Vec_f64" => SemTy::Float,
+                                        "Vec_f32" => SemTy::F32,
+                                        "Vec_bool" => SemTy::Bool,
+                                        "Vec_char" => SemTy::Char,
+                                        "Vec_string" | "Vec_str" => SemTy::String,
+                                        _ => SemTy::Int,
+                                    });
+                                if elem_ty != val_ty && val_ty != SemTy::Error && elem_ty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("indexed assign type mismatch: element is {}, value is {}", elem_ty, val_ty),
+                                        stmt.span,
+                                    ));
+                                }
+                            }
                             SemTy::Ref(inner) => {
                                 let elem_ty = &**inner;
                                 if *elem_ty != val_ty && val_ty != SemTy::Error && *elem_ty != SemTy::Error {
@@ -1347,7 +1366,7 @@ impl Checker {
                                 }
                             }
                             SemTy::Int | SemTy::Float | SemTy::F32 | SemTy::Bool | SemTy::Char => {
-                                // pointer-as-int / scalar element - (FFI boundary) â€” allow
+                                // pointer-as-int / scalar element - (FFI boundary) Ã¢â‚¬â€ allow
                             }
                             SemTy::Error => {}
                             _ => {
@@ -1605,7 +1624,7 @@ impl Checker {
                 dst
             }
             ExprKind::Call { callee, args } => {
-                // atomic_* builtins â€” inline __atomic_* emission, no extern needed
+                // atomic_* builtins Ã¢â‚¬â€ inline __atomic_* emission, no extern needed
                 if let ExprKind::Path(asegs) = &callee.kind {
                     if asegs.len() == 1 {
                         match asegs[0].as_str() {
@@ -1644,7 +1663,7 @@ impl Checker {
                     }
                 }
                 // Phase 3e: qualified call `module::fn(...)`
-                // Skip when `segs[0]` is an enum name â€” `E::V` is variant construction
+                // Skip when `segs[0]` is an enum name Ã¢â‚¬â€ `E::V` is variant construction
                 if let ExprKind::Path(csegs) = &callee.kind {
                     let is_enum_qualifier = csegs.len() == 2
                         && (self.enums.contains_key(&csegs[0])
@@ -2184,10 +2203,23 @@ impl Checker {
                     collector.emit(Diagnostic::error("index must be int", expr.span));
                 }
                 // Element type = deref pointer/ref once. Vec_int
-                // (`data: *int` => SemTy::Ref(Int)) yields Int â€” same as
+                // (`data: *int` => SemTy::Ref(Int)) yields Int Ã¢â‚¬â€ same as
                 // the old hardcoded fallback, behavior preserved. For
                 // Vec_f64 and `*T` function parameters it propagates T.
                 match obj_ty {
+                    SemTy::Struct(ref sname) if sname.starts_with("Vec_") => {
+                        self.structs.get(sname)
+                            .and_then(|fields| fields.get("data"))
+                            .and_then(|fty| if let SemTy::Ref(inner) = fty { Some((**inner).clone()) } else { None })
+                            .unwrap_or_else(|| match sname.as_str() {
+                                "Vec_float" | "Vec_f64" => SemTy::Float,
+                                "Vec_f32" => SemTy::F32,
+                                "Vec_bool" => SemTy::Bool,
+                                "Vec_char" => SemTy::Char,
+                                "Vec_string" | "Vec_str" => SemTy::String,
+                                _ => SemTy::Int,
+                            })
+                    }
                     SemTy::Ref(inner) => (*inner).clone(),
                     // Scalar pass-through: `[1.5, 2.5]` infers Float as its
                     // element type, so `a[i]` on a float-array yields Float.
@@ -2240,7 +2272,7 @@ impl Checker {
                         }
                         let body_ty = self.check_expr(body, collector);
                         // P5-polish-4 (sema): body `{ return e; }` has block-type
-                        // Unit (no tail expr) â€” recover ret from last `return` stmt's
+                        // Unit (no tail expr) Ã¢â‚¬â€ recover ret from last `return` stmt's
                         // expr while closure params are still in scope. Mirrors the
                         // codegen fix in c.rs::collect_closures_in_expr.
                         let ret_ty = match &body.kind {

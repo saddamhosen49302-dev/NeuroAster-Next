@@ -3682,11 +3682,28 @@ impl CEmitter {
                 }
             }
             ExprKind::Index { object, index } => {
-                self.emit_expr(object);
-                self.out.push('[');
-                self.emit_expr(index);
-                self.out.push(']');
-            }
+                let obj_ty = self.infer_ty(object);
+                let is_vec_val = matches!(&obj_ty, Some(CType::Struct(s)) if s.starts_with("Vec_"));
+                let is_vec_ptr = matches!(&obj_ty, Some(CType::Ptr(inner)) if matches!(inner.as_ref(), CType::Struct(s) if s.starts_with("Vec_")));
+                if is_vec_val {
+                    self.out.push('(');
+                    self.emit_expr(object);
+                    self.out.push_str(").data[");
+                    self.emit_expr(index);
+                    self.out.push(']');
+                } else if is_vec_ptr {
+                    self.out.push('(');
+                    self.emit_expr(object);
+                    self.out.push_str(")->data[");
+                    self.emit_expr(index);
+                    self.out.push(']');
+                } else {
+                    self.emit_expr(object);
+                    self.out.push('[');
+                    self.emit_expr(index);
+                    self.out.push(']');
+                }
+            },
             ExprKind::Try { inner: _ } => {
                 // Slice B will implement: stmt-position desugar in StmtKind::Let.
                 self.error("`?` codegen not yet implemented (slice B)", e.span);
@@ -4028,12 +4045,27 @@ impl CEmitter {
             },
             ExprKind::Index { object, .. } => {
                 // Infer element type: *T[i] -> T, Vec<T>[i] -> T
+                let vec_elem = |sname: &str| -> Option<CType> {
+                    match sname {
+                        "Vec_float" | "Vec_f64" => Some(CType::Float),
+                        "Vec_f32" => Some(CType::F32),
+                        "Vec_bool" => Some(CType::Bool),
+                        "Vec_char" => Some(CType::Char),
+                        "Vec_string" | "Vec_str" => Some(CType::String),
+                        s if s.starts_with("Vec_") => Some(CType::Int),
+                        _ => None,
+                    }
+                };
                 self.infer_ty(object).and_then(|t| match t {
-                    CType::Ptr(inner) => Some(*inner),
+                    CType::Ptr(inner) => match inner.as_ref() {
+                        CType::Struct(s) if s.starts_with("Vec_") => vec_elem(s),
+                        _ => Some(*inner),
+                    },
+                    CType::Struct(s) if s.starts_with("Vec_") => vec_elem(&s),
                     CType::Int | CType::Float | CType::F32 | CType::Bool | CType::Char => Some(t),
                     _ => None,
                 })
-            }
+            },
             ExprKind::Cast { ty, .. } => {
                 match &ty.kind {
                     crate::ast::ty::TyKind::Path(segs) if segs.len() == 1 =>

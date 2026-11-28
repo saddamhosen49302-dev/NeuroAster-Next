@@ -50,7 +50,8 @@ fn demo_scope_auto_drop() -> int {
     nums.push(10);
     nums.push(20);
     nums.push(30);
-    nums.set(1, 99);
+    nums[1] = 88;
+    print_int(nums[1]);
     print_int(nums.length());
     print_int(nums.get(1));
     print_int(nums.pop());
@@ -62,7 +63,7 @@ fn demo_scope_auto_drop() -> int {
         cap: 0,
     };
     floats.set(0, 3.5);
-    print_float(floats.get(0));
+    print_float(floats[0]);
     // কোনো .free() কল ছাড়াই স্কোপ শেষে nums ও floats অটো-ড্রপ হবে!
     return 0;
 }
