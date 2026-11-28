@@ -2219,7 +2219,13 @@ impl CEmitter {
                     && !matches!(&arms.last().expect("arms.is_empty() guard above").pattern,
                         Pattern::Wildcard | Pattern::Bind(_))
                 {
-                    self.out.push_str(" : 0");
+                    self.out.push_str(" : (typeof(");
+                    if let Some(first_arm) = arms.first() {
+                        self.emit_expr(&first_arm.body);
+                    } else {
+                        self.out.push_str("int");
+                    }
+                    self.out.push_str(")){0}");
                 }
                 self.out.push(')');
                 self.out.push(';');
@@ -2545,7 +2551,13 @@ impl CEmitter {
                     && !matches!(&arms.last().expect("arms.is_empty() guard above").pattern,
                         Pattern::Wildcard | Pattern::Bind(_))
                 {
-                    self.out.push_str(" : 0");
+                    self.out.push_str(" : (typeof(");
+                    if let Some(first_arm) = arms.first() {
+                        self.emit_expr(&first_arm.body);
+                    } else {
+                        self.out.push_str("int");
+                    }
+                    self.out.push_str(")){0}");
                 }
                 self.out.push(')');
                 self.out.push(';');
@@ -3301,7 +3313,13 @@ impl CEmitter {
                     && !matches!(&arms.last().expect("arms.is_empty() guard above").pattern,
                         Pattern::Wildcard | Pattern::Bind(_))
                 {
-                    self.out.push_str(" : 0");
+                    self.out.push_str(" : (typeof(");
+                    if let Some(first_arm) = arms.first() {
+                        self.emit_expr(&first_arm.body);
+                    } else {
+                        self.out.push_str("int");
+                    }
+                    self.out.push_str(")){0}");
                 }
                 self.out.push(')');
                 self.out.push(';');

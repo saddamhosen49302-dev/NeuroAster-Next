@@ -69,12 +69,12 @@ foreach ($b in $allBenches) {
         if ($LASTEXITCODE -ne 0) { $failList += $b; continue }
     }
     if (-not (Test-Path $cE)) { cmd /c "gcc .\bench\${b}_c.c -o `"$cE`" -O2 2>NUL" }
-    if (-not (Test-Path $rE)) { cmd /c "rustc -C opt-level=3 .\bench\${b}_r.rs -o `"$rE`" 2>NUL" }
+    $r = -1; if (Test-Path ".\bench\${b}_r.rs") { if (-not (Test-Path $rE)) { cmd /c "rustc -C opt-level=3 .\bench\${b}_r.rs -o `"$rE`" 2>NUL" }; if (Test-Path $rE) { $r = Measure-MinMs $rE } }
 
     $a = Measure-MinMs $aE
     $c = Measure-MinMs $cE
-    $r = Measure-MinMs $rE
-    if ($a -lt 0 -or $c -lt 0 -or $r -lt 0) { $failList += $b; continue }
+    # $r already measured above if available
+    if ($a -lt 0 -or $c -lt 0) { $failList += $b; continue }; if ($r -lt 0) { $r = 0 }
 
     $results[$b] = @{ Aster = $a; C = $c; Rust = $r }
     Write-Host ("  [{0,3}/{1}] {2,-22} Aster={3:N1}ms | C={4:N1}ms | Rust={5:N1}ms" -f $results.Count, $allBenches.Count, $b, $a, $c, $r) -ForegroundColor DarkGray
@@ -111,6 +111,14 @@ $totA = 0.0; $totC = 0.0; $totR = 0.0
 $adjA = 0.0; $adjC = 0.0; $adjR = 0.0
 $cnt = 0; $faster = 0; $parity = 0; $slower = 0
 
+$categorized = [System.Collections.Generic.HashSet[string]]::new()
+foreach ($k in $categories.Keys) {
+    foreach ($item in $categories[$k]) { [void]$categorized.Add($item) }
+}
+$uncategorized = @($results.Keys | Where-Object { -not $categorized.Contains($_) } | Sort-Object)
+if ($uncategorized.Count -gt 0) {
+    $categories["EXTENDED SUITE"] = $uncategorized
+}
 foreach ($cat in $categories.Keys) {
     if ($cat -eq "STARTUP") { continue }
     $catR = @()
@@ -150,10 +158,10 @@ foreach ($cat in $categories.Keys) {
         elseif ($ratio -lt 1.10) { $catParity++; $parity++ }
         else { $catSlower++; $slower++ }
 
-        $totA += $d.Aster; $totC += $d.C; $totR += $d.Rust
+        $totA += $d.Aster; $totC += $d.C; if ($d.Rust -gt 0) { $totR += $d.Rust }
         $adjA += ($d.Aster - $baseA)
         $adjC += [Math]::Max(($d.C - $baseC), 0.1)
-        $adjR += ($d.Rust - $baseR)
+        if ($d.Rust -gt 0) { $adjR += ($d.Rust - $baseR) }
         $cnt++
     }
 
