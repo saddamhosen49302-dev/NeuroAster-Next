@@ -117,6 +117,9 @@ foreach ($k in $categories.Keys) {
 }
 $uncategorized = @($results.Keys | Where-Object { -not $categorized.Contains($_) } | Sort-Object)
 if ($uncategorized.Count -gt 0) {
+    $neuralNames = @("nn_mlp_onnx", "cnn_conv2d_f32", "cnn_conv2d_int8", "snn_lif_sim")
+    $categories["NEURAL & ONNX"] = @($uncategorized | Where-Object { $neuralNames -contains $_ })
+    $uncategorized = @($uncategorized | Where-Object { $neuralNames -notcontains $_ })
     $categories["EXTENDED SUITE"] = $uncategorized
 }
 foreach ($cat in $categories.Keys) {
@@ -205,3 +208,4 @@ Write-Host "  CSV saved: $csvPath" -ForegroundColor Green
 Get-ChildItem .\bench -Filter "*.exe" | Remove-Item -Force
 Get-ChildItem .\bench -Filter "*_a.c" | Remove-Item -Force
 Remove-Item "$env:TEMP\b_so.txt","$env:TEMP\b_se.txt" -EA SilentlyContinue
+

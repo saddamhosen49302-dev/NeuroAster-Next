@@ -1,0 +1,31 @@
+﻿fn input_0(t: int) -> float {
+    if (t % 10) < 5 { return 0.5; }
+    return 0.0;
+}
+fn input_1(t: int) -> float {
+    return 0.15;
+}
+fn input_2(t: int) -> float {
+    if (t % 3) == 0 { return 0.6; }
+    return 0.0;
+}
+
+fn main() -> int {
+    let mut v0: float = 0.0;
+    let mut v1: float = 0.0;
+    let mut v2: float = 0.0;
+    let decay: float = 0.9;
+    let thresh: float = 1.0;
+    let mut spikes: int = 0;
+    let mut t: int = 0;
+    while t < 5000000 {
+        v0 = (v0 + input_0(t)) * decay;
+        v1 = (v1 + input_1(t)) * decay;
+        v2 = (v2 + input_2(t)) * decay;
+        if v0 >= thresh { v0 = 0.0; spikes = spikes + 1; }
+        if v1 >= thresh { v1 = 0.0; spikes = spikes + 2; }
+        if v2 >= thresh { v2 = 0.0; spikes = spikes + 4; }
+        t = t + 1;
+    }
+    return spikes % 10000;
+}
