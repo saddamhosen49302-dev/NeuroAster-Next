@@ -237,3 +237,99 @@ void aster_vec_free_f64(double* ptr) {
 }
 
 
+
+int aster_ort_run_multi_f32(
+    long long handle,
+    const char* input_name,
+    const double* input_data,
+    const long long* input_shape,
+    long long input_ndim,
+    long long input_elem_count,
+    const char* out_name_0,
+    double* out_data_0,
+    long long out_count_0,
+    const char* out_name_1,
+    double* out_data_1,
+    long long out_count_1
+) {
+    AsterOrtSession* s = (AsterOrtSession*)(uintptr_t)handle;
+    if (!s || !s->session || !input_name || !input_data || !input_shape ||
+        !out_name_0 || !out_data_0 || !out_name_1 || !out_data_1) {
+        return -1;
+    }
+    if (input_ndim <= 0 || input_elem_count <= 0 || out_count_0 <= 0 || out_count_1 <= 0) {
+        return -1;
+    }
+
+    float* in_f32 = (float*)malloc((size_t)input_elem_count * sizeof(float));
+    if (!in_f32) {
+        return -5;
+    }
+    for (long long i = 0; i < input_elem_count; i++) {
+        in_f32[i] = (float)input_data[i];
+    }
+
+    const OrtApi* api = s->api;
+    OrtValue* in_tensor = NULL;
+    OrtStatus* st = api->CreateTensorWithDataAsOrtValue(
+        s->mem_info,
+        (void*)in_f32,
+        (size_t)input_elem_count * sizeof(float),
+        input_shape,
+        (size_t)input_ndim,
+        ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT,
+        &in_tensor
+    );
+    if (st != NULL) {
+        aster_ort_release_status(api, st);
+        free(in_f32);
+        return -2;
+    }
+
+    const char* in_names[1] = { input_name };
+    const OrtValue* in_vals[1] = { in_tensor };
+    const char* out_names[2] = { out_name_0, out_name_1 };
+    OrtValue* out_vals[2] = { NULL, NULL };
+
+    st = api->Run(s->session, NULL, in_names, in_vals, 1, out_names, 2, out_vals);
+    if (st != NULL) {
+        aster_ort_release_status(api, st);
+        api->ReleaseValue(in_tensor);
+        free(in_f32);
+        return -3;
+    }
+
+    float* raw_0 = NULL;
+    float* raw_1 = NULL;
+    st = api->GetTensorMutableData(out_vals[0], (void**)&raw_0);
+    if (st != NULL) {
+        aster_ort_release_status(api, st);
+        if (out_vals[0]) api->ReleaseValue(out_vals[0]);
+        if (out_vals[1]) api->ReleaseValue(out_vals[1]);
+        api->ReleaseValue(in_tensor);
+        free(in_f32);
+        return -4;
+    }
+    st = api->GetTensorMutableData(out_vals[1], (void**)&raw_1);
+    if (st != NULL) {
+        aster_ort_release_status(api, st);
+        if (out_vals[0]) api->ReleaseValue(out_vals[0]);
+        if (out_vals[1]) api->ReleaseValue(out_vals[1]);
+        api->ReleaseValue(in_tensor);
+        free(in_f32);
+        return -4;
+    }
+
+    for (long long j = 0; j < out_count_0; j++) {
+        out_data_0[j] = (double)raw_0[j];
+    }
+    for (long long k = 0; k < out_count_1; k++) {
+        out_data_1[k] = (double)raw_1[k];
+    }
+
+    if (out_vals[0]) api->ReleaseValue(out_vals[0]);
+    if (out_vals[1]) api->ReleaseValue(out_vals[1]);
+    api->ReleaseValue(in_tensor);
+    free(in_f32);
+    return 0;
+}
