@@ -97,23 +97,6 @@ $mainIndex = $rawAst.IndexOf("fn main()")
 $libPart = $rawAst.Substring(0, $mainIndex)
 
 $multiMain = @"
-extern "C" {
-    fn aster_ort_run_multi_f32(
-        handle: int,
-        input_name: *char,
-        input_data: *float,
-        input_shape: *int,
-        input_ndim: int,
-        input_elem_count: int,
-        out_name_0: *char,
-        out_data_0: *float,
-        out_count_0: int,
-        out_name_1: *char,
-        out_data_1: *float,
-        out_count_1: int
-    ) -> int;
-}
-
 fn main() -> int {
     let mut sess = onnx_load_model("C:\\Users\\hp\\AppData\\Local\\Temp\\multi_io_model.onnx", 1);
     if sess.is_valid() {
@@ -122,8 +105,7 @@ fn main() -> int {
         let mut y1_buf: *float = aster_vec_alloc_f64(2, 8);
         let mut y2_buf: *float = aster_vec_alloc_f64(1, 8);
 
-        let status = aster_ort_run_multi_f32(
-            sess.handle,
+        let status = onnx_infer_multi2_f32_into(&sess,
             "input",
             &mut inp[0],
             &shape[0],
@@ -178,3 +160,4 @@ if ($ExitCode -eq 0) {
 } else {
     Write-Host "FAILED with exit code: $ExitCode" -ForegroundColor Red
 }
+

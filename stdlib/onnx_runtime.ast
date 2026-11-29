@@ -11,6 +11,20 @@
         output_data: *float,
         output_elem_count: int
     ) -> int;
+    fn aster_ort_run_multi_f32(
+        handle: int,
+        input_name: *char,
+        input_data: *float,
+        input_shape: *int,
+        input_ndim: int,
+        input_elem_count: int,
+        out_name_0: *char,
+        out_data_0: *float,
+        out_count_0: int,
+        out_name_1: *char,
+        out_data_1: *float,
+        out_count_1: int
+    ) -> int;
     fn aster_ort_destroy_session(handle: int) -> unit;
     fn aster_vec_alloc_f64(cap: int, elem_size: int) -> *float;
     fn aster_vec_free_f64(ptr: *float) -> unit;
@@ -91,6 +105,40 @@ fn onnx_infer_f32(
     return out_buf;
 }
 
+fn onnx_infer_multi2_f32_into(
+    sess: &OnnxSession,
+    input_name: *char,
+    input_data: *float,
+    input_shape: *int,
+    input_ndim: int,
+    input_elem_count: int,
+    out_name_0: *char,
+    out_data_0: *float,
+    out_count_0: int,
+    out_name_1: *char,
+    out_data_1: *float,
+    out_count_1: int
+) -> int {
+    let status = aster_ort_run_multi_f32(
+        sess.handle,
+        input_name,
+        input_data,
+        input_shape,
+        input_ndim,
+        input_elem_count,
+        out_name_0,
+        out_data_0,
+        out_count_0,
+        out_name_1,
+        out_data_1,
+        out_count_1
+    );
+    if status != 0 {
+        print_int(status);
+    }
+    return status;
+}
+
 fn main() -> int {
     let mut sess = onnx_load_model("C:\\Users\\hp\\AppData\\Local\\Temp\\linear_model.onnx", 1);
     if sess.is_valid() {
@@ -110,3 +158,4 @@ fn main() -> int {
         return -999;
     }
 }
+
