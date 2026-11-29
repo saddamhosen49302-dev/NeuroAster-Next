@@ -2,6 +2,19 @@
 #include <windows.h>
 #endif
 #define ORT_API_MANUAL_INIT
+#if defined(__GNUC__) && !defined(_MSC_VER)
+#undef _Check_return_
+#undef _In_reads_
+#undef _In_reads_opt_
+#undef _Inout_updates_
+#undef _Out_writes_
+#undef _Out_writes_opt_
+#undef _Inout_updates_all_
+#undef _Out_writes_bytes_all_
+#undef _Out_writes_all_
+#undef _Success_
+#undef _Outptr_result_buffer_maybenull_
+#endif
 #include <onnxruntime_c_api.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -222,4 +235,5 @@ double* aster_vec_alloc_f64(long long cap, long long elem_size) {
 void aster_vec_free_f64(double* ptr) {
     free(ptr);
 }
+
 
