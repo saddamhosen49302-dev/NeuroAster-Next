@@ -165,3 +165,10 @@ test_0.5b.py
 chat_0.5b.py
 Modelfile
 codegen_backends/cross_test_*/
+codegen_backends/cross_builds/
+codegen_backends/cross_release/
+codegen_backends/out_*/
+codegen_backends/*.broken
+codegen_backends/test_out.S
+dist_targets/
+*.obj

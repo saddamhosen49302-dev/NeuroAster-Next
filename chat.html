@@ -1,0 +1,343 @@
+﻿<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NeuroAster Local Coder + Runner</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  body { background: #0f172a; color: #e2e8f0; display: flex; flex-direction: column; height: 100vh; }
+  header { background: #1e293b; padding: 12px 20px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  header h1 { font-size: 17px; color: #38bdf8; }
+  .controls { display: flex; align-items: center; gap: 10px; }
+  select { background: #0f172a; color: #f8fafc; border: 1px solid #475569; padding: 5px 10px; border-radius: 6px; font-size: 13px; }
+  .badge { font-size: 12px; background: #065f46; color: #a7f3d0; padding: 4px 10px; border-radius: 12px; }
+  #chat-box { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  .msg { padding: 12px 16px; border-radius: 12px; line-height: 1.5; font-size: 14px; }
+  .user { align-self: flex-end; background: #2563eb; color: #fff; max-width: 82%; white-space: pre-wrap; }
+  .bot { align-self: flex-start; background: #1e293b; border: 1px solid #334155; width: 100%; max-width: 820px; }
+  .toolbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 6px; }
+  .btn { background: #334155; color: #f8fafc; border: none; padding: 5px 11px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 600; }
+  .btn:hover { background: #475569; }
+  .run-btn { background: #059669; color: #ecfdf5; }
+  .run-btn:hover { background: #047857; }
+  textarea.code-editor { width: 100%; min-height: 190px; background: #020617; color: #a5f3fc; border: 1px solid #1e293b; border-radius: 8px; padding: 12px; font-family: Consolas, monospace; font-size: 13px; line-height: 1.45; resize: vertical; }
+  .run-out { margin-top: 8px; padding: 10px 12px; border-radius: 8px; font-family: Consolas, monospace; font-size: 12.5px; white-space: pre-wrap; }
+  .run-ok { background: #052e16; border: 1px solid #16a34a; color: #bbf7d0; }
+  .run-err { background: #450a0a; border: 1px solid #dc2626; color: #fecaca; }
+  #input-area { background: #1e293b; padding: 14px 20px; border-top: 1px solid #334155; display: flex; gap: 10px; }
+  textarea#prompt { flex: 1; background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 8px; padding: 10px 14px; font-size: 14px; resize: none; height: 48px; outline: none; }
+  textarea#prompt:focus { border-color: #38bdf8; }
+  button#send-btn { background: #0284c7; color: white; border: none; padding: 0 22px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px; }
+  button#send-btn:hover { background: #0369a1; }
+  button#send-btn:disabled { background: #475569; cursor: not-allowed; }
+</style>
+</head>
+<body>
+<header>
+  <h1>NeuroAster Local Coder + Compiler Runner</h1>
+  <div class="controls">
+    <label for="target" style="font-size:12px;color:#cbd5e1;">Target:</label>
+    <select id="target">
+      <option value="host" selected>host (C + Run)</option>
+      <option value="wasm">wasm (.wat)</option>
+      <option value="avr">avr (.S)</option>
+      <option value="plc-st">plc-st (.st)</option>
+      <option value="verilog">verilog (.v)</option>
+    </select>
+    <span class="badge">Model: neuroaster-coder</span>
+  </div>
+</header>
+
+<div id="chat-box">
+  <div class="msg bot">স্বাগতম! এখানে কোড জেনারেট করে সরাসরি <b>Compile &amp; Run</b> বাটনে চাপলেই <b>asterc.exe</b> দিয়ে কোড কম্পাইল ও রান হবে।</div>
+</div>
+
+<div id="input-area">
+  <textarea id="prompt" placeholder="যেমন: NeuroAster ল্যাঙ্গুয়েজে ফিবোনাচি সিরিজ প্রিন্ট করার কোড লেখো... (Enter চাপুন)"></textarea>
+  <button id="send-btn" onclick="sendMessage()">পাঠান</button>
+</div>
+
+<script>
+const chatBox = document.getElementById('chat-box');
+const promptInput = document.getElementById('prompt');
+const sendBtn = document.getElementById('send-btn');
+const targetSelect = document.getElementById('target');
+
+promptInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+function sanitizeAster(code) {
+  return code
+    .replace(/```[a-zA-Z]*\n?/g, '')
+    .replace(/```/g, '')
+    .replace(/\b(i32|i64|u32|u64|isize|usize)\b/g, 'int')
+    .replace(/\bconst\s+/g, 'let ')
+    .trim();
+}
+
+function copyEditorCode(btn) {
+  const ta = btn.closest('.bot').querySelector('textarea.code-editor');
+  navigator.clipboard.writeText(ta.value);
+  btn.innerText = 'Copied!';
+  setTimeout(() => btn.innerText = 'Copy Code', 1500);
+}
+
+async function runCode(btn) {
+  const botCard = btn.closest('.bot');
+  const ta = botCard.querySelector('textarea.code-editor');
+  let outBox = botCard.querySelector('.run-out');
+  if (!outBox) {
+    outBox = document.createElement('div');
+    outBox.className = 'run-out';
+    botCard.appendChild(outBox);
+  }
+  outBox.className = 'run-out run-ok';
+  outBox.textContent = 'asterc দিয়ে কম্পাইল ও রান হচ্ছে...';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch('http://127.0.0.1:8765/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        code: ta.value,
+        target: targetSelect.value
+      })
+    });
+    const data = await res.json(); if (data.repaired_code) { ta.value = data.repaired_code; }
+    outBox.className = 'run-out ' + (data.ok ? 'run-ok' : 'run-err');
+    const exitInfo = (typeof data.exit_code === 'number') ? `Exit Code: ${data.exit_code}\n` : '';
+    outBox.textContent = `[${data.stage}] ${exitInfo}${data.output || ''}`;
+  } catch (err) {
+    outBox.className = 'run-out run-err';
+    outBox.textContent = 'লোকাল Runner সার্ভার (port 8765) চালু নেই। run_chat.ps1 চালান।';
+  } finally {
+    btn.disabled = false;
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+}
+
+function appendCodeCard(codeText) {
+  const botDiv = document.createElement('div');
+  botDiv.className = 'msg bot';
+  botDiv.innerHTML = `
+    <div class="toolbar">
+      <button class="btn" onclick="copyEditorCode(this)">Copy Code</button>
+      <button class="btn run-btn" onclick="runCode(this)">Compile &amp; Run</button>
+    </div>
+    <textarea class="code-editor"></textarea>
+  `;
+  botDiv.querySelector('textarea.code-editor').value = codeText;
+  chatBox.appendChild(botDiv);
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+async function sendMessage() {
+  const text = promptInput.value.trim();
+  if (!text) return;
+
+  const userDiv = document.createElement('div');
+  userDiv.className = 'msg user';
+  userDiv.textContent = text;
+  chatBox.appendChild(userDiv);
+  promptInput.value = '';
+  sendBtn.disabled = true;
+
+  const loadingDiv = document.createElement('div');
+  loadingDiv.className = 'msg bot';
+  loadingDiv.innerHTML = '<i>কোড তৈরি হচ্ছে...</i>';
+  chatBox.appendChild(loadingDiv);
+  chatBox.scrollTop = chatBox.scrollHeight;
+
+  const targetVal = targetSelect.value;
+  const strictPrompt = [
+    `Write valid NeuroAster (.ast) code for target "${targetVal}": ${text}`,
+    `STRICT RULES: NEVER use "for" loops (always use "while"). NEVER use i32/i64/u32/u64 (always use "int"). NEVER use "const" (always use "let" or "let mut"). NEVER use += or -= (always use x = x + 1; or x = x - 1;).`,
+    `Output ONLY NeuroAster code.`
+  ].join('\n');
+
+  try {
+    const res = await fetch('http://localhost:11434/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'neuroaster-coder',
+        prompt: strictPrompt,
+        options: { temperature: 0.08, repeat_penalty: 1.25 },
+        stream: false
+      })
+    });
+    const data = await res.json(); if (data.repaired_code) { ta.value = data.repaired_code; }
+    const code = sanitizeAster(data.response || '');
+    loadingDiv.remove();
+    appendCodeCard(code);
+  } catch (err) {
+    loadingDiv.innerHTML = `<span style="color:#f87171;">Ollama-এর সাথে সংযোগ পাওয়া যায়নি। <b>ollama serve</b> চালু আছে কি না দেখুন।</span>`;
+  } finally {
+    sendBtn.disabled = false;
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+}
+</script>
+<script>
+async function compileAllTargets(codeText, statusBox) {
+    if (!codeText || !codeText.trim()) {
+        if (statusBox) statusBox.textContent = "কম্পাইল করার মতো কোনো কোড পাওয়া যায়নি।";
+        return;
+    }
+    if (statusBox) {
+        statusBox.style.display = "block";
+        statusBox.textContent = "সব টার্গেটে (host, wasm, avr, plc-st, verilog) কম্পাইল হচ্ছে...";
+    }
+    try {
+        const res = await fetch("/api/compile-all", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ code: codeText })
+        });
+        const data = await res.json();
+        if (!data.ok) {
+            if (statusBox) statusBox.textContent = "এরর: " + (data.error || "অজানা সমস্যা");
+            return;
+        }
+        const lines = data.results.map(r =>
+            (r.ok ? "[OK]   " : "[FAIL] ") + r.target + (r.ok ? (" -> " + r.output) : (" -> " + (r.message || "Error")))
+        );
+        if (data.exe_built) {
+            lines.push("[BIN]  host exe -> " + data.out_dir + "\\program.exe");
+        }
+        if (statusBox) {
+            statusBox.textContent = "আউটপুট ফোল্ডার: " + data.out_dir + "\n" + lines.join("\n");
+        }
+    } catch (err) {
+        if (statusBox) statusBox.textContent = "রিকোয়েস্ট এরর: " + err.message;
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    const observer = new MutationObserver(() => {
+        document.querySelectorAll("pre").forEach((pre) => {
+            if (pre.dataset.hasAllTargetsBtn) return;
+            pre.dataset.hasAllTargetsBtn = "1";
+
+            const wrap = document.createElement("div");
+            wrap.style.marginTop = "6px";
+            wrap.style.marginBottom = "10px";
+
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.textContent = "All Targets (host/wasm/avr/plc-st/verilog)";
+            btn.style.padding = "5px 10px";
+            btn.style.fontSize = "12px";
+            btn.style.cursor = "pointer";
+            btn.style.borderRadius = "6px";
+            btn.style.border = "1px solid #444";
+            btn.style.background = "#1e293b";
+            btn.style.color = "#f8fafc";
+
+            const outBox = document.createElement("pre");
+            outBox.style.display = "none";
+            outBox.style.marginTop = "6px";
+            outBox.style.padding = "8px";
+            outBox.style.fontSize = "12px";
+            outBox.style.background = "#0f172a";
+            outBox.style.color = "#e2e8f0";
+            outBox.style.borderRadius = "6px";
+            outBox.style.whiteSpace = "pre-wrap";
+
+            btn.addEventListener("click", () => {
+                const codeEl = pre.querySelector("code") || pre;
+                compileAllTargets(codeEl.innerText, outBox);
+            });
+
+            wrap.appendChild(btn);
+            wrap.appendChild(outBox);
+            pre.insertAdjacentElement("afterend", wrap);
+        });
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+});
+</script>
+</body>
+</html>
+
+
+<script>
+(function() {
+  if (window.__asterAllTargetsV2) return;
+  window.__asterAllTargetsV2 = true;
+
+  async function triggerAllTargets(codeText, resultEl) {
+    if (!codeText || !codeText.trim()) {
+      resultEl.style.display = "block";
+      resultEl.textContent = "কোনো কোড পাওয়া যায়নি।";
+      return;
+    }
+    resultEl.style.display = "block";
+    resultEl.textContent = "সব টার্গেটে (host, wasm, avr, plc-st, verilog) কম্পাইল হচ্ছে...";
+    try {
+      const res = await fetch("/api/compile-all", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: codeText })
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        resultEl.textContent = "এরর: " + (data.error || "Failed");
+        return;
+      }
+      const lines = data.results.map(r =>
+        (r.ok ? "[OK]   " : "[FAIL] ") + r.target + " -> " + (r.ok ? r.output : r.message)
+      );
+      if (data.exe_built) {
+        lines.push("[BIN]  host exe -> " + data.out_dir + "\\program.exe");
+      }
+      resultEl.textContent = "Saved in: " + data.out_dir + "\n" + lines.join("\n");
+    } catch (err) {
+      resultEl.textContent = "Request Error: " + err.message;
+    }
+  }
+
+  function scanAndInject() {
+    // ১. বিদ্যমান "Compile & Run" বাটনের পাশে বসানোর চেষ্টা
+    document.querySelectorAll("button").forEach(btn => {
+      if (btn.textContent && btn.textContent.includes("Compile & Run") && !btn.dataset.allTargetsWired) {
+        btn.dataset.allTargetsWired = "1";
+        const allBtn = document.createElement("button");
+        allBtn.type = "button";
+        allBtn.textContent = "Compile All Targets";
+        allBtn.style.marginLeft = "8px";
+        allBtn.className = btn.className;
+
+        const container = btn.parentElement;
+        const outBox = document.createElement("pre");
+        outBox.style.display = "none";
+        outBox.style.marginTop = "8px";
+        outBox.style.padding = "8px";
+        outBox.style.fontSize = "12px";
+        outBox.style.whiteSpace = "pre-wrap";
+        outBox.style.background = "#0f172a";
+        outBox.style.color = "#e2e8f0";
+        outBox.style.borderRadius = "6px";
+
+        allBtn.addEventListener("click", () => {
+          const card = btn.closest("div")?.parentElement || document;
+          const codeEl = card.querySelector("textarea, pre code, pre");
+          const codeVal = codeEl ? (codeEl.value !== undefined ? codeEl.value : codeEl.textContent) : "";
+          triggerAllTargets(codeVal, outBox);
+        });
+
+        btn.insertAdjacentElement("afterend", allBtn);
+        if (container) container.insertAdjacentElement("afterend", outBox);
+      }
+    });
+  }
+
+  setInterval(scanAndInject, 1000);
+})();
+</script>
