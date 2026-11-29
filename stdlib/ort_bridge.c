@@ -1,4 +1,5 @@
-﻿#ifdef _WIN32
+﻿#include <stdio.h>
+#ifdef _WIN32
 #include <windows.h>
 #endif
 #define ORT_API_MANUAL_INIT
@@ -872,4 +873,39 @@ char* aster_ort_dup_str(const char* s) {
     char* copy = (char*)malloc(len);
     if (copy) memcpy(copy, s, len);
     return copy;
+}
+
+
+#ifdef _WIN32
+#include <windows.h>
+int64_t aster_ort_now_us(void) {
+    static LARGE_INTEGER freq = {0};
+    LARGE_INTEGER counter;
+    if (freq.QuadPart == 0) QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&counter);
+    return (int64_t)((counter.QuadPart * 1000000LL) / freq.QuadPart);
+}
+#else
+#include <time.h>
+int64_t aster_ort_now_us(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (int64_t)ts.tv_sec * 1000000LL + (int64_t)(ts.tv_nsec / 1000LL);
+}
+#endif
+
+
+void aster_ort_flush_stdout(void) {
+    fflush(stdout);
+}
+
+
+
+int64_t* aster_ort_alloc_i64(int64_t count) {
+    if (count <= 0) count = 1;
+    return (int64_t*)calloc((size_t)count, sizeof(int64_t));
+}
+
+void aster_ort_free_i64(int64_t* ptr) {
+    if (ptr) free(ptr);
 }
