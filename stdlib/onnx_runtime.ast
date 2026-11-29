@@ -1,0 +1,83 @@
+﻿extern "C" {
+    fn aster_ort_create_session(model_path: *int, intra_threads: int) -> int;
+    fn aster_ort_run_f32(
+        handle: int,
+        input_name: *int,
+        input_data: *float,
+        input_shape: *int,
+        input_ndim: int,
+        input_elem_count: int,
+        output_name: *int,
+        output_data: *float,
+        output_elem_count: int
+    ) -> int;
+    fn aster_ort_destroy_session(handle: int) -> unit;
+    fn aster_vec_alloc_f64(cap: int, elem_size: int) -> *float;
+    fn aster_vec_free_f64(ptr: *float) -> unit;
+}
+
+struct OnnxSession {
+    handle: int,
+}
+
+impl OnnxSession {
+    fn is_valid(self: &OnnxSession) -> bool {
+        return self.handle != 0;
+    }
+
+    fn close(self: &mut OnnxSession) -> unit {
+        if self.handle != 0 {
+            aster_ort_destroy_session(self.handle);
+            self.handle = 0;
+        }
+    }
+}
+
+fn onnx_load_model(model_path: *int, intra_threads: int) -> OnnxSession {
+    let h = aster_ort_create_session(model_path, intra_threads);
+    return OnnxSession { handle: h };
+}
+
+fn onnx_infer_f32(
+    sess: &OnnxSession,
+    input_name: *int,
+    input_data: *float,
+    input_shape: *int,
+    input_ndim: int,
+    input_elem_count: int,
+    output_name: *int,
+    output_elem_count: int
+) -> *float {
+    let mut out_buf: *float = aster_vec_alloc_f64(output_elem_count, 4);
+    let status = aster_ort_run_f32(
+        sess.handle,
+        input_name,
+        input_data,
+        input_shape,
+        input_ndim,
+        input_elem_count,
+        output_name,
+        out_buf,
+        output_elem_count
+    );
+    if status != 0 {
+        print_int(status);
+    }
+    return out_buf;
+}
+
+fn main() -> int {
+    let mut sess = onnx_load_model("C:\\Users\\hp\\AppData\\Local\\Temp\\linear_model.onnx", 1);
+    if sess.is_valid() {
+        let mut shape: [int; 2] = [1, 4];
+        let mut inp: [float; 4] = [1.0, 2.0, 3.0, 4.0];
+        let out_ptr = onnx_infer_f32(&sess, "input", &mut inp[0], &shape[0], 2, 4, "output", 2);
+        print_float(out_ptr[0]);
+        print_float(out_ptr[1]);
+        aster_vec_free_f64(out_ptr);
+        sess.close();
+    } else {
+        print_int(-999);
+    }
+    return 0;
+}
