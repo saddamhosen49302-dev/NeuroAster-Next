@@ -909,3 +909,137 @@ int64_t* aster_ort_alloc_i64(int64_t count) {
 void aster_ort_free_i64(int64_t* ptr) {
     if (ptr) free(ptr);
 }
+
+
+typedef struct {
+    char** tokens;
+    size_t* lens;
+    int64_t count;
+    int64_t bos_id;
+    int64_t eos_id;
+    int64_t unk_id;
+} AsterTokState;
+
+int64_t aster_tok_load(const char* vocab_path) {
+    if (!vocab_path) return 0;
+    FILE* f = fopen(vocab_path, "rb");
+    if (!f) return 0;
+
+    AsterTokState* st = (AsterTokState*)calloc(1, sizeof(AsterTokState));
+    if (!st) { fclose(f); return 0; }
+    st->bos_id = 1;
+    st->eos_id = 2;
+    st->unk_id = 3;
+
+    int64_t cap = 512;
+    st->tokens = (char**)calloc((size_t)cap, sizeof(char*));
+    st->lens   = (size_t*)calloc((size_t)cap, sizeof(size_t));
+
+    char line[2048];
+    while (fgets(line, sizeof(line), f)) {
+        size_t n = strlen(line);
+        while (n > 0 && (line[n - 1] == '\n' || line[n - 1] == '\r')) {
+            line[--n] = '\0';
+        }
+        if (st->count >= cap) {
+            cap *= 2;
+            st->tokens = (char**)realloc(st->tokens, (size_t)cap * sizeof(char*));
+            st->lens   = (size_t*)realloc(st->lens, (size_t)cap * sizeof(size_t));
+        }
+        // Unescape \n and \s (leading space marker)
+        char* buf = (char*)malloc(n + 1);
+        size_t out_i = 0;
+        for (size_t i = 0; i < n; i++) {
+            if (line[i] == '\\' && i + 1 < n) {
+                if (line[i + 1] == 'n') { buf[out_i++] = '\n'; i++; continue; }
+                if (line[i + 1] == 's') { buf[out_i++] = ' ';  i++; continue; }
+            }
+            buf[out_i++] = line[i];
+        }
+        buf[out_i] = '\0';
+
+        if (strcmp(buf, "<bos>") == 0) st->bos_id = st->count;
+        else if (strcmp(buf, "<eos>") == 0) st->eos_id = st->count;
+        else if (strcmp(buf, "<unk>") == 0) st->unk_id = st->count;
+
+        st->tokens[st->count] = buf;
+        st->lens[st->count] = out_i;
+        st->count++;
+    }
+    fclose(f);
+    return (int64_t)(uintptr_t)st;
+}
+
+int64_t aster_tok_vocab_size(int64_t handle) {
+    AsterTokState* st = (AsterTokState*)(uintptr_t)handle;
+    return st ? st->count : 0;
+}
+
+int64_t aster_tok_bos_id(int64_t handle) {
+    AsterTokState* st = (AsterTokState*)(uintptr_t)handle;
+    return st ? st->bos_id : 1;
+}
+
+int64_t aster_tok_eos_id(int64_t handle) {
+    AsterTokState* st = (AsterTokState*)(uintptr_t)handle;
+    return st ? st->eos_id : 2;
+}
+
+int64_t aster_tok_encode(int64_t handle, const char* text, int64_t* out_ids, int64_t max_len, bool add_bos) {
+    AsterTokState* st = (AsterTokState*)(uintptr_t)handle;
+    if (!st || !text || !out_ids || max_len <= 0) return 0;
+
+    int64_t out_n = 0;
+    if (add_bos && out_n < max_len) {
+        out_ids[out_n++] = st->bos_id;
+    }
+
+    size_t text_len = strlen(text);
+    size_t pos = 0;
+    while (pos < text_len && out_n < max_len) {
+        int64_t best_id = -1;
+        size_t best_len = 0;
+        for (int64_t id = 0; id < st->count; id++) {
+            size_t tlen = st->lens[id];
+            if (tlen == 0 || pos + tlen > text_len) continue;
+            if (st->tokens[id][0] == '<' && st->tokens[id][tlen - 1] == '>') continue;
+            if (tlen > best_len && memcmp(text + pos, st->tokens[id], tlen) == 0) {
+                best_len = tlen;
+                best_id = id;
+            }
+        }
+        if (best_id >= 0) {
+            out_ids[out_n++] = best_id;
+            pos += best_len;
+        } else {
+            out_ids[out_n++] = st->unk_id;
+            pos += 1;
+        }
+    }
+    return out_n;
+}
+
+void aster_tok_print_id(int64_t handle, int64_t id) {
+    AsterTokState* st = (AsterTokState*)(uintptr_t)handle;
+    if (!st || id < 0 || id >= st->count) return;
+    if (id == st->bos_id || id == st->eos_id) return;
+    fputs(st->tokens[id], stdout);
+    fflush(stdout);
+}
+
+void aster_tok_print_str(const char* s) {
+    if (!s) return;
+    fputs(s, stdout);
+    fflush(stdout);
+}
+
+void aster_tok_free(int64_t handle) {
+    AsterTokState* st = (AsterTokState*)(uintptr_t)handle;
+    if (!st) return;
+    for (int64_t i = 0; i < st->count; i++) {
+        free(st->tokens[i]);
+    }
+    free(st->tokens);
+    free(st->lens);
+    free(st);
+}

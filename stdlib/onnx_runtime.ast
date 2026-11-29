@@ -471,6 +471,63 @@ impl OnnxRunner {
     }
 }
 
+extern "C" {
+    fn aster_ort_now_us() -> int;
+    fn aster_ort_flush_stdout();
+    fn aster_ort_alloc_i64(count: int) -> *int;
+    fn aster_ort_free_i64(ptr: *int);
+    fn aster_tok_load(vocab_path: string) -> int;
+    fn aster_tok_vocab_size(handle: int) -> int;
+    fn aster_tok_bos_id(handle: int) -> int;
+    fn aster_tok_eos_id(handle: int) -> int;
+    fn aster_tok_encode(handle: int, text: string, out_ids: *int, max_len: int, add_bos: bool) -> int;
+    fn aster_tok_print_id(handle: int, id: int);
+    fn aster_tok_print_str(s: string);
+    fn aster_tok_free(handle: int);
+}
+
+struct AsterTokenizer {
+    handle: int
+}
+
+fn tokenizer_load(vocab_path: string) -> AsterTokenizer {
+    let h: int = aster_tok_load(vocab_path);
+    return AsterTokenizer { handle: h };
+}
+
+impl AsterTokenizer {
+    fn is_valid(self: &AsterTokenizer) -> bool {
+        return self.handle != 0;
+    }
+
+    fn vocab_size(self: &AsterTokenizer) -> int {
+        return aster_tok_vocab_size(self.handle);
+    }
+
+    fn bos_id(self: &AsterTokenizer) -> int {
+        return aster_tok_bos_id(self.handle);
+    }
+
+    fn eos_id(self: &AsterTokenizer) -> int {
+        return aster_tok_eos_id(self.handle);
+    }
+
+    fn encode(self: &AsterTokenizer, text: string, out_ids: *int, max_len: int, add_bos: bool) -> int {
+        return aster_tok_encode(self.handle, text, out_ids, max_len, add_bos);
+    }
+
+    fn print_token(self: &AsterTokenizer, id: int) {
+        aster_tok_print_id(self.handle, id);
+    }
+
+    fn close(self: &mut AsterTokenizer) {
+        if self.handle != 0 {
+            aster_tok_free(self.handle);
+            self.handle = 0;
+        }
+    }
+}
+
 fn main() -> int {
     let mut sess = onnx_load_model("C:\\Users\\hp\\AppData\\Local\\Temp\\linear_model.onnx", 1);
     if sess.is_valid() {
@@ -490,6 +547,7 @@ fn main() -> int {
         return -999;
     }
 }
+
 
 
 
