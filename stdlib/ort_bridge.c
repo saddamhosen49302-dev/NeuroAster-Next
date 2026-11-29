@@ -727,3 +727,140 @@ int aster_ort_run_i64_to_f32(
     aster_ort_release_tensor_arrays(api, in_tensors, n_in, out_tensors, n_out);
     return 0;
 }
+
+
+typedef struct {
+    int64_t f32_in_count;
+    const char* f32_in_names[16];
+    const double* f32_in_ptrs[16];
+    int64_t f32_in_shapes[128];
+    int64_t f32_in_shape_cursor;
+    int64_t f32_in_ndims[16];
+    int64_t f32_in_counts[16];
+
+    int64_t f32_out_count;
+    const char* f32_out_names[16];
+    double* f32_out_ptrs[16];
+    int64_t f32_out_counts[16];
+
+    int64_t i64_in_count;
+    const char* i64_in_names[16];
+    const int64_t* i64_in_ptrs[16];
+    int64_t i64_in_shapes[128];
+    int64_t i64_in_shape_cursor;
+    int64_t i64_in_ndims[16];
+    int64_t i64_in_counts[16];
+
+    int64_t i64_out_count;
+    const char* i64_out_names[16];
+    int64_t* i64_out_ptrs[16];
+    int64_t i64_out_counts[16];
+} AsterOrtRunnerState;
+
+int64_t aster_ort_runner_new(void) {
+    AsterOrtRunnerState* st = (AsterOrtRunnerState*)calloc(1, sizeof(AsterOrtRunnerState));
+    return (int64_t)(uintptr_t)st;
+}
+
+void aster_ort_runner_reset(int64_t handle) {
+    AsterOrtRunnerState* st = (AsterOrtRunnerState*)(uintptr_t)handle;
+    if (!st) return;
+    st->f32_in_count = 0;
+    st->f32_in_shape_cursor = 0;
+    st->f32_out_count = 0;
+    st->i64_in_count = 0;
+    st->i64_in_shape_cursor = 0;
+    st->i64_out_count = 0;
+}
+
+void aster_ort_runner_add_in_f32(
+    int64_t handle, const char* name, const double* ptr,
+    int64_t ndim, int64_t d0, int64_t d1, int64_t d2, int64_t d3, int64_t elem_count
+) {
+    AsterOrtRunnerState* st = (AsterOrtRunnerState*)(uintptr_t)handle;
+    if (!st || st->f32_in_count >= 16) return;
+    int64_t i = st->f32_in_count;
+    st->f32_in_names[i] = name;
+    st->f32_in_ptrs[i] = ptr;
+    st->f32_in_ndims[i] = ndim;
+    st->f32_in_counts[i] = elem_count;
+    int64_t dims[4] = { d0, d1, d2, d3 };
+    for (int64_t d = 0; d < ndim && d < 4; ++d) {
+        st->f32_in_shapes[st->f32_in_shape_cursor++] = dims[d];
+    }
+    st->f32_in_count++;
+}
+
+void aster_ort_runner_add_out_f32(int64_t handle, const char* name, double* ptr, int64_t elem_count) {
+    AsterOrtRunnerState* st = (AsterOrtRunnerState*)(uintptr_t)handle;
+    if (!st || st->f32_out_count >= 16) return;
+    int64_t i = st->f32_out_count++;
+    st->f32_out_names[i] = name;
+    st->f32_out_ptrs[i] = ptr;
+    st->f32_out_counts[i] = elem_count;
+}
+
+void aster_ort_runner_add_in_i64(
+    int64_t handle, const char* name, const int64_t* ptr,
+    int64_t ndim, int64_t d0, int64_t d1, int64_t d2, int64_t d3, int64_t elem_count
+) {
+    AsterOrtRunnerState* st = (AsterOrtRunnerState*)(uintptr_t)handle;
+    if (!st || st->i64_in_count >= 16) return;
+    int64_t i = st->i64_in_count;
+    st->i64_in_names[i] = name;
+    st->i64_in_ptrs[i] = ptr;
+    st->i64_in_ndims[i] = ndim;
+    st->i64_in_counts[i] = elem_count;
+    int64_t dims[4] = { d0, d1, d2, d3 };
+    for (int64_t d = 0; d < ndim && d < 4; ++d) {
+        st->i64_in_shapes[st->i64_in_shape_cursor++] = dims[d];
+    }
+    st->i64_in_count++;
+}
+
+void aster_ort_runner_add_out_i64(int64_t handle, const char* name, int64_t* ptr, int64_t elem_count) {
+    AsterOrtRunnerState* st = (AsterOrtRunnerState*)(uintptr_t)handle;
+    if (!st || st->i64_out_count >= 16) return;
+    int64_t i = st->i64_out_count++;
+    st->i64_out_names[i] = name;
+    st->i64_out_ptrs[i] = ptr;
+    st->i64_out_counts[i] = elem_count;
+}
+
+int64_t aster_ort_runner_exec_f32(int64_t sess_handle, int64_t runner_handle) {
+    AsterOrtRunnerState* st = (AsterOrtRunnerState*)(uintptr_t)runner_handle;
+    if (!st) return -1;
+    return aster_ort_run_many_f32(
+        sess_handle,
+        st->f32_in_count, st->f32_in_names, st->f32_in_ptrs,
+        st->f32_in_shapes, st->f32_in_ndims, st->f32_in_counts,
+        st->f32_out_count, st->f32_out_names, st->f32_out_ptrs, st->f32_out_counts
+    );
+}
+
+int64_t aster_ort_runner_exec_i64_to_f32(int64_t sess_handle, int64_t runner_handle) {
+    AsterOrtRunnerState* st = (AsterOrtRunnerState*)(uintptr_t)runner_handle;
+    if (!st) return -1;
+    return aster_ort_run_i64_to_f32(
+        sess_handle,
+        st->i64_in_count, st->i64_in_names, st->i64_in_ptrs,
+        st->i64_in_shapes, st->i64_in_ndims, st->i64_in_counts,
+        st->f32_out_count, st->f32_out_names, st->f32_out_ptrs, st->f32_out_counts
+    );
+}
+
+int64_t aster_ort_runner_exec_i64(int64_t sess_handle, int64_t runner_handle) {
+    AsterOrtRunnerState* st = (AsterOrtRunnerState*)(uintptr_t)runner_handle;
+    if (!st) return -1;
+    return aster_ort_run_many_i64(
+        sess_handle,
+        st->i64_in_count, st->i64_in_names, st->i64_in_ptrs,
+        st->i64_in_shapes, st->i64_in_ndims, st->i64_in_counts,
+        st->i64_out_count, st->i64_out_names, st->i64_out_ptrs, st->i64_out_counts
+    );
+}
+
+void aster_ort_runner_free(int64_t handle) {
+    AsterOrtRunnerState* st = (AsterOrtRunnerState*)(uintptr_t)handle;
+    if (st) free(st);
+}

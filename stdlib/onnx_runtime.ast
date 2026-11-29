@@ -276,6 +276,184 @@ fn onnx_infer_i64_to_f32_into(
     return status;
 }
 
+extern "C" {
+    fn aster_ort_runner_new() -> int;
+    fn aster_ort_runner_reset(handle: int);
+    fn aster_ort_runner_add_in_f32(handle: int, name: string, ptr: *float, ndim: int, d0: int, d1: int, d2: int, d3: int, elem_count: int);
+    fn aster_ort_runner_add_out_f32(handle: int, name: string, ptr: *float, elem_count: int);
+    fn aster_ort_runner_add_in_i64(handle: int, name: string, ptr: *int, ndim: int, d0: int, d1: int, d2: int, d3: int, elem_count: int);
+    fn aster_ort_runner_add_out_i64(handle: int, name: string, ptr: *int, elem_count: int);
+    fn aster_ort_runner_exec_f32(sess_handle: int, runner_handle: int) -> int;
+    fn aster_ort_runner_exec_i64_to_f32(sess_handle: int, runner_handle: int) -> int;
+    fn aster_ort_runner_exec_i64(sess_handle: int, runner_handle: int) -> int;
+    fn aster_ort_runner_free(handle: int);
+}
+
+struct TensorF32 {
+    name: string,
+    data: *float,
+    d0: int,
+    d1: int,
+    d2: int,
+    d3: int,
+    ndim: int,
+    elem_count: int,
+    owned: bool
+}
+
+struct TensorI64 {
+    name: string,
+    data: *int,
+    d0: int,
+    d1: int,
+    d2: int,
+    d3: int,
+    ndim: int,
+    elem_count: int
+}
+
+struct OnnxRunner {
+    sess: OnnxSession,
+    state_handle: int
+}
+
+fn tensor_f32_1d(name: string, ptr: *float, d0: int) -> TensorF32 {
+    return TensorF32 {
+        name: name,
+        data: ptr,
+        d0: d0,
+        d1: 0,
+        d2: 0,
+        d3: 0,
+        ndim: 1,
+        elem_count: d0,
+        owned: false
+    };
+}
+
+fn tensor_f32_2d(name: string, ptr: *float, d0: int, d1: int) -> TensorF32 {
+    return TensorF32 {
+        name: name,
+        data: ptr,
+        d0: d0,
+        d1: d1,
+        d2: 0,
+        d3: 0,
+        ndim: 2,
+        elem_count: d0 * d1,
+        owned: false
+    };
+}
+
+fn tensor_f32_alloc_2d(name: string, d0: int, d1: int) -> TensorF32 {
+    let total: int = d0 * d1;
+    let buf: *float = aster_vec_alloc_f64(total, 8);
+    return TensorF32 {
+        name: name,
+        data: buf,
+        d0: d0,
+        d1: d1,
+        d2: 0,
+        d3: 0,
+        ndim: 2,
+        elem_count: total,
+        owned: true
+    };
+}
+
+fn tensor_i64_2d(name: string, ptr: *int, d0: int, d1: int) -> TensorI64 {
+    return TensorI64 {
+        name: name,
+        data: ptr,
+        d0: d0,
+        d1: d1,
+        d2: 0,
+        d3: 0,
+        ndim: 2,
+        elem_count: d0 * d1
+    };
+}
+
+impl TensorF32 {
+    fn at(self: &TensorF32, idx: int) -> float {
+        return self.data[idx];
+    }
+
+    fn argmax(self: &TensorF32) -> int {
+        let mut best_i: int = 0;
+        let mut best_v: float = self.data[0];
+        let mut i: int = 1;
+        while i < self.elem_count {
+            if self.data[i] > best_v {
+                best_v = self.data[i];
+                best_i = i;
+            }
+            i = i + 1;
+        }
+        return best_i;
+    }
+
+    fn free(self: &mut TensorF32) {
+        if self.owned {
+            aster_vec_free_f64(self.data);
+            self.owned = false;
+        }
+    }
+}
+
+fn onnx_runner_open(model_path: string, intra_threads: int) -> OnnxRunner {
+    let s = onnx_load_model(model_path, intra_threads);
+    let st = aster_ort_runner_new();
+    return OnnxRunner {
+        sess: s,
+        state_handle: st
+    };
+}
+
+impl OnnxRunner {
+    fn is_valid(self: &OnnxRunner) -> bool {
+        return self.sess.is_valid() && self.state_handle != 0;
+    }
+
+    fn reset(self: &mut OnnxRunner) {
+        aster_ort_runner_reset(self.state_handle);
+    }
+
+    fn input_f32(self: &mut OnnxRunner, t: &TensorF32) {
+        aster_ort_runner_add_in_f32(self.state_handle, t.name, t.data, t.ndim, t.d0, t.d1, t.d2, t.d3, t.elem_count);
+    }
+
+    fn output_f32(self: &mut OnnxRunner, t: &mut TensorF32) {
+        aster_ort_runner_add_out_f32(self.state_handle, t.name, t.data, t.elem_count);
+    }
+
+    fn input_i64(self: &mut OnnxRunner, t: &TensorI64) {
+        aster_ort_runner_add_in_i64(self.state_handle, t.name, t.data, t.ndim, t.d0, t.d1, t.d2, t.d3, t.elem_count);
+    }
+
+    fn output_i64(self: &mut OnnxRunner, t: &mut TensorI64) {
+        aster_ort_runner_add_out_i64(self.state_handle, t.name, t.data, t.elem_count);
+    }
+
+    fn run_f32(self: &mut OnnxRunner) -> int {
+        return aster_ort_runner_exec_f32(self.sess.handle, self.state_handle);
+    }
+
+    fn run_i64_to_f32(self: &mut OnnxRunner) -> int {
+        return aster_ort_runner_exec_i64_to_f32(self.sess.handle, self.state_handle);
+    }
+
+    fn run_i64(self: &mut OnnxRunner) -> int {
+        return aster_ort_runner_exec_i64(self.sess.handle, self.state_handle);
+    }
+
+    fn close(self: &mut OnnxRunner) {
+        aster_ort_runner_free(self.state_handle);
+        self.state_handle = 0;
+        self.sess.close();
+    }
+}
+
 fn main() -> int {
     let mut sess = onnx_load_model("C:\\Users\\hp\\AppData\\Local\\Temp\\linear_model.onnx", 1);
     if sess.is_valid() {
@@ -295,6 +473,15 @@ fn main() -> int {
         return -999;
     }
 }
+
+
+
+
+
+
+
+
+
 
 
 
