@@ -39,6 +39,14 @@ impl Vec<T> {
     fn length(self: &Vec<T>) -> int {
         return self.len;
     }
+
+    fn clear(self: &mut Vec<T>) -> unit {
+        self.len = 0;
+    }
+
+    fn is_empty(self: &Vec<T>) -> bool {
+        return self.len == 0;
+    }
 }
 
 fn demo_scope_auto_drop() -> int {
@@ -55,6 +63,7 @@ fn demo_scope_auto_drop() -> int {
     print_int(nums.length());
     print_int(nums.get(1));
     print_int(nums.pop());
+    nums.clear();
     print_int(nums.length());
 
     let mut floats: Vec<float> = Vec {
@@ -64,7 +73,6 @@ fn demo_scope_auto_drop() -> int {
     };
     floats.set(0, 3.5);
     print_float(floats[0]);
-    // কোনো .free() কল ছাড়াই স্কোপ শেষে nums ও floats অটো-ড্রপ হবে!
     return 0;
 }
 
