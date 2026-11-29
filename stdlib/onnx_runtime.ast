@@ -1,13 +1,13 @@
 ﻿extern "C" {
-    fn aster_ort_create_session(model_path: *int, intra_threads: int) -> int;
+    fn aster_ort_create_session(model_path: *char, intra_threads: int) -> int;
     fn aster_ort_run_f32(
         handle: int,
-        input_name: *int,
+        input_name: *char,
         input_data: *float,
         input_shape: *int,
         input_ndim: int,
         input_elem_count: int,
-        output_name: *int,
+        output_name: *char,
         output_data: *float,
         output_elem_count: int
     ) -> int;
@@ -33,19 +33,19 @@ impl OnnxSession {
     }
 }
 
-fn onnx_load_model(model_path: *int, intra_threads: int) -> OnnxSession {
+fn onnx_load_model(model_path: *char, intra_threads: int) -> OnnxSession {
     let h = aster_ort_create_session(model_path, intra_threads);
     return OnnxSession { handle: h };
 }
 
 fn onnx_infer_f32(
     sess: &OnnxSession,
-    input_name: *int,
+    input_name: *char,
     input_data: *float,
     input_shape: *int,
     input_ndim: int,
     input_elem_count: int,
-    output_name: *int,
+    output_name: *char,
     output_elem_count: int
 ) -> *float {
     let mut out_buf: *float = aster_vec_alloc_f64(output_elem_count, 4);
@@ -76,8 +76,9 @@ fn main() -> int {
         print_float(out_ptr[1]);
         aster_vec_free_f64(out_ptr);
         sess.close();
+        return 0;
     } else {
         print_int(-999);
+        return -999;
     }
-    return 0;
 }
