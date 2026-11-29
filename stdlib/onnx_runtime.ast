@@ -428,6 +428,9 @@ fn onnx_runner_open(model_path: string, intra_threads: int) -> OnnxRunner {
 }
 
 impl OnnxRunner {
+    fn run_hf_lm(self: &mut OnnxRunner, num_layers: int, num_heads: int, head_dim: int) -> int {
+        return aster_ort_runner_exec_hf_lm(self.sess.handle, self.state_handle, num_layers, num_heads, head_dim);
+    }
     fn is_valid(self: &OnnxRunner) -> bool {
         return self.sess.is_valid() && self.state_handle != 0;
     }
@@ -484,6 +487,7 @@ extern "C" {
     fn aster_tok_print_id(handle: int, id: int);
     fn aster_tok_print_str(s: string);
     fn aster_tok_free(handle: int);
+    fn aster_ort_runner_exec_hf_lm(sess_handle: int, runner_handle: int, num_layers: int, num_heads: int, head_dim: int) -> int;
 }
 
 struct AsterTokenizer {
@@ -547,6 +551,7 @@ fn main() -> int {
         return -999;
     }
 }
+
 
 
 

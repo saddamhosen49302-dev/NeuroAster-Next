@@ -1043,3 +1043,295 @@ void aster_tok_free(int64_t handle) {
     free(st->lens);
     free(st);
 }
+
+typedef struct {
+    int initialized;
+    int64_t num_layers;
+    int64_t num_heads;
+    int64_t head_dim;
+    int64_t past_seq_len;
+    int64_t max_seq_len;
+    float** k_bufs;
+    float** v_bufs;
+} AsterHfKvCache;
+
+static AsterHfKvCache g_hf_kv = {0, 0, 0, 0, 0, 0, NULL, NULL};
+
+static void aster_hf_kv_reset(void) {
+    if (g_hf_kv.k_bufs) {
+        for (int64_t l = 0; l < g_hf_kv.num_layers; l++) {
+            free(g_hf_kv.k_bufs[l]);
+        }
+        free(g_hf_kv.k_bufs);
+        g_hf_kv.k_bufs = NULL;
+    }
+    if (g_hf_kv.v_bufs) {
+        for (int64_t l = 0; l < g_hf_kv.num_layers; l++) {
+            free(g_hf_kv.v_bufs[l]);
+        }
+        free(g_hf_kv.v_bufs);
+        g_hf_kv.v_bufs = NULL;
+    }
+    g_hf_kv.initialized = 0;
+    g_hf_kv.past_seq_len = 0;
+    g_hf_kv.num_layers = 0;
+}
+
+static int aster_hf_kv_ensure(int64_t num_layers, int64_t num_heads, int64_t head_dim, int64_t max_seq) {
+    if (max_seq < 256) max_seq = 256;
+    if (g_hf_kv.initialized &&
+        g_hf_kv.num_layers == num_layers &&
+        g_hf_kv.num_heads == num_heads &&
+        g_hf_kv.head_dim == head_dim &&
+        g_hf_kv.max_seq_len >= max_seq) {
+        return 0;
+    }
+    aster_hf_kv_reset();
+    size_t per_layer_elems = (size_t)num_heads * (size_t)max_seq * (size_t)head_dim;
+    g_hf_kv.k_bufs = (float**)calloc((size_t)num_layers, sizeof(float*));
+    g_hf_kv.v_bufs = (float**)calloc((size_t)num_layers, sizeof(float*));
+    if (!g_hf_kv.k_bufs || !g_hf_kv.v_bufs) {
+        aster_hf_kv_reset();
+        return -1;
+    }
+    for (int64_t l = 0; l < num_layers; l++) {
+        g_hf_kv.k_bufs[l] = (float*)calloc(per_layer_elems, sizeof(float));
+        g_hf_kv.v_bufs[l] = (float*)calloc(per_layer_elems, sizeof(float));
+        if (!g_hf_kv.k_bufs[l] || !g_hf_kv.v_bufs[l]) {
+            aster_hf_kv_reset();
+            return -1;
+        }
+    }
+    g_hf_kv.initialized = 1;
+    g_hf_kv.num_layers = num_layers;
+    g_hf_kv.num_heads = num_heads;
+    g_hf_kv.head_dim = head_dim;
+    g_hf_kv.past_seq_len = 0;
+    g_hf_kv.max_seq_len = max_seq;
+    return 0;
+}
+
+int64_t aster_ort_runner_exec_hf_lm(int64_t sess_handle, int64_t runner_handle, int64_t num_layers, int64_t num_heads, int64_t head_dim) {
+    AsterOrtSession* s_wrap = (AsterOrtSession*)(uintptr_t)sess_handle;
+    AsterOrtRunnerState* st = (AsterOrtRunnerState*)(uintptr_t)runner_handle;
+    if (!s_wrap || !s_wrap->session || !s_wrap->api || !s_wrap->mem_info || !st) return -1;
+    if (st->i64_in_count < 2 || st->f32_out_count < 1) return -2;
+    if (num_layers <= 0 || num_layers > 128 || num_heads <= 0 || head_dim <= 0) return -2;
+
+    const OrtApi* api = s_wrap->api;
+    OrtSession* session = s_wrap->session;
+    OrtMemoryInfo* mem_info = s_wrap->mem_info;
+
+    const int64_t* ids_ptr  = st->i64_in_ptrs[0];
+    const int64_t* mask_ptr = st->i64_in_ptrs[1];
+    double* out_dst         = st->f32_out_ptrs[0];
+    if (!ids_ptr || !mask_ptr || !out_dst) return -4;
+
+    int64_t full_len = st->i64_in_counts[0];
+    if (full_len <= 0 || full_len > 2048) full_len = 1;
+
+    if (aster_hf_kv_ensure(num_layers, num_heads, head_dim, full_len + 64) != 0) return -5;
+
+    /* Detect new prompt sequence (full_len <= past_seq_len or first prefill) */
+    if (full_len <= g_hf_kv.past_seq_len) {
+        g_hf_kv.past_seq_len = 0;
+    }
+
+    int64_t past_len = g_hf_kv.past_seq_len;
+    int64_t step_len = (past_len == 0) ? full_len : 1;
+    if (past_len > 0 && full_len != past_len + 1) {
+        /* Fallback to full prefill if caller changed prefix mid-way */
+        g_hf_kv.past_seq_len = 0;
+        past_len = 0;
+        step_len = full_len;
+    }
+
+    const int64_t* step_ids = (past_len == 0) ? ids_ptr : (ids_ptr + (full_len - 1));
+    int64_t mask_len = past_len + step_len;
+
+    size_t total_ins = (size_t)(3 + 2 * num_layers);
+    size_t total_outs = (size_t)(1 + 2 * num_layers);
+
+    const char** in_names  = (const char**)calloc(total_ins, sizeof(const char*));
+    OrtValue** in_vals     = (OrtValue**)calloc(total_ins, sizeof(OrtValue*));
+    char** kv_in_names     = (char**)calloc((size_t)(2 * num_layers), sizeof(char*));
+
+    const char** out_names = (const char**)calloc(total_outs, sizeof(const char*));
+    OrtValue** out_vals    = (OrtValue**)calloc(total_outs, sizeof(OrtValue*));
+    char** kv_out_names    = (char**)calloc((size_t)(2 * num_layers), sizeof(char*));
+
+    int64_t* pos_buf       = (int64_t*)malloc((size_t)step_len * sizeof(int64_t));
+    int64_t* eff_mask      = (int64_t*)malloc((size_t)mask_len * sizeof(int64_t));
+
+    if (!in_names || !in_vals || !kv_in_names || !out_names || !out_vals || !kv_out_names || !pos_buf || !eff_mask) {
+        free(eff_mask); free(pos_buf);
+        free(kv_out_names); free(out_vals); free(out_names);
+        free(kv_in_names); free(in_vals); free(in_names);
+        return -5;
+    }
+
+    for (int64_t i = 0; i < step_len; i++) {
+        pos_buf[i] = past_len + i;
+    }
+    for (int64_t i = 0; i < mask_len; i++) {
+        eff_mask[i] = (i < full_len) ? mask_ptr[i] : 1;
+    }
+
+    int64_t ids_shape[2]  = {1, step_len};
+    int64_t mask_shape[2] = {1, mask_len};
+    int64_t pos_shape[2]  = {1, step_len};
+
+    in_names[0] = "input_ids";
+    OrtStatus* st_ort = api->CreateTensorWithDataAsOrtValue(
+        mem_info, (void*)step_ids, (size_t)step_len * sizeof(int64_t),
+        ids_shape, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64, &in_vals[0]
+    );
+    if (st_ort) { aster_ort_release_status(api, st_ort); goto cleanup_fail; }
+
+    in_names[1] = "attention_mask";
+    st_ort = api->CreateTensorWithDataAsOrtValue(
+        mem_info, (void*)eff_mask, (size_t)mask_len * sizeof(int64_t),
+        mask_shape, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64, &in_vals[1]
+    );
+    if (st_ort) { aster_ort_release_status(api, st_ort); goto cleanup_fail; }
+
+    in_names[2] = "position_ids";
+    st_ort = api->CreateTensorWithDataAsOrtValue(
+        mem_info, (void*)pos_buf, (size_t)step_len * sizeof(int64_t),
+        pos_shape, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64, &in_vals[2]
+    );
+    if (st_ort) { aster_ort_release_status(api, st_ort); goto cleanup_fail; }
+
+    int64_t kv_in_shape[4] = {1, num_heads, past_len, head_dim};
+    size_t kv_in_bytes = (size_t)num_heads * (size_t)past_len * (size_t)head_dim * sizeof(float);
+    float dummy_kv[16] = {0.0f};
+
+    out_names[0] = "logits";
+
+    for (int64_t l = 0; l < num_layers; l++) {
+        size_t idx_k = (size_t)(2 * l);
+        size_t idx_v = (size_t)(2 * l + 1);
+
+        kv_in_names[idx_k]  = (char*)calloc(64, 1);
+        kv_in_names[idx_v]  = (char*)calloc(64, 1);
+        kv_out_names[idx_k] = (char*)calloc(64, 1);
+        kv_out_names[idx_v] = (char*)calloc(64, 1);
+        if (!kv_in_names[idx_k] || !kv_in_names[idx_v] || !kv_out_names[idx_k] || !kv_out_names[idx_v]) {
+            goto cleanup_fail;
+        }
+
+        snprintf(kv_in_names[idx_k], 64, "past_key_values.%lld.key", (long long)l);
+        snprintf(kv_in_names[idx_v], 64, "past_key_values.%lld.value", (long long)l);
+        snprintf(kv_out_names[idx_k], 64, "present.%lld.key", (long long)l);
+        snprintf(kv_out_names[idx_v], 64, "present.%lld.value", (long long)l);
+
+        in_names[3 + idx_k]  = kv_in_names[idx_k];
+        in_names[3 + idx_v]  = kv_in_names[idx_v];
+        out_names[1 + idx_k] = kv_out_names[idx_k];
+        out_names[1 + idx_v] = kv_out_names[idx_v];
+
+        void* k_ptr = (past_len == 0) ? (void*)dummy_kv : (void*)g_hf_kv.k_bufs[l];
+        void* v_ptr = (past_len == 0) ? (void*)dummy_kv : (void*)g_hf_kv.v_bufs[l];
+
+        st_ort = api->CreateTensorWithDataAsOrtValue(
+            mem_info, k_ptr, kv_in_bytes, kv_in_shape, 4,
+            ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &in_vals[3 + idx_k]
+        );
+        if (st_ort) { aster_ort_release_status(api, st_ort); goto cleanup_fail; }
+
+        st_ort = api->CreateTensorWithDataAsOrtValue(
+            mem_info, v_ptr, kv_in_bytes, kv_in_shape, 4,
+            ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &in_vals[3 + idx_v]
+        );
+        if (st_ort) { aster_ort_release_status(api, st_ort); goto cleanup_fail; }
+    }
+
+    st_ort = api->Run(
+        session, NULL,
+        in_names, (const OrtValue* const*)in_vals, total_ins,
+        out_names, total_outs, out_vals
+    );
+
+    int64_t rc = 0;
+    if (st_ort != NULL) {
+        fprintf(stderr, "ORT_HF_ERR: %s\n", api->GetErrorMessage(st_ort));
+        aster_ort_release_status(api, st_ort);
+        rc = -10;
+    } else {
+        /* Copy last token logits */
+        if (out_vals[0] != NULL) {
+            float* raw_logits = NULL;
+            st_ort = api->GetTensorMutableData(out_vals[0], (void**)&raw_logits);
+            if (st_ort == NULL && raw_logits != NULL) {
+                size_t vocab_sz = (size_t)st->f32_out_counts[0];
+                size_t actual_total = 0;
+                OrtTensorTypeAndShapeInfo* info = NULL;
+                if (api->GetTensorTypeAndShape(out_vals[0], &info) == NULL && info) {
+                    if (api->GetTensorShapeElementCount(info, &actual_total) == NULL && actual_total > 0 && vocab_sz > 0) {
+                        size_t eff_seq = actual_total / vocab_sz;
+                        size_t last_idx = (eff_seq > 0) ? (eff_seq - 1) : 0;
+                        const float* last_slice = raw_logits + last_idx * vocab_sz;
+                        for (size_t v = 0; v < vocab_sz; v++) {
+                            out_dst[v] = (double)last_slice[v];
+                        }
+                    }
+                    api->ReleaseTensorTypeAndShapeInfo(info);
+                }
+            } else if (st_ort != NULL) {
+                aster_ort_release_status(api, st_ort);
+                rc = -11;
+            }
+        }
+
+        /* Persist present.{l}.{key,value} into KV cache */
+        int64_t new_past_len = past_len + step_len;
+        if (rc == 0 && new_past_len <= g_hf_kv.max_seq_len) {
+            size_t copy_elems = (size_t)num_heads * (size_t)new_past_len * (size_t)head_dim;
+            size_t copy_bytes = copy_elems * sizeof(float);
+            for (int64_t l = 0; l < num_layers; l++) {
+                size_t idx_k = (size_t)(2 * l);
+                size_t idx_v = (size_t)(2 * l + 1);
+                float* pres_k = NULL;
+                float* pres_v = NULL;
+                if (out_vals[1 + idx_k] && api->GetTensorMutableData(out_vals[1 + idx_k], (void**)&pres_k) == NULL && pres_k) {
+                    memcpy(g_hf_kv.k_bufs[l], pres_k, copy_bytes);
+                }
+                if (out_vals[1 + idx_v] && api->GetTensorMutableData(out_vals[1 + idx_v], (void**)&pres_v) == NULL && pres_v) {
+                    memcpy(g_hf_kv.v_bufs[l], pres_v, copy_bytes);
+                }
+            }
+            g_hf_kv.past_seq_len = new_past_len;
+        }
+    }
+
+    for (size_t j = 0; j < total_outs; j++) {
+        if (out_vals[j]) api->ReleaseValue(out_vals[j]);
+    }
+    for (size_t i = 0; i < total_ins; i++) {
+        if (in_vals[i]) api->ReleaseValue(in_vals[i]);
+    }
+    for (int64_t i = 0; i < 2 * num_layers; i++) {
+        free(kv_in_names[i]);
+        free(kv_out_names[i]);
+    }
+    free(eff_mask); free(pos_buf);
+    free(kv_out_names); free(out_vals); free(out_names);
+    free(kv_in_names); free(in_vals); free(in_names);
+    return rc;
+
+cleanup_fail:
+    for (size_t j = 0; j < total_outs; j++) {
+        if (out_vals[j]) api->ReleaseValue(out_vals[j]);
+    }
+    for (size_t i = 0; i < total_ins; i++) {
+        if (in_vals[i]) api->ReleaseValue(in_vals[i]);
+    }
+    for (int64_t i = 0; i < 2 * num_layers; i++) {
+        free(kv_in_names[i]);
+        free(kv_out_names[i]);
+    }
+    free(eff_mask); free(pos_buf);
+    free(kv_out_names); free(out_vals); free(out_names);
+    free(kv_in_names); free(in_vals); free(in_names);
+    return -9;
+}
