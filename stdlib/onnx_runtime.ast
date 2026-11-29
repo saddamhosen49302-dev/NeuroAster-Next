@@ -38,6 +38,34 @@
         output_data_ptrs: *float,
         output_elem_counts: *int
     ) -> int;
+
+    fn aster_ort_run_many_i64(
+        handle: int,
+        num_inputs: int,
+        input_names: *int,
+        input_data_ptrs: *int,
+        input_shapes_flat: *int,
+        input_ndims: *int,
+        input_elem_counts: *int,
+        num_outputs: int,
+        output_names: *int,
+        output_data_ptrs: *int,
+        output_elem_counts: *int
+    ) -> int;
+
+    fn aster_ort_run_i64_to_f32(
+        handle: int,
+        num_inputs: int,
+        input_names: *int,
+        input_data_ptrs: *int,
+        input_shapes_flat: *int,
+        input_ndims: *int,
+        input_elem_counts: *int,
+        num_outputs: int,
+        output_names: *int,
+        output_data_ptrs: *float,
+        output_elem_counts: *int
+    ) -> int;
     fn aster_ort_destroy_session(handle: int) -> unit;
     fn aster_vec_alloc_f64(cap: int, elem_size: int) -> *float;
     fn aster_vec_free_f64(ptr: *float) -> unit;
@@ -184,6 +212,70 @@ fn onnx_infer_many_f32_into(
     return status;
 }
 
+fn onnx_infer_many_i64_into(
+    sess: &OnnxSession,
+    num_inputs: int,
+    input_names: *int,
+    input_data_ptrs: *int,
+    input_shapes_flat: *int,
+    input_ndims: *int,
+    input_elem_counts: *int,
+    num_outputs: int,
+    output_names: *int,
+    output_data_ptrs: *int,
+    output_elem_counts: *int
+) -> int {
+    let status = aster_ort_run_many_i64(
+        sess.handle,
+        num_inputs,
+        input_names,
+        input_data_ptrs,
+        input_shapes_flat,
+        input_ndims,
+        input_elem_counts,
+        num_outputs,
+        output_names,
+        output_data_ptrs,
+        output_elem_counts
+    );
+    if status != 0 {
+        print_int(status);
+    }
+    return status;
+}
+
+fn onnx_infer_i64_to_f32_into(
+    sess: &OnnxSession,
+    num_inputs: int,
+    input_names: *int,
+    input_data_ptrs: *int,
+    input_shapes_flat: *int,
+    input_ndims: *int,
+    input_elem_counts: *int,
+    num_outputs: int,
+    output_names: *int,
+    output_data_ptrs: *float,
+    output_elem_counts: *int
+) -> int {
+    let status = aster_ort_run_i64_to_f32(
+        sess.handle,
+        num_inputs,
+        input_names,
+        input_data_ptrs,
+        input_shapes_flat,
+        input_ndims,
+        input_elem_counts,
+        num_outputs,
+        output_names,
+        output_data_ptrs,
+        output_elem_counts
+    );
+    if status != 0 {
+        print_int(status);
+    }
+    return status;
+}
+
 fn main() -> int {
     let mut sess = onnx_load_model("C:\\Users\\hp\\AppData\\Local\\Temp\\linear_model.onnx", 1);
     if sess.is_valid() {
@@ -203,6 +295,7 @@ fn main() -> int {
         return -999;
     }
 }
+
 
 
 
