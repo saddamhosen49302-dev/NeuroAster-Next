@@ -333,3 +333,163 @@ int aster_ort_run_multi_f32(
     free(in_f32);
     return 0;
 }
+
+static void aster_ort_cleanup_many(
+    const OrtApi* api,
+    OrtValue** in_tensors,
+    float** in_f32_bufs,
+    size_t num_inputs,
+    OrtValue** out_tensors,
+    size_t num_outputs
+) {
+    if (out_tensors && api) {
+        for (size_t j = 0; j < num_outputs; j++) {
+            if (out_tensors[j]) {
+                api->ReleaseValue(out_tensors[j]);
+                out_tensors[j] = NULL;
+            }
+        }
+    }
+    if (in_tensors && api) {
+        for (size_t i = 0; i < num_inputs; i++) {
+            if (in_tensors[i]) {
+                api->ReleaseValue(in_tensors[i]);
+                in_tensors[i] = NULL;
+            }
+        }
+    }
+    if (in_f32_bufs) {
+        for (size_t i = 0; i < num_inputs; i++) {
+            free(in_f32_bufs[i]);
+            in_f32_bufs[i] = NULL;
+        }
+    }
+    free(out_tensors);
+    free(in_tensors);
+    free(in_f32_bufs);
+}
+
+int aster_ort_run_many_f32(
+    long long handle,
+    long long num_inputs,
+    const char* const* input_names,
+    const double* const* input_data_ptrs,
+    const long long* input_shapes_flat,
+    const long long* input_ndims,
+    const long long* input_elem_counts,
+    long long num_outputs,
+    const char* const* output_names,
+    double* const* output_data_ptrs,
+    const long long* output_elem_counts
+) {
+    AsterOrtSession* s = (AsterOrtSession*)(uintptr_t)handle;
+    if (!s || !s->session || num_inputs <= 0 || num_outputs <= 0) {
+        return -1;
+    }
+    if (!input_names || !input_data_ptrs || !input_shapes_flat || !input_ndims || !input_elem_counts ||
+        !output_names || !output_data_ptrs || !output_elem_counts) {
+        return -1;
+    }
+
+    size_t n_in = (size_t)num_inputs;
+    size_t n_out = (size_t)num_outputs;
+    const OrtApi* api = s->api;
+
+    float** in_f32_bufs = (float**)calloc(n_in, sizeof(float*));
+    OrtValue** in_tensors = (OrtValue**)calloc(n_in, sizeof(OrtValue*));
+    OrtValue** out_tensors = (OrtValue**)calloc(n_out, sizeof(OrtValue*));
+    if (!in_f32_bufs || !in_tensors || !out_tensors) {
+        aster_ort_cleanup_many(api, in_tensors, in_f32_bufs, n_in, out_tensors, n_out);
+        return -5;
+    }
+
+    size_t shape_offset = 0;
+    for (size_t i = 0; i < n_in; i++) {
+        long long ndim = input_ndims[i];
+        long long elem_cnt = input_elem_counts[i];
+        const double* src_d = input_data_ptrs[i];
+        if (!input_names[i] || !src_d || ndim <= 0 || elem_cnt <= 0) {
+            aster_ort_cleanup_many(api, in_tensors, in_f32_bufs, n_in, out_tensors, n_out);
+            return -1;
+        }
+
+        float* dst_f = (float*)malloc((size_t)elem_cnt * sizeof(float));
+        if (!dst_f) {
+            aster_ort_cleanup_many(api, in_tensors, in_f32_bufs, n_in, out_tensors, n_out);
+            return -5;
+        }
+        in_f32_bufs[i] = dst_f;
+        for (long long k = 0; k < elem_cnt; k++) {
+            dst_f[k] = (float)src_d[k];
+        }
+
+        const int64_t* dims_ptr = (const int64_t*)(input_shapes_flat + shape_offset);
+        shape_offset += (size_t)ndim;
+
+        OrtStatus* st = api->CreateTensorWithDataAsOrtValue(
+            s->mem_info,
+            (void*)dst_f,
+            (size_t)elem_cnt * sizeof(float),
+            dims_ptr,
+            (size_t)ndim,
+            ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT,
+            &in_tensors[i]
+        );
+        if (st != NULL) {
+            aster_ort_release_status(api, st);
+            aster_ort_cleanup_many(api, in_tensors, in_f32_bufs, n_in, out_tensors, n_out);
+            return -2;
+        }
+    }
+
+    for (size_t j = 0; j < n_out; j++) {
+        if (!output_names[j] || !output_data_ptrs[j] || output_elem_counts[j] <= 0) {
+            aster_ort_cleanup_many(api, in_tensors, in_f32_bufs, n_in, out_tensors, n_out);
+            return -1;
+        }
+    }
+
+    OrtStatus* st = api->Run(
+        s->session,
+        NULL,
+        input_names,
+        (const OrtValue* const*)in_tensors,
+        n_in,
+        output_names,
+        n_out,
+        out_tensors
+    );
+    if (st != NULL) {
+        aster_ort_release_status(api, st);
+        aster_ort_cleanup_many(api, in_tensors, in_f32_bufs, n_in, out_tensors, n_out);
+        return -3;
+    }
+
+    for (size_t j = 0; j < n_out; j++) {
+        float* raw_out = NULL;
+        st = api->GetTensorMutableData(out_tensors[j], (void**)&raw_out);
+        if (st != NULL || !raw_out) {
+            if (st != NULL) aster_ort_release_status(api, st);
+            aster_ort_cleanup_many(api, in_tensors, in_f32_bufs, n_in, out_tensors, n_out);
+            return -4;
+        }
+
+        size_t copy_cnt = (size_t)output_elem_counts[j];
+        OrtTensorTypeAndShapeInfo* info = NULL;
+        if (api->GetTensorTypeAndShape(out_tensors[j], &info) == NULL && info) {
+            size_t actual_cnt = 0;
+            if (api->GetTensorShapeElementCount(info, &actual_cnt) == NULL && actual_cnt < copy_cnt) {
+                copy_cnt = actual_cnt;
+            }
+            api->ReleaseTensorTypeAndShapeInfo(info);
+        }
+
+        double* dst_out = output_data_ptrs[j];
+        for (size_t k = 0; k < copy_cnt; k++) {
+            dst_out[k] = (double)raw_out[k];
+        }
+    }
+
+    aster_ort_cleanup_many(api, in_tensors, in_f32_bufs, n_in, out_tensors, n_out);
+    return 0;
+}
