@@ -1,0 +1,23 @@
+﻿fn main() -> i32 {
+    let cfg_path = "codegen_backends/cross_release/app.cfg";
+
+    if file_exists(cfg_path) == 0 {
+        write_text_file(cfg_path, "# Auto-created Config\napp_name = NeuroAster-Edge\nport = 8080\n");
+    }
+
+    let before_cfg = read_text_file(cfg_path);
+    let old_port = config_get_int(before_cfg, "port", 8080);
+    print_str(str_concat("Old Port: ", int_to_str(old_port)));
+
+    let step1_cfg = config_set_kv(before_cfg, "port", int_to_str(9443));
+    let final_cfg = config_set_kv(step1_cfg, "env", "production");
+    write_text_file(cfg_path, final_cfg);
+
+    let reloaded = read_text_file(cfg_path);
+    let new_port = config_get_int(reloaded, "port", 0);
+    let active_env = config_get_str(reloaded, "env", "dev");
+
+    print_str(str_concat("Updated Port: ", int_to_str(new_port)));
+    print_str(str_concat("Environment : ", active_env));
+    return 0;
+}

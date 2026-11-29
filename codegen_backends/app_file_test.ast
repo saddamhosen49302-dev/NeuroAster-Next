@@ -1,0 +1,6 @@
+﻿fn main() -> i32 {
+    print_str("Writing report from Aster software...");
+    let status = write_text_file("codegen_backends/cross_builds/report.txt", "Aster Cross-Platform Build Report: OK\n");
+    print_int(status);
+    return 0;
+}

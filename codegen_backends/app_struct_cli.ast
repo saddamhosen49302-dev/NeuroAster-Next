@@ -1,0 +1,15 @@
+﻿struct ServerConfig {
+    port: i32,
+    workers: i32,
+    label: str
+}
+
+fn main() -> i32 {
+    let mut cfg = ServerConfig { port: 8080, workers: 4, label: "NeuroAster-Service" };
+    cfg.port = 9090;
+    print_str(cfg.label);
+    print_str(aster_platform_name());
+    print_int(cfg.port);
+    print_int(aster_argc());
+    return 0;
+}

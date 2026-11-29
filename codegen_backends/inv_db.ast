@@ -1,0 +1,13 @@
+﻿fn main() -> i32 {
+    let db: i32 = db_open("C:/Users/hp/NeuroAster-Next/codegen_backends/cross_test_sqlite/inv.db");
+    if db <= 0 { print_str("DB open failed"); return 1; }
+    db_exec(db, "CREATE TABLE IF NOT EXISTS items (sku TEXT PRIMARY KEY, name TEXT, qty INTEGER);");
+    db_exec(db, "INSERT OR REPLACE INTO items VALUES (\"SKU-1\", \"Sensor\", 25);");
+    db_exec(db, "INSERT OR REPLACE INTO items VALUES (\"SKU-2\", \"Relay\", 10);");
+    let title: string = db_query_str(db, "SELECT name FROM items WHERE sku = \"SKU-1\";");
+    let qty_s: string = db_query_str(db, "SELECT qty FROM items WHERE sku = \"SKU-1\";");
+    let total: string = db_query_str(db, "SELECT SUM(qty) FROM items;");
+    print_str(str_concat("Item: ", str_concat(title, str_concat(" | Qty: ", qty_s))));
+    print_str(str_concat("Total stock: ", str_concat(total, str_concat(" | OS: ", aster_platform_name()))));
+    return 0;
+}

@@ -1,0 +1,23 @@
+﻿struct AppSettings {
+    name: str,
+    port: i32
+}
+
+fn main() -> i32 {
+    let cfg_path = "codegen_backends/cross_release/app.cfg";
+    let raw_cfg = "# NeuroAster Config\napp_name = NeuroAster-Edge\nport = 8443\n";
+    write_text_file(cfg_path, raw_cfg);
+
+    let loaded = read_text_file(cfg_path);
+    let parsed_name = config_get_str(loaded, "app_name", "DefaultApp");
+    let parsed_port = config_get_int(loaded, "port", 8080);
+
+    let cfg = AppSettings { name: parsed_name, port: parsed_port };
+    let banner = str_concat("Running Service: ", cfg.name);
+    let plat_msg = str_concat("Target OS: ", aster_platform_name());
+
+    print_str(banner);
+    print_str(plat_msg);
+    print_int(cfg.port);
+    return 0;
+}

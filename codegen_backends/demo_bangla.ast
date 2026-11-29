@@ -1,0 +1,23 @@
+﻿// Fibonacci + Accumulator demo (Bangla & English keywords supported)
+ফাংশন fib_step(a: i32, b: i32) -> i32 {
+    ধরি next = a + b;
+    যদি next > 20 {
+        ফেরাও next - 5;
+    } নাহলে {
+        ফেরাও next;
+    }
+}
+
+fn main() -> i32 {
+    let mut a = 0;
+    let mut b = 1;
+    let mut count = 0;
+    while count < 6 {
+        let tmp = fib_step(a, b);
+        a = b;
+        b = tmp;
+        print_int(b);
+        count = count + 1;
+    }
+    return 0;
+}

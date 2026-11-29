@@ -382,10 +382,19 @@ should avoid these patterns for now; they will be added incrementally.
 in earlier benchmarks, now works via parser desugar to `x = x op y`. This is
 one of the 6 limitations listed above; 5 remain.
 
+## Multi-Backend Codegen & Cross-Platform Build Pipeline
 
+NeuroAster-Next compiles `.ast` programs simultaneously into 5 target backends and builds native release binaries across desktop and mobile platforms from Windows.
 
+### Supported Backends (`codegen_backends/compile_ast_all.py`)
+- **Portable C99/C11 (`.c`)** — Host & cross-platform runtime (`aster_rt.h`) with embedded SQLite and string helpers (`str_part`, `str_to_int`, `str_concat`).
+- **WebAssembly Text (`.wat`)** — Browser & Wasm runtime target.
+- **AVR Assembly (`.S`)** — 8-bit microcontroller target.
+- **IEC 61131-3 Structured Text (`.st`)** — Industrial PLC target.
+- **Structural Verilog HDL (`.v`)** — FPGA / RTL hardware synthesis target.
 
-
-
-
-
+### Cross-Compilation Targets (`codegen_backends/build_cross_platform.ps1`)
+- **Windows x64**: `<name>_windows_x64.exe` (Zig / GCC)
+- **Linux x64**: `<name>_linux_x64` ELF (Zig `x86_64-linux-musl`)
+- **Android ARM64 CLI**: `<name>_android_arm64` (Android NDK Clang)
+- **Android JNI Library**: `jniLibs/arm64-v8a/libaster.so` (Android NDK Clang)

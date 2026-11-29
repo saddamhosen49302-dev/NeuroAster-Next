@@ -164,3 +164,4 @@ merge_lora.py
 test_0.5b.py
 chat_0.5b.py
 Modelfile
+codegen_backends/cross_test_*/

@@ -1,0 +1,7 @@
+﻿import "helpers.ast";
+fn main() -> i32 {
+    let ok: i32 = clean_and_check("   NeuroAster-Multi-Target   ", "Multi-Target");
+    print_str(str_concat("Contains tag: ", int_to_str(ok)));
+    print_str(str_concat("Platform: ", aster_platform_name()));
+    return 0;
+}

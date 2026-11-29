@@ -1,0 +1,5 @@
+﻿fn clean_and_check(raw: string, tag: string) -> i32 {
+    let cleaned: string = str_trim(raw);
+    print_str(str_concat("Cleaned: [", str_concat(cleaned, "]")));
+    return str_contains(cleaned, tag);
+}
