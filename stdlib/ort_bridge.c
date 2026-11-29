@@ -864,3 +864,12 @@ void aster_ort_runner_free(int64_t handle) {
     AsterOrtRunnerState* st = (AsterOrtRunnerState*)(uintptr_t)handle;
     if (st) free(st);
 }
+
+
+char* aster_ort_dup_str(const char* s) {
+    if (!s) return NULL;
+    size_t len = strlen(s) + 1;
+    char* copy = (char*)malloc(len);
+    if (copy) memcpy(copy, s, len);
+    return copy;
+}

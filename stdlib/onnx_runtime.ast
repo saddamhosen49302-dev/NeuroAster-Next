@@ -277,6 +277,7 @@ fn onnx_infer_i64_to_f32_into(
 }
 
 extern "C" {
+    fn aster_ort_dup_str(s: string) -> string;
     fn aster_ort_runner_new() -> int;
     fn aster_ort_runner_reset(handle: int);
     fn aster_ort_runner_add_in_f32(handle: int, name: string, ptr: *float, ndim: int, d0: int, d1: int, d2: int, d3: int, elem_count: int);
@@ -319,7 +320,7 @@ struct OnnxRunner {
 
 fn tensor_f32_1d(name: string, ptr: *float, d0: int) -> TensorF32 {
     return TensorF32 {
-        name: name,
+        name: aster_ort_dup_str(name),
         data: ptr,
         d0: d0,
         d1: 0,
@@ -333,7 +334,7 @@ fn tensor_f32_1d(name: string, ptr: *float, d0: int) -> TensorF32 {
 
 fn tensor_f32_2d(name: string, ptr: *float, d0: int, d1: int) -> TensorF32 {
     return TensorF32 {
-        name: name,
+        name: aster_ort_dup_str(name),
         data: ptr,
         d0: d0,
         d1: d1,
@@ -349,7 +350,7 @@ fn tensor_f32_alloc_2d(name: string, d0: int, d1: int) -> TensorF32 {
     let total: int = d0 * d1;
     let buf: *float = aster_vec_alloc_f64(total, 8);
     return TensorF32 {
-        name: name,
+        name: aster_ort_dup_str(name),
         data: buf,
         d0: d0,
         d1: d1,
@@ -363,7 +364,7 @@ fn tensor_f32_alloc_2d(name: string, d0: int, d1: int) -> TensorF32 {
 
 fn tensor_i64_2d(name: string, ptr: *int, d0: int, d1: int) -> TensorI64 {
     return TensorI64 {
-        name: name,
+        name: aster_ort_dup_str(name),
         data: ptr,
         d0: d0,
         d1: d1,
@@ -375,6 +376,13 @@ fn tensor_i64_2d(name: string, ptr: *int, d0: int, d1: int) -> TensorI64 {
 }
 
 impl TensorF32 {
+    fn set_shape_2d(self: &mut TensorF32, d0: int, d1: int) {
+        self.d0 = d0;
+        self.d1 = d1;
+        self.ndim = 2;
+        self.elem_count = d0 * d1;
+    }
+
     fn at(self: &TensorF32, idx: int) -> float {
         return self.data[idx];
     }
@@ -398,6 +406,15 @@ impl TensorF32 {
             aster_vec_free_f64(self.data);
             self.owned = false;
         }
+    }
+}
+
+impl TensorI64 {
+    fn set_shape_2d(self: &mut TensorI64, d0: int, d1: int) {
+        self.d0 = d0;
+        self.d1 = d1;
+        self.ndim = 2;
+        self.elem_count = d0 * d1;
     }
 }
 
@@ -473,6 +490,7 @@ fn main() -> int {
         return -999;
     }
 }
+
 
 
 
