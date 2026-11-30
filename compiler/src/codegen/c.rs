@@ -1,4 +1,4 @@
-﻿//! The C emitter.
+//! The C emitter.
 
 use crate::ast::{Pattern,
     BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, StructDef, Ty, TyKind, UnOp,
@@ -1517,7 +1517,7 @@ impl CEmitter {
         if !sig.generic_params.is_empty() {
             return;
         }
-        if !self.helpers_emitted && !self.bare {
+        if !self.helpers_emitted {
             self.out.push_str("#include <stdlib.h>\n");
             self.out.push_str("#include <string.h>\n\n");
             self.out.push_str("__attribute__((unused)) static char* aster_strdup(const char* s) {\n");

@@ -1,4 +1,4 @@
-﻿//! IEC 61131-3 Structured Text generation for PLCs.
+//! IEC 61131-3 Structured Text generation for PLCs.
 #![allow(missing_docs)]
 
 use crate::ast::{Pattern, BinOp, Block, Expr, ExprKind, File, FnSig, HwCounterKind, HwEdgeTrigKind, HwLatchKind, HwModule, HwPortDir, HwStmt, HwTimerKind, ItemKind, Lit, Stmt, StmtKind, Ty, TyKind, UnOp};
@@ -997,6 +997,15 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                 self.out.push(')');
             }
             ExprKind::Call { callee, args } => {
+                // Track #4: PLC has no strlen() — use IEC 61131-3 LEN()
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 1 && segs[0] == "strlen" && args.len() == 1 {
+                        self.out.push_str("LEN(");
+                        self.emit_expr(&args[0]);
+                        self.out.push(')');
+                        return;
+                    }
+                }
                 if let ExprKind::Path(segs) = &callee.kind {
                     if segs.len() == 1 && segs[0] == "strlen" && args.len() == 1 {
                         self.out.push_str("LEN(");
