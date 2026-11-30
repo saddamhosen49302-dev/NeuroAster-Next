@@ -1705,11 +1705,15 @@ impl CEmitter {
             }
         }
 
-        match &sig.body.tail {
+        let hoisted_tail = sig
+            .body
+            .tail
+            .as_ref()
+            .map(|t| self.hoist_heap_str_expr(t, false));
+        match &hoisted_tail {
             Some(tail) => {
                 if ret == CType::Unit {
                     if let ExprKind::Block(b) = &tail.kind {
-                        // Step 6b: Block-as-tail â€” emit as statement with scope
                         self.write_indent();
                         self.out.push_str("{\n");
                         self.indent += 1;
@@ -1717,8 +1721,9 @@ impl CEmitter {
                         self.push_string_scope();
                         for st in &b.stmts { self.emit_stmt(st); }
                         if let Some(t) = &b.tail {
+                            let hoisted_inner = self.hoist_heap_str_expr(t, true);
                             self.write_indent();
-                            self.emit_expr(t);
+                            self.emit_expr(&hoisted_inner);
                             self.out.push_str(";\n");
                         }
                         self.pop_string_scope_and_emit_frees();
@@ -1731,23 +1736,38 @@ impl CEmitter {
                         self.emit_expr(tail);
                         self.out.push_str(";\n");
                     }
+                } else if c_expr_diverges(tail) {
+                    self.write_indent();
+                    self.emit_expr(tail);
+                    self.out.push('\n');
+                } else if !hoisted_cleanup && !self.expr_refs_cleanup(tail) && (self.string_scopes.iter().any(|s| !s.is_empty()) || self.struct_scopes.iter().any(|s| !s.is_empty()) || self.enum_string_scopes.iter().any(|s| !s.is_empty())) {
+                    let ret_ct = ret.clone();
+                    let ret_c_ty = ret_ct.to_c();
+                    self.write_indent();
+                    self.out.push_str(&format!("{} __aster_ret = ", ret_c_ty));
+                    if let ExprKind::Lit(Lit::Str(_)) = &tail.kind {
+                        self.out.push_str("aster_strdup(");
+                        self.emit_expr(tail);
+                        self.out.push(')');
+                    } else {
+                        self.emit_expr(tail);
+                    }
+                    self.out.push_str(";\n");
+                    self.pop_string_scope_and_emit_frees();
+                    hoisted_cleanup = true;
+                    self.write_indent();
+                    self.out.push_str("return __aster_ret;\n");
                 } else {
                     self.write_indent();
-                    if c_expr_diverges(tail) {
+                    self.out.push_str("return ");
+                    if let ExprKind::Lit(Lit::Str(_)) = &tail.kind {
+                        self.out.push_str("aster_strdup(");
                         self.emit_expr(tail);
-                        self.out.push('\n');
+                        self.out.push(')');
                     } else {
-                        self.out.push_str("return ");
-                        // P5-async-polish: same strdup wrap for tail-return case.
-                        if let ExprKind::Lit(Lit::Str(_)) = &tail.kind {
-                            self.out.push_str("aster_strdup(");
-                            self.emit_expr(tail);
-                            self.out.push(')');
-                        } else {
-                            self.emit_expr(tail);
-                        }
-                        self.out.push_str(";\n");
+                        self.emit_expr(tail);
                     }
+                    self.out.push_str(";\n");
                 }
             }
             None => {
@@ -1757,7 +1777,6 @@ impl CEmitter {
                 }
             }
         }
-
         if !hoisted_cleanup {
             self.pop_string_scope_and_emit_frees();
         }
@@ -1766,13 +1785,171 @@ impl CEmitter {
         self.out.push_str("}\n\n");
     }
 
+    fn is_heap_str_call(e: &Expr) -> bool {
+        matches!(
+            &e.kind,
+            ExprKind::Call { callee, .. }
+                if matches!(
+                    &callee.kind,
+                    ExprKind::Path(segs)
+                        if segs.len() == 1
+                            && matches!(
+                                segs[0].as_str(),
+                                "aster_str_trim" | "aster_str_to_uppercase" | "aster_str_to_lowercase"
+                            )
+                )
+        )
+    }
+
+    fn hoist_heap_str_expr(&mut self, e: &Expr, allow_root: bool) -> Expr {
+        let rewritten = match &e.kind {
+            ExprKind::Call { callee, args } => {
+                let new_args: Vec<Expr> = args
+                    .iter()
+                    .map(|a| self.hoist_heap_str_expr(a, true))
+                    .collect();
+                Expr::new(
+                    ExprKind::Call {
+                        callee: callee.clone(),
+                        args: new_args,
+                    },
+                    e.span,
+                )
+            }
+            ExprKind::Binary { op, left, right } => Expr::new(
+                ExprKind::Binary {
+                    op: *op,
+                    left: Box::new(self.hoist_heap_str_expr(left, true)),
+                    right: Box::new(self.hoist_heap_str_expr(right, true)),
+                },
+                e.span,
+            ),
+            ExprKind::Unary { op, expr: inner } => Expr::new(
+                ExprKind::Unary {
+                    op: *op,
+                    expr: Box::new(self.hoist_heap_str_expr(inner, true)),
+                },
+                e.span,
+            ),
+            ExprKind::Tuple(elems) => Expr::new(
+                ExprKind::Tuple(
+                    elems
+                        .iter()
+                        .map(|x| self.hoist_heap_str_expr(x, true))
+                        .collect(),
+                ),
+                e.span,
+            ),
+            ExprKind::Array(elems) => Expr::new(
+                ExprKind::Array(
+                    elems
+                        .iter()
+                        .map(|x| self.hoist_heap_str_expr(x, true))
+                        .collect(),
+                ),
+                e.span,
+            ),
+            ExprKind::Index { object, index } => Expr::new(
+                ExprKind::Index {
+                    object: Box::new(self.hoist_heap_str_expr(object, true)),
+                    index: Box::new(self.hoist_heap_str_expr(index, true)),
+                },
+                e.span,
+            ),
+            ExprKind::If {
+                cond,
+                then_block,
+                else_branch,
+            } => Expr::new(
+                ExprKind::If {
+                    cond: Box::new(self.hoist_heap_str_expr(cond, true)),
+                    then_block: then_block.clone(),
+                    else_branch: else_branch.clone(),
+                },
+                e.span,
+            ),
+            _ => e.clone(),
+        };
+
+        if allow_root && Self::is_heap_str_call(&rewritten) {
+            let tmp_name = format!("__aster_str_tmp_{}", self.closure_counter);
+            self.closure_counter += 1;
+            self.write_indent();
+            self.out.push_str(&format!("char* {} = ", tmp_name));
+            self.emit_expr(&rewritten);
+            self.out.push_str(";\n");
+            if let Some(m) = self.locals.last_mut() {
+                m.insert(tmp_name.clone(), CType::String);
+            }
+            if let Some(scope) = self.string_scopes.last_mut() {
+                scope.push(tmp_name.clone());
+            }
+            Expr::new(ExprKind::Path(vec![tmp_name]), e.span)
+        } else {
+            rewritten
+        }
+    }
+
+    fn hoist_stmt_heap_strs(&mut self, s: &Stmt) -> Stmt {
+        let new_kind = match &s.kind {
+            StmtKind::Let {
+                mutable,
+                name,
+                ty,
+                init,
+            } => {
+                let new_init = init
+                    .as_ref()
+                    .map(|e| self.hoist_heap_str_expr(e, false));
+                StmtKind::Let {
+                    mutable: *mutable,
+                    name: name.clone(),
+                    ty: ty.clone(),
+                    init: new_init,
+                }
+            }
+            StmtKind::Assign { target, value } => StmtKind::Assign {
+                target: target.clone(),
+                value: self.hoist_heap_str_expr(value, false),
+            },
+            StmtKind::Return(opt) => StmtKind::Return(
+                opt.as_ref()
+                    .map(|e| self.hoist_heap_str_expr(e, false)),
+            ),
+            StmtKind::Expr(e) => StmtKind::Expr(self.hoist_heap_str_expr(e, true)),
+            StmtKind::While { cond, body } => StmtKind::While {
+                cond: self.hoist_heap_str_expr(cond, true),
+                body: body.clone(),
+            },
+            other => other.clone(),
+        };
+        Stmt {
+            kind: new_kind,
+            span: s.span,
+        }
+    }
+
     fn emit_stmt(&mut self, s: &Stmt) {
         self.emit_line_directive(s.span);
+        let hoisted_stmt;
+        let s = if !matches!(&s.kind, StmtKind::Return(_)) {
+            hoisted_stmt = self.hoist_stmt_heap_strs(s);
+            &hoisted_stmt
+        } else {
+            s
+        };
         // P3b-p9b: emit frees for in-scope cleanup vars BEFORE any return.
         // Handles nested returns (inside if/while blocks). The existing
         // p9 hoist + fn-end pop still cover the normal path (double emission
         // is safe since `free(NULL)` is a no-op).
         // Skip if return expression references a cleanup var (ownership transfer).
+        let hoisted_ret;
+        let s = if let StmtKind::Return(_) = &s.kind {
+            hoisted_ret = self.hoist_stmt_heap_strs(s);
+            &hoisted_ret
+        } else {
+            s
+        };
         if let StmtKind::Return(ret_expr_opt) = &s.kind {
             let safe = match ret_expr_opt {
                 None => true,

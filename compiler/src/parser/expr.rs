@@ -5,6 +5,26 @@ use crate::ast::{BinOp, Expr, ExprKind, Lit, MatchArm, Pattern, UnOp, Ty};
 use crate::lexer::{Span, TokenKind};
 
 impl Parser {
+    fn is_string_expr(&self, expr: &Expr) -> bool {
+        match &expr.kind {
+            ExprKind::Path(segs) => segs.len() == 1 && self.string_vars.contains(&segs[0]),
+            ExprKind::Lit(Lit::Str(_)) => true,
+            ExprKind::Call { callee, .. } => matches!(
+                &callee.kind,
+                ExprKind::Path(segs)
+                    if segs.len() == 1
+                        && matches!(
+                            segs[0].as_str(),
+                            "aster_str_trim"
+                                | "aster_str_to_uppercase"
+                                | "aster_str_to_lowercase"
+                                | "aster_strcat"
+                        )
+            ),
+            _ => false,
+        }
+    }
+
     pub(crate) fn parse_expr(&mut self, min_bp: u8) -> Expr {
         self.parse_expr_ctx(min_bp, true)
     }
@@ -114,127 +134,113 @@ impl Parser {
                         continue;
                     }
                     let (name, _) = self.take_ident_span();
-                    // Track #4: `.starts_with(pre)` / `.ends_with(suf)` on string-typed variable
-                    if (name == "starts_with" || name == "ends_with") && self.at(TokenKind::LParen) {
-                        if let ExprKind::Path(segs) = &expr.kind {
-                            if segs.len() == 1 && self.string_vars.contains(&segs[0]) {
-                                let helper = if name == "starts_with" {
-                                    "aster_str_starts_with"
-                                } else {
-                                    "aster_str_ends_with"
-                                };
-                                self.bump();
-                                let arg = self.parse_expr(0);
-                                self.expect(TokenKind::RParen, "`)`");
-                                let span = expr.span.merge(self.prev_span());
-                                let var_expr = expr.clone();
-                                expr = Expr::new(
-                                    ExprKind::Call {
-                                        callee: Box::new(Expr::new(
-                                            ExprKind::Path(vec![helper.into()]),
-                                            span,
-                                        )),
-                                        args: vec![var_expr, arg],
-                                    },
+                    // Track #4: `.starts_with(pre)` / `.ends_with(suf)` on string expr
+                    if (name == "starts_with" || name == "ends_with")
+                        && self.at(TokenKind::LParen)
+                        && self.is_string_expr(&expr)
+                    {
+                        let helper = if name == "starts_with" {
+                            "aster_str_starts_with"
+                        } else {
+                            "aster_str_ends_with"
+                        };
+                        self.bump();
+                        let arg = self.parse_expr(0);
+                        self.expect(TokenKind::RParen, "`)`");
+                        let span = expr.span.merge(self.prev_span());
+                        let var_expr = expr.clone();
+                        expr = Expr::new(
+                            ExprKind::Call {
+                                callee: Box::new(Expr::new(
+                                    ExprKind::Path(vec![helper.into()]),
                                     span,
-                                );
-                                continue;
-                            }
-                        }
+                                )),
+                                args: vec![var_expr, arg],
+                            },
+                            span,
+                        );
+                        continue;
                     }
-                    // Track #4: `.contains(sub)` on string-typed variable -> aster_str_contains(s, sub)
-                    if name == "contains" && self.at(TokenKind::LParen) {
-                        if let ExprKind::Path(segs) = &expr.kind {
-                            if segs.len() == 1 && self.string_vars.contains(&segs[0]) {
-                                self.bump();
-                                let arg = self.parse_expr(0);
-                                self.expect(TokenKind::RParen, "`)`");
-                                let span = expr.span.merge(self.prev_span());
-                                let var_expr = expr.clone();
-                                expr = Expr::new(
-                                    ExprKind::Call {
-                                        callee: Box::new(Expr::new(
-                                            ExprKind::Path(vec!["aster_str_contains".into()]),
-                                            span,
-                                        )),
-                                        args: vec![var_expr, arg],
-                                    },
+                    // Track #4: `.contains(sub)` on string expr -> aster_str_contains(s, sub)
+                    if name == "contains" && self.at(TokenKind::LParen) && self.is_string_expr(&expr) {
+                        self.bump();
+                        let arg = self.parse_expr(0);
+                        self.expect(TokenKind::RParen, "`)`");
+                        let span = expr.span.merge(self.prev_span());
+                        let var_expr = expr.clone();
+                        expr = Expr::new(
+                            ExprKind::Call {
+                                callee: Box::new(Expr::new(
+                                    ExprKind::Path(vec!["aster_str_contains".into()]),
                                     span,
-                                );
-                                continue;
-                            }
-                        }
+                                )),
+                                args: vec![var_expr, arg],
+                            },
+                            span,
+                        );
+                        continue;
                     }
-                    // Track #4: `.to_uppercase()` / `.to_lowercase()` on string-typed variable
-                    if (name == "to_uppercase" || name == "to_lowercase") && self.at(TokenKind::LParen) {
-                        if let ExprKind::Path(segs) = &expr.kind {
-                            if segs.len() == 1 && self.string_vars.contains(&segs[0]) {
-                                let helper = if name == "to_uppercase" {
-                                    "aster_str_to_uppercase"
-                                } else {
-                                    "aster_str_to_lowercase"
-                                };
-                                self.bump();
-                                self.expect(TokenKind::RParen, "`)`");
-                                let span = expr.span.merge(self.prev_span());
-                                let var_expr = expr.clone();
-                                expr = Expr::new(
-                                    ExprKind::Call {
-                                        callee: Box::new(Expr::new(
-                                            ExprKind::Path(vec![helper.into()]),
-                                            span,
-                                        )),
-                                        args: vec![var_expr],
-                                    },
+                    // Track #4: `.to_uppercase()` / `.to_lowercase()` on string expr
+                    if (name == "to_uppercase" || name == "to_lowercase")
+                        && self.at(TokenKind::LParen)
+                        && self.is_string_expr(&expr)
+                    {
+                        let helper = if name == "to_uppercase" {
+                            "aster_str_to_uppercase"
+                        } else {
+                            "aster_str_to_lowercase"
+                        };
+                        self.bump();
+                        self.expect(TokenKind::RParen, "`)`");
+                        let span = expr.span.merge(self.prev_span());
+                        let var_expr = expr.clone();
+                        expr = Expr::new(
+                            ExprKind::Call {
+                                callee: Box::new(Expr::new(
+                                    ExprKind::Path(vec![helper.into()]),
                                     span,
-                                );
-                                continue;
-                            }
-                        }
+                                )),
+                                args: vec![var_expr],
+                            },
+                            span,
+                        );
+                        continue;
                     }
-                    // Track #4: `.trim()` on string-typed variable -> aster_str_trim(s)
-                    if name == "trim" && self.at(TokenKind::LParen) {
-                        if let ExprKind::Path(segs) = &expr.kind {
-                            if segs.len() == 1 && self.string_vars.contains(&segs[0]) {
-                                self.bump();
-                                self.expect(TokenKind::RParen, "`)`");
-                                let span = expr.span.merge(self.prev_span());
-                                let var_expr = expr.clone();
-                                expr = Expr::new(
-                                    ExprKind::Call {
-                                        callee: Box::new(Expr::new(
-                                            ExprKind::Path(vec!["aster_str_trim".into()]),
-                                            span,
-                                        )),
-                                        args: vec![var_expr],
-                                    },
+                    // Track #4: `.trim()` on string expr -> aster_str_trim(s)
+                    if name == "trim" && self.at(TokenKind::LParen) && self.is_string_expr(&expr) {
+                        self.bump();
+                        self.expect(TokenKind::RParen, "`)`");
+                        let span = expr.span.merge(self.prev_span());
+                        let var_expr = expr.clone();
+                        expr = Expr::new(
+                            ExprKind::Call {
+                                callee: Box::new(Expr::new(
+                                    ExprKind::Path(vec!["aster_str_trim".into()]),
                                     span,
-                                );
-                                continue;
-                            }
-                        }
+                                )),
+                                args: vec![var_expr],
+                            },
+                            span,
+                        );
+                        continue;
                     }
-                    // Track #4: `.len()` on string-typed variable -> strlen(s)
-                    if name == "len" && self.at(TokenKind::LParen) {
-                        if let ExprKind::Path(segs) = &expr.kind {
-                            if segs.len() == 1 && self.string_vars.contains(&segs[0]) {
-                                self.bump();
-                                self.expect(TokenKind::RParen, "`)`");
-                                let span = expr.span.merge(self.prev_span());
-                                let var_expr = expr.clone();
-                                expr = Expr::new(
-                                    ExprKind::Call {
-                                        callee: Box::new(Expr::new(
-                                            ExprKind::Path(vec!["strlen".into()]),
-                                            span,
-                                        )),
-                                        args: vec![var_expr],
-                                    },
+                    // Track #4: `.len()` on string expr -> strlen(s)
+                    if name == "len" && self.at(TokenKind::LParen) && self.is_string_expr(&expr) {
+                        self.bump();
+                        self.expect(TokenKind::RParen, "`)`");
+                        let span = expr.span.merge(self.prev_span());
+                        let var_expr = expr.clone();
+                        expr = Expr::new(
+                            ExprKind::Call {
+                                callee: Box::new(Expr::new(
+                                    ExprKind::Path(vec!["strlen".into()]),
                                     span,
-                                );
-                                continue;
-                            }
-                        }
+                                )),
+                                args: vec![var_expr],
+                            },
+                            span,
+                        );
+                        continue;
                     }
                     // Slice A: `.len()` on a tracked const-array (Slice 2)
                     // rewrites to `Lit::Int(count)` at parse time. No backend

@@ -2162,3 +2162,29 @@ fn str_case_wasm_llvm_plc_backends() {
     let st = super::emit_plc_st(&file).expect("plc_st error");
     assert!(st.contains("UPPER(") && st.contains("LOWER("), "missing PLC-ST UPPER/LOWER:\n{}", st);
 }
+
+#[test]
+fn str_chained_calls_c_codegen_and_raii() {
+    let c = emit_ok("fn f() -> int { let raw = \"  NeuroAster-19  \"; if raw.trim().to_uppercase().contains(\"ASTER\") && raw.trim().len() == 13 { 1 } else { 0 } }");
+    assert!(c.contains("char* __aster_str_tmp_"), "expected hoisted intermediate heap temp, got:\n{}", c);
+    assert!(c.contains("free(__aster_str_tmp_"), "expected RAII free for intermediate heap temp, got:\n{}", c);
+    assert!(c.contains("free(raw); raw = NULL;"), "expected RAII free for raw, got:\n{}", c);
+}
+
+#[test]
+fn str_chained_calls_wasm_llvm_plc_backends() {
+    let file = parse_source("fn f() -> bool { let raw = \"  aster  \"; raw.trim().to_uppercase().starts_with(\"AST\") }").expect("parse error");
+
+    let wat = super::emit_wasm(&file).expect("wasm error");
+    assert!(wat.contains("call $aster_str_trim"), "missing wasm trim in chain:\n{}", wat);
+    assert!(wat.contains("call $aster_str_to_uppercase"), "missing wasm upper in chain:\n{}", wat);
+    assert!(wat.contains("call $aster_str_starts_with"), "missing wasm starts_with in chain:\n{}", wat);
+
+    let ll = super::emit_llvm(&file).expect("llvm error");
+    assert!(ll.contains("declare i64 @aster_str_trim(i64)"), "missing llvm trim decl:\n{}", ll);
+    assert!(ll.contains("declare i64 @aster_str_to_uppercase(i64)"), "missing llvm upper decl:\n{}", ll);
+    assert!(ll.contains("declare i64 @aster_str_starts_with(i64, i64)"), "missing llvm starts_with decl:\n{}", ll);
+
+    let st = super::emit_plc_st(&file).expect("plc_st error");
+    assert!(st.contains("LEFT(UPPER(TRIM("), "missing PLC-ST LEFT(UPPER(TRIM(...))):\n{}", st);
+}
