@@ -22,6 +22,9 @@ impl Parser {
                                 | "aster_str_substring"
                                 | "aster_str_repeat"
                                 | "aster_str_pad_left"
+                                | "aster_str_pad_right"
+                                | "aster_str_trim_start"
+                                | "aster_str_trim_end"
                                 | "aster_strcat"
                         )
             ),
@@ -303,6 +306,46 @@ impl Parser {
                                     span,
                                 )),
                                 args: vec![var_expr, width_arg, ch_arg],
+                            },
+                            span,
+                        );
+                        continue;
+                    }
+                    // Track #4: `.pad_right(width, ch)` on string expr -> aster_str_pad_right(s, width, ch)
+                    if name == "pad_right" && self.at(TokenKind::LParen) && self.is_string_expr(&expr) {
+                        self.bump();
+                        let width_arg = self.parse_expr(0);
+                        self.expect(TokenKind::Comma, "`,`");
+                        let ch_arg = self.parse_expr(0);
+                        self.expect(TokenKind::RParen, "`)`");
+                        let span = expr.span.merge(self.prev_span());
+                        let var_expr = expr.clone();
+                        expr = Expr::new(
+                            ExprKind::Call {
+                                callee: Box::new(Expr::new(
+                                    ExprKind::Path(vec!["aster_str_pad_right".into()]),
+                                    span,
+                                )),
+                                args: vec![var_expr, width_arg, ch_arg],
+                            },
+                            span,
+                        );
+                        continue;
+                    }
+                    // Track #4: `.trim_start()` / `.trim_end()` on string expr
+                    if (name == "trim_start" || name == "trim_end") && self.at(TokenKind::LParen) && self.is_string_expr(&expr) {
+                        self.bump();
+                        self.expect(TokenKind::RParen, "`)`");
+                        let span = expr.span.merge(self.prev_span());
+                        let var_expr = expr.clone();
+                        let helper = if name == "trim_start" { "aster_str_trim_start" } else { "aster_str_trim_end" };
+                        expr = Expr::new(
+                            ExprKind::Call {
+                                callee: Box::new(Expr::new(
+                                    ExprKind::Path(vec![helper.into()]),
+                                    span,
+                                )),
+                                args: vec![var_expr],
                             },
                             span,
                         );

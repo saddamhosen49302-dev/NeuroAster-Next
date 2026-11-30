@@ -2299,3 +2299,31 @@ fn unannotated_let_from_string_methods_and_builtins() {
     assert!(c.contains("aster_str_index_of("), "missing aster_str_index_of");
     assert!(c.contains("aster_str_is_empty("), "missing aster_str_is_empty");
 }
+#[test]
+fn str_pad_right_and_trim_sides_c_codegen() {
+    let c = emit_ok("fn f() -> int { let s = \"  ab  \"; let a = s.trim_start(); let b = a.trim_end(); let p = b.pad_right(5, '_'); if p.len() == 5 && p.char_at(4) == '_' { 1 } else { 0 } }");
+    assert!(c.contains("aster_str_trim_start(s)"), "expected aster_str_trim_start(s), got:\n{}", c);
+    assert!(c.contains("aster_str_trim_end(a)"), "expected aster_str_trim_end(a), got:\n{}", c);
+    assert!(c.contains("aster_str_pad_right(b, 5, '_')"), "expected aster_str_pad_right, got:\n{}", c);
+    assert!(c.contains("free(p); p = NULL;"), "expected RAII free on pad_right string, got:\n{}", c);
+}
+
+#[test]
+fn str_pad_right_and_trim_sides_wasm_llvm_plc_backends() {
+    let file = parse_source("fn f() -> int { let s = \"  hi  \"; let t = s.trim_start().trim_end(); t.len() }").expect("parse error");
+    let wat = crate::codegen::emit_wasm(&file).expect("wasm error");
+    assert!(wat.contains("(import \"env\" \"aster_str_trim_start\" (func $aster_str_trim_start (param i32) (result i32)))"), "missing wasm trim_start import:\n{}", wat);
+    assert!(wat.contains("(import \"env\" \"aster_str_trim_end\" (func $aster_str_trim_end (param i32) (result i32)))"), "missing wasm trim_end import:\n{}", wat);
+    assert!(wat.contains("(import \"env\" \"aster_str_pad_right\" (func $aster_str_pad_right (param i32 i64 i32) (result i32)))"), "missing wasm pad_right import:\n{}", wat);
+
+    let ll = emit_llvm_ok("fn f() -> int { let a = aster_str_trim_start(\"  x\"); let b = aster_str_trim_end(a); aster_str_pad_right(b, 4, 46); 1 }");
+    assert!(ll.contains("declare i64 @aster_str_trim_start(i64)"), "missing llvm trim_start decl:\n{}", ll);
+    assert!(ll.contains("declare i64 @aster_str_trim_end(i64)"), "missing llvm trim_end decl:\n{}", ll);
+    assert!(ll.contains("declare i64 @aster_str_pad_right(i64, i64, i64)"), "missing llvm pad_right decl:\n{}", ll);
+
+    let plc_file = parse_source("fn f() -> int { let s = \"  ab  \"; let p = s.trim_start().trim_end().pad_right(5, '_'); p.len() }").expect("parse error");
+    let st = emit_plc_st(&plc_file).expect("plc_st error");
+    assert!(st.contains("aster_str_trim_start("), "missing plc trim_start:\n{}", st);
+    assert!(st.contains("aster_str_trim_end("), "missing plc trim_end:\n{}", st);
+    assert!(st.contains("aster_str_pad_right("), "missing plc pad_right:\n{}", st);
+}

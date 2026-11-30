@@ -437,7 +437,13 @@ impl WasmEmitter {
         self.ind();
         writeln!(self.out, "(import \"env\" \"aster_str_repeat\" (func $aster_str_repeat (param i32 i64) (result i32)))").ok();
         self.ind();
+        writeln!(self.out, "(import \"env\" \"aster_str_trim_start\" (func $aster_str_trim_start (param i32) (result i32)))").ok();
+        self.ind();
+        writeln!(self.out, "(import \"env\" \"aster_str_trim_end\" (func $aster_str_trim_end (param i32) (result i32)))").ok();
+        self.ind();
         writeln!(self.out, "(import \"env\" \"aster_str_pad_left\" (func $aster_str_pad_left (param i32 i64 i32) (result i32)))").ok();
+        self.ind();
+        writeln!(self.out, "(import \"env\" \"aster_str_pad_right\" (func $aster_str_pad_right (param i32 i64 i32) (result i32)))").ok();
         self.ind();
         writeln!(self.out, "(import \"env\" \"aster_str_index_of\" (func $aster_str_index_of (param i32 i32) (result i64)))").ok();
         self.ind();

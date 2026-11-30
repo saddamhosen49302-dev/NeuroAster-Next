@@ -1061,8 +1061,16 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                         self.out.push(')');
                         return;
                     }
-                    if segs.len() == 1 && segs[0] == "aster_str_pad_left" && args.len() == 3 {
-                        self.out.push_str("aster_str_pad_left(");
+                    if segs.len() == 1 && (segs[0] == "aster_str_trim_start" || segs[0] == "aster_str_trim_end") && args.len() == 1 {
+                        self.out.push_str(&segs[0]);
+                        self.out.push('(');
+                        self.emit_expr(&args[0]);
+                        self.out.push(')');
+                        return;
+                    }
+                    if segs.len() == 1 && (segs[0] == "aster_str_pad_left" || segs[0] == "aster_str_pad_right") && args.len() == 3 {
+                        self.out.push_str(&segs[0]);
+                        self.out.push('(');
                         self.emit_expr(&args[0]);
                         self.out.push_str(", ");
                         self.emit_expr(&args[1]);
@@ -1177,8 +1185,16 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                         self.out.push(')');
                         return;
                     }
-                    if segs.len() == 1 && segs[0] == "aster_str_pad_left" && args.len() == 3 {
-                        self.out.push_str("aster_str_pad_left(");
+                    if segs.len() == 1 && (segs[0] == "aster_str_trim_start" || segs[0] == "aster_str_trim_end") && args.len() == 1 {
+                        self.out.push_str(&segs[0]);
+                        self.out.push('(');
+                        self.emit_expr(&args[0]);
+                        self.out.push(')');
+                        return;
+                    }
+                    if segs.len() == 1 && (segs[0] == "aster_str_pad_left" || segs[0] == "aster_str_pad_right") && args.len() == 3 {
+                        self.out.push_str(&segs[0]);
+                        self.out.push('(');
                         self.emit_expr(&args[0]);
                         self.out.push_str(", ");
                         self.emit_expr(&args[1]);

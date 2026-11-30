@@ -133,6 +133,8 @@ impl LlvmEmitter {
         writeln!(self.out, "declare i64 @print_bool(i64)").ok();
         writeln!(self.out, "declare i64 @strlen(i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_trim(i64)").ok();
+        writeln!(self.out, "declare i64 @aster_str_trim_start(i64)").ok();
+        writeln!(self.out, "declare i64 @aster_str_trim_end(i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_to_uppercase(i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_to_lowercase(i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_replace(i64, i64, i64)").ok();
@@ -140,6 +142,7 @@ impl LlvmEmitter {
         writeln!(self.out, "declare i64 @aster_str_char_at(i64, i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_repeat(i64, i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_pad_left(i64, i64, i64)").ok();
+        writeln!(self.out, "declare i64 @aster_str_pad_right(i64, i64, i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_index_of(i64, i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_is_empty(i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_contains(i64, i64)").ok();
