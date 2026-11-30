@@ -5,27 +5,40 @@ import shutil
 if Path("./neuroaster_db").exists():
     shutil.rmtree("./neuroaster_db")
 
-# ChromaDB built-in embedder (ONNX, ~80 MB first-time download, ~3 sec startup)
 client = chromadb.PersistentClient(path="./neuroaster_db")
 col = client.create_collection("neuroaster_examples")
 
+skip_tokens = ("fail", "should_fail", "unsupported", "probe")
 files = []
-for pattern in ["examples/**/*.ast", "smoke_tests/*.ast", "benchmarks/**/*.ast", "feature_tests/**/*.ast"]:
-    files.extend(Path(".").glob(pattern))
-
-print(f"Found {len(files)} .ast files")
+for pattern in ["examples/**/*.ast", "smoke_tests/*.ast", "benchmarks/**/*.ast", "feature_tests/**/*.ast", "stdlib/*.ast"]:
+    for f in Path(".").glob(pattern):
+        name_low = f.name.lower()
+        if any(tok in name_low for tok in skip_tokens):
+            continue
+        files.append(f)
 
 docs, metas, ids = [], [], []
+
+# Language reference-ও যোগ করা হলো
+ref = Path("docs/language-reference.md")
+if ref.exists():
+    docs.append(ref.read_text(encoding="utf-8", errors="ignore"))
+    metas.append({"file": str(ref), "name": "language_reference"})
+    ids.append("doc_ref")
+
 for i, f in enumerate(files):
     try:
-        code = f.read_text(encoding="utf-8", errors="ignore")
-        if len(code.strip()) < 15: continue
-        if len(code) > 5000: code = code[:5000]
+        code = f.read_text(encoding="utf-8", errors="ignore").strip()
+        if len(code) < 15:
+            continue
+        if len(code) > 5000:
+            code = code[:5000]
         docs.append(code)
         metas.append({"file": str(f), "name": f.stem})
         ids.append(f"doc_{i}")
-    except: pass
+    except Exception:
+        pass
 
-print(f"Encoding {len(docs)} examples with ONNX embedder (no transformers)...")
-col.add(documents=docs, metadatas=metas, ids=ids)  # auto-embed
-print(f"DONE: {col.count()} examples indexed")
+print(f"Indexing {len(docs)} clean NeuroAster files...")
+col.add(documents=docs, metadatas=metas, ids=ids)
+print(f"DONE: {col.count()} examples indexed into neuroaster_db!")

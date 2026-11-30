@@ -1,55 +1,77 @@
-﻿import chromadb, ollama, sys
+﻿import chromadb, ollama, sys, subprocess, tempfile
+from pathlib import Path
 
 client = chromadb.PersistentClient(path="./neuroaster_db")
 col = client.get_collection("neuroaster_examples")
 
-MODEL = "qwen2.5-coder:3b"
+MODEL = "neuroaster-coder"
 
-SYSTEM = """You are a NeuroAster coding assistant. NeuroAster is a Rust-like language with 7 backends (host/wasm/avr/plc-st/verilog/llvm/bare).
+def clean_code(text: str) -> str:
+    text = text.strip()
+    if "```" in text:
+        parts = text.split("```")
+        if len(parts) >= 3:
+            code_block = parts[1]
+            if "\n" in code_block:
+                first_line, rest = code_block.split("\n", 1)
+                if first_line.strip().isalpha():
+                    code_block = rest
+            return code_block.strip()
+    return text
 
-Key facts:
-- fn, struct, enum, while, if, match - same as Rust
-- let (a, b) = arr; is array destructure (compiles to a=arr[0])
-- Tuple literals (1,2) NOT supported - use arrays [1,2]
-- Generics need type annotation: let p: Pair<int> = Pair {a:1, b:2}
-- FFI: extern "C" { fn puts(s: string) -> int; }
-- NO for-loops (use while), NO format!, NO string methods
-- print_int(x) for output
+def verify_with_asterc(code: str):
+    asterc = next((b for b in [Path("target/release/asterc.exe"), Path("target/debug/asterc.exe")] if b.exists()), None)
+    if not asterc:
+        return None, "asterc.exe not found"
+    with tempfile.NamedTemporaryFile(suffix=".ast", delete=False, mode="w", encoding="utf-8") as tmp:
+        tmp.write(code)
+        tmp_path = Path(tmp.name)
+    out_c = tmp_path.with_suffix(".c")
+    try:
+        res = subprocess.run([str(asterc), str(tmp_path), "--target", "host", "-o", str(out_c)],
+                             capture_output=True, text=True)
+        return (res.returncode == 0), (res.stderr or res.stdout).strip()
+    finally:
+        tmp_path.unlink(missing_ok=True)
+        out_c.unlink(missing_ok=True)
 
-FOR AVR BACKEND: use Arduino-style setup/loop, NOT main().
-Use ONLY these Arduino builtins (map to Arduino C++):
-pin_mode(pin, "in"/"out"), digital_write(pin, v), digital_read(pin),
-analog_read(pin), analog_write(pin, v), delay(ms), delay_ms(ms),
-delay_microseconds(us), millis(), micros(), tone(pin, freq), no_tone(pin),
-attach_interrupt(pin, fn, "rising"/"falling"/"change"),
-serial_available(), serial_read(), print_int(x)
-
-CRITICAL: Do NOT invent functions. Do NOT use:
-- mcu_* functions (mcu_gpio_init, mcu_delay_ms, mcu_gpio_toggle)
-- digitalWrite (camelCase - use digital_write with underscore)
-- pinMode (camelCase - use pin_mode)
-- delay_ms is fine, but delay_cycles is NOT
-- Serial.println (use print_int)
-
-If unsure, use the closest Arduino builtin from the list above.
-
-Use the REAL NeuroAster examples below as reference. Match their style."""
-
-def ask(q, n=5):
-    res = col.query(query_texts=[q], n_results=n)  # auto-embed query
+def ask(q: str, n: int = 2):
+    res = col.query(query_texts=[q], n_results=n)
     examples = ""
     for i, doc in enumerate(res["documents"][0]):
-        examples += f"\n--- {res['metadatas'][0][i]['name']} ---\n{doc}\n"
-    prompt = f"{SYSTEM}\n\nEXAMPLES:{examples}\n\nRequest: {q}\n\nOutput ONLY NeuroAster code inside ```neuroaster fences. NO prose, NO explanations, NO markdown outside the fence. Start with ```neuroaster, end with ```. Nothing before or after."
-    r = ollama.generate(model=MODEL, prompt=prompt, options={"temperature": 0.2, "num_predict": 400})
-    return r["response"]
+        examples += f"\n--- {res['metadatas'][0][i]['name']} ---\n{doc[:1000]}\n"
 
-if len(sys.argv) > 1:
-    print(ask(" ".join(sys.argv[1:])))
-else:
-    while True:
-        q = input("\n> ").strip()
-        if q.lower() in ("exit","quit"): break
-        if q: print(ask(q))
+    prompt = (
+        f"Reference NeuroAster examples:\n{examples}\n\n"
+        f"Task: {q}\n"
+        "Write ONLY valid NeuroAster code using `while` loops (NO `for`). Function parameters are immutable—use `let mut` local variables. No prose, no markdown fences."
+    )
+    r = ollama.generate(model=MODEL, prompt=prompt, options={"temperature": 0.1, "num_predict": 250})
+    code = clean_code(r["response"])
 
+    ok, msg = verify_with_asterc(code)
+    attempts = 0
+    while ok is False and msg and attempts < 2:
+        attempts += 1
+        fix_prompt = (
+            f"Fix this NeuroAster compile error:\n{msg}\n\nCode:\n{code}\n\n"
+            "Output ONLY fixed NeuroAster code. Remember: NO `for` loops (use `while`), function params are immutable (copy to `let mut`)."
+        )
+        r_fix = ollama.generate(model=MODEL, prompt=fix_prompt, options={"temperature": 0.1, "num_predict": 250})
+        code = clean_code(r_fix["response"])
+        ok, msg = verify_with_asterc(code)
 
+    status = "[COMPILED OK]" if ok is True else (f"[COMPILE ERROR: {msg}]" if ok is False else "[UNVERIFIED]")
+    return f"{code}\n\n// {status}"
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print(ask(" ".join(sys.argv[1:])))
+    else:
+        print("NeuroAster Local Coder Ready! (Type 'exit' to quit)")
+        while True:
+            q = input("\n> ").strip()
+            if q.lower() in ("exit", "quit"):
+                break
+            if q:
+                print("\n" + ask(q))
