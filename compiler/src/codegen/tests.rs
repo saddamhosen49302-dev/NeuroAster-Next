@@ -2212,3 +2212,29 @@ fn str_replace_wasm_llvm_plc_backends() {
     let st = super::emit_plc_st(&file).expect("plc_st error");
     assert!(st.contains("REPLACE_ALL("), "missing PLC-ST REPLACE_ALL:\n{}", st);
 }
+
+#[test]
+fn str_index_of_and_is_empty_c_codegen() {
+    let c = emit_ok("fn f() -> int { let s = \"  hello_aster  \"; let idx = s.trim().index_of(\"aster\"); let empty = \"\".is_empty(); if idx == 6 && empty && !s.is_empty() && s.index_of(\"missing\") == -1 { 1 } else { 0 } }");
+    assert!(c.contains("aster_str_index_of("), "expected aster_str_index_of call, got:\n{}", c);
+    assert!(c.contains("aster_str_is_empty("), "expected aster_str_is_empty call, got:\n{}", c);
+    assert!(c.contains("char* __aster_str_tmp_"), "expected hoisted intermediate heap temp for s.trim().index_of(...), got:\n{}", c);
+    assert!(c.contains("free(__aster_str_tmp_"), "expected RAII free for intermediate heap temp, got:\n{}", c);
+}
+
+#[test]
+fn str_index_of_and_is_empty_wasm_llvm_plc_backends() {
+    let file = parse_source("fn f() -> bool { let s = \"hello_world\"; s.index_of(\"world\") == 6 && !s.is_empty() }").expect("parse error");
+
+    let wat = super::emit_wasm(&file).expect("wasm error");
+    assert!(wat.contains("call $aster_str_index_of"), "missing wasm index_of call:\n{}", wat);
+    assert!(wat.contains("call $aster_str_is_empty"), "missing wasm is_empty call:\n{}", wat);
+
+    let ll = super::emit_llvm(&file).expect("llvm error");
+    assert!(ll.contains("declare i64 @aster_str_index_of(i64, i64)"), "missing llvm index_of decl:\n{}", ll);
+    assert!(ll.contains("declare i64 @aster_str_is_empty(i64)"), "missing llvm is_empty decl:\n{}", ll);
+
+    let st = super::emit_plc_st(&file).expect("plc_st error");
+    assert!(st.contains("(FIND(") && st.contains(" - 1)"), "missing PLC-ST FIND index_of:\n{}", st);
+    assert!(st.contains("(LEN(") && st.contains(") = 0)"), "missing PLC-ST LEN is_empty:\n{}", st);
+}

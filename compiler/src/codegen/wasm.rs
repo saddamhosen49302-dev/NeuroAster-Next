@@ -435,6 +435,10 @@ impl WasmEmitter {
         self.ind();
         writeln!(self.out, "(import \"env\" \"aster_str_replace\" (func $aster_str_replace (param i32 i32 i32) (result i32)))").ok();
         self.ind();
+        writeln!(self.out, "(import \"env\" \"aster_str_index_of\" (func $aster_str_index_of (param i32 i32) (result i64)))").ok();
+        self.ind();
+        writeln!(self.out, "(import \"env\" \"aster_str_is_empty\" (func $aster_str_is_empty (param i32) (result i32)))").ok();
+        self.ind();
         writeln!(self.out, "(import \"env\" \"aster_str_contains\" (func $aster_str_contains (param i32 i32) (result i32)))").ok();
         self.ind();
         writeln!(self.out, "(import \"env\" \"aster_str_starts_with\" (func $aster_str_starts_with (param i32 i32) (result i32)))").ok();
@@ -1467,10 +1471,11 @@ impl WasmEmitter {
                     if segs.len() == 1 {
                         match segs[0].as_str() {
                             "print" | "print_int" => return Some(WasmTy::Void),
-                            "strlen" => return Some(WasmTy::I64),
+                            "strlen" | "aster_str_index_of" => return Some(WasmTy::I64),
                             "aster_str_trim"
                             | "aster_str_to_uppercase"
                             | "aster_str_to_lowercase"
+                            | "aster_str_is_empty"
                             | "aster_str_contains"
                             | "aster_str_starts_with"
                             | "aster_str_ends_with" => return Some(WasmTy::I32),

@@ -267,7 +267,7 @@ impl CEmitter {
                 // Phase 3b-2-i: capture detection + store in closure_defs
                 let mut bound: std::collections::HashSet<String> = std::collections::HashSet::new();
                 for (pn, _) in params { bound.insert(pn.clone()); }
-                let builtins: [&str; 17] = ["print", "println", "print_int", "print_str", "print_bool", "print_float", "print_char", "drop", "len", "strlen", "aster_str_trim", "aster_str_to_uppercase", "aster_str_to_lowercase", "aster_str_replace", "aster_str_contains", "aster_str_starts_with", "aster_str_ends_with"];
+                let builtins: [&str; 19] = ["print", "println", "print_int", "print_str", "print_bool", "print_float", "print_char", "drop", "len", "strlen", "aster_str_trim", "aster_str_to_uppercase", "aster_str_to_lowercase", "aster_str_replace", "aster_str_index_of", "aster_str_is_empty", "aster_str_contains", "aster_str_starts_with", "aster_str_ends_with"];
                 let mut known_fns: std::collections::HashSet<String> = self.fn_sigs.keys().cloned().collect();
                 for b in builtins.iter() { known_fns.insert(b.to_string()); }
                 let known_types: std::collections::HashSet<String> = self.struct_defs.keys().cloned()
@@ -1609,6 +1609,15 @@ impl CEmitter {
             self.out.push_str("    size_t tail = strlen(cur);\n");
             self.out.push_str("    memcpy(dst, cur, tail + 1);\n");
             self.out.push_str("    return r;\n");
+            self.out.push_str("}\n\n");
+            self.out.push_str("__attribute__((unused)) static int64_t aster_str_index_of(const char* s, const char* sub) {\n");
+            self.out.push_str("    if (!s || !sub) return -1;\n");
+            self.out.push_str("    const char* p = strstr(s, sub);\n");
+            self.out.push_str("    if (!p) return -1;\n");
+            self.out.push_str("    return (int64_t)(p - s);\n");
+            self.out.push_str("}\n\n");
+            self.out.push_str("__attribute__((unused)) static bool aster_str_is_empty(const char* s) {\n");
+            self.out.push_str("    return !s || s[0] == '\\0';\n");
             self.out.push_str("}\n\n");
             self.out.push_str("__attribute__((unused)) static bool aster_str_contains(const char* s, const char* sub) {\n");
             self.out.push_str("    if (!s || !sub) return false;\n");
@@ -4368,7 +4377,11 @@ impl CEmitter {
                         {
                             return Some(CType::String);
                         }
-                        if segs[0] == "aster_str_contains"
+                        if segs[0] == "aster_str_index_of" {
+                            return Some(CType::Int);
+                        }
+                        if segs[0] == "aster_str_is_empty"
+                            || segs[0] == "aster_str_contains"
                             || segs[0] == "aster_str_starts_with"
                             || segs[0] == "aster_str_ends_with"
                         {

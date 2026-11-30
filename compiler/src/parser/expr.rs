@@ -162,6 +162,43 @@ impl Parser {
                         );
                         continue;
                     }
+                    // Track #4: `.index_of(sub)` on string expr -> aster_str_index_of(s, sub)
+                    if name == "index_of" && self.at(TokenKind::LParen) && self.is_string_expr(&expr) {
+                        self.bump();
+                        let arg = self.parse_expr(0);
+                        self.expect(TokenKind::RParen, "`)`");
+                        let span = expr.span.merge(self.prev_span());
+                        let var_expr = expr.clone();
+                        expr = Expr::new(
+                            ExprKind::Call {
+                                callee: Box::new(Expr::new(
+                                    ExprKind::Path(vec!["aster_str_index_of".into()]),
+                                    span,
+                                )),
+                                args: vec![var_expr, arg],
+                            },
+                            span,
+                        );
+                        continue;
+                    }
+                    // Track #4: `.is_empty()` on string expr -> aster_str_is_empty(s)
+                    if name == "is_empty" && self.at(TokenKind::LParen) && self.is_string_expr(&expr) {
+                        self.bump();
+                        self.expect(TokenKind::RParen, "`)`");
+                        let span = expr.span.merge(self.prev_span());
+                        let var_expr = expr.clone();
+                        expr = Expr::new(
+                            ExprKind::Call {
+                                callee: Box::new(Expr::new(
+                                    ExprKind::Path(vec!["aster_str_is_empty".into()]),
+                                    span,
+                                )),
+                                args: vec![var_expr],
+                            },
+                            span,
+                        );
+                        continue;
+                    }
                     // Track #4: `.contains(sub)` on string expr -> aster_str_contains(s, sub)
                     if name == "contains" && self.at(TokenKind::LParen) && self.is_string_expr(&expr) {
                         self.bump();
