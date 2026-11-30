@@ -18,7 +18,7 @@ fn main() {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Target { Host, Verilog, Llvm, PlcSt, Avr, Wasm, Bare }
+enum Target { Host, Verilog, Llvm, PlcSt, Avr, Wasm, Bare, Android, AndroidApk, Stm32 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Emit { Source, Exe, Hex, Ast }
@@ -32,6 +32,9 @@ fn parse_target(v: &str) -> Result<Target, String> {
         "avr" => Ok(Target::Avr),
         "wasm" | "wat" => Ok(Target::Wasm),
         "bare" => Ok(Target::Bare),
+        "android" | "android-so" => Ok(Target::Android),
+        "android-apk" | "apk" => Ok(Target::AndroidApk),
+        "stm32" | "stm32f4" => Ok(Target::Stm32),
         o => Err(format!("unknown --target value: {}", o)),
     }
 }
@@ -216,6 +219,94 @@ fn run() -> Result<(), String> {
                 fs::write(&out_path, &wat_src).map_err(|e| format!("cannot write {}: {}", out_path.display(), e))?;
             }
             println!("wrote {}", out_path.display());
+        }
+        Target::Android => {
+            let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent().unwrap().parent().unwrap()
+                .join("scripts").join("build-android-jni.ps1");
+            let mut cmd = std::process::Command::new("powershell");
+            cmd.args([
+                "-NoProfile", "-ExecutionPolicy", "Bypass",
+                "-File", script.to_str().unwrap(),
+                "-AstFile", input.to_str().unwrap(),
+                "-JavaPackage", "com.example.asterdemo",
+                "-JavaClass", "NativeBridge",
+            ]);
+            if let Some(ref out_p) = output {
+                if let Some(fname) = out_p.file_name().and_then(|n| n.to_str()) {
+                    cmd.args(["-OutName", fname]);
+                }
+            }
+            let status = cmd.status().map_err(|e| format!("failed to run android jni script: {}", e))?;
+            if !status.success() {
+                return Err("Android JNI .so build failed".into());
+            }
+        }
+        Target::AndroidApk => {
+            let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent().unwrap().parent().unwrap()
+                .join("scripts").join("build-android-apk.ps1");
+            let out_apk = output.unwrap_or_else(|| input.with_extension("apk"));
+            let status = std::process::Command::new("powershell")
+                .args([
+                    "-NoProfile", "-ExecutionPolicy", "Bypass",
+                    "-File", script.to_str().unwrap(),
+                    "-AstFile", input.to_str().unwrap(),
+                    "-OutApk", out_apk.to_str().unwrap(),
+                ])
+                .status()
+                .map_err(|e| format!("failed to run android apk script: {}", e))?;
+            if !status.success() {
+                return Err("Android APK build failed".into());
+            }
+        }
+        Target::Stm32 => {
+            let c_src = aster_compiler::codegen::emit_c_bare(&file)
+                .map_err(|d| fmt_diags("C (STM32)", &d, &src, &input.display().to_string()))?;
+            let out_path = output.unwrap_or_else(|| input.with_extension("elf"));
+            let c_path = out_path.with_extension("stm32.c");
+            fs::write(&c_path, &c_src)
+                .map_err(|e| format!("cannot write {}: {}", c_path.display(), e))?;
+
+            let mcu_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent().unwrap().parent().unwrap()
+                .join("tools").join("mcu-stm32f4");
+            let startup_s = mcu_dir.join("startup_stm32f4.s");
+            let linker_ld = mcu_dir.join("stm32f4.ld");
+
+            let mut arm_cmd = std::process::Command::new("arm-none-eabi-gcc");
+            arm_cmd.args([
+                "-mcpu=cortex-m4", "-mthumb", "-mfloat-abi=soft",
+                "-O2", "-ffreestanding", "-nostdlib", "-nostartfiles",
+                "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
+                "-T",
+            ])
+            .arg(&linker_ld)
+            .arg("-I").arg(&mcu_dir)
+            .arg(&startup_s);
+
+            if let Ok(rd) = fs::read_dir(&mcu_dir) {
+                for entry in rd.flatten() {
+                    let p = entry.path();
+                    if p.extension().and_then(|e| e.to_str()) == Some("c") {
+                        arm_cmd.arg(p);
+                    }
+                }
+            }
+            arm_cmd.arg(&c_path).arg("-o").arg(&out_path);
+
+            match arm_cmd.output() {
+                Ok(res) if res.status.success() => {
+                    println!("wrote STM32F4 ELF: {}", out_path.display());
+                }
+                Ok(res) => {
+                    let err = String::from_utf8_lossy(&res.stderr);
+                    return Err(format!("arm-none-eabi-gcc failed:\n{}", err));
+                }
+                Err(_) => {
+                    println!("wrote {} (bare C; install arm-none-eabi-gcc to link .elf)", c_path.display());
+                }
+            }
         }
         Target::Bare => {
             let c_src = aster_compiler::codegen::emit_c_bare(&file)
@@ -537,10 +628,12 @@ fn render_diag(d: &Diagnostic, src: &str, path: &str) -> String {
 }
 
 fn usage_ok() -> Result<(), String> {
-    eprintln!("usage: asterc <input.ast> [--format] [--portable] [--target host|verilog|llvm|plc-st|avr|wasm|bare] [--emit c|exe|hex] [--mcu uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]");
+    eprintln!("usage: asterc <input.ast> [--format] [--portable] [--target host|verilog|llvm|plc-st|avr|wasm|bare|android|android-apk|stm32f4] [--emit c|exe|hex] [--mcu uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]");
     Ok(())
 }
 
 fn usage() -> Result<(), String> {
-    Err("usage: asterc <input.ast> [--format] [--portable] [--target host|verilog|llvm|plc-st|avr|wasm|bare] [--emit c|exe|hex] [--mcu uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]".into())
+    Err("usage: asterc <input.ast> [--format] [--portable] [--target host|verilog|llvm|plc-st|avr|wasm|bare|android|android-apk|stm32f4] [--emit c|exe|hex] [--mcu uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]".into())
 }
+
+

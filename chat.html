@@ -44,6 +44,8 @@
       <option value="avr">avr (.S)</option>
       <option value="plc-st">plc-st (.st)</option>
       <option value="verilog">verilog (.v)</option>
+        <option value="android">android (APK / ARM64)</option>
+        <option value="stm32f4">stm32f4 (ARM Cortex-M4)</option>
     </select>
     <span class="badge">Model: neuroaster-coder</span>
   </div>
@@ -85,6 +87,57 @@ function copyEditorCode(btn) {
   navigator.clipboard.writeText(ta.value);
   btn.innerText = 'Copied!';
   setTimeout(() => btn.innerText = 'Copy Code', 1500);
+}
+
+async function buildTargetArtifact(btn, mode) {
+  const botCard = btn.closest('.bot');
+  if (!botCard) return;
+  const ta = botCard.querySelector('textarea.code-editor');
+  let outBox = botCard.querySelector('.run-out');
+  if (!outBox) {
+    outBox = document.createElement('div');
+    outBox.className = 'run-out';
+    botCard.appendChild(outBox);
+  }
+  const code = ta ? ta.value : '';
+  if (!code.trim()) {
+    outBox.textContent = 'কম্পাইল করার মতো কোনো কোড পাওয়া যায়নি।';
+    return;
+  }
+
+  const isApk = (mode === 'android');
+  const endpoint = isApk ? 'http://127.0.0.1:8765/api/build-apk' : 'http://127.0.0.1:8765/api/build-stm32';
+  const origText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = isApk ? 'Building APK...' : 'Building STM32...';
+  outBox.textContent = isApk
+    ? 'Android NDK + aapt2 + d8 + apksigner দিয়ে APK তৈরি হচ্ছে...'
+    : 'arm-none-eabi-gcc দিয়ে STM32F4 (.elf ও .bin) ফার্মওয়্যার তৈরি হচ্ছে...';
+
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code })
+    });
+    const data = await res.json();
+    if (data.repaired_code && ta) {
+      ta.value = data.repaired_code;
+    }
+    if (data.ok) {
+      const artifact = isApk
+        ? ('APK: ' + data.apk_path)
+        : ('ELF: ' + data.elf_path + (data.bin_path ? '\nBIN: ' + data.bin_path : ''));
+      outBox.textContent = 'SUCCESS!\n' + artifact + '\n\n' + (data.output || '');
+    } else {
+      outBox.textContent = 'Build Failed:\n' + (data.output || 'Unknown error');
+    }
+  } catch (err) {
+    outBox.textContent = 'Server Error: ' + err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origText;
+  }
 }
 
 async function runCode(btn) {
@@ -129,6 +182,8 @@ function appendCodeCard(codeText) {
     <div class="toolbar">
       <button class="btn" onclick="copyEditorCode(this)">Copy Code</button>
       <button class="btn run-btn" onclick="runCode(this)">Compile &amp; Run</button>
+        <button class="btn" style="background:#16a34a;color:#fff;" onclick="buildTargetArtifact(this, 'android')">Build Android APK</button>
+        <button class="btn" style="background:#2563eb;color:#fff;" onclick="buildTargetArtifact(this, 'stm32f4')">Build STM32 ELF</button>
     </div>
     <textarea class="code-editor"></textarea>
   `;
@@ -158,6 +213,8 @@ async function sendMessage() {
   const strictPrompt = [
     `Write valid NeuroAster (.ast) code for target "${targetVal}": ${text}`,
     `STRICT RULES: NEVER use "for" loops (always use "while"). NEVER use i32/i64/u32/u64 (always use "int"). NEVER use "const" (always use "let" or "let mut"). NEVER use += or -= (always use x = x + 1; or x = x - 1;).`,
+    (targetVal === 'android' ? 'ANDROID JNI RULE: Expose core logic as a top-level function returning int or float with scalar parameters, plus fn main() -> int { return 0; }.' : ''),
+    (targetVal === 'stm32f4' ? 'STM32 BARE-METAL RULE: Write freestanding ARM Cortex-M4 code with fn main() -> int { ... } and avoid OS-specific features.' : ''),
     `Output ONLY NeuroAster code.`
   ].join('\n');
 
@@ -341,3 +398,6 @@ document.addEventListener("DOMContentLoaded", () => {
   setInterval(scanAndInject, 1000);
 })();
 </script>
+
+
+

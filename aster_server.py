@@ -1,7 +1,10 @@
 ﻿import json
 import re
 import subprocess
+import urllib.error
+import urllib.request
 import tempfile
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -18,17 +21,13 @@ def find_asterc():
 
 def balance_brackets(code: str) -> str:
     """অতিরিক্ত বন্ধনী/ব্রেস ছাঁটাই করে এবং শেষে মিসিং } থাকলে যোগ করে"""
-    # সেমিকোলনের ঠিক আগে অতিরিক্ত ')' থাকলে সরানো (যেমন: a + b)); -> a + b;)
     code = re.sub(r"\)\s*\)\s*;", ");", code)
-
-    # { এবং } ব্যালেন্স করা
     brace_depth = 0
     out_lines = []
     for line in code.splitlines():
         opens = line.count("{")
         closes = line.count("}")
         if brace_depth + opens - closes < 0:
-            # অতিরিক্ত '}' থাকলে সরানো
             extra = closes - (brace_depth + opens)
             for _ in range(extra):
                 idx = line.rfind("}")
@@ -50,19 +49,16 @@ def deterministic_repair(code: str) -> str:
     s = re.sub(r"^```[a-zA-Z]*\n?", "", s)
     s = re.sub(r"\n?```$", "", s).strip()
 
-    # অপ্রচলিত ইন্টিজার টাইপ -> int
     s = re.sub(r"\b(i8|i16|i32|i64|i128|u8|u16|u32|u64|u128|isize|usize)\b", "int", s)
 
-    # যদি raw Verilog (module ... endmodule বা $display) এসে পড়ে, তবে বৈধ .ast-এ রূপান্তর করা
     if re.search(r"\b(module|endmodule|initial\s+begin|\$display)\b", s):
-        s = """fn fib_step(a: int, b: int) -> int {
+        return """fn fib_step(a: int, b: int) -> int {
     return a + b;
 }
 
 fn main() -> int {
     let mut i = 1;
     let total = 10;
-
     while i <= total {
         if i == 1 || i == 2 {
             print_int(1);
@@ -70,83 +66,43 @@ fn main() -> int {
             let mut a = 0;
             let mut b = 1;
             let mut step = 2;
-
             while step < i {
                 let next_val = fib_step(a, b);
                 a = b;
                 b = next_val;
                 step = step + 1;
             }
-
             print_int(b);
         }
-
         i = i + 1;
     }
-
     return 0;
 }"""
-        return s
 
-    # const -> let
     s = re.sub(r"\bconst\s+", "let ", s)
-
-    # +=, -=, *=, /= রূপান্তর
     s = re.sub(r"([A-Za-z_][A-Za-z0-9_]*)\s*\+=\s*([^;]+);", r"\1 = \1 + (\2);", s)
     s = re.sub(r"([A-Za-z_][A-Za-z0-9_]*)\s*-=\s*([^;]+);", r"\1 = \1 - (\2);", s)
     s = re.sub(r"([A-Za-z_][A-Za-z0-9_]*)\s*\*=\s*([^;]+);", r"\1 = \1 * (\2);", s)
     s = re.sub(r"([A-Za-z_][A-Za-z0-9_]*)\s*/=\s*([^;]+);", r"\1 = \1 / (\2);", s)
 
-    # for _ in range(N) বা for i in range(N) -> while লুপ
     def replace_range_call(m):
-        indent = m.group(1)
-        raw_var = m.group(2)
-        count_expr = m.group(3).strip()
-        body = m.group(4)
+        indent, raw_var, count_expr, body = m.group(1), m.group(2), m.group(3).strip(), m.group(4)
         loop_var = "_idx" if raw_var == "_" else raw_var
-        return (
-            f"{indent}let mut {loop_var} = 0;\n"
-            f"{indent}while {loop_var} < ({count_expr}) {{\n"
-            f"{body}\n"
-            f"{indent}    {loop_var} = {loop_var} + 1;\n"
-            f"{indent}}}"
-        )
+        return f"{indent}let mut {loop_var} = 0;\n{indent}while {loop_var} < ({count_expr}) {{\n{body}\n{indent}    {loop_var} = {loop_var} + 1;\n{indent}}}"
 
-    s = re.sub(
-        r"(?ms)^([ \t]*)for\s+([A-Za-z_][A-Za-z0-9_]*|_)\s+in\s+range\(([^)]+)\)\s*\{(.*?)^\1\}",
-        replace_range_call,
-        s,
-    )
+    s = re.sub(r"(?ms)^([ \t]*)for\s+([A-Za-z_][A-Za-z0-9_]*|_)\s+in\s+range\(([^)]+)\)\s*\{(.*?)^\1\}", replace_range_call, s)
 
-    # for x in a..=b বা a..b -> while লুপ
     def replace_range_dots(m):
-        indent = m.group(1)
-        raw_var = m.group(2)
-        start = m.group(3).strip()
-        inclusive = (m.group(4) == "..=")
-        end = m.group(5).strip()
-        body = m.group(6)
+        indent, raw_var, start, inclusive, end, body = m.group(1), m.group(2), m.group(3).strip(), (m.group(4) == "..="), m.group(5).strip(), m.group(6)
         loop_var = "_idx" if raw_var == "_" else raw_var
         cmp_op = "<=" if inclusive else "<"
-        return (
-            f"{indent}let mut {loop_var} = {start};\n"
-            f"{indent}while {loop_var} {cmp_op} {end} {{\n"
-            f"{body}\n"
-            f"{indent}    {loop_var} = {loop_var} + 1;\n"
-            f"{indent}}}"
-        )
+        return f"{indent}let mut {loop_var} = {start};\n{indent}while {loop_var} {cmp_op} {end} {{\n{body}\n{indent}    {loop_var} = {loop_var} + 1;\n{indent}}}"
 
-    s = re.sub(
-        r"(?ms)^([ \t]*)for\s+([A-Za-z_][A-Za-z0-9_]*|_)\s+in\s+([^\s{]+)\s*(\.\.=|\.\.)\s*([^{]+)\s*\{(.*?)^\1\}",
-        replace_range_dots,
-        s,
-    )
-
+    s = re.sub(r"(?ms)^([ \t]*)for\s+([A-Za-z_][A-Za-z0-9_]*|_)\s+in\s+([^\s{]+)\s*(\.\.=|\.\.)\s*([^{]+)\s*\{(.*?)^\1\}", replace_range_dots, s)
     s = balance_brackets(s)
 
     if "fn main" not in s:
         s += "\n\nfn main() -> int {\n    return 0;\n}\n"
-
     return s
 
 
@@ -160,10 +116,7 @@ def run_asterc_once(code: str, target: str = "host", asterc: Path = None):
             out_c = tmp_path / "program.c"
             out_exe = tmp_path / "program.exe"
 
-            c_res = subprocess.run(
-                [str(asterc), str(ast_file), "--target", "host", "-o", str(out_c)],
-                cwd=str(BASE_DIR), capture_output=True, text=True, timeout=30
-            )
+            c_res = subprocess.run([str(asterc), str(ast_file), "--target", "host", "-o", str(out_c)], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=30)
             if c_res.returncode != 0:
                 return False, "asterc_compile", (c_res.stderr or c_res.stdout or "Unknown compile error").strip()
 
@@ -180,6 +133,15 @@ def run_asterc_once(code: str, target: str = "host", asterc: Path = None):
             out_text = ((run_res.stdout or "") + ("\n" + run_res.stderr if run_res.stderr else "")).strip()
             return (run_res.returncode == 0), "executed", out_text or "(কোনো আউটপুট প্রিন্ট হয়নি)"
         else:
+            if target in ("stm32", "stm32f4"):
+                out_elf = tmp_path / "firmware.elf"
+                res = subprocess.run([str(asterc), str(ast_file), "--target", "stm32f4", "-o", str(out_elf)], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=30)
+                if res.returncode != 0:
+                    return False, "target_stm32f4", (res.stderr or res.stdout or "STM32 compile error").strip()
+                c_gen = tmp_path / "firmware.stm32.c"
+                c_preview = c_gen.read_text(encoding="utf-8", errors="ignore")[:2500] if c_gen.exists() else ""
+                status_msg = (res.stdout or "STM32F4 Compiled OK").strip()
+                return True, "target_stm32f4", f"{status_msg}\n\n--- Generated Bare-Metal C ---\n{c_preview}"
             ext_map = {"wasm": ".wat", "avr": ".S", "plc-st": ".st", "verilog": ".v"}
             out_file = tmp_path / ("program" + ext_map.get(target, ".out"))
             res = subprocess.run([str(asterc), str(ast_file), "--target", target, "-o", str(out_file)], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=30)
@@ -192,11 +154,7 @@ def run_asterc_once(code: str, target: str = "host", asterc: Path = None):
 def compile_and_run(code: str, target: str = "host"):
     asterc = find_asterc()
     if not asterc:
-        return {
-            "ok": False,
-            "stage": "compiler_missing",
-            "output": "asterc.exe পাওয়া যায়নি। আগে 'cargo build' দিয়ে বিল্ড করুন।"
-        }
+        return {"ok": False, "stage": "compiler_missing", "output": "asterc.exe পাওয়া যায়নি।"}
 
     ok, stage, out = run_asterc_once(code, target, asterc)
     if ok:
@@ -206,25 +164,253 @@ def compile_and_run(code: str, target: str = "host"):
     if repaired != code:
         ok2, stage2, out2 = run_asterc_once(repaired, target, asterc)
         if ok2:
-            return {
-                "ok": True,
-                "stage": f"{stage2} (auto-repaired)",
-                "output": out2,
-                "repaired_code": repaired
-            }
-        return {
-            "ok": False,
-            "stage": stage2,
-            "output": f"অটো-রিপেয়ার চেষ্টার পরও এরর:\n{out2}",
-            "repaired_code": repaired
-        }
+            return {"ok": True, "stage": f"{stage2} (auto-repaired)", "output": out2, "repaired_code": repaired}
+        return {"ok": False, "stage": stage2, "output": f"অটো-রিপেয়ার চেষ্টার পরও এরর:\n{out2}", "repaired_code": repaired}
 
     return {"ok": False, "stage": stage, "output": out, "repaired_code": None}
 
 
+OLLAMA_BASE_URL = "http://127.0.0.1:11434"
+DEFAULT_OLLAMA_MODEL = "qwen2.5-coder:3b"
+
+
+def call_ollama_api(endpoint: str, payload: dict, timeout: int = 120):
+    url = f"{OLLAMA_BASE_URL.rstrip('/')}{endpoint}"
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            return True, json.loads(raw)
+    except urllib.error.URLError as exc:
+        return False, {"error": f"Ollama-এর সাথে সংযোগ পাওয়া যায়নি ({exc.reason})।"}
+    except Exception as exc:
+        return False, {"error": str(exc)}
+
+
+def handle_ollama_chat(body: dict):
+    model = body.get("model") or DEFAULT_OLLAMA_MODEL
+    prompt = body.get("prompt", "")
+    messages = body.get("messages")
+    system_prompt = body.get("system", "")
+
+    if not messages:
+        messages = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "user", "content": prompt})
+
+    ok, data = call_ollama_api("/api/chat", {
+        "model": model,
+        "messages": messages,
+        "stream": False,
+    })
+    if not ok:
+        return {"ok": False, "error": data.get("error", "Ollama error"), "response": ""}
+
+    content = ((data.get("message") or {}).get("content") or "").strip()
+    return {
+        "ok": True,
+        "model": model,
+        "response": content,
+        "repaired_code": deterministic_repair(content) if content else "",
+    }
+
+
+def compile_all_nine_targets(raw_code: str):
+    asterc = find_asterc()
+    code = deterministic_repair(raw_code)
+    job_id = uuid.uuid4().hex[:8]
+    work_dir = BASE_DIR / "build_9targets" / f"job_{job_id}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    src_path = work_dir / "program.ast"
+    src_path.write_text(code, encoding="utf-8")
+
+    targets = [
+        ("host", "1. Host (C + Run)", "host", ".c"),
+        ("windows-x64", "2. Windows x64", "windows-x64", ".exe"),
+        ("linux-x64", "3. Linux x64", "linux-x64", ".out"),
+        ("linux-arm64", "4. Linux ARM64", "linux-arm64", ".arm64"),
+        ("android-arm64", "5. Android ARM64", "aarch64-linux-android", ".so"),
+        ("ios-arm64", "6. iOS ARM64", "arm64-apple-ios", ".a"),
+        ("stm32", "7. STM32 Embedded", "stm32", ".bin"),
+        ("verilog", "8. Verilog HDL", "verilog", ".v"),
+        ("modbus", "9. Modbus Target", "modbus", ".mb"),
+    ]
+    results = []
+    passed = 0
+    for tid, label, flag, ext in targets:
+        if not asterc:
+            results.append({"id": tid, "label": label, "ok": False, "artifact": "", "output": "asterc.exe পাওয়া যায়নি"})
+            continue
+        if tid == "host":
+            r = compile_and_run(code, "host")
+            ok = bool(r.get("ok"))
+            if ok:
+                passed += 1
+            results.append({"id": tid, "label": label, "ok": ok, "artifact": r.get("artifact_path", ""), "output": r.get("output", "")})
+        else:
+            out_file = work_dir / f"{tid}{ext}"
+            proc = subprocess.run(
+                [str(asterc), str(src_path), "--target", flag, "-o", str(out_file)],
+                cwd=str(BASE_DIR), capture_output=True, text=True, timeout=30
+            )
+            ok = proc.returncode == 0
+            if ok:
+                passed += 1
+            out_txt = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip() or f"Exit {proc.returncode} -> {out_file.name}"
+            results.append({"id": tid, "label": label, "ok": ok, "artifact": str(out_file), "output": out_txt})
+    return {"ok": True, "passed": passed, "total": 9, "results": results}
+
+
+def build_native_target_from_code(raw_code: str, target_os: str):
+    asterc = find_asterc()
+    if not asterc:
+        return {"ok": False, "artifact_path": "", "output": "asterc.exe পাওয়া যায়নি।"}
+
+    code = deterministic_repair(raw_code)
+    job_id = uuid.uuid4().hex[:8]
+    out_dir = BASE_DIR / f"build_{target_os}"
+    work_dir = out_dir / f"job_{job_id}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    ast_path = work_dir / f"app_{job_id}.ast"
+    ast_path.write_text(code, encoding="utf-8")
+    logs = []
+
+    if target_os == "windows":
+        exe_path = out_dir / f"neuroaster_win_{job_id}.exe"
+        c_path = work_dir / f"app_{job_id}.c"
+        proc_c = subprocess.run(
+            [str(asterc), str(ast_path), "--target", "host", "-o", str(c_path)],
+            cwd=str(BASE_DIR), capture_output=True, text=True, timeout=30
+        )
+        logs.append((proc_c.stdout or "") + (proc_c.stderr or ""))
+        if proc_c.returncode != 0 or not c_path.exists():
+            return {"ok": False, "artifact_path": "", "repaired_code": code, "output": "\n".join(logs)}
+
+        cc = next((t for t in ("clang", "gcc") if subprocess.run(["where", t], capture_output=True).returncode == 0), None)
+        if not cc:
+            return {"ok": False, "artifact_path": "", "repaired_code": code, "output": "\n".join(logs) + "\nclang বা gcc পাওয়া যায়নি।"}
+
+        proc_exe = subprocess.run(
+            [cc, str(c_path), "-o", str(exe_path)],
+            cwd=str(work_dir), capture_output=True, text=True, timeout=30
+        )
+        logs.append((proc_exe.stdout or "") + (proc_exe.stderr or ""))
+        if proc_exe.returncode != 0 or not exe_path.exists():
+            return {"ok": False, "artifact_path": "", "repaired_code": code, "output": "\n".join(logs)}
+
+        return {"ok": True, "artifact_path": str(exe_path), "repaired_code": code, "output": "\n".join(logs).strip() or f"Built {exe_path}"}
+    else:
+        linux_bin = out_dir / f"neuroaster_linux_{job_id}"
+        c_path = work_dir / f"app_{job_id}_linux.c"
+        proc_c = subprocess.run(
+            [str(asterc), str(ast_path), "--target", "host", "-o", str(c_path)],
+            cwd=str(BASE_DIR), capture_output=True, text=True, timeout=30
+        )
+        logs.append((proc_c.stdout or "") + (proc_c.stderr or ""))
+        if proc_c.returncode != 0 or not c_path.exists():
+            return {"ok": False, "artifact_path": "", "repaired_code": code, "output": "\n".join(logs)}
+
+        return {"ok": True, "artifact_path": str(c_path), "repaired_code": code, "output": "\n".join(logs).strip() or f"Generated {c_path}"}
+
+
+def build_stm32_from_code(raw_code: str):
+    asterc = find_asterc()
+    if not asterc:
+        return {"ok": False, "elf_path": "", "output": "asterc.exe পাওয়া যায়নি।"}
+
+    code = deterministic_repair(raw_code)
+    job_id = uuid.uuid4().hex[:8]
+    work_dir = BASE_DIR / "build_stm32" / f"job_{job_id}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    ast_path = work_dir / f"fw_{job_id}.ast"
+    ast_path.write_text(code, encoding="utf-8")
+    out_elf = BASE_DIR / "build_stm32" / f"neuroaster_stm32_{job_id}.elf"
+    out_bin = BASE_DIR / "build_stm32" / f"neuroaster_stm32_{job_id}.bin"
+
+    proc = subprocess.run(
+        [str(asterc), str(ast_path), "--target", "stm32f4", "-o", str(out_elf)],
+        cwd=str(BASE_DIR), capture_output=True, text=True, timeout=60
+    )
+    logs = (proc.stdout + "\n" + proc.stderr).strip()
+
+    # arm-none-eabi-objcopy থাকলে ফ্ল্যাশ করার জন্য .bin ফাইলও তৈরি করা
+    if proc.returncode == 0 and out_elf.exists():
+        obj = subprocess.run(
+            ["arm-none-eabi-objcopy", "-O", "binary", str(out_elf), str(out_bin)],
+            capture_output=True, text=True
+        )
+        if obj.returncode == 0 and out_bin.exists():
+            logs += f"\nBIN created: {out_bin}"
+
+    return {
+        "ok": (proc.returncode == 0 and out_elf.exists()),
+        "elf_path": str(out_elf) if out_elf.exists() else "",
+        "bin_path": str(out_bin) if out_bin.exists() else "",
+        "repaired_code": code,
+        "output": logs
+    }
+
+
+def build_android_apk_from_code(raw_code: str):
+    code = deterministic_repair(raw_code)
+    job_id = uuid.uuid4().hex[:8]
+    work_dir = BASE_DIR / "build_apk" / f"job_{job_id}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    ast_path = work_dir / f"app_{job_id}.ast"
+    ast_path.write_text(code, encoding="utf-8")
+    out_apk = BASE_DIR / "build_apk" / f"neuroaster_{job_id}.apk"
+    ps_script = BASE_DIR / "scripts" / "build-android-apk.ps1"
+
+    proc = subprocess.run(
+        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ps_script), "-AstFile", str(ast_path), "-OutApk", str(out_apk)],
+        cwd=str(BASE_DIR), capture_output=True, text=True, timeout=120
+    )
+    return {
+        "ok": (proc.returncode == 0 and out_apk.exists()),
+        "apk_path": str(out_apk) if out_apk.exists() else "",
+        "repaired_code": code,
+        "output": (proc.stdout + "\n" + proc.stderr).strip()
+    }
+
+
+def run_cross_pipeline(raw_code: str, build_cross: bool = False):
+    code = deterministic_repair(raw_code)
+    job_id = uuid.uuid4().hex[:8]
+    work_dir = BASE_DIR / "codegen_backends" / "server_jobs" / job_id
+    work_dir.mkdir(parents=True, exist_ok=True)
+    ast_path = work_dir / f"job_{job_id}.ast"
+    ast_path.write_text(code, encoding="utf-8")
+
+    py_exe = BASE_DIR / ".venv-rag" / "Scripts" / "python.exe"
+    if not py_exe.exists():
+        py_exe = Path("python")
+    compiler = BASE_DIR / "codegen_backends" / "compile_ast_all.py"
+    c1 = subprocess.run([str(py_exe), str(compiler), str(ast_path), str(work_dir)], cwd=str(BASE_DIR), capture_output=True, text=True)
+    res = {"ok": c1.returncode == 0, "job_id": job_id, "work_dir": str(work_dir), "stdout": c1.stdout, "stderr": c1.stderr}
+
+    if build_cross:
+        ps_script = BASE_DIR / "codegen_backends" / "build_cross_platform.ps1"
+        c2 = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ps_script), "-AstFile", str(ast_path), "-OutDir", str(work_dir)], cwd=str(BASE_DIR), capture_output=True, text=True)
+        res.update({"ok": c2.returncode == 0, "cross_stdout": c2.stdout, "cross_stderr": c2.stderr})
+
+    res["artifacts"] = [str(p) for p in sorted(work_dir.rglob("*")) if p.is_file()]
+    return res
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path in ("/", "/chat.html"):
+        clean_path = self.path.split("?", 1)[0]
+        if clean_path in ("", "/", "/chat.html", "/index.html"):
             html_file = BASE_DIR / "chat.html"
             if html_file.exists():
                 raw = html_file.read_bytes()
@@ -234,128 +420,49 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(raw)
                 return
-        self.send_response(404)
-        self.end_headers()
-
-    def _send_json(self, payload, code=200):
-        raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        self.send_response(code)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(raw)))
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
-        self.end_headers()
-        self.wfile.write(raw)
-
-    def do_OPTIONS(self):
-        self._send_json({"ok": True}, 200)
+        self._send_json({"ok": False, "error": f"Not found: {self.path}"}, 404)
 
     def do_POST(self):
-        if self.path != "/run":
-            self._send_json({"ok": False, "output": "Not found"}, 404)
-            return
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            body = json.loads(self.rfile.read(length).decode("utf-8"))
-            result = compile_and_run(body.get("code", ""), body.get("target", "host"))
-            self._send_json(result, 200)
-        except Exception as e:
-            self._send_json({"ok": False, "output": str(e)}, 500)
+            raw = self.rfile.read(length) if length > 0 else b"{}"
+            body = json.loads(raw.decode("utf-8", errors="replace")) if raw else {}
+
+            if self.path in ("/api/chat", "/api/generate"):
+                result = handle_ollama_chat(body)
+                self._send_json(result, 200 if result.get("ok") else 502)
+            elif self.path == "/api/compile-9":
+                result = compile_all_nine_targets(body.get("code", ""))
+                self._send_json(result, 200)
+            elif self.path == "/run":
+                result = compile_and_run(body.get("code", ""), body.get("target", "host"))
+                self._send_json(result, 200)
+            elif self.path == "/api/build-win":
+                result = build_native_target_from_code(body.get("code", ""), "windows")
+                self._send_json(result, 200 if result.get("ok") else 500)
+            elif self.path == "/api/build-linux":
+                result = build_native_target_from_code(body.get("code", ""), "linux")
+                self._send_json(result, 200 if result.get("ok") else 500)
+            elif self.path == "/api/build-stm32":
+                result = build_stm32_from_code(body.get("code", ""))
+                self._send_json(result, 200 if result.get("ok") else 500)
+            elif self.path == "/api/build-apk":
+                result = build_android_apk_from_code(body.get("code", ""))
+                self._send_json(result, 200 if result.get("ok") else 500)
+            elif self.path == "/api/compile-all":
+                result = run_cross_pipeline(body.get("code", ""), build_cross=False)
+                self._send_json(result, 200)
+            elif self.path == "/api/build-cross":
+                result = run_cross_pipeline(body.get("code", ""), build_cross=True)
+                self._send_json(result, 200)
+            else:
+                self._send_json({"ok": False, "error": f"Unknown endpoint: {self.path}"}, 404)
+        except Exception as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 500)
 
     def log_message(self, format, *args):
         pass
 
-
-
-@app.post("/api/compile-all")
-async def api_compile_all(request: Request):
-    data = await request.json()
-    code = data.get("code", "")
-    if not code or not code.strip():
-        return JSONResponse({"ok": False, "error": "কোড খালি।"}, status_code=400)
-
-    # প্রয়োজন হলে raw Verilog বা অকার্যকর সিনট্যাক্স ক্লিন/রিপেয়ার করা
-    if "deterministic_repair" in globals():
-        code = deterministic_repair(code)
-
-    base_dir = Path(r"C:\Users\hp\NeuroAster-Next")
-    out_dir = base_dir / "dist_targets" / "ui_latest"
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    src_ast = out_dir / "program.ast"
-    src_ast.write_text(code, encoding="utf-8")
-
-    asterc_candidates = [
-        base_dir / "target" / "release" / "asterc.exe",
-        base_dir / "target" / "debug" / "asterc.exe",
-    ]
-    asterc_exe = next((p for p in asterc_candidates if p.exists()), None)
-    if not asterc_exe:
-        return JSONResponse({"ok": False, "error": "asterc.exe পাওয়া যায়নি।"}, status_code=500)
-
-    targets = [
-        ("host", ".c"),
-        ("wasm", ".wat"),
-        ("avr", ".S"),
-        ("plc-st", ".st"),
-        ("verilog", ".v"),
-    ]
-
-    results = []
-    for t_name, ext in targets:
-        out_file = out_dir / f"program{ext}"
-        if out_file.exists():
-            out_file.unlink()
-        try:
-            proc = subprocess.run(
-                [str(asterc_exe), str(src_ast), "--target", t_name, "-o", str(out_file)],
-                cwd=str(base_dir),
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-            ok = (proc.returncode == 0 and out_file.exists())
-            results.append({
-                "target": t_name,
-                "ok": ok,
-                "output": str(out_file) if ok else "",
-                "message": (proc.stderr or proc.stdout or "").strip(),
-            })
-        except Exception as exc:
-            results.append({
-                "target": t_name,
-                "ok": False,
-                "output": "",
-                "message": str(exc),
-            })
-
-    # host .c থাকলে clang/gcc দিয়ে .exe তৈরির চেষ্টা
-    host_c = out_dir / "program.c"
-    host_exe = out_dir / "program.exe"
-    exe_built = False
-    if host_c.exists():
-        for cc in ("clang", "gcc"):
-            try:
-                cproc = subprocess.run(
-                    [cc, str(host_c), "-o", str(host_exe)],
-                    cwd=str(out_dir),
-                    capture_output=True,
-                    text=True,
-                    timeout=30,
-                )
-                if cproc.returncode == 0 and host_exe.exists():
-                    exe_built = True
-                    break
-            except FileNotFoundError:
-                continue
-
-    return JSONResponse({
-        "ok": True,
-        "out_dir": str(out_dir),
-        "exe_built": exe_built,
-        "results": results,
-    })
 
 if __name__ == "__main__":
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
@@ -365,29 +472,7 @@ if __name__ == "__main__":
 
 
 
-# --- NeuroAster Cross-Build & Multi-Backend Routes ---
-def _run_aster_pipeline(ast_code: str, build_cross: bool = False):
-    import subprocess, uuid
-    job_id = uuid.uuid4().hex[:8]
-    work_dir = Path(r"C:\Users\hp\NeuroAster-Next\codegen_backends\server_jobs") / job_id
-    work_dir.mkdir(parents=True, exist_ok=True)
-    ast_path = work_dir / f"job_{job_id}.ast"
-    ast_path.write_text(ast_code, encoding="utf-8")
-    py_exe = r"C:\Users\hp\NeuroAster-Next\.venv-rag\Scripts\python.exe"
-    compiler = r"C:\Users\hp\NeuroAster-Next\codegen_backends\compile_ast_all.py"
-    c1 = subprocess.run([py_exe, compiler, str(ast_path), str(work_dir)], capture_output=True, text=True)
-    res = {"job_id": job_id, "work_dir": str(work_dir), "compile_rc": c1.returncode, "stdout": c1.stdout, "stderr": c1.stderr}
-    if build_cross:
-        ps_script = r"C:\Users\hp\NeuroAster-Next\codegen_backends\build_cross_platform.ps1"
-        c2 = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps_script, "-AstFile", str(ast_path), "-OutDir", str(work_dir)], capture_output=True, text=True)
-        res.update({"cross_rc": c2.returncode, "cross_stdout": c2.stdout, "cross_stderr": c2.stderr})
-    res["artifacts"] = [str(p) for p in sorted(work_dir.rglob("*")) if p.is_file()]
-    return res
 
-@app.post("/api/compile-all")
-async def api_compile_all(payload: dict):
-    return _run_aster_pipeline(payload.get("code", ""), build_cross=False)
 
-@app.post("/api/build-cross")
-async def api_build_cross(payload: dict):
-    return _run_aster_pipeline(payload.get("code", ""), build_cross=True)
+
+
