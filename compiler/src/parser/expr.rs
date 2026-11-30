@@ -18,6 +18,7 @@ impl Parser {
                             "aster_str_trim"
                                 | "aster_str_to_uppercase"
                                 | "aster_str_to_lowercase"
+                                | "aster_str_replace"
                                 | "aster_strcat"
                         )
             ),
@@ -201,6 +202,27 @@ impl Parser {
                                     span,
                                 )),
                                 args: vec![var_expr],
+                            },
+                            span,
+                        );
+                        continue;
+                    }
+                    // Track #4: `.replace(from, to)` on string expr -> aster_str_replace(s, from, to)
+                    if name == "replace" && self.at(TokenKind::LParen) && self.is_string_expr(&expr) {
+                        self.bump();
+                        let from_arg = self.parse_expr(0);
+                        self.expect(TokenKind::Comma, "`,`");
+                        let to_arg = self.parse_expr(0);
+                        self.expect(TokenKind::RParen, "`)`");
+                        let span = expr.span.merge(self.prev_span());
+                        let var_expr = expr.clone();
+                        expr = Expr::new(
+                            ExprKind::Call {
+                                callee: Box::new(Expr::new(
+                                    ExprKind::Path(vec!["aster_str_replace".into()]),
+                                    span,
+                                )),
+                                args: vec![var_expr, from_arg, to_arg],
                             },
                             span,
                         );

@@ -174,7 +174,7 @@ impl Parser {
                         &callee.kind,
                         ExprKind::Path(segs) if segs.len() == 1 && matches!(
                             segs[0].as_str(),
-                            "aster_str_trim" | "aster_str_to_uppercase" | "aster_str_to_lowercase"
+                            "aster_str_trim" | "aster_str_to_uppercase" | "aster_str_to_lowercase" | "aster_str_replace"
                         )
                     ),
                     _ => false,

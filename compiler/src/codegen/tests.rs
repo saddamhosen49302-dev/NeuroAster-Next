@@ -2188,3 +2188,27 @@ fn str_chained_calls_wasm_llvm_plc_backends() {
     let st = super::emit_plc_st(&file).expect("plc_st error");
     assert!(st.contains("LEFT(UPPER(TRIM("), "missing PLC-ST LEFT(UPPER(TRIM(...))):\n{}", st);
 }
+
+#[test]
+fn str_replace_c_codegen_and_raii() {
+    let c = emit_ok("fn f() -> int { let s = \"  foo_bar_foo  \"; let out = s.trim().replace(\"foo\", \"aster\"); if out.replace(\"_\", \"-\").to_uppercase() == \"ASTER-BAR-ASTER\" { 1 } else { 0 } }");
+    assert!(c.contains("aster_str_replace("), "expected aster_str_replace call, got:\n{}", c);
+    assert!(c.contains("char* __aster_str_tmp_"), "expected hoisted intermediate heap temp for chained replace, got:\n{}", c);
+    assert!(c.contains("free(__aster_str_tmp_"), "expected RAII free for intermediate heap temp, got:\n{}", c);
+    assert!(c.contains("free(out); out = NULL;"), "expected RAII free for out, got:\n{}", c);
+    assert!(c.contains("free(s); s = NULL;"), "expected RAII free for s, got:\n{}", c);
+}
+
+#[test]
+fn str_replace_wasm_llvm_plc_backends() {
+    let file = parse_source("fn f() -> bool { let s = \"hello_world\"; s.replace(\"_\", \"-\").starts_with(\"hello-\") }").expect("parse error");
+
+    let wat = super::emit_wasm(&file).expect("wasm error");
+    assert!(wat.contains("call $aster_str_replace"), "missing wasm replace call:\n{}", wat);
+
+    let ll = super::emit_llvm(&file).expect("llvm error");
+    assert!(ll.contains("declare i64 @aster_str_replace(i64, i64, i64)"), "missing llvm replace decl:\n{}", ll);
+
+    let st = super::emit_plc_st(&file).expect("plc_st error");
+    assert!(st.contains("REPLACE_ALL("), "missing PLC-ST REPLACE_ALL:\n{}", st);
+}

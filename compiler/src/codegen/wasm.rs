@@ -433,6 +433,8 @@ impl WasmEmitter {
         self.ind();
         writeln!(self.out, "(import \"env\" \"aster_str_to_lowercase\" (func $aster_str_to_lowercase (param i32) (result i32)))").ok();
         self.ind();
+        writeln!(self.out, "(import \"env\" \"aster_str_replace\" (func $aster_str_replace (param i32 i32 i32) (result i32)))").ok();
+        self.ind();
         writeln!(self.out, "(import \"env\" \"aster_str_contains\" (func $aster_str_contains (param i32 i32) (result i32)))").ok();
         self.ind();
         writeln!(self.out, "(import \"env\" \"aster_str_starts_with\" (func $aster_str_starts_with (param i32 i32) (result i32)))").ok();

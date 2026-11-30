@@ -1023,6 +1023,16 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                         self.out.push(')');
                         return;
                     }
+                    if segs.len() == 1 && segs[0] == "aster_str_replace" && args.len() == 3 {
+                        self.out.push_str("REPLACE_ALL(");
+                        self.emit_expr(&args[0]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[1]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[2]);
+                        self.out.push(')');
+                        return;
+                    }
                     if segs.len() == 1 && segs[0] == "aster_str_contains" && args.len() == 2 {
                         self.out.push_str("(FIND(");
                         self.emit_expr(&args[0]);
@@ -1074,6 +1084,16 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                     if segs.len() == 1 && segs[0] == "aster_str_to_lowercase" && args.len() == 1 {
                         self.out.push_str("LOWER(");
                         self.emit_expr(&args[0]);
+                        self.out.push(')');
+                        return;
+                    }
+                    if segs.len() == 1 && segs[0] == "aster_str_replace" && args.len() == 3 {
+                        self.out.push_str("REPLACE_ALL(");
+                        self.emit_expr(&args[0]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[1]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[2]);
                         self.out.push(')');
                         return;
                     }
