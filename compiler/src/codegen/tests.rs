@@ -1,4 +1,4 @@
-﻿//! Codegen unit tests.
+//! Codegen unit tests.
 
 use super::emit_c;
 use crate::parser::parse_source;
@@ -2060,4 +2060,28 @@ fn string_concat_helper_emitted() {
     assert!(c.contains("static char* aster_strcat("), "expected helper, got:\n{}", c);
 }
 
+#[test]
+fn str_trim_c_codegen_and_raii() {
+    let c = emit_ok("fn f() -> int { let s = \"  hi  \"; let t = s.trim(); t.len() }");
+    assert!(c.contains("aster_str_trim(s)"), "expected aster_str_trim(s), got:\n{}", c);
+    assert!(c.contains("char* t = aster_str_trim(s);"), "expected char* t inference, got:\n{}", c);
+    assert!(c.contains("free(t); t = NULL;"), "expected RAII free on trimmed string, got:\n{}", c);
+    assert!(c.contains("free(s); s = NULL;"), "expected RAII free on source string, got:\n{}", c);
+}
 
+#[test]
+fn str_trim_wasm_llvm_plc_backends() {
+    let src = "fn f() -> int { let s = \"  abc  \"; let t = s.trim(); t.len() }";
+    let parsed = crate::parser::parse(src);
+    assert!(!parsed.diagnostics.has_errors(), "{:?}", parsed.diagnostics);
+
+    let wat = super::emit_wat(&parsed.file);
+    assert!(wat.contains("(import \"env\" \"aster_str_trim\" (func $aster_str_trim (param i32) (result i32)))"), "missing wasm import:\n{}", wat);
+    assert!(wat.contains("call $aster_str_trim"), "missing wasm call:\n{}", wat);
+
+    let ll = super::emit_llvm(&parsed.file);
+    assert!(ll.contains("declare i64 @aster_str_trim(i64)"), "missing llvm decl:\n{}", ll);
+
+    let st = super::emit_plc_st(&parsed.file);
+    assert!(st.contains("TRIM("), "missing PLC-ST TRIM:\n{}", st);
+}

@@ -1,4 +1,4 @@
-﻿//! LLVM IR text generation (step 5: assignment + while + if).
+//! LLVM IR text generation (step 5: assignment + while + if).
 
 use crate::ast::{BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, UnOp};
 use crate::diagnostics::Diagnostic;
@@ -132,6 +132,7 @@ impl LlvmEmitter {
         writeln!(self.out, "declare i64 @print_float(double)").ok();
         writeln!(self.out, "declare i64 @print_bool(i64)").ok();
         writeln!(self.out, "declare i64 @strlen(i64)").ok();
+        writeln!(self.out, "declare i64 @aster_str_trim(i64)").ok();
         for item in &file.items {
             if let ItemKind::Fn(sig) = &item.kind {
                 self.emit_fn(sig);

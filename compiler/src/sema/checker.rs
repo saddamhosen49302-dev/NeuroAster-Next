@@ -1,4 +1,4 @@
-﻿//! The actual semantic checker implementation.
+//! The actual semantic checker implementation.
 
 use super::context::{BorrowInfo, BorrowKind, OwnershipState, ScopeStack, VarInfo};
 use super::helpers::block_has_return;
@@ -116,6 +116,10 @@ impl Checker {
         globals.insert(
             "strlen".into(),
             SemTy::Fn(vec![SemTy::String], Box::new(SemTy::Int)),
+        );
+        globals.insert(
+            "aster_str_trim".into(),
+            SemTy::Fn(vec![SemTy::String], Box::new(SemTy::String)),
         );
         globals.insert(
             "print_bool".into(),
@@ -2025,7 +2029,7 @@ impl Checker {
                         segs[0].as_str(),
                         "print" | "println" | "print_int" | "print_str"
                         | "print_bool" | "print_float" | "print_char"
-                        | "dbg" | "len" | "strlen"
+                        | "dbg" | "len" | "strlen" | "aster_str_trim"
                     )
                 } else {
                     false
