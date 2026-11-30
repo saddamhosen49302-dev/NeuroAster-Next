@@ -172,7 +172,10 @@ impl Parser {
                     Some(ExprKind::Lit(Lit::Str(_))) => true,
                     Some(ExprKind::Call { callee, .. }) => matches!(
                         &callee.kind,
-                        ExprKind::Path(segs) if segs.len() == 1 && segs[0] == "aster_str_trim"
+                        ExprKind::Path(segs) if segs.len() == 1 && matches!(
+                            segs[0].as_str(),
+                            "aster_str_trim" | "aster_str_to_uppercase" | "aster_str_to_lowercase"
+                        )
                     ),
                     _ => false,
                 };

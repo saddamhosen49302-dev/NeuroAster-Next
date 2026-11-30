@@ -122,6 +122,14 @@ impl Checker {
             SemTy::Fn(vec![SemTy::String], Box::new(SemTy::String)),
         );
         globals.insert(
+            "aster_str_to_uppercase".into(),
+            SemTy::Fn(vec![SemTy::String], Box::new(SemTy::String)),
+        );
+        globals.insert(
+            "aster_str_to_lowercase".into(),
+            SemTy::Fn(vec![SemTy::String], Box::new(SemTy::String)),
+        );
+        globals.insert(
             "aster_str_contains".into(),
             SemTy::Fn(vec![SemTy::String, SemTy::String], Box::new(SemTy::Bool)),
         );
@@ -2041,7 +2049,7 @@ impl Checker {
                         segs[0].as_str(),
                         "print" | "println" | "print_int" | "print_str"
                         | "print_bool" | "print_float" | "print_char"
-                        | "dbg" | "len" | "strlen" | "aster_str_trim" | "aster_str_contains" | "aster_str_starts_with" | "aster_str_ends_with"
+                        | "dbg" | "len" | "strlen" | "aster_str_trim" | "aster_str_to_uppercase" | "aster_str_to_lowercase" | "aster_str_contains" | "aster_str_starts_with" | "aster_str_ends_with"
                     )
                 } else {
                     false

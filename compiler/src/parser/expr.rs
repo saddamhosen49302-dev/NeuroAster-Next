@@ -165,6 +165,33 @@ impl Parser {
                             }
                         }
                     }
+                    // Track #4: `.to_uppercase()` / `.to_lowercase()` on string-typed variable
+                    if (name == "to_uppercase" || name == "to_lowercase") && self.at(TokenKind::LParen) {
+                        if let ExprKind::Path(segs) = &expr.kind {
+                            if segs.len() == 1 && self.string_vars.contains(&segs[0]) {
+                                let helper = if name == "to_uppercase" {
+                                    "aster_str_to_uppercase"
+                                } else {
+                                    "aster_str_to_lowercase"
+                                };
+                                self.bump();
+                                self.expect(TokenKind::RParen, "`)`");
+                                let span = expr.span.merge(self.prev_span());
+                                let var_expr = expr.clone();
+                                expr = Expr::new(
+                                    ExprKind::Call {
+                                        callee: Box::new(Expr::new(
+                                            ExprKind::Path(vec![helper.into()]),
+                                            span,
+                                        )),
+                                        args: vec![var_expr],
+                                    },
+                                    span,
+                                );
+                                continue;
+                            }
+                        }
+                    }
                     // Track #4: `.trim()` on string-typed variable -> aster_str_trim(s)
                     if name == "trim" && self.at(TokenKind::LParen) {
                         if let ExprKind::Path(segs) = &expr.kind {

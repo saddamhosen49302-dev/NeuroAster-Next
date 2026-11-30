@@ -2134,3 +2134,31 @@ fn str_starts_ends_with_wasm_llvm_plc_backends() {
     let st = super::emit_plc_st(&file).expect("plc_st error");
     assert!(st.contains("(LEFT(") && st.contains("(RIGHT("), "missing PLC-ST LEFT/RIGHT:\n{}", st);
 }
+
+#[test]
+fn str_case_c_codegen_and_raii() {
+    let c = emit_ok("fn f() -> int { let s = \"NeuroAster\"; let u = s.to_uppercase(); let l = s.to_lowercase(); if u.contains(\"ASTER\") && l.starts_with(\"neuro\") { u.len() } else { 0 } }");
+    assert!(c.contains("char* u = aster_str_to_uppercase(s);"), "expected char* u inference, got:\n{}", c);
+    assert!(c.contains("char* l = aster_str_to_lowercase(s);"), "expected char* l inference, got:\n{}", c);
+    assert!(c.contains("free(u); u = NULL;"), "expected RAII free on u, got:\n{}", c);
+    assert!(c.contains("free(l); l = NULL;"), "expected RAII free on l, got:\n{}", c);
+    assert!(c.contains("free(s); s = NULL;"), "expected RAII free on s, got:\n{}", c);
+}
+
+#[test]
+fn str_case_wasm_llvm_plc_backends() {
+    let file = parse_source("fn f() -> bool { let s = \"Aster\"; let u = s.to_uppercase(); let l = s.to_lowercase(); u.starts_with(\"AST\") && l.ends_with(\"ter\") }").expect("parse error");
+
+    let wat = super::emit_wasm(&file).expect("wasm error");
+    assert!(wat.contains("(import \"env\" \"aster_str_to_uppercase\" (func $aster_str_to_uppercase (param i32) (result i32)))"), "missing wasm upper import:\n{}", wat);
+    assert!(wat.contains("(import \"env\" \"aster_str_to_lowercase\" (func $aster_str_to_lowercase (param i32) (result i32)))"), "missing wasm lower import:\n{}", wat);
+    assert!(wat.contains("call $aster_str_to_uppercase"), "missing wasm upper call:\n{}", wat);
+    assert!(wat.contains("call $aster_str_to_lowercase"), "missing wasm lower call:\n{}", wat);
+
+    let ll = super::emit_llvm(&file).expect("llvm error");
+    assert!(ll.contains("declare i64 @aster_str_to_uppercase(i64)"), "missing llvm upper decl:\n{}", ll);
+    assert!(ll.contains("declare i64 @aster_str_to_lowercase(i64)"), "missing llvm lower decl:\n{}", ll);
+
+    let st = super::emit_plc_st(&file).expect("plc_st error");
+    assert!(st.contains("UPPER(") && st.contains("LOWER("), "missing PLC-ST UPPER/LOWER:\n{}", st);
+}

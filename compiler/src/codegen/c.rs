@@ -267,7 +267,7 @@ impl CEmitter {
                 // Phase 3b-2-i: capture detection + store in closure_defs
                 let mut bound: std::collections::HashSet<String> = std::collections::HashSet::new();
                 for (pn, _) in params { bound.insert(pn.clone()); }
-                let builtins: [&str; 14] = ["print", "println", "print_int", "print_str", "print_bool", "print_float", "print_char", "drop", "len", "strlen", "aster_str_trim", "aster_str_contains", "aster_str_starts_with", "aster_str_ends_with"];
+                let builtins: [&str; 16] = ["print", "println", "print_int", "print_str", "print_bool", "print_float", "print_char", "drop", "len", "strlen", "aster_str_trim", "aster_str_to_uppercase", "aster_str_to_lowercase", "aster_str_contains", "aster_str_starts_with", "aster_str_ends_with"];
                 let mut known_fns: std::collections::HashSet<String> = self.fn_sigs.keys().cloned().collect();
                 for b in builtins.iter() { known_fns.insert(b.to_string()); }
                 let known_types: std::collections::HashSet<String> = self.struct_defs.keys().cloned()
@@ -1549,6 +1549,32 @@ impl CEmitter {
             self.out.push_str("    while (len > 0 && (s[len - 1] == ' ' || s[len - 1] == '\\t' || s[len - 1] == '\\n' || s[len - 1] == '\\r')) len--;\n");
             self.out.push_str("    char* r = (char*)malloc(len + 1);\n");
             self.out.push_str("    if (r) { memcpy(r, s, len); r[len] = '\\0'; }\n");
+            self.out.push_str("    return r;\n");
+            self.out.push_str("}\n\n");
+            self.out.push_str("__attribute__((unused)) static char* aster_str_to_uppercase(const char* s) {\n");
+            self.out.push_str("    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\\0'; return z; }\n");
+            self.out.push_str("    size_t len = strlen(s);\n");
+            self.out.push_str("    char* r = (char*)malloc(len + 1);\n");
+            self.out.push_str("    if (r) {\n");
+            self.out.push_str("        for (size_t i = 0; i < len; i++) {\n");
+            self.out.push_str("            char c = s[i];\n");
+            self.out.push_str("            r[i] = (c >= 'a' && c <= 'z') ? (char)(c - 32) : c;\n");
+            self.out.push_str("        }\n");
+            self.out.push_str("        r[len] = '\\0';\n");
+            self.out.push_str("    }\n");
+            self.out.push_str("    return r;\n");
+            self.out.push_str("}\n\n");
+            self.out.push_str("__attribute__((unused)) static char* aster_str_to_lowercase(const char* s) {\n");
+            self.out.push_str("    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\\0'; return z; }\n");
+            self.out.push_str("    size_t len = strlen(s);\n");
+            self.out.push_str("    char* r = (char*)malloc(len + 1);\n");
+            self.out.push_str("    if (r) {\n");
+            self.out.push_str("        for (size_t i = 0; i < len; i++) {\n");
+            self.out.push_str("            char c = s[i];\n");
+            self.out.push_str("            r[i] = (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c;\n");
+            self.out.push_str("        }\n");
+            self.out.push_str("        r[len] = '\\0';\n");
+            self.out.push_str("    }\n");
             self.out.push_str("    return r;\n");
             self.out.push_str("}\n\n");
             self.out.push_str("__attribute__((unused)) static bool aster_str_contains(const char* s, const char* sub) {\n");
@@ -4125,7 +4151,10 @@ impl CEmitter {
                         }
                     }
                     if segs.len() == 1 {
-                        if segs[0] == "aster_str_trim" {
+                        if segs[0] == "aster_str_trim"
+                            || segs[0] == "aster_str_to_uppercase"
+                            || segs[0] == "aster_str_to_lowercase"
+                        {
                             return Some(CType::String);
                         }
                         if segs[0] == "aster_str_contains"

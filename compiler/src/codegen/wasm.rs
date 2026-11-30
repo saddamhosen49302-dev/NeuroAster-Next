@@ -429,6 +429,10 @@ impl WasmEmitter {
         self.ind();
         writeln!(self.out, "(import \"env\" \"aster_str_trim\" (func $aster_str_trim (param i32) (result i32)))").ok();
         self.ind();
+        writeln!(self.out, "(import \"env\" \"aster_str_to_uppercase\" (func $aster_str_to_uppercase (param i32) (result i32)))").ok();
+        self.ind();
+        writeln!(self.out, "(import \"env\" \"aster_str_to_lowercase\" (func $aster_str_to_lowercase (param i32) (result i32)))").ok();
+        self.ind();
         writeln!(self.out, "(import \"env\" \"aster_str_contains\" (func $aster_str_contains (param i32 i32) (result i32)))").ok();
         self.ind();
         writeln!(self.out, "(import \"env\" \"aster_str_starts_with\" (func $aster_str_starts_with (param i32 i32) (result i32)))").ok();
@@ -1463,6 +1467,8 @@ impl WasmEmitter {
                             "print" | "print_int" => return Some(WasmTy::Void),
                             "strlen" => return Some(WasmTy::I64),
                             "aster_str_trim"
+                            | "aster_str_to_uppercase"
+                            | "aster_str_to_lowercase"
                             | "aster_str_contains"
                             | "aster_str_starts_with"
                             | "aster_str_ends_with" => return Some(WasmTy::I32),
