@@ -2930,6 +2930,13 @@ impl Checker {
                 }
                 (**ret).clone()
             }
+            SemTy::Generic(gname)
+                if self.generic_scopes.iter().rev().any(|scope| {
+                    scope.get(gname).is_some_and(|bounds| bounds.iter().any(|b| b == "Fn"))
+                }) =>
+            {
+                self.expected_ret.clone()
+            }
             SemTy::Ref(_) => SemTy::Error,
             SemTy::Error => SemTy::Error,
             other => {

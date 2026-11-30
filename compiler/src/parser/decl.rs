@@ -55,6 +55,24 @@ impl Parser {
                                         self.eat(TokenKind::Gt);
                                     }
                                 }
+                                // P3c-p1: optional HRTB `for<'a, ...>` binder before trait bound
+                                if matches!(self.current(), TokenKind::For) {
+                                    self.bump();
+                                    if self.eat(TokenKind::Lt) {
+                                        while !self.at(TokenKind::Gt) && !self.at(TokenKind::Eof) {
+                                            if matches!(self.current(), TokenKind::Lifetime(_)) {
+                                                self.bump();
+                                            } else {
+                                                self.error("expected lifetime parameter in `for<...>`");
+                                                break;
+                                            }
+                                            if !self.eat(TokenKind::Comma) {
+                                                break;
+                                            }
+                                        }
+                                        self.eat(TokenKind::Gt);
+                                    }
+                                }
                                 if let TokenKind::Ident(b) = self.current().clone() {
                                     self.bump();
                                     // P3c-p1: `Fn(params) -> ret` signature — consume syntactically

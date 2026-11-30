@@ -1445,7 +1445,6 @@ fn probe_covariance_ok() {
 }
 
 #[test]
-#[ignore = "gap: HRTB `for<'a>` not yet parsed (parser work pending)"]
 fn probe_hrtb_syntax_parses() {
     use std::fs;
     let dir = std::env::temp_dir().join(format!("aster_probe_hrtb_{}_{}",
