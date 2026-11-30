@@ -138,6 +138,8 @@ impl LlvmEmitter {
         writeln!(self.out, "declare i64 @aster_str_replace(i64, i64, i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_substring(i64, i64, i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_char_at(i64, i64)").ok();
+        writeln!(self.out, "declare i64 @aster_str_repeat(i64, i64)").ok();
+        writeln!(self.out, "declare i64 @aster_str_pad_left(i64, i64, i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_index_of(i64, i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_is_empty(i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_contains(i64, i64)").ok();

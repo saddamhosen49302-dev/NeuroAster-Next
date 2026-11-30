@@ -267,7 +267,7 @@ impl CEmitter {
                 // Phase 3b-2-i: capture detection + store in closure_defs
                 let mut bound: std::collections::HashSet<String> = std::collections::HashSet::new();
                 for (pn, _) in params { bound.insert(pn.clone()); }
-                let builtins: [&str; 21] = ["print", "println", "print_int", "print_str", "print_bool", "print_float", "print_char", "drop", "len", "strlen", "aster_str_trim", "aster_str_to_uppercase", "aster_str_to_lowercase", "aster_str_replace", "aster_str_substring", "aster_str_char_at", "aster_str_index_of", "aster_str_is_empty", "aster_str_contains", "aster_str_starts_with", "aster_str_ends_with"];
+                let builtins: [&str; 23] = ["print", "println", "print_int", "print_str", "print_bool", "print_float", "print_char", "drop", "len", "strlen", "aster_str_trim", "aster_str_to_uppercase", "aster_str_to_lowercase", "aster_str_replace", "aster_str_substring", "aster_str_char_at", "aster_str_repeat", "aster_str_pad_left", "aster_str_index_of", "aster_str_is_empty", "aster_str_contains", "aster_str_starts_with", "aster_str_ends_with"];
                 let mut known_fns: std::collections::HashSet<String> = self.fn_sigs.keys().cloned().collect();
                 for b in builtins.iter() { known_fns.insert(b.to_string()); }
                 let known_types: std::collections::HashSet<String> = self.struct_defs.keys().cloned()
@@ -1627,6 +1627,34 @@ impl CEmitter {
             self.out.push_str("    if ((size_t)idx >= sl) return '\\0';\n");
             self.out.push_str("    return s[(size_t)idx];\n");
             self.out.push_str("}\n\n");
+            self.out.push_str("__attribute__((unused)) static char* aster_str_repeat(const char* s, int64_t count) {\n");
+            self.out.push_str("    if (!s || count <= 0) { char* z = (char*)malloc(1); if (z) z[0] = '\\0'; return z; }\n");
+            self.out.push_str("    size_t sl = strlen(s);\n");
+            self.out.push_str("    size_t n = sl * (size_t)count;\n");
+            self.out.push_str("    char* r = (char*)malloc(n + 1);\n");
+            self.out.push_str("    if (r) {\n");
+            self.out.push_str("        for (int64_t i = 0; i < count; i++) { memcpy(r + (size_t)i * sl, s, sl); }\n");
+            self.out.push_str("        r[n] = '\\0';\n");
+            self.out.push_str("    }\n");
+            self.out.push_str("    return r;\n");
+            self.out.push_str("}\n\n");
+            self.out.push_str("__attribute__((unused)) static char* aster_str_pad_left(const char* s, int64_t width, char ch) {\n");
+            self.out.push_str("    const char* src = s ? s : \"\";\n");
+            self.out.push_str("    size_t sl = strlen(src);\n");
+            self.out.push_str("    if (width <= 0 || (size_t)width <= sl) {\n");
+            self.out.push_str("        char* r = (char*)malloc(sl + 1);\n");
+            self.out.push_str("        if (r) memcpy(r, src, sl + 1);\n");
+            self.out.push_str("        return r;\n");
+            self.out.push_str("    }\n");
+            self.out.push_str("    size_t total = (size_t)width;\n");
+            self.out.push_str("    size_t pad = total - sl;\n");
+            self.out.push_str("    char* r = (char*)malloc(total + 1);\n");
+            self.out.push_str("    if (r) {\n");
+            self.out.push_str("        memset(r, (int)ch, pad);\n");
+            self.out.push_str("        memcpy(r + pad, src, sl + 1);\n");
+            self.out.push_str("    }\n");
+            self.out.push_str("    return r;\n");
+            self.out.push_str("}\n\n");
             self.out.push_str("__attribute__((unused)) static int64_t aster_str_index_of(const char* s, const char* sub) {\n");
             self.out.push_str("    if (!s || !sub) return -1;\n");
             self.out.push_str("    const char* p = strstr(s, sub);\n");
@@ -1854,7 +1882,7 @@ impl CEmitter {
                         if segs.len() == 1
                             && matches!(
                                 segs[0].as_str(),
-                                "aster_str_trim" | "aster_str_to_uppercase" | "aster_str_to_lowercase" | "aster_str_replace" | "aster_str_substring"
+                                "aster_str_trim" | "aster_str_to_uppercase" | "aster_str_to_lowercase" | "aster_str_replace" | "aster_str_substring" | "aster_str_repeat" | "aster_str_pad_left"
                             )
                 )
         )
@@ -4392,6 +4420,8 @@ impl CEmitter {
                             || segs[0] == "aster_str_to_lowercase"
                             || segs[0] == "aster_str_replace"
                             || segs[0] == "aster_str_substring"
+                            || segs[0] == "aster_str_repeat"
+                            || segs[0] == "aster_str_pad_left"
                         {
                             return Some(CType::String);
                         }

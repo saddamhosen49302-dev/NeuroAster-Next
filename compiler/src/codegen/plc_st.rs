@@ -1053,6 +1053,24 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                         self.out.push_str(") + 1, 1)");
                         return;
                     }
+                    if segs.len() == 1 && segs[0] == "aster_str_repeat" && args.len() == 2 {
+                        self.out.push_str("aster_str_repeat(");
+                        self.emit_expr(&args[0]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[1]);
+                        self.out.push(')');
+                        return;
+                    }
+                    if segs.len() == 1 && segs[0] == "aster_str_pad_left" && args.len() == 3 {
+                        self.out.push_str("aster_str_pad_left(");
+                        self.emit_expr(&args[0]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[1]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[2]);
+                        self.out.push(')');
+                        return;
+                    }
                     if segs.len() == 1 && segs[0] == "aster_str_index_of" && args.len() == 2 {
                         self.out.push_str("(FIND(");
                         self.emit_expr(&args[0]);
@@ -1149,6 +1167,24 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                         self.out.push_str(", (");
                         self.emit_expr(&args[1]);
                         self.out.push_str(") + 1, 1)");
+                        return;
+                    }
+                    if segs.len() == 1 && segs[0] == "aster_str_repeat" && args.len() == 2 {
+                        self.out.push_str("aster_str_repeat(");
+                        self.emit_expr(&args[0]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[1]);
+                        self.out.push(')');
+                        return;
+                    }
+                    if segs.len() == 1 && segs[0] == "aster_str_pad_left" && args.len() == 3 {
+                        self.out.push_str("aster_str_pad_left(");
+                        self.emit_expr(&args[0]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[1]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[2]);
+                        self.out.push(')');
                         return;
                     }
                     if segs.len() == 1 && segs[0] == "aster_str_index_of" && args.len() == 2 {

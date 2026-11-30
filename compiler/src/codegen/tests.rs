@@ -2264,3 +2264,28 @@ fn str_substring_and_char_at_wasm_llvm_plc_backends() {
     assert!(ll.contains("declare i64 @aster_str_substring(i64, i64, i64)"), "missing llvm substring decl:\n{}", ll);
     assert!(ll.contains("declare i64 @aster_str_char_at(i64, i64)"), "missing llvm char_at decl:\n{}", ll);
 }
+
+#[test]
+fn str_repeat_and_pad_left_c_codegen() {
+    let c = emit_ok("fn f() -> int { let s = \"  ab  \"; let rep: string = s.trim().repeat(3); let pad: string = rep.pad_left(8, '0'); if pad.len() == 8 && pad.char_at(0) == '0' { 1 } else { 0 } }");
+    assert!(c.contains("aster_str_repeat("), "expected aster_str_repeat call, got:\n{}", c);
+    assert!(c.contains("aster_str_pad_left("), "expected aster_str_pad_left call, got:\n{}", c);
+    assert!(c.contains("char* __aster_str_tmp_"), "expected hoisted intermediate heap temp for s.trim().repeat(...), got:\n{}", c);
+    assert!(c.contains("free(__aster_str_tmp_"), "expected RAII free for intermediate heap temp, got:\n{}", c);
+}
+
+#[test]
+fn str_repeat_and_pad_left_wasm_llvm_plc_backends() {
+    let file = parse_source("fn f() -> int { let s = \"ab\"; let rep: string = s.repeat(3); 1 }").expect("parse error");
+
+    let wat = super::emit_wasm(&file).expect("wasm error");
+    assert!(wat.contains("call $aster_str_repeat"), "missing wasm repeat call:\n{}", wat);
+
+    let st = super::emit_plc_st(&file).expect("plc_st error");
+    assert!(st.contains("aster_str_repeat("), "missing PLC-ST repeat call:\n{}", st);
+
+    let llvm_file = parse_source("fn f() -> int { let r = aster_str_repeat(\"ab\", 3); aster_str_pad_left(r, 8, 48); 1 }").expect("parse error");
+    let ll = super::emit_llvm(&llvm_file).expect("llvm error");
+    assert!(ll.contains("declare i64 @aster_str_repeat(i64, i64)"), "missing llvm repeat decl:\n{}", ll);
+    assert!(ll.contains("declare i64 @aster_str_pad_left(i64, i64, i64)"), "missing llvm pad_left decl:\n{}", ll);
+}

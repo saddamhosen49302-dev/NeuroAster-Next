@@ -20,6 +20,8 @@ impl Parser {
                                 | "aster_str_to_lowercase"
                                 | "aster_str_replace"
                                 | "aster_str_substring"
+                                | "aster_str_repeat"
+                                | "aster_str_pad_left"
                                 | "aster_strcat"
                         )
             ),
@@ -261,6 +263,46 @@ impl Parser {
                                     span,
                                 )),
                                 args: vec![var_expr, from_arg, to_arg],
+                            },
+                            span,
+                        );
+                        continue;
+                    }
+                    // Track #4: `.repeat(count)` on string expr -> aster_str_repeat(s, count)
+                    if name == "repeat" && self.at(TokenKind::LParen) && self.is_string_expr(&expr) {
+                        self.bump();
+                        let count_arg = self.parse_expr(0);
+                        self.expect(TokenKind::RParen, "`)`");
+                        let span = expr.span.merge(self.prev_span());
+                        let var_expr = expr.clone();
+                        expr = Expr::new(
+                            ExprKind::Call {
+                                callee: Box::new(Expr::new(
+                                    ExprKind::Path(vec!["aster_str_repeat".into()]),
+                                    span,
+                                )),
+                                args: vec![var_expr, count_arg],
+                            },
+                            span,
+                        );
+                        continue;
+                    }
+                    // Track #4: `.pad_left(width, ch)` on string expr -> aster_str_pad_left(s, width, ch)
+                    if name == "pad_left" && self.at(TokenKind::LParen) && self.is_string_expr(&expr) {
+                        self.bump();
+                        let width_arg = self.parse_expr(0);
+                        self.expect(TokenKind::Comma, "`,`");
+                        let ch_arg = self.parse_expr(0);
+                        self.expect(TokenKind::RParen, "`)`");
+                        let span = expr.span.merge(self.prev_span());
+                        let var_expr = expr.clone();
+                        expr = Expr::new(
+                            ExprKind::Call {
+                                callee: Box::new(Expr::new(
+                                    ExprKind::Path(vec!["aster_str_pad_left".into()]),
+                                    span,
+                                )),
+                                args: vec![var_expr, width_arg, ch_arg],
                             },
                             span,
                         );

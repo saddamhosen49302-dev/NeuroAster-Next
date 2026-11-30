@@ -151,6 +151,20 @@ impl Checker {
             ),
         );
         globals.insert(
+            "aster_str_repeat".into(),
+            SemTy::Fn(
+                vec![SemTy::String, SemTy::Int],
+                Box::new(SemTy::String),
+            ),
+        );
+        globals.insert(
+            "aster_str_pad_left".into(),
+            SemTy::Fn(
+                vec![SemTy::String, SemTy::Int, SemTy::Char],
+                Box::new(SemTy::String),
+            ),
+        );
+        globals.insert(
             "aster_str_index_of".into(),
             SemTy::Fn(vec![SemTy::String, SemTy::String], Box::new(SemTy::Int)),
         );
