@@ -90,6 +90,14 @@ fn collect_ty_lifetimes(ty: &Ty, out: &mut std::collections::HashSet<String>) {
 /// P3b-p1: true if the expression is a compile-time-known literal
 /// (transitively through Paren), i.e. `42`, `(42)`, `"str"`, `true`.
 /// Used to decide whether `&expr` can be promoted to `&'static`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(dead_code)]
+enum Variance {
+    Covariant,
+    Invariant,
+    Bivariant,
+}
+
 fn is_literal_expr(expr: &Expr) -> bool {
     match &expr.kind {
         ExprKind::Lit(_) => true,
@@ -396,6 +404,28 @@ impl Checker {
                         );
                         field_statics.insert(f.name.clone(), is_static);
                     }
+                    let _variance = if sd.fields.iter().any(|f| {
+                        matches!(&f.ty.kind, TyKind::Ref { mutable: true, lifetime: Some(lt), .. } if lt == "static")
+                    }) {
+                        Variance::Invariant
+                    } else if sd.fields.iter().any(|f| {
+                        matches!(&f.ty.kind, TyKind::Ref { lifetime: Some(_), .. })
+                    }) {
+                        Variance::Covariant
+                    } else {
+                        Variance::Bivariant
+                    };
+                    let _variance = if sd.fields.iter().any(|f| {
+                        matches!(&f.ty.kind, TyKind::Ref { mutable: true, lifetime: Some(lt), .. } if lt == "static")
+                    }) {
+                        Variance::Invariant
+                    } else if sd.fields.iter().any(|f| {
+                        matches!(&f.ty.kind, TyKind::Ref { lifetime: Some(_), .. })
+                    }) {
+                        Variance::Covariant
+                    } else {
+                        Variance::Bivariant
+                    };
                     self.structs.insert(sd.name.clone(), fields);
                     self.struct_field_static.insert(sd.name.clone(), field_statics);
                 }
@@ -993,7 +1023,24 @@ impl Checker {
         // P3c-p3 probe C: `return Wrap { r: &local }` Ã¢â‚¬â€ struct containing ref to
         // local would dangle on return. Same bug class as `return &local`,
         // wrapped in a struct. Catch before the direct-case check.
-        if let ExprKind::StructLit { fields, .. } = &expr.kind {
+        if let ExprKind::StructLit { name, fields } = &expr.kind {
+            if let Some(fstatics) = self.struct_field_static.get(name) {
+                for (fname, fval) in fields {
+                    if fstatics.get(fname) == Some(&true) {
+                        if let ExprKind::Unary { op: UnOp::Ref | UnOp::RefMut, expr: inner } = &fval.kind {
+                            if !is_literal_expr(inner) {
+                                collector.emit(Diagnostic::error(
+                                    format!(
+                                        "field `{}` of `{}` expects `&'static T` (invariant/static lifetime); `&{:?}` cannot be promoted",
+                                        fname, name, inner.kind
+                                    ),
+                                    fval.span,
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
             for (fname, fval) in fields {
                 if let ExprKind::Unary { op: UnOp::Ref | UnOp::RefMut, expr: inner } = &fval.kind {
                     if let ExprKind::Path(segs) = &inner.kind {

@@ -1425,7 +1425,6 @@ fn probe_static_ref_parses() {
 }
 
 #[test]
-#[ignore = "gap: needs proper variance test — previous test was buggy (Wrap + int)"]
 fn probe_covariance_ok() {
     use std::fs;
     let dir = std::env::temp_dir().join(format!("aster_probe_cov_{}_{}",
@@ -1433,10 +1432,10 @@ fn probe_covariance_ok() {
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    // Wrapper<'a> is covariant in 'a. Returning a shorter-lived Wrapper as
-    // a longer-lived one requires variance-aware type checking.
+    // Wrapper<'a> is covariant in 'a: both local borrowed `Wrap` and `'static`
+    // literal `Wrap { inner: &5 }` flow covariantly into `consume(_w: Wrap)`.
     fs::write(dir.join("main.ast"),
-        "struct Wrap<'a> { inner: &'a int }\nfn consume(_w: Wrap) -> int { return 0; }\nfn produce() -> Wrap {\n    let x = 5;\n    let w = Wrap { inner: &x };\n    return w;\n}\nfn main() -> int { return produce() + consume(Wrap { inner: &5 }); }\n").unwrap();
+        "struct Wrap<'a> { inner: &'a int }\nfn consume(_w: Wrap) -> int { return 0; }\nfn main() -> int {\n    let x = 5;\n    let w = Wrap { inner: &x };\n    return consume(w) + consume(Wrap { inner: &5 });\n}\n").unwrap();
     let src = fs::read_to_string(dir.join("main.ast")).unwrap();
     let file = crate::loader::load_with_mods(&src, &dir.join("main.ast")).expect("load");
     let res = check(&file);
