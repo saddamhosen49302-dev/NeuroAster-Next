@@ -125,6 +125,7 @@ struct CEmitter {
     in_async_poll: bool,
     current_enclosing_params: Option<Vec<(String, CType)>>,
     env_vars: HashMap<String, String>,
+    var_closure_ids: HashMap<String, String>,
     struct_defs: HashMap<String, Vec<(String, CType)>>,
     enums: HashMap<String, Vec<String>>,
     enum_payloads: HashMap<String, HashMap<String, Vec<CType>>>,
@@ -164,6 +165,7 @@ impl CEmitter {
             in_async_poll: false,
             current_enclosing_params: None,
             env_vars: HashMap::new(),
+            var_closure_ids: HashMap::new(),
             closure_counter: 0,
             struct_defs: HashMap::new(),
             enums: HashMap::new(),
@@ -859,6 +861,28 @@ impl CEmitter {
         }
         for (id, params, ret, body, captures) in &closures_snapshot {
             self.emit_closure_fn(id, params, ret, body, captures);
+            if !captures.is_empty() {
+                let ret_ct: CType = ret.clone().unwrap_or(CType::Int);
+                write!(self.out, "static {} {}_trampoline(", ret_ct.to_c(), id).ok();
+                for (i, (pname, pct)) in params.iter().enumerate() {
+                    if i > 0 { self.out.push_str(", "); }
+                    write!(self.out, "{} {}", pct.to_c(), pname).ok();
+                }
+                if !params.is_empty() { self.out.push_str(", "); }
+                writeln!(self.out, "int64_t* __raw_env) {{").ok();
+                if matches!(ret_ct, CType::Unit) {
+                    write!(self.out, "    {}(", id).ok();
+                } else {
+                    write!(self.out, "    return {}(", id).ok();
+                }
+                for (i, (pname, _)) in params.iter().enumerate() {
+                    if i > 0 { self.out.push_str(", "); }
+                    self.out.push_str(pname);
+                }
+                if !params.is_empty() { self.out.push_str(", "); }
+                writeln!(self.out, "({}_env_t*)(intptr_t)__raw_env);", id).ok();
+                writeln!(self.out, "}}\n").ok();
+            }
         }
         // Traits-1A: impl method decls
         for item in &file.items {
@@ -1527,6 +1551,43 @@ impl CEmitter {
     }
 
     fn emit_fn_body(&mut self, sig: &FnSig) {
+        if sig.name.starts_with("aster_call_capfn_") {
+            let ret_ct = sig.ret.as_ref().map(|t| self.ty_to_ctype(t, Span::dummy())).unwrap_or(CType::Unit);
+            self.write_indent();
+            write!(self.out, "{} {}(", ret_ct.to_c(), sig.name).ok();
+            for (i, (pname, pty)) in sig.params.iter().enumerate() {
+                if i > 0 { self.out.push_str(", "); }
+                let pct = self.ty_to_ctype(pty, Span::dummy());
+                write!(self.out, "{} {}", pct.to_c(), pname).ok();
+            }
+            writeln!(self.out, ") {{").ok();
+            self.indent += 1;
+            self.write_indent();
+            if sig.params.len() >= 2 {
+                let fn_param = &sig.params[0].0;
+                if !matches!(ret_ct, CType::Unit) {
+                    write!(self.out, "return (({} (*) (", ret_ct.to_c()).ok();
+                } else {
+                    self.out.push_str("((void (*) (");
+                }
+                for (i, (_, pty)) in sig.params[1..].iter().enumerate() {
+                    if i > 0 { self.out.push_str(", "); }
+                    let pct = self.ty_to_ctype(pty, Span::dummy());
+                    write!(self.out, "{}, ", pct.to_c()).ok();
+                }
+                writeln!(self.out, "int64_t*))(intptr_t)({}.fn_ptr))(", fn_param).ok();
+                for (i, (pname, _)) in sig.params[1..].iter().enumerate() {
+                    if i > 0 { self.out.push_str(", "); }
+                    self.out.push_str(pname);
+                }
+                if sig.params.len() > 1 { self.out.push_str(", "); }
+                writeln!(self.out, "{}.env);", fn_param).ok();
+            }
+            self.indent -= 1;
+            self.write_indent();
+            writeln!(self.out, "}}\n").ok();
+            return;
+        }
         // D-4a: same skip as emit_fn_decl (see comment there).
         if !sig.generic_params.is_empty() {
             return;
@@ -2221,6 +2282,7 @@ impl CEmitter {
                                 }
                                 self.out.push_str("};\n");
                                 self.env_vars.insert(name.clone(), env_var);
+                                self.var_closure_ids.insert(name.clone(), id.clone());
                             }
                             self.write_indent();
                             self.out.push_str(&ret_ct.to_c());
@@ -3404,6 +3466,30 @@ impl CEmitter {
                 // Phase 3b-2-v: call to env-capturing fn var â€” pass &env
                 if let ExprKind::Path(segs) = &callee.kind {
                     if segs.len() == 1 {
+                        if segs[0] == "__aster_trampoline_of" && args.len() == 1 {
+                            if let ExprKind::Path(asegs) = &args[0].kind {
+                                if asegs.len() == 1 {
+                                    if let Some(cid) = self.var_closure_ids.get(&asegs[0]).cloned() {
+                                        write!(self.out, "((int64_t*)(intptr_t)(&{}_trampoline))", cid).ok();
+                                        return;
+                                    }
+                                }
+                            }
+                            self.out.push_str("((int64_t*)0)");
+                            return;
+                        }
+                        if segs[0] == "__aster_env_of" && args.len() == 1 {
+                            if let ExprKind::Path(asegs) = &args[0].kind {
+                                if asegs.len() == 1 {
+                                    if let Some(env_var) = self.env_vars.get(&asegs[0]).cloned() {
+                                        write!(self.out, "((int64_t*)(intptr_t)(&{}))", env_var).ok();
+                                        return;
+                                    }
+                                }
+                            }
+                            self.out.push_str("((int64_t*)0)");
+                            return;
+                        }
                         if let Some(env_var) = self.env_vars.get(&segs[0]).cloned() {
                             self.out.push_str(&segs[0]);
                             self.out.push('(');

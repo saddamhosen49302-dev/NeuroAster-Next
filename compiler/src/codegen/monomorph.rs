@@ -19,6 +19,7 @@ enum LitKind {
     Char,
     Struct(String),
     Fn(Vec<Ty>, Box<Ty>),
+    CapFn(Vec<Ty>, Box<Ty>),
 }
 
 fn ty_mangle_part(ty: &Ty) -> String {
@@ -71,6 +72,10 @@ impl LitKind {
                 let ps: Vec<String> = params.iter().map(ty_mangle_part).collect();
                 format!("fn_{}_to_{}", ps.join("_"), ty_mangle_part(ret))
             }
+            LitKind::CapFn(params, ret) => {
+                let ps: Vec<String> = params.iter().map(ty_mangle_part).collect();
+                format!("capfn_{}_to_{}", ps.join("_"), ty_mangle_part(ret))
+            }
         }
     }
 
@@ -81,6 +86,10 @@ impl LitKind {
                     params: params.clone(),
                     ret: ret.clone(),
                 },
+                Span::dummy(),
+            ),
+            LitKind::CapFn(_params, _ret) => Ty::new(
+                TyKind::Path(vec![format!("aster_{}", self.suffix())]),
                 Span::dummy(),
             ),
             _ => Ty::new(
@@ -158,6 +167,7 @@ pub fn specialize_generic_fns(file: &File) -> File {
     let mut new_items: Vec<Item> = Vec::new();
     let mut spec_map: HashMap<(String, LitKind), String> = HashMap::new();
 
+    let mut emitted_capfn_structs: Vec<String> = Vec::new();
     for item in &file.items {
         if let ItemKind::Fn(sig) = &item.kind {
             if let Some(gname) = generic_fns.get(&sig.name) {
@@ -170,6 +180,14 @@ pub fn specialize_generic_fns(file: &File) -> File {
                             continue;
                         }
                         seen.push(kind.clone());
+                        if let LitKind::CapFn(ref cparams, ref cret) = kind {
+                            let struct_name = format!("aster_{}", kind.suffix());
+                            if !emitted_capfn_structs.contains(&struct_name) {
+                                emitted_capfn_structs.push(struct_name.clone());
+                                new_items.push(make_capfn_struct_item(&struct_name));
+                                new_items.push(make_capfn_caller_fn_item(&kind.suffix(), &struct_name, cparams, cret));
+                            }
+                        }
                         let new_name = format!("{}_{}", sig.name, kind.suffix());
                         let new_sig = specialize_sig(sig, gname, kind.clone(), &new_name);
                         new_items.push(Item {
@@ -308,6 +326,95 @@ fn walk_expr_for_any_calls(
     }
 }
 
+fn rewrite_capfn_calls_in_block(block: &mut Block, fn_param: &str, cparams: &[Ty], cret: &Ty) {
+    for stmt in &mut block.stmts {
+        match &mut stmt.kind {
+            StmtKind::Let { init: Some(e), .. } => {
+                rewrite_capfn_calls_in_expr(e, fn_param, cparams, cret);
+            }
+            StmtKind::Assign { target, value } => {
+                rewrite_capfn_calls_in_expr(target, fn_param, cparams, cret);
+                rewrite_capfn_calls_in_expr(value, fn_param, cparams, cret);
+            }
+            StmtKind::Expr(e) => rewrite_capfn_calls_in_expr(e, fn_param, cparams, cret),
+            StmtKind::Return(Some(e)) | StmtKind::Break(Some(e)) => {
+                rewrite_capfn_calls_in_expr(e, fn_param, cparams, cret);
+            }
+            StmtKind::While { cond, body } => {
+                rewrite_capfn_calls_in_expr(cond, fn_param, cparams, cret);
+                rewrite_capfn_calls_in_block(body, fn_param, cparams, cret);
+            }
+            _ => {}
+        }
+    }
+    if let Some(tail) = &mut block.tail {
+        rewrite_capfn_calls_in_expr(tail, fn_param, cparams, cret);
+    }
+}
+
+fn rewrite_capfn_calls_in_expr(expr: &mut Expr, fn_param: &str, cparams: &[Ty], cret: &Ty) {
+    if let ExprKind::Call { callee, args } = &mut expr.kind {
+        for a in args.iter_mut() {
+            rewrite_capfn_calls_in_expr(a, fn_param, cparams, cret);
+        }
+        let _ = (cparams, cret);
+        if let ExprKind::Path(segs) = &callee.kind {
+            if segs.len() == 1 && segs[0] == fn_param {
+                let suffix = format!(
+                    "capfn_{}_to_{}",
+                    cparams
+                        .iter()
+                        .map(ty_mangle_part)
+                        .collect::<Vec<_>>()
+                        .join("_"),
+                    ty_mangle_part(cret)
+                );
+                let helper_name = format!("aster_call_{}", suffix);
+                *callee = Box::new(Expr::new(
+                    ExprKind::Path(vec![helper_name]),
+                    Span::dummy(),
+                ));
+                let mut new_args = vec![Expr::new(
+                    ExprKind::Path(vec![fn_param.to_string()]),
+                    Span::dummy(),
+                )];
+                new_args.append(args);
+                *args = new_args;
+                return;
+            }
+        }
+    }
+    match &mut expr.kind {
+        ExprKind::Unary { expr: inner, .. } | ExprKind::Paren(inner) => {
+            rewrite_capfn_calls_in_expr(inner, fn_param, cparams, cret);
+        }
+        ExprKind::Binary { left, right, .. } => {
+            rewrite_capfn_calls_in_expr(left, fn_param, cparams, cret);
+            rewrite_capfn_calls_in_expr(right, fn_param, cparams, cret);
+        }
+        ExprKind::Field { object, .. } => {
+            rewrite_capfn_calls_in_expr(object, fn_param, cparams, cret);
+        }
+        ExprKind::Index { object, index } => {
+            rewrite_capfn_calls_in_expr(object, fn_param, cparams, cret);
+            rewrite_capfn_calls_in_expr(index, fn_param, cparams, cret);
+        }
+        ExprKind::Block(b) => rewrite_capfn_calls_in_block(b, fn_param, cparams, cret),
+        ExprKind::If {
+            cond,
+            then_block,
+            else_branch,
+        } => {
+            rewrite_capfn_calls_in_expr(cond, fn_param, cparams, cret);
+            rewrite_capfn_calls_in_block(then_block, fn_param, cparams, cret);
+            if let Some(eb) = else_branch {
+                rewrite_capfn_calls_in_expr(eb, fn_param, cparams, cret);
+            }
+        }
+        _ => {}
+    }
+}
+
 fn specialize_sig(sig: &FnSig, gname: &str, kind: LitKind, new_name: &str) -> FnSig {
     let concrete = kind.concrete_ty();
     let new_params: Vec<(String, Ty)> = sig
@@ -319,6 +426,14 @@ fn specialize_sig(sig: &FnSig, gname: &str, kind: LitKind, new_name: &str) -> Fn
         .ret
         .as_ref()
         .map(|t| substitute_ty(t, gname, &concrete));
+    let mut new_body = sig.body.clone();
+    if let LitKind::CapFn(ref cparams, ref cret) = kind {
+        for (pname, pty) in &sig.params {
+            if matches!(&pty.kind, TyKind::Path(segs) if segs.len() == 1 && &segs[0] == gname) {
+                rewrite_capfn_calls_in_block(&mut new_body, pname, cparams, cret);
+            }
+        }
+    }
     FnSig {
         name: new_name.to_string(),
         lifetimes: Vec::new(),
@@ -326,7 +441,7 @@ fn specialize_sig(sig: &FnSig, gname: &str, kind: LitKind, new_name: &str) -> Fn
         generic_params: Vec::new(),
         params: new_params,
         ret: new_ret,
-        body: sig.body.clone(),
+        body: new_body,
         is_async: sig.is_async,
         pou_kind: sig.pou_kind.clone(),
     }
@@ -409,6 +524,7 @@ fn collect_locals_with_fns(sig: &FnSig, top_fns: &HashMap<String, LitKind>) -> H
 }
 
 fn collect_locals_into(block: &Block, out: &mut HashMap<String, LitKind>) {
+    let known_fns: std::collections::HashSet<String> = out.iter().filter(|(_, k)| matches!(k, LitKind::Fn(..))).map(|(n, _)| n.clone()).collect();
     for stmt in &block.stmts {
         match &stmt.kind {
             StmtKind::Let {
@@ -424,6 +540,9 @@ fn collect_locals_into(block: &Block, out: &mut HashMap<String, LitKind>) {
                 if let ExprKind::StructLit { name: sname, .. } = &e.kind {
                     out.insert(name.clone(), LitKind::Struct(sname.clone()));
                 }
+                if let Some(ck) = closure_to_litkind(e, &known_fns) {
+                    out.insert(name.clone(), ck);
+                }
             }
             StmtKind::While { body, .. } => collect_locals_into(body, out),
             _ => {}
@@ -436,18 +555,205 @@ fn collect_locals_into(block: &Block, out: &mut HashMap<String, LitKind>) {
     }
 }
 
+fn make_capfn_caller_fn_item(suffix: &str, struct_name: &str, cparams: &[Ty], cret: &Ty) -> Item {
+    let mut params = vec![(
+        "__cap_fn".to_string(),
+        Ty::new(TyKind::Path(vec![struct_name.to_string()]), Span::dummy()),
+    )];
+    for (idx, pty) in cparams.iter().enumerate() {
+        params.push((format!("__a{}", idx), pty.clone()));
+    }
+    Item {
+        source_module: None,
+        is_pub: false,
+        kind: ItemKind::Fn(FnSig {
+            name: format!("aster_call_{}", suffix),
+            lifetimes: Vec::new(),
+            lifetime_bounds: Vec::new(),
+            generic_params: Vec::new(),
+            params,
+            ret: Some(cret.clone()),
+            body: Block {
+                stmts: Vec::new(),
+                tail: None,
+                span: Span::dummy(),
+            },
+            is_async: false,
+            pou_kind: None,
+        }),
+        span: Span::dummy(),
+    }
+}
+
+fn make_capfn_struct_item(struct_name: &str) -> Item {
+    let ptr_int = Ty::new(
+        TyKind::Ptr(Box::new(Ty::new(
+            TyKind::Path(vec!["int".to_string()]),
+            Span::dummy(),
+        ))),
+        Span::dummy(),
+    );
+    Item {
+        source_module: None,
+        is_pub: false,
+        kind: ItemKind::Struct(StructDef {
+            name: struct_name.to_string(),
+            lifetimes: Vec::new(),
+            generic_params: Vec::new(),
+            fields: vec![
+                Field {
+                    name: "fn_ptr".to_string(),
+                    ty: ptr_int.clone(),
+                    span: Span::dummy(),
+                },
+                Field {
+                    name: "env".to_string(),
+                    ty: ptr_int,
+                    span: Span::dummy(),
+                },
+            ],
+        }),
+        span: Span::dummy(),
+    }
+}
+
+fn expr_has_free_outside(
+    expr: &Expr,
+    bound: &std::collections::HashSet<String>,
+    known_fns: &std::collections::HashSet<String>,
+) -> bool {
+    match &expr.kind {
+        ExprKind::Path(segs) if segs.len() == 1 => {
+            let name = &segs[0];
+            !bound.contains(name) && !known_fns.contains(name)
+        }
+        ExprKind::Paren(inner) | ExprKind::Unary { expr: inner, .. } => {
+            expr_has_free_outside(inner, bound, known_fns)
+        }
+        ExprKind::Binary { left, right, .. } => {
+            expr_has_free_outside(left, bound, known_fns)
+                || expr_has_free_outside(right, bound, known_fns)
+        }
+        ExprKind::Call { callee, args } => {
+            let callee_free = match &callee.kind {
+                ExprKind::Path(segs) if segs.len() == 1 => {
+                    let n = &segs[0];
+                    !bound.contains(n) && !known_fns.contains(n)
+                }
+                _ => expr_has_free_outside(callee, bound, known_fns),
+            };
+            callee_free
+                || args
+                    .iter()
+                    .any(|a| expr_has_free_outside(a, bound, known_fns))
+        }
+        ExprKind::Field { object, .. } => expr_has_free_outside(object, bound, known_fns),
+        ExprKind::Index { object, index } => {
+            expr_has_free_outside(object, bound, known_fns)
+                || expr_has_free_outside(index, bound, known_fns)
+        }
+        ExprKind::Block(b) => block_has_free_outside(b, bound, known_fns),
+        ExprKind::If {
+            cond,
+            then_block,
+            else_branch,
+        } => {
+            expr_has_free_outside(cond, bound, known_fns)
+                || block_has_free_outside(then_block, bound, known_fns)
+                || else_branch
+                    .as_ref()
+                    .map(|eb| expr_has_free_outside(eb, bound, known_fns))
+                    .unwrap_or(false)
+        }
+        _ => false,
+    }
+}
+
+fn block_has_free_outside(
+    block: &Block,
+    outer_bound: &std::collections::HashSet<String>,
+    known_fns: &std::collections::HashSet<String>,
+) -> bool {
+    let mut local_bound = outer_bound.clone();
+    for stmt in &block.stmts {
+        match &stmt.kind {
+            StmtKind::Let {
+                name,
+                init: Some(e),
+                ..
+            } => {
+                if expr_has_free_outside(e, &local_bound, known_fns) {
+                    return true;
+                }
+                local_bound.insert(name.clone());
+            }
+            StmtKind::Assign { target, value } => {
+                if expr_has_free_outside(target, &local_bound, known_fns)
+                    || expr_has_free_outside(value, &local_bound, known_fns)
+                {
+                    return true;
+                }
+            }
+            StmtKind::Expr(e) => {
+                if expr_has_free_outside(e, &local_bound, known_fns) {
+                    return true;
+                }
+            }
+            StmtKind::Return(Some(e)) | StmtKind::Break(Some(e)) => {
+                if expr_has_free_outside(e, &local_bound, known_fns) {
+                    return true;
+                }
+            }
+            StmtKind::While { cond, body } => {
+                if expr_has_free_outside(cond, &local_bound, known_fns)
+                    || block_has_free_outside(body, &local_bound, known_fns)
+                {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Some(tail) = &block.tail {
+        if expr_has_free_outside(tail, &local_bound, known_fns) {
+            return true;
+        }
+    }
+    false
+}
+
+fn closure_to_litkind(
+    expr: &Expr,
+    known_fns: &std::collections::HashSet<String>,
+) -> Option<LitKind> {
+    if let ExprKind::Closure { params, ret, body } = &expr.kind {
+        let ps: Vec<Ty> = params.iter().map(|(_, ty)| ty.clone()).collect();
+        let rt = ret
+            .clone()
+            .unwrap_or_else(|| Ty::new(TyKind::Path(vec!["int".to_string()]), Span::dummy()));
+        let mut bound: std::collections::HashSet<String> =
+            params.iter().map(|(n, _)| n.clone()).collect();
+        bound.insert("print_int".to_string());
+        let captures = expr_has_free_outside(body, &bound, known_fns);
+        if captures {
+            Some(LitKind::CapFn(ps, Box::new(rt)))
+        } else {
+            Some(LitKind::Fn(ps, Box::new(rt)))
+        }
+    } else {
+        None
+    }
+}
+
 fn arg_to_litkind(arg: &Expr, locals: &HashMap<String, LitKind>) -> Option<LitKind> {
     match &arg.kind {
         ExprKind::Lit(l) => lit_to_kind(l),
         ExprKind::Path(segs) if segs.len() == 1 => locals.get(&segs[0]).cloned(),
         ExprKind::Paren(inner) => arg_to_litkind(inner, locals),
         ExprKind::StructLit { name, .. } => Some(LitKind::Struct(name.clone())),
-        ExprKind::Closure { params, ret, .. } => {
-            let ps: Vec<Ty> = params.iter().map(|(_, ty)| ty.clone()).collect();
-            let rt = ret
-                .clone()
-                .unwrap_or_else(|| Ty::new(TyKind::Path(vec!["int".to_string()]), Span::dummy()));
-            Some(LitKind::Fn(ps, Box::new(rt)))
+        ExprKind::Closure { .. } => {
+            let known_fns: std::collections::HashSet<String> = locals.iter().filter(|(_, k)| matches!(k, LitKind::Fn(..))).map(|(n, _)| n.clone()).collect();
+            closure_to_litkind(arg, &known_fns)
         }
         _ => None,
     }
@@ -564,11 +870,196 @@ fn lit_to_kind(lit: &Lit) -> Option<LitKind> {
 
 // ===== Rewrite walkers =====
 
+fn make_capfn_arg_expr(
+    var_name: &str,
+    params: &[Ty],
+    ret: &Ty,
+    struct_name: &str,
+) -> Expr {
+    let fn_cast = Expr::new(
+        ExprKind::Call {
+            callee: Box::new(Expr::new(
+                ExprKind::Path(vec!["__aster_trampoline_of".to_string()]),
+                Span::dummy(),
+            )),
+            args: vec![Expr::new(
+                ExprKind::Path(vec![var_name.to_string()]),
+                Span::dummy(),
+            )],
+        },
+        Span::dummy(),
+    );
+    let env_call = Expr::new(
+        ExprKind::Call {
+            callee: Box::new(Expr::new(
+                ExprKind::Path(vec!["__aster_env_of".to_string()]),
+                Span::dummy(),
+            )),
+            args: vec![Expr::new(
+                ExprKind::Path(vec![var_name.to_string()]),
+                Span::dummy(),
+            )],
+        },
+        Span::dummy(),
+    );
+    let _ = (params, ret);
+    Expr::new(
+        ExprKind::StructLit {
+            name: struct_name.to_string(),
+            fields: vec![
+                ("fn_ptr".to_string(), fn_cast),
+                ("env".to_string(), env_call),
+            ],
+        },
+        Span::dummy(),
+    )
+}
+
+fn hoist_capfn_args_in_expr(
+    expr: &mut Expr,
+    locals: &HashMap<String, LitKind>,
+    hoisted: &mut Vec<Stmt>,
+    tmp_counter: &mut usize,
+) {
+    if let ExprKind::Call { callee, args } = &mut expr.kind {
+        let mut cap_kind_for_callee: Option<LitKind> = None;
+        for a in args.iter_mut() {
+            if let Some(LitKind::CapFn(params, ret)) = arg_to_litkind(a, locals) {
+                cap_kind_for_callee = Some(LitKind::CapFn(params.clone(), ret.clone()));
+                let struct_name = format!(
+                    "aster_capfn_{}_to_{}",
+                    params
+                        .iter()
+                        .map(ty_mangle_part)
+                        .collect::<Vec<_>>()
+                        .join("_"),
+                    ty_mangle_part(&ret)
+                );
+                match &a.kind {
+                    ExprKind::Path(segs) if segs.len() == 1 => {
+                        *a = make_capfn_arg_expr(&segs[0], &params, &ret, &struct_name);
+                    }
+                    ExprKind::Closure { .. } => {
+                        let tmp_name = format!("__aster_cap_tmp_{}", *tmp_counter);
+                        *tmp_counter += 1;
+                        let init_closure = a.clone();
+                        hoisted.push(Stmt {
+                            kind: StmtKind::Let {
+                                mutable: false,
+                                name: tmp_name.clone(),
+                                ty: None,
+                                init: Some(init_closure),
+                            },
+                            span: Span::dummy(),
+                        });
+                        *a = make_capfn_arg_expr(&tmp_name, &params, &ret, &struct_name);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if let Some(LitKind::CapFn(params, ret)) = cap_kind_for_callee {
+            if let ExprKind::Path(segs) = &mut callee.kind {
+                if segs.len() == 1 {
+                    let suffix = format!(
+                        "capfn_{}_to_{}",
+                        params
+                            .iter()
+                            .map(ty_mangle_part)
+                            .collect::<Vec<_>>()
+                            .join("_"),
+                        ty_mangle_part(&ret)
+                    );
+                    segs[0] = format!("{}_{}", segs[0], suffix);
+                }
+            }
+        }
+    }
+    match &mut expr.kind {
+        ExprKind::Call { callee, args } => {
+            hoist_capfn_args_in_expr(callee, locals, hoisted, tmp_counter);
+            for a in args {
+                hoist_capfn_args_in_expr(a, locals, hoisted, tmp_counter);
+            }
+        }
+        ExprKind::Unary { expr: inner, .. } | ExprKind::Paren(inner) => {
+            hoist_capfn_args_in_expr(inner, locals, hoisted, tmp_counter);
+        }
+        ExprKind::Binary { left, right, .. } => {
+            hoist_capfn_args_in_expr(left, locals, hoisted, tmp_counter);
+            hoist_capfn_args_in_expr(right, locals, hoisted, tmp_counter);
+        }
+        ExprKind::Field { object, .. } => {
+            hoist_capfn_args_in_expr(object, locals, hoisted, tmp_counter);
+        }
+        ExprKind::Index { object, index } => {
+            hoist_capfn_args_in_expr(object, locals, hoisted, tmp_counter);
+            hoist_capfn_args_in_expr(index, locals, hoisted, tmp_counter);
+        }
+        ExprKind::Block(b) => hoist_capfn_args_in_block(b, locals, tmp_counter),
+        ExprKind::If {
+            cond,
+            then_block,
+            else_branch,
+        } => {
+            hoist_capfn_args_in_expr(cond, locals, hoisted, tmp_counter);
+            hoist_capfn_args_in_block(then_block, locals, tmp_counter);
+            if let Some(eb) = else_branch {
+                hoist_capfn_args_in_expr(eb, locals, hoisted, tmp_counter);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn hoist_capfn_args_in_block(
+    block: &mut Block,
+    locals: &HashMap<String, LitKind>,
+    tmp_counter: &mut usize,
+) {
+    let mut next_stmts: Vec<Stmt> = Vec::with_capacity(block.stmts.len());
+    for mut stmt in block.stmts.drain(..) {
+        let mut hoisted: Vec<Stmt> = Vec::new();
+        match &mut stmt.kind {
+            StmtKind::Let { init: Some(e), .. } => {
+                hoist_capfn_args_in_expr(e, locals, &mut hoisted, tmp_counter);
+            }
+            StmtKind::Assign { target, value } => {
+                hoist_capfn_args_in_expr(target, locals, &mut hoisted, tmp_counter);
+                hoist_capfn_args_in_expr(value, locals, &mut hoisted, tmp_counter);
+            }
+            StmtKind::Expr(e) => {
+                hoist_capfn_args_in_expr(e, locals, &mut hoisted, tmp_counter);
+            }
+            StmtKind::Return(Some(e)) | StmtKind::Break(Some(e)) => {
+                hoist_capfn_args_in_expr(e, locals, &mut hoisted, tmp_counter);
+            }
+            StmtKind::While { cond, body } => {
+                hoist_capfn_args_in_expr(cond, locals, &mut hoisted, tmp_counter);
+                hoist_capfn_args_in_block(body, locals, tmp_counter);
+            }
+            _ => {}
+        }
+        next_stmts.extend(hoisted);
+        next_stmts.push(stmt);
+    }
+    block.stmts = next_stmts;
+    if let Some(tail) = &mut block.tail {
+        let mut tail_hoisted: Vec<Stmt> = Vec::new();
+        hoist_capfn_args_in_expr(tail, locals, &mut tail_hoisted, tmp_counter);
+        if !tail_hoisted.is_empty() {
+            block.stmts.extend(tail_hoisted);
+        }
+    }
+}
+
 fn rewrite_block_calls(
     block: &mut Block,
     spec_map: &HashMap<(String, LitKind), String>,
     locals: &HashMap<String, LitKind>,
 ) {
+    let mut tmp_counter: usize = 0;
+    hoist_capfn_args_in_block(block, locals, &mut tmp_counter);
     for stmt in &mut block.stmts {
         rewrite_stmt_calls(stmt, spec_map, locals);
     }
@@ -1673,5 +2164,47 @@ fn main() -> int {
         );
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn capturing_hrtb_fn_monomorph_runtime_end_to_end() {
+        use std::process::Command;
+
+        let src = r#"
+fn apply_cap<F: for<'a> Fn(&'a int) -> int>(f: F, v: int) -> int {
+    return f(&v);
+}
+
+fn main() -> int {
+    let factor = 3;
+    let offset = 2;
+    let r1: int = apply_cap(|x: &int| -> int { return *x * factor + offset; }, 10);
+    let r2: int = apply_cap(|x: &int| -> int { return *x + factor; }, 7);
+    if r1 == 32 && r2 == 10 {
+        return 0;
+    }
+    return 1;
+}
+"#;
+        let file = crate::parser::parse_source(src).expect("parse should succeed");
+        let mono = super::specialize_generic_fns(&file);
+        let c_code = crate::codegen::c::emit_c(&mono).expect("emit_c should succeed");
+
+        let tmp_dir = std::env::temp_dir().join("aster_cap_hrtb_e2e");
+        std::fs::create_dir_all(&tmp_dir).expect("create temp dir");
+        let c_path = tmp_dir.join("cap_hrtb_e2e.c");
+        let exe_path = tmp_dir.join("cap_hrtb_e2e.exe");
+        std::fs::write(&c_path, &c_code).expect("write generated C");
+
+        let status = Command::new("gcc")
+            .args([c_path.to_str().unwrap(), "-o", exe_path.to_str().unwrap()])
+            .status()
+            .expect("gcc should be available");
+        assert!(status.success(), "gcc failed on generated C:\n{}", c_code);
+
+        let run = Command::new(&exe_path)
+            .status()
+            .expect("run compiled binary");
+        assert_eq!(run.code(), Some(0), "expected exit code 0 for (10*3+2)==32 and (7+3)==10");
     }
 }
