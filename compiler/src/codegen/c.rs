@@ -267,7 +267,7 @@ impl CEmitter {
                 // Phase 3b-2-i: capture detection + store in closure_defs
                 let mut bound: std::collections::HashSet<String> = std::collections::HashSet::new();
                 for (pn, _) in params { bound.insert(pn.clone()); }
-                let builtins: [&str; 11] = ["print", "println", "print_int", "print_str", "print_bool", "print_float", "print_char", "drop", "len", "strlen", "aster_str_trim"];
+                let builtins: [&str; 12] = ["print", "println", "print_int", "print_str", "print_bool", "print_float", "print_char", "drop", "len", "strlen", "aster_str_trim", "aster_str_contains"];
                 let mut known_fns: std::collections::HashSet<String> = self.fn_sigs.keys().cloned().collect();
                 for b in builtins.iter() { known_fns.insert(b.to_string()); }
                 let known_types: std::collections::HashSet<String> = self.struct_defs.keys().cloned()
@@ -1550,6 +1550,10 @@ impl CEmitter {
             self.out.push_str("    char* r = (char*)malloc(len + 1);\n");
             self.out.push_str("    if (r) { memcpy(r, s, len); r[len] = '\\0'; }\n");
             self.out.push_str("    return r;\n");
+            self.out.push_str("}\n\n");
+            self.out.push_str("__attribute__((unused)) static bool aster_str_contains(const char* s, const char* sub) {\n");
+            self.out.push_str("    if (!s || !sub) return false;\n");
+            self.out.push_str("    return strstr(s, sub) != NULL;\n");
             self.out.push_str("}\n\n");
             self.out.push_str("__attribute__((unused)) static char* aster_enum_str(int64_t v) {\n");
             self.out.push_str("    return (char*)(intptr_t)v;\n");
@@ -4111,6 +4115,9 @@ impl CEmitter {
                     if segs.len() == 1 {
                         if segs[0] == "aster_str_trim" {
                             return Some(CType::String);
+                        }
+                        if segs[0] == "aster_str_contains" {
+                            return Some(CType::Bool);
                         }
                         if let Some((_, ret)) = self.fn_sigs.get(&segs[0]) {
                             return Some(ret.clone());

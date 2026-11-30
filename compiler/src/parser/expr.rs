@@ -114,6 +114,29 @@ impl Parser {
                         continue;
                     }
                     let (name, _) = self.take_ident_span();
+                    // Track #4: `.contains(sub)` on string-typed variable -> aster_str_contains(s, sub)
+                    if name == "contains" && self.at(TokenKind::LParen) {
+                        if let ExprKind::Path(segs) = &expr.kind {
+                            if segs.len() == 1 && self.string_vars.contains(&segs[0]) {
+                                self.bump();
+                                let arg = self.parse_expr(0);
+                                self.expect(TokenKind::RParen, "`)`");
+                                let span = expr.span.merge(self.prev_span());
+                                let var_expr = expr.clone();
+                                expr = Expr::new(
+                                    ExprKind::Call {
+                                        callee: Box::new(Expr::new(
+                                            ExprKind::Path(vec!["aster_str_contains".into()]),
+                                            span,
+                                        )),
+                                        args: vec![var_expr, arg],
+                                    },
+                                    span,
+                                );
+                                continue;
+                            }
+                        }
+                    }
                     // Track #4: `.trim()` on string-typed variable -> aster_str_trim(s)
                     if name == "trim" && self.at(TokenKind::LParen) {
                         if let ExprKind::Path(segs) = &expr.kind {

@@ -1011,6 +1011,14 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                         self.out.push(')');
                         return;
                     }
+                    if segs.len() == 1 && segs[0] == "aster_str_contains" && args.len() == 2 {
+                        self.out.push_str("(FIND(");
+                        self.emit_expr(&args[0]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[1]);
+                        self.out.push_str(") > 0)");
+                        return;
+                    }
                 }
                 if let ExprKind::Path(segs) = &callee.kind {
                     if segs.len() == 1 && segs[0] == "strlen" && args.len() == 1 {
@@ -1023,6 +1031,14 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                         self.out.push_str("TRIM(");
                         self.emit_expr(&args[0]);
                         self.out.push(')');
+                        return;
+                    }
+                    if segs.len() == 1 && segs[0] == "aster_str_contains" && args.len() == 2 {
+                        self.out.push_str("(FIND(");
+                        self.emit_expr(&args[0]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[1]);
+                        self.out.push_str(") > 0)");
                         return;
                     }
                 }

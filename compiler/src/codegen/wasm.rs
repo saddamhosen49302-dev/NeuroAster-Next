@@ -428,6 +428,8 @@ impl WasmEmitter {
         writeln!(self.out, "(import \"env\" \"strlen\" (func $strlen (param i32) (result i64)))").ok();
         self.ind();
         writeln!(self.out, "(import \"env\" \"aster_str_trim\" (func $aster_str_trim (param i32) (result i32)))").ok();
+        self.ind();
+        writeln!(self.out, "(import \"env\" \"aster_str_contains\" (func $aster_str_contains (param i32 i32) (result i32)))").ok();
         // FFI: emit imports for extern "C" fns so `call $NAME` resolves.
         // W-1: signatures only; string/heap interactions handled later.
         for item in &file.items {
@@ -1456,7 +1458,7 @@ impl WasmEmitter {
                         match segs[0].as_str() {
                             "print" | "print_int" => return Some(WasmTy::Void),
                             "strlen" => return Some(WasmTy::I64),
-                            "aster_str_trim" => return Some(WasmTy::I32),
+                            "aster_str_trim" | "aster_str_contains" => return Some(WasmTy::I32),
                             _ => {}
                         }
                         // FFI extern functions: look up declared return type.

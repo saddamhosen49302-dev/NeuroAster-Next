@@ -122,6 +122,10 @@ impl Checker {
             SemTy::Fn(vec![SemTy::String], Box::new(SemTy::String)),
         );
         globals.insert(
+            "aster_str_contains".into(),
+            SemTy::Fn(vec![SemTy::String, SemTy::String], Box::new(SemTy::Bool)),
+        );
+        globals.insert(
             "print_bool".into(),
             SemTy::Fn(vec![SemTy::Bool], Box::new(SemTy::Unit)),
         );
@@ -2029,7 +2033,7 @@ impl Checker {
                         segs[0].as_str(),
                         "print" | "println" | "print_int" | "print_str"
                         | "print_bool" | "print_float" | "print_char"
-                        | "dbg" | "len" | "strlen" | "aster_str_trim"
+                        | "dbg" | "len" | "strlen" | "aster_str_trim" | "aster_str_contains"
                     )
                 } else {
                     false

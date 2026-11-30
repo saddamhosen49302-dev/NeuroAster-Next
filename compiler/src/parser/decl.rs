@@ -111,6 +111,9 @@ impl Parser {
                 let pname = self.expect_ident()?;
                 self.expect(TokenKind::Colon, "`:`");
                 let pty = self.parse_ty();
+                if matches!(&pty.kind, crate::ast::ty::TyKind::Path(segs) if segs.len() == 1 && (segs[0] == "string" || segs[0] == "str")) {
+                    self.string_vars.insert(pname.clone());
+                }
                 params.push((pname, pty));
                 if !self.eat(TokenKind::Comma) {
                     break;

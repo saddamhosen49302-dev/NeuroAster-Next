@@ -2071,17 +2071,38 @@ fn str_trim_c_codegen_and_raii() {
 
 #[test]
 fn str_trim_wasm_llvm_plc_backends() {
-    let src = "fn f() -> int { let s = \"  abc  \"; let t = s.trim(); t.len() }";
-    let parsed = crate::parser::parse(src);
-    assert!(!parsed.diagnostics.has_errors(), "{:?}", parsed.diagnostics);
+    let file = parse_source("fn f() -> int { let s = \"  abc  \"; let t = s.trim(); t.len() }").expect("parse error");
 
-    let wat = super::emit_wat(&parsed.file);
+    let wat = super::emit_wasm(&file).expect("wasm error");
     assert!(wat.contains("(import \"env\" \"aster_str_trim\" (func $aster_str_trim (param i32) (result i32)))"), "missing wasm import:\n{}", wat);
     assert!(wat.contains("call $aster_str_trim"), "missing wasm call:\n{}", wat);
 
-    let ll = super::emit_llvm(&parsed.file);
+    let ll = super::emit_llvm(&file).expect("llvm error");
     assert!(ll.contains("declare i64 @aster_str_trim(i64)"), "missing llvm decl:\n{}", ll);
 
-    let st = super::emit_plc_st(&parsed.file);
+    let st = super::emit_plc_st(&file).expect("plc_st error");
     assert!(st.contains("TRIM("), "missing PLC-ST TRIM:\n{}", st);
+}
+
+#[test]
+fn str_contains_c_codegen_and_bool() {
+    let c = emit_ok("fn has_pat(s: string, pat: string) -> bool { s.contains(pat) } fn f() -> int { let s = \"hello world\"; let a = has_pat(s, \"world\"); let b = s.contains(\"xyz\"); if a && !b { 1 } else { 0 } }");
+    assert!(c.contains("aster_str_contains(s, pat)"), "expected aster_str_contains(s, pat), got:\n{}", c);
+    assert!(c.contains("bool b = aster_str_contains(s, \"xyz\");"), "expected bool b inference, got:\n{}", c);
+    assert!(c.contains("free(s); s = NULL;"), "expected RAII free on s, got:\n{}", c);
+}
+
+#[test]
+fn str_contains_wasm_llvm_plc_backends() {
+    let file = parse_source("fn f() -> bool { let s = \"neuro-aster\"; s.contains(\"aster\") }").expect("parse error");
+
+    let wat = super::emit_wasm(&file).expect("wasm error");
+    assert!(wat.contains("(import \"env\" \"aster_str_contains\" (func $aster_str_contains (param i32 i32) (result i32)))"), "missing wasm import:\n{}", wat);
+    assert!(wat.contains("call $aster_str_contains"), "missing wasm call:\n{}", wat);
+
+    let ll = super::emit_llvm(&file).expect("llvm error");
+    assert!(ll.contains("declare i64 @aster_str_contains(i64, i64)"), "missing llvm decl:\n{}", ll);
+
+    let st = super::emit_plc_st(&file).expect("plc_st error");
+    assert!(st.contains("(FIND(") && st.contains(") > 0)"), "missing PLC-ST FIND > 0:\n{}", st);
 }

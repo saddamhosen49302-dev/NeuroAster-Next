@@ -133,6 +133,7 @@ impl LlvmEmitter {
         writeln!(self.out, "declare i64 @print_bool(i64)").ok();
         writeln!(self.out, "declare i64 @strlen(i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_trim(i64)").ok();
+        writeln!(self.out, "declare i64 @aster_str_contains(i64, i64)").ok();
         for item in &file.items {
             if let ItemKind::Fn(sig) = &item.kind {
                 self.emit_fn(sig);
