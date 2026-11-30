@@ -10,7 +10,7 @@ use crate::lexer::Span;
 use crate::diagnostics::Diagnostic;
 use std::collections::HashMap;
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone)]
 enum LitKind {
     Int,
     Float,
@@ -18,6 +18,44 @@ enum LitKind {
     Str,
     Char,
     Struct(String),
+    Fn(Vec<Ty>, Box<Ty>),
+}
+
+fn ty_mangle_part(ty: &Ty) -> String {
+    match &ty.kind {
+        TyKind::Path(segs) => segs.join("_"),
+        TyKind::Ref { mutable, inner, .. } => {
+            if *mutable {
+                format!("mutref_{}", ty_mangle_part(inner))
+            } else {
+                format!("ref_{}", ty_mangle_part(inner))
+            }
+        }
+        TyKind::Ptr(inner) => format!("ptr_{}", ty_mangle_part(inner)),
+        TyKind::ConstPtr(inner) => format!("cptr_{}", ty_mangle_part(inner)),
+        TyKind::Array(inner, _) => format!("arr_{}", ty_mangle_part(inner)),
+        TyKind::Tuple(items) => {
+            let parts: Vec<String> = items.iter().map(ty_mangle_part).collect();
+            format!("tup_{}", parts.join("_"))
+        }
+        TyKind::Fn { params, ret } => {
+            let ps: Vec<String> = params.iter().map(ty_mangle_part).collect();
+            format!("fn_{}_to_{}", ps.join("_"), ty_mangle_part(ret))
+        }
+        TyKind::Unit => "unit".to_string(),
+    }
+}
+
+impl PartialEq for LitKind {
+    fn eq(&self, other: &Self) -> bool {
+        self.suffix() == other.suffix()
+    }
+}
+impl Eq for LitKind {}
+impl std::hash::Hash for LitKind {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.suffix().hash(state);
+    }
 }
 
 impl LitKind {
@@ -29,14 +67,27 @@ impl LitKind {
             LitKind::Str => "string".to_string(),
             LitKind::Char => "char".to_string(),
             LitKind::Struct(name) => name.clone(),
+            LitKind::Fn(params, ret) => {
+                let ps: Vec<String> = params.iter().map(ty_mangle_part).collect();
+                format!("fn_{}_to_{}", ps.join("_"), ty_mangle_part(ret))
+            }
         }
     }
 
     fn concrete_ty(&self) -> Ty {
-        Ty::new(
-            TyKind::Path(vec![self.suffix()]),
-            Span::dummy(),
-        )
+        match self {
+            LitKind::Fn(params, ret) => Ty::new(
+                TyKind::Fn {
+                    params: params.clone(),
+                    ret: ret.clone(),
+                },
+                Span::dummy(),
+            ),
+            _ => Ty::new(
+                TyKind::Path(vec![self.suffix()]),
+                Span::dummy(),
+            ),
+        }
     }
 }
 
@@ -69,11 +120,26 @@ pub fn specialize_generic_fns(file: &File) -> File {
         return file.clone();
     }
 
-    // 2. Walk all fn bodies for call sites (per-fn locals)
+    // Collect top-level non-generic fn signatures for fn-pointer / HRTB Fn specialization
+    let mut top_fns: HashMap<String, LitKind> = HashMap::new();
+    for item in &file.items {
+        if let ItemKind::Fn(sig) = &item.kind {
+            if sig.generic_params.is_empty() {
+                let ps: Vec<Ty> = sig.params.iter().map(|(_, t)| t.clone()).collect();
+                let rt = sig
+                    .ret
+                    .clone()
+                    .unwrap_or_else(|| Ty::new(TyKind::Unit, Span::dummy()));
+                top_fns.insert(sig.name.clone(), LitKind::Fn(ps, Box::new(rt)));
+            }
+        }
+    }
+
+    // 2. Walk all fn bodies for call sites (per-fn locals + top_fns)
     let mut calls: HashMap<String, Vec<LitKind>> = HashMap::new();
     for item in &file.items {
         if let ItemKind::Fn(sig) = &item.kind {
-            let locals = collect_locals(sig);
+            let locals = collect_locals_with_fns(sig, &top_fns);
             walk_block_for_calls(&sig.body, &generic_fns, &locals, &mut calls);
         }
     }
@@ -136,7 +202,7 @@ pub fn specialize_generic_fns(file: &File) -> File {
     for item in new_items {
         match item.kind {
             ItemKind::Fn(mut sig) => {
-                let locals = collect_locals(&sig);
+                let locals = collect_locals_with_fns(&sig, &top_fns);
                 rewrite_block_calls(&mut sig.body, &spec_map, &locals);
                 final_items.push(Item {
                     source_module: None,
@@ -326,8 +392,13 @@ fn ty_to_litkind(ty: &Ty) -> Option<LitKind> {
     None
 }
 
+#[allow(dead_code)]
 fn collect_locals(sig: &FnSig) -> HashMap<String, LitKind> {
-    let mut out = HashMap::new();
+    collect_locals_with_fns(sig, &HashMap::new())
+}
+
+fn collect_locals_with_fns(sig: &FnSig, top_fns: &HashMap<String, LitKind>) -> HashMap<String, LitKind> {
+    let mut out = top_fns.clone();
     for (name, ty) in &sig.params {
         if let Some(k) = ty_to_litkind(ty) {
             out.insert(name.clone(), k);
@@ -371,6 +442,13 @@ fn arg_to_litkind(arg: &Expr, locals: &HashMap<String, LitKind>) -> Option<LitKi
         ExprKind::Path(segs) if segs.len() == 1 => locals.get(&segs[0]).cloned(),
         ExprKind::Paren(inner) => arg_to_litkind(inner, locals),
         ExprKind::StructLit { name, .. } => Some(LitKind::Struct(name.clone())),
+        ExprKind::Closure { params, ret, .. } => {
+            let ps: Vec<Ty> = params.iter().map(|(_, ty)| ty.clone()).collect();
+            let rt = ret
+                .clone()
+                .unwrap_or_else(|| Ty::new(TyKind::Path(vec!["int".to_string()]), Span::dummy()));
+            Some(LitKind::Fn(ps, Box::new(rt)))
+        }
         _ => None,
     }
 }
@@ -1518,5 +1596,82 @@ fn scan_ty_enum_multi(
             scan_ty_enum_multi(ret, generics, out);
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod hrtb_fn_monomorph_tests {
+    #[test]
+    fn hrtb_fn_monomorph_runtime_end_to_end() {
+        use std::fs;
+        use std::process::Command;
+
+        let dir = std::env::temp_dir().join(format!(
+            "aster_hrtb_mono_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        let src = r#"
+fn double_ref(x: &int) -> int {
+    return *x * 2;
+}
+
+fn apply<F: for<'a> Fn(&'a int) -> int>(f: F, v: int) -> int {
+    return f(&v);
+}
+
+fn main() -> int {
+    let a = apply(double_ref, 21);
+    let b = apply(|x: &int| -> int { return *x + 10; }, 32);
+    if a == 42 && b == 42 {
+        return 0;
+    }
+    return 1;
+}
+"#;
+        let ast_path = dir.join("main.ast");
+        fs::write(&ast_path, src).unwrap();
+
+        let file = crate::loader::load_with_mods(src, &ast_path).expect("load");
+        crate::sema::check(&file).expect("sema check");
+        let c_code = crate::codegen::emit_c(&file).expect("emit_c");
+
+        assert!(
+            c_code.contains("apply_fn_ref_int_to_int"),
+            "expected specialized HRTB Fn symbol in C output:\n{}",
+            c_code
+        );
+
+        let c_path = dir.join("out.c");
+        let exe_path = dir.join(if cfg!(windows) { "out.exe" } else { "out" });
+        fs::write(&c_path, &c_code).unwrap();
+
+        let cc = Command::new("gcc")
+            .arg(&c_path)
+            .arg("-o")
+            .arg(&exe_path)
+            .output()
+            .expect("invoke gcc");
+        assert!(
+            cc.status.success(),
+            "gcc failed: {}\nC:\n{}",
+            String::from_utf8_lossy(&cc.stderr),
+            c_code
+        );
+
+        let run = Command::new(&exe_path).output().expect("run binary");
+        assert!(
+            run.status.success(),
+            "runtime binary exited with {:?}; expected 0",
+            run.status.code()
+        );
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -53,6 +53,20 @@ impl CType {
             }
         }
     }
+
+    fn to_c_named(&self, name: &str) -> String {
+        match self {
+            CType::FnPtr(params, ret) => {
+                let ps = if params.is_empty() {
+                    "void".to_string()
+                } else {
+                    params.iter().map(|p| p.to_c()).collect::<Vec<_>>().join(", ")
+                };
+                format!("{} (*{})({})", ret.to_c(), name, ps)
+            }
+            _ => format!("{} {}", self.to_c(), name),
+        }
+    }
 }
 
 pub fn emit_c(file: &File) -> Result<String, Vec<Diagnostic>> {
@@ -1064,8 +1078,8 @@ impl CEmitter {
             for (i, (pname, pty)) in params.iter().enumerate() {
                 if i > 0 { self.out.push_str(", "); }
                 let pt = self.ty_to_ctype(pty, sig.body.span);
-                let pt_str = pt.to_c().to_string();
-                write!(self.out, "{} {}", pt_str, pname).ok();
+                let decl = pt.to_c_named(pname);
+                self.out.push_str(&decl);
             }
         }
         self.out.push_str(");\n");
@@ -1778,8 +1792,8 @@ impl CEmitter {
                 for (i, (pname, pty)) in params.iter().enumerate() {
                     if i > 0 { self.out.push_str(", "); }
                     let pt = self.ty_to_ctype(pty, sig.body.span);
-                    let pt_str = pt.to_c().to_string();
-                    write!(self.out, "{} {}", pt_str, pname).ok();
+                    let decl = pt.to_c_named(pname);
+                    self.out.push_str(&decl);
                 }
             }
             self.out.push_str(") {\n");
