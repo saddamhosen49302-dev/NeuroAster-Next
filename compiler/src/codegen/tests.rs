@@ -2289,3 +2289,13 @@ fn str_repeat_and_pad_left_wasm_llvm_plc_backends() {
     assert!(ll.contains("declare i64 @aster_str_repeat(i64, i64)"), "missing llvm repeat decl:\n{}", ll);
     assert!(ll.contains("declare i64 @aster_str_pad_left(i64, i64, i64)"), "missing llvm pad_left decl:\n{}", ll);
 }
+
+#[test]
+fn unannotated_let_from_string_methods_and_builtins() {
+    let c = emit_ok("fn f() -> int { let s = \"  neuro_aster  \"; let trimmed = s.trim(); let sub = trimmed.substring(6, 11); let ch = sub.char_at(0); let idx = sub.index_of(\"ter\"); let empty = sub.is_empty(); if ch == 'a' && idx == 2 && !empty { 1 } else { 0 } }");
+    assert!(c.contains("aster_str_trim("), "missing aster_str_trim");
+    assert!(c.contains("aster_str_substring("), "missing aster_str_substring");
+    assert!(c.contains("aster_str_char_at("), "missing aster_str_char_at");
+    assert!(c.contains("aster_str_index_of("), "missing aster_str_index_of");
+    assert!(c.contains("aster_str_is_empty("), "missing aster_str_is_empty");
+}

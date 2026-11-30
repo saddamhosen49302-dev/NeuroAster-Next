@@ -4415,15 +4415,35 @@ impl CEmitter {
                         }
                     }
                     if segs.len() == 1 {
-                        if segs[0] == "aster_str_trim"
-                            || segs[0] == "aster_str_to_uppercase"
-                            || segs[0] == "aster_str_to_lowercase"
-                            || segs[0] == "aster_str_replace"
-                            || segs[0] == "aster_str_substring"
-                            || segs[0] == "aster_str_repeat"
-                            || segs[0] == "aster_str_pad_left"
-                        {
+                        if matches!(
+                            segs[0].as_str(),
+                            "aster_str_trim"
+                                | "aster_str_to_uppercase"
+                                | "aster_str_to_lowercase"
+                                | "aster_str_replace"
+                                | "aster_str_substring"
+                                | "aster_str_repeat"
+                                | "aster_str_pad_left"
+                        ) {
                             return Some(CType::String);
+                        }
+                        if segs[0] == "aster_str_char_at" {
+                            return Some(CType::Char);
+                        }
+                        if matches!(
+                            segs[0].as_str(),
+                            "aster_str_index_of" | "strlen" | "len"
+                        ) {
+                            return Some(CType::Int);
+                        }
+                        if matches!(
+                            segs[0].as_str(),
+                            "aster_str_is_empty"
+                                | "aster_str_contains"
+                                | "aster_str_starts_with"
+                                | "aster_str_ends_with"
+                        ) {
+                            return Some(CType::Bool);
                         }
                         if segs[0] == "aster_str_char_at" {
                             return Some(CType::Char);
