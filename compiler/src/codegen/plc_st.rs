@@ -1019,6 +1019,26 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                         self.out.push_str(") > 0)");
                         return;
                     }
+                    if segs.len() == 1 && segs[0] == "aster_str_starts_with" && args.len() == 2 {
+                        self.out.push_str("(LEFT(");
+                        self.emit_expr(&args[0]);
+                        self.out.push_str(", LEN(");
+                        self.emit_expr(&args[1]);
+                        self.out.push_str(")) = ");
+                        self.emit_expr(&args[1]);
+                        self.out.push(')');
+                        return;
+                    }
+                    if segs.len() == 1 && segs[0] == "aster_str_ends_with" && args.len() == 2 {
+                        self.out.push_str("(RIGHT(");
+                        self.emit_expr(&args[0]);
+                        self.out.push_str(", LEN(");
+                        self.emit_expr(&args[1]);
+                        self.out.push_str(")) = ");
+                        self.emit_expr(&args[1]);
+                        self.out.push(')');
+                        return;
+                    }
                 }
                 if let ExprKind::Path(segs) = &callee.kind {
                     if segs.len() == 1 && segs[0] == "strlen" && args.len() == 1 {
@@ -1039,6 +1059,26 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                         self.out.push_str(", ");
                         self.emit_expr(&args[1]);
                         self.out.push_str(") > 0)");
+                        return;
+                    }
+                    if segs.len() == 1 && segs[0] == "aster_str_starts_with" && args.len() == 2 {
+                        self.out.push_str("(LEFT(");
+                        self.emit_expr(&args[0]);
+                        self.out.push_str(", LEN(");
+                        self.emit_expr(&args[1]);
+                        self.out.push_str(")) = ");
+                        self.emit_expr(&args[1]);
+                        self.out.push(')');
+                        return;
+                    }
+                    if segs.len() == 1 && segs[0] == "aster_str_ends_with" && args.len() == 2 {
+                        self.out.push_str("(RIGHT(");
+                        self.emit_expr(&args[0]);
+                        self.out.push_str(", LEN(");
+                        self.emit_expr(&args[1]);
+                        self.out.push_str(")) = ");
+                        self.emit_expr(&args[1]);
+                        self.out.push(')');
                         return;
                     }
                 }

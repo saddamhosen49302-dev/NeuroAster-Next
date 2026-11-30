@@ -126,6 +126,14 @@ impl Checker {
             SemTy::Fn(vec![SemTy::String, SemTy::String], Box::new(SemTy::Bool)),
         );
         globals.insert(
+            "aster_str_starts_with".into(),
+            SemTy::Fn(vec![SemTy::String, SemTy::String], Box::new(SemTy::Bool)),
+        );
+        globals.insert(
+            "aster_str_ends_with".into(),
+            SemTy::Fn(vec![SemTy::String, SemTy::String], Box::new(SemTy::Bool)),
+        );
+        globals.insert(
             "print_bool".into(),
             SemTy::Fn(vec![SemTy::Bool], Box::new(SemTy::Unit)),
         );
@@ -2033,7 +2041,7 @@ impl Checker {
                         segs[0].as_str(),
                         "print" | "println" | "print_int" | "print_str"
                         | "print_bool" | "print_float" | "print_char"
-                        | "dbg" | "len" | "strlen" | "aster_str_trim" | "aster_str_contains"
+                        | "dbg" | "len" | "strlen" | "aster_str_trim" | "aster_str_contains" | "aster_str_starts_with" | "aster_str_ends_with"
                     )
                 } else {
                     false

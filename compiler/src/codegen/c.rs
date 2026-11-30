@@ -267,7 +267,7 @@ impl CEmitter {
                 // Phase 3b-2-i: capture detection + store in closure_defs
                 let mut bound: std::collections::HashSet<String> = std::collections::HashSet::new();
                 for (pn, _) in params { bound.insert(pn.clone()); }
-                let builtins: [&str; 12] = ["print", "println", "print_int", "print_str", "print_bool", "print_float", "print_char", "drop", "len", "strlen", "aster_str_trim", "aster_str_contains"];
+                let builtins: [&str; 14] = ["print", "println", "print_int", "print_str", "print_bool", "print_float", "print_char", "drop", "len", "strlen", "aster_str_trim", "aster_str_contains", "aster_str_starts_with", "aster_str_ends_with"];
                 let mut known_fns: std::collections::HashSet<String> = self.fn_sigs.keys().cloned().collect();
                 for b in builtins.iter() { known_fns.insert(b.to_string()); }
                 let known_types: std::collections::HashSet<String> = self.struct_defs.keys().cloned()
@@ -1554,6 +1554,18 @@ impl CEmitter {
             self.out.push_str("__attribute__((unused)) static bool aster_str_contains(const char* s, const char* sub) {\n");
             self.out.push_str("    if (!s || !sub) return false;\n");
             self.out.push_str("    return strstr(s, sub) != NULL;\n");
+            self.out.push_str("}\n\n");
+            self.out.push_str("__attribute__((unused)) static bool aster_str_starts_with(const char* s, const char* pre) {\n");
+            self.out.push_str("    if (!s || !pre) return false;\n");
+            self.out.push_str("    size_t pl = strlen(pre);\n");
+            self.out.push_str("    return strncmp(s, pre, pl) == 0;\n");
+            self.out.push_str("}\n\n");
+            self.out.push_str("__attribute__((unused)) static bool aster_str_ends_with(const char* s, const char* suf) {\n");
+            self.out.push_str("    if (!s || !suf) return false;\n");
+            self.out.push_str("    size_t sl = strlen(s);\n");
+            self.out.push_str("    size_t fl = strlen(suf);\n");
+            self.out.push_str("    if (fl > sl) return false;\n");
+            self.out.push_str("    return memcmp(s + (sl - fl), suf, fl) == 0;\n");
             self.out.push_str("}\n\n");
             self.out.push_str("__attribute__((unused)) static char* aster_enum_str(int64_t v) {\n");
             self.out.push_str("    return (char*)(intptr_t)v;\n");
@@ -4116,7 +4128,10 @@ impl CEmitter {
                         if segs[0] == "aster_str_trim" {
                             return Some(CType::String);
                         }
-                        if segs[0] == "aster_str_contains" {
+                        if segs[0] == "aster_str_contains"
+                            || segs[0] == "aster_str_starts_with"
+                            || segs[0] == "aster_str_ends_with"
+                        {
                             return Some(CType::Bool);
                         }
                         if let Some((_, ret)) = self.fn_sigs.get(&segs[0]) {

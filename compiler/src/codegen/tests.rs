@@ -2106,3 +2106,31 @@ fn str_contains_wasm_llvm_plc_backends() {
     let st = super::emit_plc_st(&file).expect("plc_st error");
     assert!(st.contains("(FIND(") && st.contains(") > 0)"), "missing PLC-ST FIND > 0:\n{}", st);
 }
+
+#[test]
+fn str_starts_ends_with_c_codegen() {
+    let c = emit_ok("fn check(s: string, p: string, suf: string) -> bool { s.starts_with(p) && s.ends_with(suf) } fn f() -> int { let s = \"aster_lang.ast\"; let a = s.starts_with(\"aster_\"); let b = s.ends_with(\".ast\"); let d = check(s, \"aster\", \".ast\"); if a && b && d { 1 } else { 0 } }");
+    assert!(c.contains("aster_str_starts_with(s, p)"), "expected aster_str_starts_with(s, p), got:\n{}", c);
+    assert!(c.contains("aster_str_ends_with(s, suf)"), "expected aster_str_ends_with(s, suf), got:\n{}", c);
+    assert!(c.contains("bool a = aster_str_starts_with(s, \"aster_\");"), "expected bool a inference, got:\n{}", c);
+    assert!(c.contains("bool b = aster_str_ends_with(s, \".ast\");"), "expected bool b inference, got:\n{}", c);
+    assert!(c.contains("free(s); s = NULL;"), "expected RAII free on s, got:\n{}", c);
+}
+
+#[test]
+fn str_starts_ends_with_wasm_llvm_plc_backends() {
+    let file = parse_source("fn f() -> bool { let s = \"neuro-aster\"; s.starts_with(\"neuro\") && s.ends_with(\"aster\") }").expect("parse error");
+
+    let wat = super::emit_wasm(&file).expect("wasm error");
+    assert!(wat.contains("(import \"env\" \"aster_str_starts_with\" (func $aster_str_starts_with (param i32 i32) (result i32)))"), "missing wasm starts_with import:\n{}", wat);
+    assert!(wat.contains("(import \"env\" \"aster_str_ends_with\" (func $aster_str_ends_with (param i32 i32) (result i32)))"), "missing wasm ends_with import:\n{}", wat);
+    assert!(wat.contains("call $aster_str_starts_with"), "missing wasm starts_with call:\n{}", wat);
+    assert!(wat.contains("call $aster_str_ends_with"), "missing wasm ends_with call:\n{}", wat);
+
+    let ll = super::emit_llvm(&file).expect("llvm error");
+    assert!(ll.contains("declare i64 @aster_str_starts_with(i64, i64)"), "missing llvm starts_with decl:\n{}", ll);
+    assert!(ll.contains("declare i64 @aster_str_ends_with(i64, i64)"), "missing llvm ends_with decl:\n{}", ll);
+
+    let st = super::emit_plc_st(&file).expect("plc_st error");
+    assert!(st.contains("(LEFT(") && st.contains("(RIGHT("), "missing PLC-ST LEFT/RIGHT:\n{}", st);
+}
