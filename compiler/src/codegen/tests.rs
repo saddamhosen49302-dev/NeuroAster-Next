@@ -2238,3 +2238,29 @@ fn str_index_of_and_is_empty_wasm_llvm_plc_backends() {
     assert!(st.contains("(FIND(") && st.contains(" - 1)"), "missing PLC-ST FIND index_of:\n{}", st);
     assert!(st.contains("(LEN(") && st.contains(") = 0)"), "missing PLC-ST LEN is_empty:\n{}", st);
 }
+
+#[test]
+fn str_substring_and_char_at_c_codegen() {
+    let c = emit_ok("fn f() -> int { let s = \"  neuro_aster  \"; let sub: string = s.trim().substring(6, 11); let ch: char = sub.char_at(0); if sub.len() == 5 && ch == 'a' { 1 } else { 0 } }");
+    assert!(c.contains("aster_str_substring("), "expected aster_str_substring call, got:\n{}", c);
+    assert!(c.contains("aster_str_char_at("), "expected aster_str_char_at call, got:\n{}", c);
+    assert!(c.contains("char* __aster_str_tmp_"), "expected hoisted intermediate heap temp for s.trim().substring(...), got:\n{}", c);
+    assert!(c.contains("free(__aster_str_tmp_"), "expected RAII free for intermediate heap temp, got:\n{}", c);
+}
+
+#[test]
+fn str_substring_and_char_at_wasm_llvm_plc_backends() {
+    let file = parse_source("fn f() -> int { let s = \"neuro_aster\"; let sub: string = s.substring(6, 11); let c = sub.char_at(0); 1 }").expect("parse error");
+
+    let wat = super::emit_wasm(&file).expect("wasm error");
+    assert!(wat.contains("call $aster_str_substring"), "missing wasm substring call:\n{}", wat);
+    assert!(wat.contains("call $aster_str_char_at"), "missing wasm char_at call:\n{}", wat);
+
+    let st = super::emit_plc_st(&file).expect("plc_st error");
+    assert!(st.contains("MID("), "missing PLC-ST MID lowering:\n{}", st);
+
+    let llvm_file = parse_source("fn f() -> int { let a = aster_str_substring(\"neuro_aster\", 6, 11); aster_str_char_at(a, 0); 1 }").expect("parse error");
+    let ll = super::emit_llvm(&llvm_file).expect("llvm error");
+    assert!(ll.contains("declare i64 @aster_str_substring(i64, i64, i64)"), "missing llvm substring decl:\n{}", ll);
+    assert!(ll.contains("declare i64 @aster_str_char_at(i64, i64)"), "missing llvm char_at decl:\n{}", ll);
+}

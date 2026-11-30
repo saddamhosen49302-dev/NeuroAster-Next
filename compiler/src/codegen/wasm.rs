@@ -1475,6 +1475,7 @@ impl WasmEmitter {
                             "aster_str_trim"
                             | "aster_str_to_uppercase"
                             | "aster_str_to_lowercase"
+                            | "aster_str_char_at"
                             | "aster_str_is_empty"
                             | "aster_str_contains"
                             | "aster_str_starts_with"
