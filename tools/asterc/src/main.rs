@@ -21,7 +21,7 @@ fn main() {
 enum Target { Host, Verilog, Llvm, PlcSt, Avr, Wasm, Bare, Android, AndroidApk, Stm32 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Emit { Source, Exe, Hex, Ast }
+enum Emit { Source, Obj, Exe, Hex, Ast }
 
 fn parse_target(v: &str) -> Result<Target, String> {
     match v {
@@ -42,6 +42,7 @@ fn parse_target(v: &str) -> Result<Target, String> {
 fn parse_emit(v: &str) -> Result<Emit, String> {
     match v {
         "c" | "source" => Ok(Emit::Source),
+        "obj" | "o" => Ok(Emit::Obj),
         "exe" => Ok(Emit::Exe),
         "hex" => Ok(Emit::Hex),
         "ast" => Ok(Emit::Ast),
@@ -64,6 +65,7 @@ fn run() -> Result<(), String> {
     let mut libs: Vec<String> = Vec::new();
     let mut format_mode = false;
     let mut portable = false;
+    let mut opt_level: Option<u8> = None;
 
     let mut i = 0;
     while i < args.len() {
@@ -109,6 +111,9 @@ fn run() -> Result<(), String> {
             }
             "--format" => format_mode = true,
             "--portable" => portable = true,
+            "-O0" => opt_level = Some(0),
+            "-O2" => opt_level = Some(2),
+            "-O3" => opt_level = Some(3),
             other if other.starts_with("--") && other.contains('=') => {
                 let (k, v) = other.split_once('=').expect("guard above: other.contains('=') guarantees Some");
                 match k {
@@ -177,9 +182,7 @@ fn run() -> Result<(), String> {
         }
         Target::Llvm => {
             let ll_src = emit_llvm(&file).map_err(|d| fmt_diags("llvm", &d, &src, &input.display().to_string()))?;
-            let ll_path = output.unwrap_or_else(|| input.with_extension("ll"));
-            fs::write(&ll_path, &ll_src).map_err(|e| format!("cannot write {}: {}", ll_path.display(), e))?;
-            println!("wrote {}", ll_path.display());
+            compile_llvm_pipeline(&ll_src, &input, output.as_deref(), emit, opt_level, portable, cc.as_deref(), &libs)?;
         }
         Target::PlcSt => {
             let st_src = emit_plc_st(&file).map_err(|d| fmt_diags("plc", &d, &src, &input.display().to_string()))?;
@@ -627,13 +630,135 @@ fn render_diag(d: &Diagnostic, src: &str, path: &str) -> String {
     out
 }
 
+
+fn find_llvm_tool(name: &str) -> Option<PathBuf> {
+    if let Some(p) = which(name) {
+        return Some(p);
+    }
+    if cfg!(windows) {
+        let msys_bin = Path::new(r"C:\msys64\ucrt64\bin").join(format!("{}.exe", name));
+        if msys_bin.is_file() {
+            return Some(msys_bin);
+        }
+    }
+    None
+}
+
+fn compile_llvm_pipeline(
+    ll_src: &str,
+    input: &Path,
+    output: Option<&Path>,
+    emit: Emit,
+    opt_level: Option<u8>,
+    portable: bool,
+    explicit_cc: Option<&Path>,
+    libs: &[String],
+) -> Result<(), String> {
+    let exe_override: Option<PathBuf> = output.and_then(|p| {
+        p.extension()
+            .and_then(|e| e.to_str())
+            .filter(|e| e.eq_ignore_ascii_case("exe"))
+            .map(|_| p.to_path_buf())
+    });
+    if let Some(exe_p) = exe_override.as_ref() {
+        if emit != Emit::Exe {
+            return Err(format!(
+                "`-o *.exe` requires --link or --emit exe (use `-o {}.ll` for LLVM IR)",
+                exe_p.with_extension("").display()
+            ));
+        }
+    }
+
+    let ll_path = match (&exe_override, emit) {
+        (Some(p), _) => p.with_extension("ll"),
+        (None, Emit::Source) => output.map(|p| p.to_path_buf()).unwrap_or_else(|| input.with_extension("ll")),
+        (None, _) => input.with_extension("ll"),
+    };
+    fs::write(&ll_path, ll_src).map_err(|e| format!("cannot write {}: {}", ll_path.display(), e))?;
+
+    let lvl = opt_level.unwrap_or(if emit == Emit::Source { 0 } else { 3 });
+
+    if emit == Emit::Source && lvl == 0 {
+        println!("wrote {}", ll_path.display());
+        return Ok(());
+    }
+
+    let opt_bin = find_llvm_tool("opt").ok_or("LLVM `opt` not found in PATH or C:\\msys64\\ucrt64\\bin")?;
+    let mut opt_cmd = Command::new(&opt_bin);
+    opt_cmd.arg(format!("-passes=default<O{}>", lvl));
+    if !portable {
+        opt_cmd.arg("-mcpu=native");
+    }
+
+    if emit == Emit::Source {
+        let out_ll = output.map(|p| p.to_path_buf()).unwrap_or_else(|| ll_path.clone());
+        opt_cmd.arg("-S").arg(&ll_path).arg("-o").arg(&out_ll);
+        let res = opt_cmd.output().map_err(|e| format!("failed to run opt: {}", e))?;
+        if !res.status.success() {
+            return Err(format!("opt failed:\n{}", String::from_utf8_lossy(&res.stderr)));
+        }
+        println!("wrote {} (-O{})", out_ll.display(), lvl);
+        return Ok(());
+    }
+
+    let bc_path = ll_path.with_extension("opt.bc");
+    opt_cmd.arg(&ll_path).arg("-o").arg(&bc_path);
+    let res = opt_cmd.output().map_err(|e| format!("failed to run opt: {}", e))?;
+    if !res.status.success() {
+        return Err(format!("opt failed:\n{}", String::from_utf8_lossy(&res.stderr)));
+    }
+
+    let llc_bin = find_llvm_tool("llc").ok_or("LLVM `llc` not found in PATH or C:\\msys64\\ucrt64\\bin")?;
+    let obj_path = if emit == Emit::Obj {
+        output.map(|p| p.to_path_buf()).unwrap_or_else(|| input.with_extension("obj"))
+    } else {
+        ll_path.with_extension("obj")
+    };
+
+    let mut llc_cmd = Command::new(&llc_bin);
+    llc_cmd.arg(format!("-O{}", lvl));
+    if !portable {
+        llc_cmd.arg("-mcpu=native");
+    }
+    llc_cmd.arg("-filetype=obj").arg(&bc_path).arg("-o").arg(&obj_path);
+    let res = llc_cmd.output().map_err(|e| format!("failed to run llc: {}", e))?;
+    if !res.status.success() {
+        return Err(format!("llc failed:\n{}", String::from_utf8_lossy(&res.stderr)));
+    }
+
+    if emit == Emit::Obj {
+        println!("wrote {} (-O{})", obj_path.display(), lvl);
+        return Ok(());
+    }
+
+    let exe_path = exe_override.unwrap_or_else(|| {
+        output.map(|p| p.to_path_buf()).unwrap_or_else(|| input.with_extension(if cfg!(windows) { "exe" } else { "out" }))
+    });
+    let linker = explicit_cc
+        .map(|p| p.to_path_buf())
+        .or_else(|| find_llvm_tool("gcc"))
+        .or_else(|| find_llvm_tool("clang"))
+        .ok_or("no native linker found (gcc/clang) to link LLVM object")?;
+
+    let mut ld_cmd = Command::new(&linker);
+    ld_cmd.arg(&obj_path).arg("-o").arg(&exe_path).arg("-lm");
+    for lib in libs {
+        ld_cmd.arg(format!("-l{}", lib));
+    }
+    let res = ld_cmd.output().map_err(|e| format!("failed to run linker: {}", e))?;
+    if !res.status.success() {
+        return Err(format!("linker failed:\n{}", String::from_utf8_lossy(&res.stderr)));
+    }
+    println!("linked {} via LLVM -O{} ({})", exe_path.display(), lvl, linker.display());
+    Ok(())
+}
 fn usage_ok() -> Result<(), String> {
-    eprintln!("usage: asterc <input.ast> [--format] [--portable] [--target host|verilog|llvm|plc-st|avr|wasm|bare|android|android-apk|stm32f4] [--emit c|exe|hex] [--mcu uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]");
+    eprintln!("usage: asterc <input.ast> [--format] [--portable] [-O0|-O2|-O3] [--target host|verilog|llvm|plc-st|avr|wasm|bare|android|android-apk|stm32f4] [--emit c|obj|exe|hex] [--mcu uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]");
     Ok(())
 }
 
 fn usage() -> Result<(), String> {
-    Err("usage: asterc <input.ast> [--format] [--portable] [--target host|verilog|llvm|plc-st|avr|wasm|bare|android|android-apk|stm32f4] [--emit c|exe|hex] [--mcu uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]".into())
+    Err("usage: asterc <input.ast> [--format] [--portable] [-O0|-O2|-O3] [--target host|verilog|llvm|plc-st|avr|wasm|bare|android|android-apk|stm32f4] [--emit c|obj|exe|hex] [--mcu uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]".into())
 }
 
 

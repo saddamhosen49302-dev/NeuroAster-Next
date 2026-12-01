@@ -1,4 +1,4 @@
-//! LLVM IR text generation (step 5 + capturing HRTB closures).
+﻿//! LLVM IR text generation (step 5 + capturing HRTB closures).
 
 use crate::ast::{BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, UnOp};
 use crate::diagnostics::Diagnostic;
@@ -806,9 +806,7 @@ impl LlvmEmitter {
         let then_lbl = self.label();
         let else_lbl = self.label();
         let end_lbl = self.label();
-        let cond_val = self.emit_expr(cond, locals);
-        let cmp = self.tmp();
-        writeln!(self.out, "  {} = icmp ne i64 {}, 0", cmp, cond_val).ok();
+        let cmp = self.emit_cond_i1(cond, locals);
         let else_target = if else_branch.is_some() { &else_lbl } else { &end_lbl };
         writeln!(self.out, "  br i1 {}, label %{}, label %{}", cmp, then_lbl, else_target).ok();
 
@@ -850,9 +848,7 @@ impl LlvmEmitter {
         let end = self.label();
         writeln!(self.out, "  br label %{}", start).ok();
         writeln!(self.out, "{}:", start).ok();
-        let cond_val = self.emit_expr(cond, locals);
-        let cmp = self.tmp();
-        writeln!(self.out, "  {} = icmp ne i64 {}, 0", cmp, cond_val).ok();
+        let cmp = self.emit_cond_i1(cond, locals);
         writeln!(self.out, "  br i1 {}, label %{}, label %{}", cmp, body_lbl, end).ok();
         writeln!(self.out, "{}:", body_lbl).ok();
         for s in &body.stmts {
@@ -901,6 +897,49 @@ impl LlvmEmitter {
             }
             _ => {
                 writeln!(self.out, "  ret void").ok();
+            }
+        }
+    }
+
+    fn emit_cond_i1(&mut self, e: &Expr, locals: &HashMap<String, VarStore>) -> String {
+        match &e.kind {
+            ExprKind::Paren(inner) => self.emit_cond_i1(inner, locals),
+            ExprKind::Lit(Lit::Bool(b)) => if *b { "1".to_string() } else { "0".to_string() },
+            ExprKind::Binary { op, left, right } if matches!(op, BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge) => {
+                let l = self.emit_expr(left, locals);
+                let r = self.emit_expr(right, locals);
+                let cmp = self.tmp();
+                let opc = match op {
+                    BinOp::Eq => "eq",
+                    BinOp::Ne => "ne",
+                    BinOp::Lt => "slt",
+                    BinOp::Le => "sle",
+                    BinOp::Gt => "sgt",
+                    BinOp::Ge => "sge",
+                    _ => unreachable!(),
+                };
+                writeln!(self.out, "  {} = icmp {} i64 {}, {}", cmp, opc, l, r).ok();
+                cmp
+            }
+            ExprKind::Binary { op: BinOp::And, left, right } => {
+                let a = self.emit_cond_i1(left, locals);
+                let b = self.emit_cond_i1(right, locals);
+                let c = self.tmp();
+                writeln!(self.out, "  {} = and i1 {}, {}", c, a, b).ok();
+                c
+            }
+            ExprKind::Binary { op: BinOp::Or, left, right } => {
+                let a = self.emit_cond_i1(left, locals);
+                let b = self.emit_cond_i1(right, locals);
+                let c = self.tmp();
+                writeln!(self.out, "  {} = or i1 {}, {}", c, a, b).ok();
+                c
+            }
+            _ => {
+                let v = self.emit_expr(e, locals);
+                let cmp = self.tmp();
+                writeln!(self.out, "  {} = icmp ne i64 {}, 0", cmp, v).ok();
+                cmp
             }
         }
     }

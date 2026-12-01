@@ -1,4 +1,4 @@
-//! The actual semantic checker implementation.
+﻿//! The actual semantic checker implementation.
 
 use super::context::{BorrowInfo, BorrowKind, OwnershipState, ScopeStack, VarInfo};
 use super::helpers::block_has_return;
@@ -1236,7 +1236,7 @@ impl Checker {
                                     if let Some(tinfo) = self.scopes.lookup_mut(&target) {
                                         tinfo.borrows.push(BorrowInfo {
                                             kind: bkind,
-                                            borrower: name.clone(),
+                                            borrower: std::sync::Arc::from(name.as_str()),
                                             field: field_opt.clone(),
                                         });
                                     }
@@ -1299,7 +1299,7 @@ impl Checker {
                             if let Some((target_name, _path)) = Self::extract_field_path(inner) {
                                 if let Some(vinfo) = self.scopes.lookup_mut(name) {
                                     vinfo.is_ref = true;
-                                    vinfo.ref_target = Some(target_name);
+                                    vinfo.ref_target = Some(target_name.into());
                                 }
                             }
                         }
@@ -1369,18 +1369,18 @@ impl Checker {
                                         self.scopes.lookup(&tname).and_then(|i| i.ref_target.clone())
                                     {
                                         if let Some(ti) = self.scopes.lookup_mut(&old_t) {
-                                            ti.borrows.retain(|b| b.borrower != tname);
+                                            ti.borrows.retain(|b| b.borrower.as_ref() != tname);
                                         }
                                     }
                                     if let Some(ti) = self.scopes.lookup_mut(&new_t) {
                                         ti.borrows.push(BorrowInfo {
                                             kind,
-                                            borrower: tname.clone(),
+                                            borrower: std::sync::Arc::from(tname.as_str()),
                                             field: None,
                                         });
                                     }
                                     if let Some(ri) = self.scopes.lookup_mut(&tname) {
-                                        ri.ref_target = Some(new_t);
+                                        ri.ref_target = Some(new_t.into());
                                     }
                                 }
                             }
@@ -1578,7 +1578,7 @@ impl Checker {
                                             .and_then(|target| {
                                                 self.scopes.lookup(&target).map(|ti| {
                                                     ti.borrows.iter().any(|b| {
-                                                        b.borrower == r_name
+                                                        b.borrower.as_ref() == r_name
                                                             && matches!(b.kind, BorrowKind::Mutable)
                                                     })
                                                 })
@@ -2203,16 +2203,20 @@ impl Checker {
             ExprKind::Paren(inner) => self.check_expr(inner, collector),
             ExprKind::Await { inner } => self.check_expr(inner, collector),
             ExprKind::Field { object, name } => {
-                let saved_ctx = self.field_read_ctx.take();
-                if saved_ctx.is_none() {
+                let pushed_ctx = if self.field_read_ctx.is_none() {
                     if let Some((base, path)) = Self::extract_field_path(expr) {
                         self.field_read_ctx = Some((base, path));
+                        true
+                    } else {
+                        false
                     }
                 } else {
-                    self.field_read_ctx = saved_ctx.clone();
-                }
+                    false
+                };
                 let obj_ty = self.check_expr(object, collector);
-                self.field_read_ctx = saved_ctx;
+                if pushed_ctx {
+                    self.field_read_ctx = None;
+                }
                 match obj_ty {
                     SemTy::Struct(sname) => {
                         let result = self

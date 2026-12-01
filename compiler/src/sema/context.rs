@@ -2,6 +2,7 @@
 
 use super::types::SemTy;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OwnershipState {
@@ -18,7 +19,7 @@ pub enum BorrowKind {
 #[derive(Debug, Clone)]
 pub struct BorrowInfo {
     pub kind: BorrowKind,
-    pub borrower: String,
+    pub borrower: Arc<str>,
     /// Field path relative to the borrowed base variable.
     /// `None` = whole-variable borrow (conflicts with anything).
     /// `Some(vec)` = borrow of `base.field[0].field[1]...` — conflicts with
@@ -45,11 +46,11 @@ pub struct VarInfo {
     pub state: OwnershipState,
     pub borrows: Vec<BorrowInfo>,
     pub is_ref: bool,
-    pub ref_target: Option<String>,
+    pub ref_target: Option<Arc<str>>,
 }
 
 pub struct ScopeStack {
-    scopes: Vec<HashMap<String, VarInfo>>,
+    scopes: Vec<HashMap<Arc<str>, VarInfo>>,
 }
 
 impl ScopeStack {
@@ -64,19 +65,24 @@ impl ScopeStack {
     pub fn pop(&mut self) {
         if self.scopes.len() > 1 {
             if let Some(popped) = self.scopes.pop() {
-                let names: std::collections::HashSet<String> = popped.keys().cloned().collect();
+                if popped.is_empty() {
+                    return;
+                }
+                let names: std::collections::HashSet<Arc<str>> = popped.keys().cloned().collect();
                 for scope in self.scopes.iter_mut() {
                     for info in scope.values_mut() {
-                        info.borrows.retain(|b| !names.contains(&b.borrower));
+                        if !info.borrows.is_empty() {
+                            info.borrows.retain(|b| !names.contains(&b.borrower));
+                        }
                     }
                 }
             }
         }
     }
 
-    pub fn insert(&mut self, name: String, info: VarInfo) {
+    pub fn insert(&mut self, name: impl Into<Arc<str>>, info: VarInfo) {
         if let Some(scope) = self.scopes.last_mut() {
-            scope.insert(name, info);
+            scope.insert(name.into(), info);
         }
     }
 
@@ -100,12 +106,12 @@ impl ScopeStack {
 
     // ============ Step 3 (NLL) additions ============
 
-    pub fn active_borrowers(&self) -> Vec<(String, String)> {
+    pub fn active_borrowers(&self) -> Vec<(Arc<str>, Arc<str>)> {
         let mut out = Vec::new();
         for scope in &self.scopes {
             for (name, info) in scope {
                 for b in &info.borrows {
-                    out.push((name.clone(), b.borrower.clone()));
+                    out.push((Arc::clone(name), Arc::clone(&b.borrower)));
                 }
             }
         }
@@ -129,7 +135,7 @@ impl ScopeStack {
 
     pub fn release_borrow(&mut self, target: &str, borrower: &str) {
         if let Some(info) = self.lookup_mut(target) {
-            info.borrows.retain(|b| b.borrower != borrower);
+            info.borrows.retain(|b| b.borrower.as_ref() != borrower);
         }
     }
 
