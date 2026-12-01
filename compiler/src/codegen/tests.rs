@@ -2360,3 +2360,19 @@ fn str_pad_right_and_trim_sides_wasm_llvm_plc_backends() {
     assert!(st.contains("aster_str_trim_end("), "missing plc trim_end:\n{}", st);
     assert!(st.contains("aster_str_pad_right("), "missing plc pad_right:\n{}", st);
 }
+#[test]
+fn llvm_int_and_f64_casts() {
+    let src = r#"
+fn main() -> int {
+    let a: int = 42;
+    let b: f64 = a as f64;
+    let c: f64 = b + 3.5;
+    let d: int = c as int;
+    return d;
+}
+"#;
+    let ast = crate::parse_source(src).expect("parse failed");
+    let ir = crate::codegen::emit_llvm(&ast).expect("emit_llvm failed");
+    assert!(ir.contains("sitofp i64 "), "expected sitofp in IR:\n{}", ir);
+    assert!(ir.contains("fptosi double "), "expected fptosi in IR:\n{}", ir);
+}

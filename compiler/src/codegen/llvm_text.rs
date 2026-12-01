@@ -998,8 +998,25 @@ impl LlvmEmitter {
             ExprKind::Path(segs) if segs.len() == 1 => {
                 self.load_var_i64(&segs[0], locals, e.span)
             }
-            ExprKind::Paren(inner) | ExprKind::Cast { expr: inner, .. } => {
-                self.emit_expr(inner, locals)
+            ExprKind::Paren(inner) => self.emit_expr(inner, locals),
+            ExprKind::Cast { expr, ty } => {
+                let val = self.emit_expr(expr, locals);
+                let src_is_float = self.is_float_expr(expr);
+                let dst_is_float = Self::is_float_ty(ty);
+                let dst_is_int = Self::is_int_ty(ty);
+
+                if !src_is_float && dst_is_float {
+                    let fp = self.tmp();
+                    writeln!(self.out, "  {} = sitofp i64 {} to double", fp, val).ok();
+                    self.box_f64(&fp)
+                } else if src_is_float && dst_is_int {
+                    let fp = self.unbox_f64(&val);
+                    let iv = self.tmp();
+                    writeln!(self.out, "  {} = fptosi double {} to i64", iv, fp).ok();
+                    iv
+                } else {
+                    val
+                }
             }
             ExprKind::Unary { op, expr } => match op {
                 UnOp::Neg => {
@@ -1374,6 +1391,10 @@ impl LlvmEmitter {
 
     fn param_ty(&mut self, _ty: &crate::ast::Ty, _span: Span) -> &'static str {
         "i64"
+    }
+
+    fn is_int_ty(ty: &crate::ast::Ty) -> bool {
+        matches!(&ty.kind, crate::ast::TyKind::Path(segs) if segs.last().map(|s| matches!(s.as_str(), "int" | "i64" | "i32" | "i16" | "i8" | "isize" | "usize")).unwrap_or(false))
     }
 
     fn is_float_ty(ty: &crate::ast::Ty) -> bool {
