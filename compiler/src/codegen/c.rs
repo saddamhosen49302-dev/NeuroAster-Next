@@ -28,46 +28,307 @@ enum CType {
 }
 
 impl CType {
-    fn to_c(&self) -> String {
+    fn write_c(&self, out: &mut String) {
         match self {
-            CType::Int => "int64_t".to_string(),
-            CType::CInt => "int".to_string(),
-            CType::USize => "size_t".to_string(),
-            CType::CULong => "unsigned long".to_string(),
-            CType::Float => "double".to_string(),
-            CType::F32 => "float".to_string(),
-            CType::Bool => "bool".to_string(),
-            CType::String => "char*".to_string(),
-            CType::Char => "char".to_string(),
-            CType::Unit => "void".to_string(),
-            CType::Struct(name) => name.clone(),
-            CType::Ptr(inner) => format!("{}*", inner.to_c()),
-            CType::ConstPtr(inner) => format!("const {}*", inner.to_c()),
+            CType::Int => out.push_str("int64_t"),
+            CType::CInt => out.push_str("int"),
+            CType::USize => out.push_str("size_t"),
+            CType::CULong => out.push_str("unsigned long"),
+            CType::Float => out.push_str("double"),
+            CType::F32 => out.push_str("float"),
+            CType::Bool => out.push_str("bool"),
+            CType::String => out.push_str("char*"),
+            CType::Char => out.push_str("char"),
+            CType::Unit => out.push_str("void"),
+            CType::Struct(name) => out.push_str(name),
+            CType::Ptr(inner) => {
+                inner.write_c(out);
+                out.push('*');
+            }
+            CType::ConstPtr(inner) => {
+                out.push_str("const ");
+                inner.write_c(out);
+                out.push('*');
+            }
             CType::FnPtr(params, ret) => {
-                let ps = if params.is_empty() {
-                    "void".to_string()
+                ret.write_c(out);
+                out.push_str(" (*)(");
+                if params.is_empty() {
+                    out.push_str("void");
                 } else {
-                    params.iter().map(|p| p.to_c()).collect::<Vec<_>>().join(", ")
-                };
-                format!("{} (*)({})", ret.to_c(), ps)
+                    for (i, p) in params.iter().enumerate() {
+                        if i > 0 { out.push_str(", "); }
+                        p.write_c(out);
+                    }
+                }
+                out.push(')');
             }
         }
     }
 
-    fn to_c_named(&self, name: &str) -> String {
+    fn write_c_named(&self, out: &mut String, name: &str) {
         match self {
             CType::FnPtr(params, ret) => {
-                let ps = if params.is_empty() {
-                    "void".to_string()
+                ret.write_c(out);
+                out.push_str(" (*");
+                out.push_str(name);
+                out.push_str(")(");
+                if params.is_empty() {
+                    out.push_str("void");
                 } else {
-                    params.iter().map(|p| p.to_c()).collect::<Vec<_>>().join(", ")
-                };
-                format!("{} (*{})({})", ret.to_c(), name, ps)
+                    for (i, p) in params.iter().enumerate() {
+                        if i > 0 { out.push_str(", "); }
+                        p.write_c(out);
+                    }
+                }
+                out.push(')');
             }
-            _ => format!("{} {}", self.to_c(), name),
+            _ => {
+                self.write_c(out);
+                out.push(' ');
+                out.push_str(name);
+            }
         }
     }
+
+    fn to_c(&self) -> String {
+        let mut s = String::new();
+        self.write_c(&mut s);
+        s
+    }
+
+    fn to_c_named(&self, name: &str) -> String {
+        let mut s = String::new();
+        self.write_c_named(&mut s, name);
+        s
+    }
 }
+
+const ASTER_STR_RUNTIME_HELPERS: &str = r#"#include <stdlib.h>
+#include <string.h>
+
+__attribute__((unused)) static char* aster_strdup(const char* s) {
+    size_t n = strlen(s) + 1;
+    char* p = (char*)malloc(n);
+    if (p) memcpy(p, s, n);
+    return p;
+}
+
+__attribute__((unused)) static char* aster_strcat(const char* a, const char* b) {
+    size_t al = strlen(a);
+    size_t bl = strlen(b);
+    char* r = (char*)malloc(al + bl + 1);
+    if (r) { memcpy(r, a, al); memcpy(r + al, b, bl + 1); }
+    return r;
+}
+
+__attribute__((unused)) static char* aster_strcat_inplace(char* a, const char* b) {
+    size_t al = a ? strlen(a) : 0;
+    size_t bl = strlen(b);
+    char* r = (char*)realloc(a, al + bl + 1);
+    if (!r) return a;
+    memcpy(r + al, b, bl + 1);
+    return r;
+}
+
+__attribute__((unused)) static char* aster_str_trim(const char* s) {
+    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\0'; return z; }
+    while (*s == ' ' || *s == '\t' || *s == '\n' || *s == '\r') s++;
+    size_t len = strlen(s);
+    while (len > 0 && (s[len - 1] == ' ' || s[len - 1] == '\t' || s[len - 1] == '\n' || s[len - 1] == '\r')) len--;
+    char* r = (char*)malloc(len + 1);
+    if (r) { memcpy(r, s, len); r[len] = '\0'; }
+    return r;
+}
+
+__attribute__((unused)) static char* aster_str_trim_start(const char* s) {
+    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\0'; return z; }
+    while (*s == ' ' || *s == '\t' || *s == '\n' || *s == '\r') s++;
+    size_t len = strlen(s);
+    char* r = (char*)malloc(len + 1);
+    if (r) { memcpy(r, s, len + 1); }
+    return r;
+}
+
+__attribute__((unused)) static char* aster_str_trim_end(const char* s) {
+    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\0'; return z; }
+    size_t len = strlen(s);
+    while (len > 0 && (s[len - 1] == ' ' || s[len - 1] == '\t' || s[len - 1] == '\n' || s[len - 1] == '\r')) len--;
+    char* r = (char*)malloc(len + 1);
+    if (r) { memcpy(r, s, len); r[len] = '\0'; }
+    return r;
+}
+
+__attribute__((unused)) static char* aster_str_to_uppercase(const char* s) {
+    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\0'; return z; }
+    size_t len = strlen(s);
+    char* r = (char*)malloc(len + 1);
+    if (r) {
+        for (size_t i = 0; i < len; i++) {
+            char c = s[i];
+            r[i] = (c >= 'a' && c <= 'z') ? (char)(c - 32) : c;
+        }
+        r[len] = '\0';
+    }
+    return r;
+}
+
+__attribute__((unused)) static char* aster_str_to_lowercase(const char* s) {
+    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\0'; return z; }
+    size_t len = strlen(s);
+    char* r = (char*)malloc(len + 1);
+    if (r) {
+        for (size_t i = 0; i < len; i++) {
+            char c = s[i];
+            r[i] = (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c;
+        }
+        r[len] = '\0';
+    }
+    return r;
+}
+
+__attribute__((unused)) static char* aster_str_replace(const char* s, const char* from, const char* to) {
+    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\0'; return z; }
+    if (!from || !*from) {
+        size_t sl = strlen(s);
+        char* r = (char*)malloc(sl + 1);
+        if (r) memcpy(r, s, sl + 1);
+        return r;
+    }
+    const char* rep = to ? to : "";
+    size_t fl = strlen(from);
+    size_t tl = strlen(rep);
+    size_t count = 0;
+    const char* p = s;
+    while ((p = strstr(p, from)) != NULL) { count++; p += fl; }
+    size_t sl = strlen(s);
+    size_t out_len = sl + count * tl - count * fl;
+    char* r = (char*)malloc(out_len + 1);
+    if (!r) return NULL;
+    char* dst = r;
+    const char* cur = s;
+    const char* hit;
+    while ((hit = strstr(cur, from)) != NULL) {
+        size_t seg = (size_t)(hit - cur);
+        memcpy(dst, cur, seg);
+        dst += seg;
+        memcpy(dst, rep, tl);
+        dst += tl;
+        cur = hit + fl;
+    }
+    size_t tail = strlen(cur);
+    memcpy(dst, cur, tail + 1);
+    return r;
+}
+
+__attribute__((unused)) static char* aster_str_substring(const char* s, int64_t start, int64_t end) {
+    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\0'; return z; }
+    int64_t sl = (int64_t)strlen(s);
+    int64_t a = start < 0 ? 0 : start;
+    int64_t b = end > sl ? sl : end;
+    if (a >= b) { char* z = (char*)malloc(1); if (z) z[0] = '\0'; return z; }
+    size_t n = (size_t)(b - a);
+    char* r = (char*)malloc(n + 1);
+    if (r) { memcpy(r, s + (size_t)a, n); r[n] = '\0'; }
+    return r;
+}
+
+__attribute__((unused)) static char aster_str_char_at(const char* s, int64_t idx) {
+    if (!s || idx < 0) return '\0';
+    size_t sl = strlen(s);
+    if ((size_t)idx >= sl) return '\0';
+    return s[(size_t)idx];
+}
+
+__attribute__((unused)) static char* aster_str_repeat(const char* s, int64_t count) {
+    if (!s || count <= 0) { char* z = (char*)malloc(1); if (z) z[0] = '\0'; return z; }
+    size_t sl = strlen(s);
+    size_t n = sl * (size_t)count;
+    char* r = (char*)malloc(n + 1);
+    if (r) {
+        for (int64_t i = 0; i < count; i++) { memcpy(r + (size_t)i * sl, s, sl); }
+        r[n] = '\0';
+    }
+    return r;
+}
+
+__attribute__((unused)) static char* aster_str_pad_left(const char* s, int64_t width, char ch) {
+    const char* src = s ? s : "";
+    size_t sl = strlen(src);
+    if (width <= 0 || (size_t)width <= sl) {
+        char* r = (char*)malloc(sl + 1);
+        if (r) memcpy(r, src, sl + 1);
+        return r;
+    }
+    size_t total = (size_t)width;
+    size_t pad = total - sl;
+    char* r = (char*)malloc(total + 1);
+    if (r) {
+        memset(r, (int)ch, pad);
+        memcpy(r + pad, src, sl + 1);
+    }
+    return r;
+}
+
+__attribute__((unused)) static char* aster_str_pad_right(const char* s, int64_t width, char ch) {
+    const char* src = s ? s : "";
+    size_t sl = strlen(src);
+    if (width <= 0 || (size_t)width <= sl) {
+        char* r = (char*)malloc(sl + 1);
+        if (r) memcpy(r, src, sl + 1);
+        return r;
+    }
+    size_t total = (size_t)width;
+    size_t pad = total - sl;
+    char* r = (char*)malloc(total + 1);
+    if (r) {
+        memcpy(r, src, sl);
+        memset(r + sl, (int)ch, pad);
+        r[total] = '\0';
+    }
+    return r;
+}
+
+__attribute__((unused)) static int64_t aster_str_index_of(const char* s, const char* sub) {
+    if (!s || !sub) return -1;
+    const char* p = strstr(s, sub);
+    if (!p) return -1;
+    return (int64_t)(p - s);
+}
+
+__attribute__((unused)) static bool aster_str_is_empty(const char* s) {
+    return !s || s[0] == '\0';
+}
+
+__attribute__((unused)) static bool aster_str_contains(const char* s, const char* sub) {
+    if (!s || !sub) return false;
+    return strstr(s, sub) != NULL;
+}
+
+__attribute__((unused)) static bool aster_str_starts_with(const char* s, const char* pre) {
+    if (!s || !pre) return false;
+    size_t pl = strlen(pre);
+    return strncmp(s, pre, pl) == 0;
+}
+
+__attribute__((unused)) static bool aster_str_ends_with(const char* s, const char* suf) {
+    if (!s || !suf) return false;
+    size_t sl = strlen(s);
+    size_t fl = strlen(suf);
+    if (fl > sl) return false;
+    return memcmp(s + (sl - fl), suf, fl) == 0;
+}
+
+"#;
+
+const ASTER_AWAIT_RUNTIME_HELPERS: &str = r#"__attribute__((unused)) static int64_t aster_await_int(int64_t v) { return v; }
+__attribute__((unused)) static double aster_await_float(double v) { return v; }
+__attribute__((unused)) static bool aster_await_bool(bool v) { return v; }
+__attribute__((unused)) static char aster_await_char(char v) { return v; }
+__attribute__((unused)) static char* aster_await_string(char* v) { return v; }
+__attribute__((unused)) static void aster_await_unit(void) { }
+
+"#;
 
 pub fn emit_c(file: &File) -> Result<String, Vec<Diagnostic>> {
     let mut e = CEmitter::new();
@@ -134,7 +395,6 @@ struct CEmitter {
     /// impl processing; used by infer_ty to resolve method call return types.
     impl_method_returns: HashMap<(String, String), CType>,
     locals: Vec<HashMap<String, CType>>,
-    helpers_emitted: bool,
     string_scopes: Vec<Vec<String>>,    struct_scopes: Vec<Vec<String>>,
     enum_string_scopes: Vec<Vec<(String, String)>>,
     indent: usize,
@@ -172,7 +432,7 @@ impl CEmitter {
             enum_payloads: HashMap::new(),
             impl_self_ref: HashMap::new(),
             impl_method_returns: HashMap::new(),
-            locals: Vec::new(),            helpers_emitted: false,
+            locals: Vec::new(),
             string_scopes: Vec::new(),            struct_scopes: Vec::new(),
             enum_string_scopes: Vec::new(),
             skipped_generics: std::collections::HashSet::new(),
@@ -475,7 +735,7 @@ impl CEmitter {
             }
         };
         let ret_is_unit = matches!(ret_ct, CType::Unit);
-        self.out.push_str(&ret_ct.to_c());
+        ret_ct.write_c(&mut self.out);
         self.out.push(' ');
         self.out.push_str(id);
         self.out.push('(');
@@ -484,7 +744,7 @@ impl CEmitter {
             for (pname, pct) in params {
                 if !first { self.out.push_str(", "); }
                 first = false;
-                self.out.push_str(&pct.to_c());
+                pct.write_c(&mut self.out);
                 self.out.push(' ');
                 self.out.push_str(pname);
             }
@@ -746,6 +1006,7 @@ impl CEmitter {
                 self.emit_struct_typedef(sd);
             }
         }
+        let runtime_insert_offset = self.out.len();
 
         // FFI: emit `extern "C" { ... }` declarations as C extern prototypes.
         // Must come AFTER struct/enum typedefs so foreign fn signatures can
@@ -970,6 +1231,55 @@ impl CEmitter {
             writeln!(self.out, "}}").ok();
             writeln!(self.out).ok();
         }
+
+        // On-demand runtime helpers: emit only the helper groups actually referenced by emitted code.
+        let body_slice = &self.out[runtime_insert_offset..];
+        let needs_str = body_slice.contains("aster_str");
+        let needs_await = body_slice.contains("aster_await_") || !async_fns_snap.is_empty();
+        let needs_enum = body_slice.contains("aster_enum_") || !self.enum_payloads.is_empty();
+        if needs_str || needs_await || needs_enum {
+            let mut rt = String::new();
+            if needs_str {
+                rt.push_str(ASTER_STR_RUNTIME_HELPERS);
+            }
+            if needs_enum {
+                rt.push_str("__attribute__((unused)) static char* aster_enum_str(int64_t v) {\n    return (char*)(intptr_t)v;\n}\n\n");
+                let mut struct_payloads: Vec<String> = Vec::new();
+                for variants in self.enum_payloads.values() {
+                    for ptys in variants.values() {
+                        for pty in ptys {
+                            if let CType::Struct(sname) = pty {
+                                if !struct_payloads.contains(sname) {
+                                    struct_payloads.push(sname.clone());
+                                }
+                            }
+                        }
+                    }
+                }
+                for sname in &struct_payloads {
+                    writeln!(rt, "__attribute__((unused)) static int64_t aster_enum_box_{}({} p) {{", sname, sname).ok();
+                    writeln!(rt, "    {}* ptr = ({}*)malloc(sizeof({}));", sname, sname, sname).ok();
+                    writeln!(rt, "    if (ptr) *ptr = p;").ok();
+                    writeln!(rt, "    return (int64_t)(intptr_t)ptr;").ok();
+                    writeln!(rt, "}}").ok();
+                    if self.string_field_paths_of(sname).is_empty() {
+                        writeln!(rt, "__attribute__((unused)) static {} aster_enum_unbox_{}(int64_t v) {{", sname, sname).ok();
+                        writeln!(rt, "    {}* ptr = ({}*)(intptr_t)v;", sname, sname).ok();
+                        writeln!(rt, "    return ptr ? *ptr : ({}){{0}};", sname).ok();
+                        writeln!(rt, "}}").ok();
+                    } else {
+                        writeln!(rt, "__attribute__((unused)) static {}* aster_enum_unbox_{}_ptr(int64_t v) {{", sname, sname).ok();
+                        writeln!(rt, "    return ({}*)(intptr_t)v;", sname).ok();
+                        writeln!(rt, "}}").ok();
+                    }
+                    writeln!(rt).ok();
+                }
+            }
+            if needs_await {
+                rt.push_str(ASTER_AWAIT_RUNTIME_HELPERS);
+            }
+            self.out.insert_str(runtime_insert_offset, &rt);
+        }
     }
 
     fn emit_struct_typedef(&mut self, sd: &StructDef) {
@@ -1045,9 +1355,9 @@ impl CEmitter {
     /// P3b-p5: mangle user fn names that collide with C reserved words.
     /// `fn double()` -> `aster_double` so the emitted C is valid.
     /// Exempt: `main`, and any name already prefixed with `aster_` (system helpers).
-    fn c_ident(name: &str) -> String {
+    fn c_ident(name: &str) -> std::borrow::Cow<'_, str> {
         if name == "main" || name.starts_with("aster_") {
-            return name.to_string();
+            return std::borrow::Cow::Borrowed(name);
         }
         const C_KEYWORDS: &[&str] = &[
             "auto", "break", "case", "char", "const", "continue", "default",
@@ -1057,9 +1367,9 @@ impl CEmitter {
             "typedef", "union", "unsigned", "void", "volatile", "while",
         ];
         if C_KEYWORDS.contains(&name) {
-            format!("aster_{}", name)
+            std::borrow::Cow::Owned(format!("aster_{}", name))
         } else {
-            name.to_string()
+            std::borrow::Cow::Borrowed(name)
         }
     }
 
@@ -1596,246 +1906,7 @@ impl CEmitter {
         if !sig.generic_params.is_empty() {
             return;
         }
-        if !self.helpers_emitted {
-            self.out.push_str("#include <stdlib.h>\n");
-            self.out.push_str("#include <string.h>\n\n");
-            self.out.push_str("__attribute__((unused)) static char* aster_strdup(const char* s) {\n");
-            self.out.push_str("    size_t n = strlen(s) + 1;\n");
-            self.out.push_str("    char* p = (char*)malloc(n);\n");
-            self.out.push_str("    if (p) memcpy(p, s, n);\n");
-            self.out.push_str("    return p;\n");
-            self.out.push_str("}\n\n");
-            self.out.push_str("__attribute__((unused)) static char* aster_strcat(const char* a, const char* b) {\n");
-            self.out.push_str("    size_t al = strlen(a);\n");
-            self.out.push_str("    size_t bl = strlen(b);\n");
-            self.out.push_str("    char* r = (char*)malloc(al + bl + 1);\n");
-            self.out.push_str("    if (r) { memcpy(r, a, al); memcpy(r + al, b, bl + 1); }\n");
-            self.out.push_str("    return r;\n");
-            self.out.push_str("}\n\n");
-            // M12: in-place string append (realloc). Caller must reassign target.
-            self.out.push_str("__attribute__((unused)) static char* aster_strcat_inplace(char* a, const char* b) {\n");
-            self.out.push_str("    size_t al = a ? strlen(a) : 0;\n");
-            self.out.push_str("    size_t bl = strlen(b);\n");
-            self.out.push_str("    char* r = (char*)realloc(a, al + bl + 1);\n");
-            self.out.push_str("    if (!r) return a;\n");
-            self.out.push_str("    memcpy(r + al, b, bl + 1);\n");
-            self.out.push_str("    return r;\n");
-            self.out.push_str("}\n\n");
-            self.out.push_str("__attribute__((unused)) static char* aster_str_trim(const char* s) {\n");
-            self.out.push_str("    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\\0'; return z; }\n");
-            self.out.push_str("    while (*s == ' ' || *s == '\\t' || *s == '\\n' || *s == '\\r') s++;\n");
-            self.out.push_str("    size_t len = strlen(s);\n");
-            self.out.push_str("    while (len > 0 && (s[len - 1] == ' ' || s[len - 1] == '\\t' || s[len - 1] == '\\n' || s[len - 1] == '\\r')) len--;\n");
-            self.out.push_str("    char* r = (char*)malloc(len + 1);\n");
-            self.out.push_str("    if (r) { memcpy(r, s, len); r[len] = '\\0'; }\n");
-            self.out.push_str("    return r;\n");
-            self.out.push_str("}\n\n");
-            self.out.push_str("__attribute__((unused)) static char* aster_str_trim_start(const char* s) {\n");
-            self.out.push_str("    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\\0'; return z; }\n");
-            self.out.push_str("    while (*s == ' ' || *s == '\\t' || *s == '\\n' || *s == '\\r') s++;\n");
-            self.out.push_str("    size_t len = strlen(s);\n");
-            self.out.push_str("    char* r = (char*)malloc(len + 1);\n");
-            self.out.push_str("    if (r) { memcpy(r, s, len + 1); }\n");
-            self.out.push_str("    return r;\n");
-            self.out.push_str("}\n\n");
-            self.out.push_str("__attribute__((unused)) static char* aster_str_trim_end(const char* s) {\n");
-            self.out.push_str("    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\\0'; return z; }\n");
-            self.out.push_str("    size_t len = strlen(s);\n");
-            self.out.push_str("    while (len > 0 && (s[len - 1] == ' ' || s[len - 1] == '\\t' || s[len - 1] == '\\n' || s[len - 1] == '\\r')) len--;\n");
-            self.out.push_str("    char* r = (char*)malloc(len + 1);\n");
-            self.out.push_str("    if (r) { memcpy(r, s, len); r[len] = '\\0'; }\n");
-            self.out.push_str("    return r;\n");
-            self.out.push_str("}\n\n");
-            self.out.push_str("__attribute__((unused)) static char* aster_str_to_uppercase(const char* s) {\n");
-            self.out.push_str("    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\\0'; return z; }\n");
-            self.out.push_str("    size_t len = strlen(s);\n");
-            self.out.push_str("    char* r = (char*)malloc(len + 1);\n");
-            self.out.push_str("    if (r) {\n");
-            self.out.push_str("        for (size_t i = 0; i < len; i++) {\n");
-            self.out.push_str("            char c = s[i];\n");
-            self.out.push_str("            r[i] = (c >= 'a' && c <= 'z') ? (char)(c - 32) : c;\n");
-            self.out.push_str("        }\n");
-            self.out.push_str("        r[len] = '\\0';\n");
-            self.out.push_str("    }\n");
-            self.out.push_str("    return r;\n");
-            self.out.push_str("}\n\n");
-            self.out.push_str("__attribute__((unused)) static char* aster_str_to_lowercase(const char* s) {\n");
-            self.out.push_str("    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\\0'; return z; }\n");
-            self.out.push_str("    size_t len = strlen(s);\n");
-            self.out.push_str("    char* r = (char*)malloc(len + 1);\n");
-            self.out.push_str("    if (r) {\n");
-            self.out.push_str("        for (size_t i = 0; i < len; i++) {\n");
-            self.out.push_str("            char c = s[i];\n");
-            self.out.push_str("            r[i] = (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c;\n");
-            self.out.push_str("        }\n");
-            self.out.push_str("        r[len] = '\\0';\n");
-            self.out.push_str("    }\n");
-            self.out.push_str("    return r;\n");
-            self.out.push_str("}\n\n");
-            self.out.push_str("__attribute__((unused)) static char* aster_str_replace(const char* s, const char* from, const char* to) {\n");
-            self.out.push_str("    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\\0'; return z; }\n");
-            self.out.push_str("    if (!from || !*from) {\n");
-            self.out.push_str("        size_t sl = strlen(s);\n");
-            self.out.push_str("        char* r = (char*)malloc(sl + 1);\n");
-            self.out.push_str("        if (r) memcpy(r, s, sl + 1);\n");
-            self.out.push_str("        return r;\n");
-            self.out.push_str("    }\n");
-            self.out.push_str("    const char* rep = to ? to : \"\";\n");
-            self.out.push_str("    size_t fl = strlen(from);\n");
-            self.out.push_str("    size_t tl = strlen(rep);\n");
-            self.out.push_str("    size_t count = 0;\n");
-            self.out.push_str("    const char* p = s;\n");
-            self.out.push_str("    while ((p = strstr(p, from)) != NULL) { count++; p += fl; }\n");
-            self.out.push_str("    size_t sl = strlen(s);\n");
-            self.out.push_str("    size_t out_len = sl + count * tl - count * fl;\n");
-            self.out.push_str("    char* r = (char*)malloc(out_len + 1);\n");
-            self.out.push_str("    if (!r) return NULL;\n");
-            self.out.push_str("    char* dst = r;\n");
-            self.out.push_str("    const char* cur = s;\n");
-            self.out.push_str("    const char* hit;\n");
-            self.out.push_str("    while ((hit = strstr(cur, from)) != NULL) {\n");
-            self.out.push_str("        size_t seg = (size_t)(hit - cur);\n");
-            self.out.push_str("        memcpy(dst, cur, seg);\n");
-            self.out.push_str("        dst += seg;\n");
-            self.out.push_str("        memcpy(dst, rep, tl);\n");
-            self.out.push_str("        dst += tl;\n");
-            self.out.push_str("        cur = hit + fl;\n");
-            self.out.push_str("    }\n");
-            self.out.push_str("    size_t tail = strlen(cur);\n");
-            self.out.push_str("    memcpy(dst, cur, tail + 1);\n");
-            self.out.push_str("    return r;\n");
-            self.out.push_str("}\n\n");
-            self.out.push_str("__attribute__((unused)) static char* aster_str_substring(const char* s, int64_t start, int64_t end) {\n");
-            self.out.push_str("    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\\0'; return z; }\n");
-            self.out.push_str("    int64_t sl = (int64_t)strlen(s);\n");
-            self.out.push_str("    int64_t a = start < 0 ? 0 : start;\n");
-            self.out.push_str("    int64_t b = end > sl ? sl : end;\n");
-            self.out.push_str("    if (a >= b) { char* z = (char*)malloc(1); if (z) z[0] = '\\0'; return z; }\n");
-            self.out.push_str("    size_t n = (size_t)(b - a);\n");
-            self.out.push_str("    char* r = (char*)malloc(n + 1);\n");
-            self.out.push_str("    if (r) { memcpy(r, s + (size_t)a, n); r[n] = '\\0'; }\n");
-            self.out.push_str("    return r;\n");
-            self.out.push_str("}\n\n");
-            self.out.push_str("__attribute__((unused)) static char aster_str_char_at(const char* s, int64_t idx) {\n");
-            self.out.push_str("    if (!s || idx < 0) return '\\0';\n");
-            self.out.push_str("    size_t sl = strlen(s);\n");
-            self.out.push_str("    if ((size_t)idx >= sl) return '\\0';\n");
-            self.out.push_str("    return s[(size_t)idx];\n");
-            self.out.push_str("}\n\n");
-            self.out.push_str("__attribute__((unused)) static char* aster_str_repeat(const char* s, int64_t count) {\n");
-            self.out.push_str("    if (!s || count <= 0) { char* z = (char*)malloc(1); if (z) z[0] = '\\0'; return z; }\n");
-            self.out.push_str("    size_t sl = strlen(s);\n");
-            self.out.push_str("    size_t n = sl * (size_t)count;\n");
-            self.out.push_str("    char* r = (char*)malloc(n + 1);\n");
-            self.out.push_str("    if (r) {\n");
-            self.out.push_str("        for (int64_t i = 0; i < count; i++) { memcpy(r + (size_t)i * sl, s, sl); }\n");
-            self.out.push_str("        r[n] = '\\0';\n");
-            self.out.push_str("    }\n");
-            self.out.push_str("    return r;\n");
-            self.out.push_str("}\n\n");
-            self.out.push_str("__attribute__((unused)) static char* aster_str_pad_left(const char* s, int64_t width, char ch) {\n");
-            self.out.push_str("    const char* src = s ? s : \"\";\n");
-            self.out.push_str("    size_t sl = strlen(src);\n");
-            self.out.push_str("    if (width <= 0 || (size_t)width <= sl) {\n");
-            self.out.push_str("        char* r = (char*)malloc(sl + 1);\n");
-            self.out.push_str("        if (r) memcpy(r, src, sl + 1);\n");
-            self.out.push_str("        return r;\n");
-            self.out.push_str("    }\n");
-            self.out.push_str("    size_t total = (size_t)width;\n");
-            self.out.push_str("    size_t pad = total - sl;\n");
-            self.out.push_str("    char* r = (char*)malloc(total + 1);\n");
-            self.out.push_str("    if (r) {\n");
-            self.out.push_str("        memset(r, (int)ch, pad);\n");
-            self.out.push_str("        memcpy(r + pad, src, sl + 1);\n");
-            self.out.push_str("    }\n");
-            self.out.push_str("    return r;\n");
-            self.out.push_str("}\n\n");
-            self.out.push_str("__attribute__((unused)) static char* aster_str_pad_right(const char* s, int64_t width, char ch) {\n");
-            self.out.push_str("    const char* src = s ? s : \"\";\n");
-            self.out.push_str("    size_t sl = strlen(src);\n");
-            self.out.push_str("    if (width <= 0 || (size_t)width <= sl) {\n");
-            self.out.push_str("        char* r = (char*)malloc(sl + 1);\n");
-            self.out.push_str("        if (r) memcpy(r, src, sl + 1);\n");
-            self.out.push_str("        return r;\n");
-            self.out.push_str("    }\n");
-            self.out.push_str("    size_t total = (size_t)width;\n");
-            self.out.push_str("    size_t pad = total - sl;\n");
-            self.out.push_str("    char* r = (char*)malloc(total + 1);\n");
-            self.out.push_str("    if (r) {\n");
-            self.out.push_str("        memcpy(r, src, sl);\n");
-            self.out.push_str("        memset(r + sl, (int)ch, pad);\n");
-            self.out.push_str("        r[total] = '\\0';\n");
-            self.out.push_str("    }\n");
-            self.out.push_str("    return r;\n");
-            self.out.push_str("}\n\n");
-            self.out.push_str("__attribute__((unused)) static int64_t aster_str_index_of(const char* s, const char* sub) {\n");
-            self.out.push_str("    if (!s || !sub) return -1;\n");
-            self.out.push_str("    const char* p = strstr(s, sub);\n");
-            self.out.push_str("    if (!p) return -1;\n");
-            self.out.push_str("    return (int64_t)(p - s);\n");
-            self.out.push_str("}\n\n");
-            self.out.push_str("__attribute__((unused)) static bool aster_str_is_empty(const char* s) {\n");
-            self.out.push_str("    return !s || s[0] == '\\0';\n");
-            self.out.push_str("}\n\n");
-            self.out.push_str("__attribute__((unused)) static bool aster_str_contains(const char* s, const char* sub) {\n");
-            self.out.push_str("    if (!s || !sub) return false;\n");
-            self.out.push_str("    return strstr(s, sub) != NULL;\n");
-            self.out.push_str("}\n\n");
-            self.out.push_str("__attribute__((unused)) static bool aster_str_starts_with(const char* s, const char* pre) {\n");
-            self.out.push_str("    if (!s || !pre) return false;\n");
-            self.out.push_str("    size_t pl = strlen(pre);\n");
-            self.out.push_str("    return strncmp(s, pre, pl) == 0;\n");
-            self.out.push_str("}\n\n");
-            self.out.push_str("__attribute__((unused)) static bool aster_str_ends_with(const char* s, const char* suf) {\n");
-            self.out.push_str("    if (!s || !suf) return false;\n");
-            self.out.push_str("    size_t sl = strlen(s);\n");
-            self.out.push_str("    size_t fl = strlen(suf);\n");
-            self.out.push_str("    if (fl > sl) return false;\n");
-            self.out.push_str("    return memcmp(s + (sl - fl), suf, fl) == 0;\n");
-            self.out.push_str("}\n\n");
-            self.out.push_str("__attribute__((unused)) static char* aster_enum_str(int64_t v) {\n");
-            self.out.push_str("    return (char*)(intptr_t)v;\n");
-            self.out.push_str("}\n\n");
-            // P5-async-MVP: eager await helpers (identity â€” assumes Ready).
-            self.out.push_str("__attribute__((unused)) static int64_t aster_await_int(int64_t v) { return v; }\n");
-            self.out.push_str("__attribute__((unused)) static double aster_await_float(double v) { return v; }\n");
-            self.out.push_str("__attribute__((unused)) static bool aster_await_bool(bool v) { return v; }\n");
-            self.out.push_str("__attribute__((unused)) static char aster_await_char(char v) { return v; }\n");
-            self.out.push_str("__attribute__((unused)) static char* aster_await_string(char* v) { return v; }\n");
-            self.out.push_str("__attribute__((unused)) static void aster_await_unit(void) { }\n\n");
-            // Enum-5: box/unbox helpers for POD struct payloads
-            let mut struct_payloads: Vec<String> = Vec::new();
-            for variants in self.enum_payloads.values() {
-                for ptys in variants.values() {
-                    for pty in ptys {
-                        if let CType::Struct(sname) = pty {
-                            if !struct_payloads.contains(sname) {
-                                struct_payloads.push(sname.clone());
-                            }
-                        }
-                    }
-                }
-            }
-            for sname in &struct_payloads {
-                writeln!(self.out, "__attribute__((unused)) static int64_t aster_enum_box_{}({} p) {{", sname, sname).ok();
-                writeln!(self.out, "    {}* ptr = ({}*)malloc(sizeof({}));", sname, sname, sname).ok();
-                writeln!(self.out, "    if (ptr) *ptr = p;").ok();
-                writeln!(self.out, "    return (int64_t)(intptr_t)ptr;").ok();
-                writeln!(self.out, "}}").ok();
-                if self.string_field_paths_of(sname).is_empty() {
-                    writeln!(self.out, "__attribute__((unused)) static {} aster_enum_unbox_{}(int64_t v) {{", sname, sname).ok();
-                    writeln!(self.out, "    {}* ptr = ({}*)(intptr_t)v;", sname, sname).ok();
-                    writeln!(self.out, "    return ptr ? *ptr : ({}){{0}};", sname).ok();
-                    writeln!(self.out, "}}").ok();
-                } else {
-                    writeln!(self.out, "__attribute__((unused)) static {}* aster_enum_unbox_{}_ptr(int64_t v) {{", sname, sname).ok();
-                    writeln!(self.out, "    return ({}*)(intptr_t)v;", sname).ok();
-                    writeln!(self.out, "}}").ok();
-                }
-                writeln!(self.out).ok();
-            }
-            self.helpers_emitted = true;
-        }
+
         let ret = match &sig.ret {
             Some(t) => self.ty_to_ctype(t, sig.body.span),
             None => CType::Unit,
@@ -2203,7 +2274,7 @@ impl CEmitter {
                         self.out.push_str(&tmp);
                         self.out.push_str(";\n");
                         self.write_indent();
-                        self.out.push_str(&bind_ct.to_c());
+                        bind_ct.write_c(&mut self.out);
                         self.out.push(' ');
                         self.out.push_str(name);
                         self.out.push_str(" = ");
@@ -2289,7 +2360,7 @@ impl CEmitter {
                                 self.var_closure_ids.insert(name.clone(), id.clone());
                             }
                             self.write_indent();
-                            self.out.push_str(&ret_ct.to_c());
+                            ret_ct.write_c(&mut self.out);
                             self.out.push_str(" (*");
                             self.out.push_str(name);
                             self.out.push_str(")(");
@@ -2297,7 +2368,7 @@ impl CEmitter {
                             for pt in &param_cts {
                                 if !first { self.out.push_str(", "); }
                                 first = false;
-                                self.out.push_str(&pt.to_c());
+                                pt.write_c(&mut self.out);
                             }
                             if has_env {
                                 if !first { self.out.push_str(", "); }
@@ -2385,7 +2456,7 @@ impl CEmitter {
                         return;
                     }
                     self.write_indent();
-                    self.out.push_str(&ct.to_c());
+                    ct.write_c(&mut self.out);
                     self.out.push(' ');
                     self.out.push_str(name);
                     self.out.push_str(" = 0;\n");
@@ -4165,7 +4236,7 @@ impl CEmitter {
             ExprKind::Cast { expr: inner, ty } => {
                 let ct = self.ty_to_ctype(ty, e.span);
                 self.out.push_str("((");
-                self.out.push_str(&ct.to_c());
+                ct.write_c(&mut self.out);
                 self.out.push_str(")(");
                 self.emit_expr(inner);
                 self.out.push_str("))");

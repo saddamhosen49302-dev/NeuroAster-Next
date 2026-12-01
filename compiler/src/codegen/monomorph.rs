@@ -100,11 +100,32 @@ impl LitKind {
     }
 }
 
-pub fn specialize_generic_fns(file: &File) -> File {
+pub fn specialize_generic_fns(file: &File) -> std::borrow::Cow<'_, File> {
     // D-3b: structs first, then enums (B.1.1), then fns. Idempotent on call sites.
-    let file = specialize_generic_structs(file);
-    let file = specialize_generic_enums(&file);
-    let file = &file;
+    let file_after_structs = specialize_generic_structs(file);
+    let file_after_enums = specialize_generic_enums(&file_after_structs);
+    // Fast pre-check before allocating HashMap
+    let has_generic_fn = file_after_enums.items.iter().any(|item| {
+        if let ItemKind::Fn(sig) = &item.kind {
+            if sig.generic_params.len() == 1 && !sig.params.is_empty() {
+                let gname = &sig.generic_params[0].name;
+                return sig.params.iter().any(|(_, ty)| {
+                    matches!(
+                        &ty.kind,
+                        TyKind::Path(segs) if segs.len() == 1 && &segs[0] == gname
+                    )
+                });
+            }
+        }
+        false
+    });
+    if !has_generic_fn {
+        return match file_after_enums {
+            std::borrow::Cow::Borrowed(_) => file_after_structs,
+            std::borrow::Cow::Owned(f) => std::borrow::Cow::Owned(f),
+        };
+    }
+    let file = &*file_after_enums;
     // 1. Identify generic fns: single generic param, ret uses T, >=1 param uses T
     let mut generic_fns: HashMap<String, String> = HashMap::new();
     for item in &file.items {
@@ -123,10 +144,6 @@ pub fn specialize_generic_fns(file: &File) -> File {
                 }
             }
         }
-    }
-
-    if generic_fns.is_empty() {
-        return file.clone();
     }
 
     // Collect top-level non-generic fn signatures for fn-pointer / HRTB Fn specialization
@@ -233,10 +250,10 @@ pub fn specialize_generic_fns(file: &File) -> File {
         }
     }
 
-    File {
+    std::borrow::Cow::Owned(File {
         items: final_items,
         span: file.span,
-    }
+    })
 }
 
 /// D-4b-v3: record fn names that appear as `name(...)` callee anywhere,
@@ -1153,7 +1170,10 @@ fn rewrite_expr_calls(
 // D-3b: generic struct monomorphization
 // ============================================================================
 
-pub fn specialize_generic_structs(file: &File) -> File {
+pub fn specialize_generic_structs(file: &File) -> std::borrow::Cow<'_, File> {
+    if !file.items.iter().any(|item| matches!(&item.kind, ItemKind::Struct(sd) if sd.generic_params.len() == 1)) {
+        return std::borrow::Cow::Borrowed(file);
+    }
     // 1. Find structs with exactly one generic param
     let mut generic_structs: HashMap<String, String> = HashMap::new();
     for item in &file.items {
@@ -1162,9 +1182,6 @@ pub fn specialize_generic_structs(file: &File) -> File {
                 generic_structs.insert(sd.name.clone(), sd.generic_params[0].name.clone());
             }
         }
-    }
-    if generic_structs.is_empty() {
-        return file.clone();
     }
 
     // 2. Scan type positions for Path([Name, concrete])
@@ -1294,7 +1311,7 @@ pub fn specialize_generic_structs(file: &File) -> File {
         final_items.push(item.clone());
     }
 
-    File { items: final_items, span: file.span }
+    std::borrow::Cow::Owned(File { items: final_items, span: file.span })
 }
 
 fn specialize_struct_def(sd: &StructDef, gname: &str, concrete: &str, new_name: &str) -> StructDef {
@@ -1797,7 +1814,10 @@ fn validate_expr_bounds(
 //   - Rewrite ONLY fn signature types (bodies come in B.1.2/B.1.3)
 // ============================================================================
 
-pub fn specialize_generic_enums(file: &File) -> File {
+pub fn specialize_generic_enums(file: &File) -> std::borrow::Cow<'_, File> {
+    if !file.items.iter().any(|item| matches!(&item.kind, ItemKind::Enum(ed) if !ed.generic_params.is_empty())) {
+        return std::borrow::Cow::Borrowed(file);
+    }
     let mut generic_enums: HashMap<String, Vec<String>> = HashMap::new();
     for item in &file.items {
         if let ItemKind::Enum(ed) = &item.kind {
@@ -1808,9 +1828,6 @@ pub fn specialize_generic_enums(file: &File) -> File {
                 );
             }
         }
-    }
-    if generic_enums.is_empty() {
-        return file.clone();
     }
 
     let mut instantiations: HashMap<String, Vec<Vec<String>>> = HashMap::new();
@@ -1857,7 +1874,7 @@ pub fn specialize_generic_enums(file: &File) -> File {
     }
 
     if prepended.is_empty() {
-        return file.clone();
+        return std::borrow::Cow::Borrowed(file);
     }
 
     // Prepend specializations, then append all original items (KEPT)
@@ -1907,7 +1924,7 @@ pub fn specialize_generic_enums(file: &File) -> File {
         }
     }
 
-    File { items: new_items, span: file.span }
+    std::borrow::Cow::Owned(File { items: new_items, span: file.span })
 }
 
 // B.1.3b: walk a Block, rewriting constructor call paths and match pattern
