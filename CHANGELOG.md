@@ -2,7 +2,7 @@
 
 All notable changes to **NeuroAster-Next (ster_compiler)** are documented in this file.
 
-## [0.1.0-alpha.30] - In Progress
+## [0.1.0-alpha.30] - 2026-12-01
 ### Performance
 - **C Codegen (c.rs):** Pre-allocated output buffer (String::with_capacity(32 * 1024)) to avoid repeated heap reallocations during emission.
 - **Closure Collection (c.rs):** Replaced per-closure HashSet<String> and 26 heap String allocations with module-level C_CLOSURE_BUILTINS slice lookup.
