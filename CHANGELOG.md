@@ -1,5 +1,24 @@
 ﻿# Changelog
 
+All notable changes to **NeuroAster-Next (ster_compiler)** are documented in this file.
+
+## [0.1.0-alpha.30] - In Progress
+### Performance
+- **C Codegen (c.rs):** Pre-allocated output buffer (String::with_capacity(32 * 1024)) to avoid repeated heap reallocations during emission.
+- **Closure Collection (c.rs):** Replaced per-closure HashSet<String> and 26 heap String allocations with module-level C_CLOSURE_BUILTINS slice lookup.
+- **Benchmark Baseline:** Recorded fter_capturing_hrtb Criterion baseline (~860.68 µs full pipeline across all targets).
+
+## [0.1.0-alpha.29] - 2026-12-01
+### Fixed
+- **C Codegen (c.rs — 1a026e6):** Preserved closure_defs after closure definition emission so capturing HRTB closure call sites retain environment struct metadata.
+- **LLVM IR Codegen (llvm_text.rs — e2ad54f):** Tracked n_ret_floats across module signatures so unannotated let bindings initialized from 64/loat functions emit floating-point instructions (add double, etc.).
+### Testing
+- Added llvm_inferred_float_var_from_fn_call unit test (all 665 unit tests, 37 E2E tests, and 1 doc-test passing).
+
+## [0.1.0-alpha.28] - 2026-11-30
+### Added
+- **Capturing HRTB Closures (monomorph.rs, c.rs, wasm.rs, llvm_text.rs):** Full environment struct (_env_t), trampoline generation, and end-to-end runtime/Wasm/LLVM support for capturing higher-ranked trait bound closures.
+
 All notable changes to NeuroAster.
 
 ## [v0.1.0-alpha] — 2026-11-14
