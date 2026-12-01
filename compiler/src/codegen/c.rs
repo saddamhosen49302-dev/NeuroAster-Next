@@ -3714,7 +3714,7 @@ impl CEmitter {
                         _ => None,
                     };
                     if let Some(tname) = recv_name {
-                        let is_self_ref = self.impl_self_ref.get(&(tname.clone(), method_name.clone())).copied().unwrap_or(false);
+                        let is_self_ref = self.impl_self_ref.get(&(tname.clone(), method_name.to_string())).copied().unwrap_or(false);
                         write!(self.out, "{}_{}(", tname, method_name).ok();
                         // Skip `&` when the receiver is already a pointer (e.g.
                         // `f: &mut F; f.poll()` â€” f is F* already).
@@ -4693,7 +4693,7 @@ impl CEmitter {
                         _ => None,
                     };
                     if let Some(t) = tname {
-                        if let Some(ret) = self.impl_method_returns.get(&(t.clone(), method_name.clone())) {
+                        if let Some(ret) = self.impl_method_returns.get(&(t.clone(), method_name.to_string())) {
                             return Some(ret.clone());
                         }
                         // Trait default? Check any impl registered under this type
