@@ -22,29 +22,54 @@ enum LitKind {
     CapFn(Vec<Ty>, Box<Ty>),
 }
 
-fn ty_mangle_part(ty: &Ty) -> String {
+fn write_ty_mangle_part(ty: &Ty, out: &mut String) {
     match &ty.kind {
-        TyKind::Path(segs) => segs.join("_"),
-        TyKind::Ref { mutable, inner, .. } => {
-            if *mutable {
-                format!("mutref_{}", ty_mangle_part(inner))
-            } else {
-                format!("ref_{}", ty_mangle_part(inner))
+        TyKind::Path(segs) => {
+            for (i, s) in segs.iter().enumerate() {
+                if i > 0 { out.push('_'); }
+                out.push_str(s);
             }
         }
-        TyKind::Ptr(inner) => format!("ptr_{}", ty_mangle_part(inner)),
-        TyKind::ConstPtr(inner) => format!("cptr_{}", ty_mangle_part(inner)),
-        TyKind::Array(inner, _) => format!("arr_{}", ty_mangle_part(inner)),
+        TyKind::Ref { mutable, inner, .. } => {
+            out.push_str(if *mutable { "mutref_" } else { "ref_" });
+            write_ty_mangle_part(inner, out);
+        }
+        TyKind::Ptr(inner) => {
+            out.push_str("ptr_");
+            write_ty_mangle_part(inner, out);
+        }
+        TyKind::ConstPtr(inner) => {
+            out.push_str("cptr_");
+            write_ty_mangle_part(inner, out);
+        }
+        TyKind::Array(inner, _) => {
+            out.push_str("arr_");
+            write_ty_mangle_part(inner, out);
+        }
         TyKind::Tuple(items) => {
-            let parts: Vec<String> = items.iter().map(ty_mangle_part).collect();
-            format!("tup_{}", parts.join("_"))
+            out.push_str("tup_");
+            for (i, item) in items.iter().enumerate() {
+                if i > 0 { out.push('_'); }
+                write_ty_mangle_part(item, out);
+            }
         }
         TyKind::Fn { params, ret } => {
-            let ps: Vec<String> = params.iter().map(ty_mangle_part).collect();
-            format!("fn_{}_to_{}", ps.join("_"), ty_mangle_part(ret))
+            out.push_str("fn_");
+            for (i, p) in params.iter().enumerate() {
+                if i > 0 { out.push('_'); }
+                write_ty_mangle_part(p, out);
+            }
+            out.push_str("_to_");
+            write_ty_mangle_part(ret, out);
         }
-        TyKind::Unit => "unit".to_string(),
+        TyKind::Unit => out.push_str("unit"),
     }
+}
+
+fn ty_mangle_part(ty: &Ty) -> String {
+    let mut out = String::with_capacity(24);
+    write_ty_mangle_part(ty, &mut out);
+    out
 }
 
 impl PartialEq for LitKind {
@@ -959,19 +984,19 @@ fn hoist_capfn_args_in_expr(
     tmp_counter: &mut usize,
 ) {
     if let ExprKind::Call { callee, args } = &mut expr.kind {
-        let mut cap_kind_for_callee: Option<LitKind> = None;
+        let mut cap_suffix_for_callee: Option<String> = None;
         for a in args.iter_mut() {
             if let Some(LitKind::CapFn(params, ret)) = arg_to_litkind(a, locals) {
-                cap_kind_for_callee = Some(LitKind::CapFn(params.clone(), ret.clone()));
-                let struct_name = format!(
-                    "aster_capfn_{}_to_{}",
-                    params
-                        .iter()
-                        .map(ty_mangle_part)
-                        .collect::<Vec<_>>()
-                        .join("_"),
-                    ty_mangle_part(&ret)
-                );
+                let mut suffix = String::with_capacity(32);
+                suffix.push_str("capfn_");
+                for (i, p) in params.iter().enumerate() {
+                    if i > 0 { suffix.push('_'); }
+                    write_ty_mangle_part(p, &mut suffix);
+                }
+                suffix.push_str("_to_");
+                write_ty_mangle_part(&ret, &mut suffix);
+
+                let struct_name = format!("aster_{}", suffix);
                 match &a.kind {
                     ExprKind::Path(segs) if segs.len() == 1 => {
                         *a = make_capfn_arg_expr(&segs[0], &params, &ret, &struct_name);
@@ -979,35 +1004,28 @@ fn hoist_capfn_args_in_expr(
                     ExprKind::Closure { .. } => {
                         let tmp_name = format!("__aster_cap_tmp_{}", *tmp_counter);
                         *tmp_counter += 1;
-                        let init_closure = a.clone();
+                        let replacement = make_capfn_arg_expr(&tmp_name, &params, &ret, &struct_name);
+                        let init_closure = std::mem::replace(a, replacement);
                         hoisted.push(Stmt {
                             kind: StmtKind::Let {
                                 mutable: false,
-                                name: tmp_name.clone(),
+                                name: tmp_name,
                                 ty: None,
                                 init: Some(init_closure),
                             },
                             span: Span::dummy(),
                         });
-                        *a = make_capfn_arg_expr(&tmp_name, &params, &ret, &struct_name);
                     }
                     _ => {}
                 }
+                cap_suffix_for_callee = Some(suffix);
             }
         }
-        if let Some(LitKind::CapFn(params, ret)) = cap_kind_for_callee {
+        if let Some(suffix) = cap_suffix_for_callee {
             if let ExprKind::Path(segs) = &mut callee.kind {
                 if segs.len() == 1 {
-                    let suffix = format!(
-                        "capfn_{}_to_{}",
-                        params
-                            .iter()
-                            .map(ty_mangle_part)
-                            .collect::<Vec<_>>()
-                            .join("_"),
-                        ty_mangle_part(&ret)
-                    );
-                    segs[0] = format!("{}_{}", segs[0], suffix);
+                    segs[0].push('_');
+                    segs[0].push_str(&suffix);
                 }
             }
         }
