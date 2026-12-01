@@ -2207,4 +2207,208 @@ fn main() -> int {
             .expect("run compiled binary");
         assert_eq!(run.code(), Some(0), "expected exit code 0 for (10*3+2)==32 and (7+3)==10");
     }
+
+    #[test]
+    fn capturing_hrtb_fn_monomorph_llvm_end_to_end() {
+        use std::process::Command;
+
+        let src = r#"
+fn apply_cap<F: for<'a> Fn(&'a int) -> int>(f: F, v: int) -> int {
+    return f(&v);
+}
+
+fn main() -> int {
+    let factor = 3;
+    let offset = 2;
+    let scale = |x: &int| -> int { (*x) * factor + offset };
+    let r1 = apply_cap(scale, 5);
+    let r2 = apply_cap(|y: &int| -> int { (*y) + factor }, 10);
+    if r1 == 17 && r2 == 13 {
+        return 0;
+    }
+    return 1;
+}
+"#;
+        let file = crate::parser::parse_source(src).expect("parse should succeed");
+        let file = super::specialize_generic_fns(&file);
+        let ll = crate::codegen::llvm_text::emit_llvm(&file).expect("llvm emit should succeed");
+
+        assert!(
+            ll.contains("@__closure_0_trampoline") && ll.contains("@__closure_1_trampoline"),
+            "expected synthesized LLVM closure trampolines in:\n{ll}"
+        );
+        assert!(
+            ll.contains("define i64 @aster_call_capfn_"),
+            "expected aster_call_capfn_* indirect call wrapper in:\n{ll}"
+        );
+
+        let Ok(clang_check) = Command::new("clang").arg("--version").output() else {
+            return;
+        };
+        if !clang_check.status.success() {
+            return;
+        }
+
+        let tmp = std::env::temp_dir();
+        let ll_path = tmp.join("aster_hrtb_capfn_llvm_test.ll");
+        let exe_path = tmp.join(if cfg!(windows) {
+            "aster_hrtb_capfn_llvm_test.exe"
+        } else {
+            "aster_hrtb_capfn_llvm_test"
+        });
+        std::fs::write(&ll_path, &ll).expect("write .ll file");
+
+        let compile = Command::new("clang")
+            .args([
+                "-Wno-override-module",
+                ll_path.to_str().unwrap(),
+                "-o",
+                exe_path.to_str().unwrap(),
+            ])
+            .output()
+            .expect("invoke clang");
+        assert!(
+            compile.status.success(),
+            "clang failed to compile generated LLVM IR:\n{}\nIR:\n{}",
+            String::from_utf8_lossy(&compile.stderr),
+            ll
+        );
+
+        let run = Command::new(&exe_path).output().expect("run compiled binary");
+        let _ = std::fs::remove_file(&ll_path);
+        let _ = std::fs::remove_file(&exe_path);
+        assert!(
+            run.status.success(),
+            "compiled LLVM binary exited with {:?} (expected 0)",
+            run.status.code()
+        );
+    }
+
+    #[test]
+    fn capturing_hrtb_fnmut_llvm_end_to_end() {
+        use std::process::Command;
+
+        let src = r#"
+fn repeat_apply<F: for<'a> FnMut(&'a int) -> int>(f: F, n: int) -> int {
+    let mut i = 0;
+    let mut last = 0;
+    while i < n {
+        last = f(&i);
+        i = i + 1;
+    }
+    return last;
+}
+
+fn main() -> int {
+    let mut total = 0;
+    let step = 5;
+    let last = repeat_apply(|x: &int| -> int {
+        total = total + *x + step;
+        return total;
+    }, 3);
+    if total == 18 && last == 18 {
+        return 0;
+    }
+    return 1;
+}
+"#;
+        let file = crate::parser::parse_source(src).expect("parse should succeed");
+        let file = super::specialize_generic_fns(&file);
+        let ll = crate::codegen::llvm_text::emit_llvm(&file).expect("llvm emit should succeed");
+
+        let Ok(clang_check) = Command::new("clang").arg("--version").output() else {
+            return;
+        };
+        if !clang_check.status.success() {
+            return;
+        }
+
+        let tmp = std::env::temp_dir();
+        let ll_path = tmp.join("aster_hrtb_fnmut_llvm_test.ll");
+        let exe_path = tmp.join(if cfg!(windows) {
+            "aster_hrtb_fnmut_llvm_test.exe"
+        } else {
+            "aster_hrtb_fnmut_llvm_test"
+        });
+        std::fs::write(&ll_path, &ll).expect("write .ll file");
+
+        let compile = Command::new("clang")
+            .args([
+                "-Wno-override-module",
+                ll_path.to_str().unwrap(),
+                "-o",
+                exe_path.to_str().unwrap(),
+            ])
+            .output()
+            .expect("invoke clang");
+        assert!(
+            compile.status.success(),
+            "clang failed on FnMut LLVM IR:\n{}\nIR:\n{}",
+            String::from_utf8_lossy(&compile.stderr),
+            ll
+        );
+
+        let run = Command::new(&exe_path).output().expect("run compiled binary");
+        let _ = std::fs::remove_file(&ll_path);
+        let _ = std::fs::remove_file(&exe_path);
+        assert!(
+            run.status.success(),
+            "compiled FnMut LLVM binary exited with {:?} (expected 0)",
+            run.status.code()
+        );
+    }
+
+    #[test]
+    fn capturing_hrtb_fn_monomorph_wasm_end_to_end() {
+        let src = r#"
+fn apply_cap<F: for<'a> Fn(&'a int) -> int>(f: F, v: int) -> int {
+    return f(&v);
+}
+
+fn repeat_apply<F: for<'a> FnMut(&'a int) -> int>(f: F, n: int) -> int {
+    let mut i = 0;
+    let mut last = 0;
+    while i < n {
+        last = f(&i);
+        i = i + 1;
+    }
+    return last;
+}
+
+fn main() -> int {
+    let factor = 3;
+    let offset = 2;
+    let scale = |x: &int| -> int { (*x) * factor + offset };
+    let r1 = apply_cap(scale, 5);
+
+    let mut total = 0;
+    let step = 5;
+    let r2 = repeat_apply(|y: &int| -> int {
+        total = total + *y + step;
+        return total;
+    }, 3);
+
+    if r1 == 17 && r2 == 18 && total == 18 {
+        return 0;
+    }
+    return 1;
+}
+"#;
+        let file = crate::parser::parse_source(src).expect("parse should succeed");
+        let file = super::specialize_generic_fns(&file);
+        let wat = crate::codegen::wasm::emit_wasm(&file).expect("wasm emit should succeed");
+
+        assert!(
+            wat.contains("(func $__closure_0") && wat.contains("(func $__closure_1"),
+            "expected synthesized WASM closure functions in:\n{wat}"
+        );
+        assert!(
+            wat.contains("(table 2 funcref)") && wat.contains("(elem (i32.const 0) $__closure_0 $__closure_1)"),
+            "expected funcref table and elem segment in:\n{wat}"
+        );
+        assert!(
+            wat.contains("(call_indirect"),
+            "expected call_indirect inside aster_call_capfn_* wrapper in:\n{wat}"
+        );
+    }
 }

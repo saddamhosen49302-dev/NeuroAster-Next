@@ -70,6 +70,14 @@ struct StructInfo {
     size: u32,
 }
 
+#[derive(Clone)]
+struct WasmClosureInfo {
+    id: usize,
+    params: Vec<(String, WasmTy)>,
+    ret: WasmTy,
+    captures: Vec<(String, WasmTy, bool)>, // (name, ty, by_ref)
+    body: Expr,
+}
 struct WasmEmitter {
     out: String,
     errors: Vec<Diagnostic>,
@@ -90,6 +98,8 @@ struct WasmEmitter {
     addr_taken: std::collections::HashSet<String>,
     addr_taken_tys: HashMap<String, WasmTy>,
     closures: std::collections::HashMap<String, (Vec<(String, WasmTy)>, Box<Expr>)>,
+    cap_closures: std::collections::HashMap<String, (usize, bool)>,
+    wasm_closures: Vec<WasmClosureInfo>,
 }
 
 impl WasmEmitter {
@@ -114,6 +124,8 @@ impl WasmEmitter {
             addr_taken: std::collections::HashSet::new(),
             addr_taken_tys: HashMap::new(),
             closures: std::collections::HashMap::new(),
+            cap_closures: std::collections::HashMap::new(),
+            wasm_closures: Vec::new(),
         }
     }
 
@@ -553,6 +565,20 @@ impl WasmEmitter {
         // Export `main` so host (Node.js, wasmtime) can call it as entry point.
         // Without this, `instance.exports.main` is undefined and node fails with
         // "exports.main is not a function".
+        let collected_wasm_closures = std::mem::take(&mut self.wasm_closures);
+        if !collected_wasm_closures.is_empty() {
+            for wc in &collected_wasm_closures {
+                self.emit_wasm_closure_fn(wc);
+            }
+            self.ind();
+            writeln!(self.out, "(table {} funcref)", collected_wasm_closures.len()).ok();
+            let names: Vec<String> = collected_wasm_closures
+                .iter()
+                .map(|wc| format!("$__closure_{}", wc.id))
+                .collect();
+            self.ind();
+            writeln!(self.out, "(elem (i32.const 0) {})", names.join(" ")).ok();
+        }
         let has_main = file.items.iter().any(|it| matches!(&it.kind, ItemKind::Fn(sig) if sig.name == "main"));
         if has_main {
             self.ind();
@@ -570,6 +596,228 @@ impl WasmEmitter {
         writeln!(self.out, ")").ok();
     }
 
+    fn collect_free_vars_wasm(
+        e: &Expr,
+        bound: &std::collections::HashSet<String>,
+        out: &mut std::collections::BTreeSet<String>,
+    ) {
+        match &e.kind {
+            ExprKind::Path(segs) if segs.len() == 1 => {
+                if !bound.contains(&segs[0]) {
+                    out.insert(segs[0].clone());
+                }
+            }
+            ExprKind::Unary { expr, .. } | ExprKind::Paren(expr) | ExprKind::Cast { expr, .. } => {
+                Self::collect_free_vars_wasm(expr, bound, out);
+            }
+            ExprKind::Binary { left, right, .. } => {
+                Self::collect_free_vars_wasm(left, bound, out);
+                Self::collect_free_vars_wasm(right, bound, out);
+            }
+            ExprKind::Call { callee, args } => {
+                if !matches!(&callee.kind, ExprKind::Path(segs) if segs.len() == 1) {
+                    Self::collect_free_vars_wasm(callee, bound, out);
+                }
+                for a in args {
+                    Self::collect_free_vars_wasm(a, bound, out);
+                }
+            }
+            ExprKind::Field { object, .. } => Self::collect_free_vars_wasm(object, bound, out),
+            ExprKind::Index { object, index } => {
+                Self::collect_free_vars_wasm(object, bound, out);
+                Self::collect_free_vars_wasm(index, bound, out);
+            }
+            ExprKind::Block(b) => {
+                let mut inner = bound.clone();
+                for st in &b.stmts {
+                    Self::collect_free_vars_stmt_wasm(st, &mut inner, out);
+                }
+                if let Some(t) = &b.tail {
+                    Self::collect_free_vars_wasm(t, &inner, out);
+                }
+            }
+            ExprKind::If { cond, then_block, else_branch } => {
+                Self::collect_free_vars_wasm(cond, bound, out);
+                let mut tb = bound.clone();
+                for st in &then_block.stmts {
+                    Self::collect_free_vars_stmt_wasm(st, &mut tb, out);
+                }
+                if let Some(t) = &then_block.tail {
+                    Self::collect_free_vars_wasm(t, &tb, out);
+                }
+                if let Some(eb) = else_branch {
+                    Self::collect_free_vars_wasm(eb, bound, out);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn collect_free_vars_stmt_wasm(
+        s: &Stmt,
+        bound: &mut std::collections::HashSet<String>,
+        out: &mut std::collections::BTreeSet<String>,
+    ) {
+        match &s.kind {
+            StmtKind::Let { name, init, .. } => {
+                if let Some(e) = init {
+                    Self::collect_free_vars_wasm(e, bound, out);
+                }
+                bound.insert(name.clone());
+            }
+            StmtKind::Assign { target, value } => {
+                Self::collect_free_vars_wasm(target, bound, out);
+                Self::collect_free_vars_wasm(value, bound, out);
+            }
+            StmtKind::Expr(e) | StmtKind::Return(Some(e)) => {
+                Self::collect_free_vars_wasm(e, bound, out);
+            }
+            StmtKind::While { cond, body } => {
+                Self::collect_free_vars_wasm(cond, bound, out);
+                let mut wb = bound.clone();
+                for st in &body.stmts {
+                    Self::collect_free_vars_stmt_wasm(st, &mut wb, out);
+                }
+                if let Some(t) = &body.tail {
+                    Self::collect_free_vars_wasm(t, &wb, out);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn collect_mutated_vars_wasm(e: &Expr, out: &mut std::collections::BTreeSet<String>) {
+        match &e.kind {
+            ExprKind::Block(b) => {
+                for st in &b.stmts {
+                    Self::collect_mutated_vars_stmt_wasm(st, out);
+                }
+                if let Some(t) = &b.tail {
+                    Self::collect_mutated_vars_wasm(t, out);
+                }
+            }
+            ExprKind::If { cond, then_block, else_branch } => {
+                Self::collect_mutated_vars_wasm(cond, out);
+                for st in &then_block.stmts {
+                    Self::collect_mutated_vars_stmt_wasm(st, out);
+                }
+                if let Some(t) = &then_block.tail {
+                    Self::collect_mutated_vars_wasm(t, out);
+                }
+                if let Some(eb) = else_branch {
+                    Self::collect_mutated_vars_wasm(eb, out);
+                }
+            }
+            ExprKind::Paren(inner) | ExprKind::Unary { expr: inner, .. } | ExprKind::Cast { expr: inner, .. } => {
+                Self::collect_mutated_vars_wasm(inner, out);
+            }
+            ExprKind::Binary { left, right, .. } => {
+                Self::collect_mutated_vars_wasm(left, out);
+                Self::collect_mutated_vars_wasm(right, out);
+            }
+            _ => {}
+        }
+    }
+
+    fn collect_mutated_vars_stmt_wasm(s: &Stmt, out: &mut std::collections::BTreeSet<String>) {
+        match &s.kind {
+            StmtKind::Assign { target, value } => {
+                if let ExprKind::Path(segs) = &target.kind {
+                    if segs.len() == 1 {
+                        out.insert(segs[0].clone());
+                    }
+                }
+                Self::collect_mutated_vars_wasm(value, out);
+            }
+            StmtKind::Let { init: Some(e), .. } | StmtKind::Expr(e) | StmtKind::Return(Some(e)) => {
+                Self::collect_mutated_vars_wasm(e, out);
+            }
+            StmtKind::While { cond, body } => {
+                Self::collect_mutated_vars_wasm(cond, out);
+                for st in &body.stmts {
+                    Self::collect_mutated_vars_stmt_wasm(st, out);
+                }
+                if let Some(t) = &body.tail {
+                    Self::collect_mutated_vars_wasm(t, out);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn emit_wasm_closure_fn(&mut self, c: &WasmClosureInfo) {
+        self.ind();
+        write!(self.out, "(func $__closure_{}", c.id).ok();
+        for (pname, pty) in &c.params {
+            write!(self.out, " (param ${} {})", pname, pty.wat()).ok();
+        }
+        write!(self.out, " (param $__env i32)").ok();
+        if c.ret != WasmTy::Void {
+            write!(self.out, " (result {})", c.ret.wat()).ok();
+        }
+        writeln!(self.out).ok();
+        self.indent += 1;
+
+        let mut scope: HashMap<String, WasmTy> = HashMap::new();
+        for (pname, pty) in &c.params {
+            scope.insert(pname.clone(), *pty);
+        }
+
+        let saved_addr_taken = std::mem::take(&mut self.addr_taken);
+        let saved_addr_taken_tys = std::mem::take(&mut self.addr_taken_tys);
+
+        for (cname, cty, by_ref) in &c.captures {
+            self.ind();
+            if *by_ref {
+                writeln!(self.out, "(local ${} i32)", cname).ok();
+                scope.insert(cname.clone(), WasmTy::I32);
+                self.addr_taken.insert(cname.clone());
+                self.addr_taken_tys.insert(cname.clone(), *cty);
+            } else {
+                writeln!(self.out, "(local ${} {})", cname, cty.wat()).ok();
+                scope.insert(cname.clone(), *cty);
+            }
+        }
+
+        // Unpack captures from $__env in linear memory
+        for (idx, (cname, cty, by_ref)) in c.captures.iter().enumerate() {
+            let off = idx * 8;
+            self.ind();
+            writeln!(self.out, "local.get $__env").ok();
+            self.ind();
+            if *by_ref {
+                writeln!(self.out, "i64.load offset={}", off).ok();
+                self.ind();
+                writeln!(self.out, "i32.wrap_i64").ok();
+            } else {
+                writeln!(self.out, "{} offset={}", cty.load_op(), off).ok();
+            }
+            self.ind();
+            writeln!(self.out, "local.set ${}", cname).ok();
+        }
+
+        self.locals.push(scope);
+        self.struct_vars.push(HashMap::new());
+        if let ExprKind::Block(b) = &c.body.kind {
+            for stmt in &b.stmts {
+                self.emit_stmt(stmt);
+            }
+            if let Some(tail) = &b.tail {
+                self.emit_expr(tail);
+            }
+        } else {
+            self.emit_expr(&c.body);
+        }
+        self.struct_vars.pop();
+        self.locals.pop();
+
+        self.addr_taken = saved_addr_taken;
+        self.addr_taken_tys = saved_addr_taken_tys;
+
+        self.indent -= 1;
+        self.ind();
+        writeln!(self.out, ")").ok();
+    }
     fn ty_to_wasm(&self, ty: &Ty) -> WasmTy {
         match &ty.kind {
             TyKind::Unit => WasmTy::Void,
@@ -659,6 +907,54 @@ impl WasmEmitter {
             self.locals.last_mut().expect("locals stack non-empty after push").insert(name.clone(), wty);
         }
 
+        if sig.name.starts_with("aster_call_capfn_") && !sig.params.is_empty() {
+            let cap_param = &sig.params[0].0;
+            let user_params = &sig.params[1..];
+            self.ind();
+            writeln!(self.out, "(local $__fn_idx i32)").ok();
+            self.ind();
+            writeln!(self.out, "local.get ${}", cap_param).ok();
+            self.ind();
+            writeln!(self.out, "i64.load offset=0").ok();
+            self.ind();
+            writeln!(self.out, "i32.wrap_i64").ok();
+            self.ind();
+            writeln!(self.out, "local.set $__fn_idx").ok();
+
+            for (pname, _) in user_params {
+                self.ind();
+                writeln!(self.out, "local.get ${}", pname).ok();
+            }
+            self.ind();
+            writeln!(self.out, "local.get ${}", cap_param).ok();
+            self.ind();
+            writeln!(self.out, "i64.load offset=8").ok();
+            self.ind();
+            writeln!(self.out, "i32.wrap_i64").ok();
+
+            self.ind();
+            writeln!(self.out, "local.get $__fn_idx").ok();
+
+            let mut type_sig = String::from("(type");
+            for (_, pty) in user_params {
+                let pt = self.ty_to_wasm(pty);
+                write!(type_sig, " (param {})", pt.wat()).ok();
+            }
+            type_sig.push_str(" (param i32)");
+            if ret != WasmTy::Void {
+                write!(type_sig, " (result {})", ret.wat()).ok();
+            }
+            type_sig.push(')');
+            self.ind();
+            writeln!(self.out, "(call_indirect {})", type_sig).ok();
+
+            self.locals.pop();
+            self.struct_vars.pop();
+            self.indent -= 1;
+            self.ind();
+            writeln!(self.out, ")").ok();
+            return;
+        }
         for stmt in &sig.body.stmts { self.emit_stmt(stmt); }
 
         if let Some(tail) = &sig.body.tail {
@@ -702,10 +998,83 @@ impl WasmEmitter {
     fn emit_stmt(&mut self, stmt: &Stmt) {
         match &stmt.kind {
             StmtKind::Let { name, init: Some(e), .. } if matches!(&e.kind, ExprKind::Closure { .. }) => {
-                if let ExprKind::Closure { params, body, .. } = &e.kind {
+                if let ExprKind::Closure { params, ret, body } = &e.kind {
                     let mapped: Vec<(String, WasmTy)> = params.iter()
                         .map(|(p, t)| (p.clone(), self.ty_to_wasm(t)))
                         .collect();
+                    let ret_wty = ret.as_ref().map(|t| self.ty_to_wasm(t)).unwrap_or(WasmTy::I64);
+                    let mut bound = std::collections::HashSet::new();
+                    for (p, _) in params {
+                        bound.insert(p.clone());
+                    }
+                    let mut free = std::collections::BTreeSet::new();
+                    Self::collect_free_vars_wasm(body, &bound, &mut free);
+                    let mut mutated = std::collections::BTreeSet::new();
+                    Self::collect_mutated_vars_wasm(body, &mut mutated);
+
+                    let mut captures: Vec<(String, WasmTy, bool)> = Vec::new();
+                    for fname in free {
+                        let outer_ty = self.locals.iter().rev().find_map(|m| m.get(&fname).copied());
+                        if let Some(lty) = outer_ty {
+                            let is_addr = self.addr_taken.contains(&fname);
+                            let val_ty = if is_addr {
+                                self.addr_taken_tys.get(&fname).copied().unwrap_or(WasmTy::I64)
+                            } else {
+                                lty
+                            };
+                            let by_ref = mutated.contains(&fname) && is_addr;
+                            captures.push((fname, val_ty, by_ref));
+                        }
+                    }
+
+                    let id = self.wasm_closures.len();
+                    let has_env = !captures.is_empty();
+                    if has_env {
+                        let env_bytes = captures.len() * 8;
+                        self.ind();
+                        writeln!(self.out, "(local $__closure_env_{} i32)", id).ok();
+                        self.ind();
+                        writeln!(self.out, "i32.const {}", env_bytes).ok();
+                        self.ind();
+                        writeln!(self.out, "call $bump_malloc").ok();
+                        self.ind();
+                        writeln!(self.out, "local.set $__closure_env_{}", id).ok();
+
+                        for (idx, (cname, cty, by_ref)) in captures.iter().enumerate() {
+                            let off = idx * 8;
+                            self.ind();
+                            writeln!(self.out, "local.get $__closure_env_{}", id).ok();
+                            if *by_ref {
+                                self.ind();
+                                writeln!(self.out, "local.get ${}", cname).ok();
+                                self.ind();
+                                writeln!(self.out, "i64.extend_i32_u").ok();
+                                self.ind();
+                                writeln!(self.out, "i64.store offset={}", off).ok();
+                            } else if self.addr_taken.contains(cname) {
+                                self.ind();
+                                writeln!(self.out, "local.get ${}", cname).ok();
+                                self.ind();
+                                writeln!(self.out, "{}", cty.load_op()).ok();
+                                self.ind();
+                                writeln!(self.out, "{} offset={}", cty.store_op(), off).ok();
+                            } else {
+                                self.ind();
+                                writeln!(self.out, "local.get ${}", cname).ok();
+                                self.ind();
+                                writeln!(self.out, "{} offset={}", cty.store_op(), off).ok();
+                            }
+                        }
+                    }
+
+                    self.wasm_closures.push(WasmClosureInfo {
+                        id,
+                        params: mapped.clone(),
+                        ret: ret_wty,
+                        captures,
+                        body: (**body).clone(),
+                    });
+                    self.cap_closures.insert(name.clone(), (id, has_env));
                     self.closures.insert(name.clone(), (mapped, body.clone()));
                 }
                 return;
@@ -1076,6 +1445,44 @@ impl WasmEmitter {
                         } else {
                             self.error("print_int expects 1 arg", callee.span);
                         }
+                        return;
+                    }                    "__aster_trampoline_of" => {
+                        if args.len() == 1 {
+                            if let ExprKind::Path(asegs) = &args[0].kind {
+                                if asegs.len() == 1 {
+                                    if let Some(&(cid, _)) = self.cap_closures.get(&asegs[0]) {
+                                        self.ind();
+                                        writeln!(self.out, "i64.const {}", cid).ok();
+                                        return;
+                                    }
+                                }
+                            }
+                        }
+                        self.ind();
+                        writeln!(self.out, "i64.const 0").ok();
+                        return;
+                    }
+                    "__aster_env_of" => {
+                        if args.len() == 1 {
+                            if let ExprKind::Path(asegs) = &args[0].kind {
+                                if asegs.len() == 1 {
+                                    if let Some(&(cid, has_env)) = self.cap_closures.get(&asegs[0]) {
+                                        if has_env {
+                                            self.ind();
+                                            writeln!(self.out, "local.get $__closure_env_{}", cid).ok();
+                                            self.ind();
+                                            writeln!(self.out, "i64.extend_i32_u").ok();
+                                        } else {
+                                            self.ind();
+                                            writeln!(self.out, "i64.const 0").ok();
+                                        }
+                                        return;
+                                    }
+                                }
+                            }
+                        }
+                        self.ind();
+                        writeln!(self.out, "i64.const 0").ok();
                         return;
                     }
                     _ => {}

@@ -1,31 +1,62 @@
-//! LLVM IR text generation (step 5: assignment + while + if).
+//! LLVM IR text generation (step 5 + capturing HRTB closures).
 
 use crate::ast::{BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, UnOp};
 use crate::diagnostics::Diagnostic;
 use crate::lexer::Span;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write;
 
 pub fn emit_llvm(file: &File) -> Result<String, Vec<Diagnostic>> {
     let mut e = LlvmEmitter::new();
     e.emit_file(file);
-    if e.errors.is_empty() { Ok(e.out) } else { Err(e.errors) }
+    if e.errors.is_empty() {
+        Ok(e.out)
+    } else {
+        Err(e.errors)
+    }
 }
 
 #[derive(Clone)]
-enum VarStore { Ssa(String), Ptr(String) }
+enum VarStore {
+    Ssa(String),
+    Ptr(String),
+    /// Closure variable bound to synthesized `@__closure_N` with env `i64` pointer.
+    Closure {
+        id: usize,
+        env_i64: String,
+    },
+}
+
+struct ClosureInfo {
+    id: usize,
+    params: Vec<String>,
+    captures: Vec<String>,
+    by_ref_captures: HashSet<String>,
+    body: Expr,
+    is_void: bool,
+}
 
 struct LlvmEmitter {
     out: String,
     errors: Vec<Diagnostic>,
     next_tmp: usize,
     next_label: usize,
+    next_closure: usize,
     string_pool: HashMap<String, usize>,
+    closures: Vec<ClosureInfo>,
 }
 
 impl LlvmEmitter {
     fn new() -> Self {
-        Self { out: String::new(), errors: Vec::new(), next_tmp: 0, next_label: 0, string_pool: HashMap::new() }
+        Self {
+            out: String::new(),
+            errors: Vec::new(),
+            next_tmp: 0,
+            next_label: 0,
+            next_closure: 0,
+            string_pool: HashMap::new(),
+            closures: Vec::new(),
+        }
     }
 
     fn error(&mut self, msg: impl Into<String>, span: Span) {
@@ -59,18 +90,50 @@ impl LlvmEmitter {
     fn collect_strings_in_expr(e: &Expr, pool: &mut HashMap<String, usize>, counter: &mut usize) {
         match &e.kind {
             ExprKind::Lit(Lit::Str(s)) => {
-                if !pool.contains_key(s) { pool.insert(s.clone(), *counter); *counter += 1; }
+                if !pool.contains_key(s) {
+                    pool.insert(s.clone(), *counter);
+                    *counter += 1;
+                }
             }
             ExprKind::Call { callee, args } => {
                 Self::collect_strings_in_expr(callee, pool, counter);
-                for a in args { Self::collect_strings_in_expr(a, pool, counter); }
+                for a in args {
+                    Self::collect_strings_in_expr(a, pool, counter);
+                }
             }
             ExprKind::Binary { left, right, .. } => {
                 Self::collect_strings_in_expr(left, pool, counter);
                 Self::collect_strings_in_expr(right, pool, counter);
             }
-            ExprKind::Unary { expr, .. } => Self::collect_strings_in_expr(expr, pool, counter),
-            ExprKind::Paren(inner) => Self::collect_strings_in_expr(inner, pool, counter),
+            ExprKind::Unary { expr, .. } | ExprKind::Paren(expr) | ExprKind::Cast { expr, .. } => {
+                Self::collect_strings_in_expr(expr, pool, counter);
+            }
+            ExprKind::Closure { body, .. } => Self::collect_strings_in_expr(body, pool, counter),
+            ExprKind::StructLit { fields, .. } => {
+                for (_, fe) in fields {
+                    Self::collect_strings_in_expr(fe, pool, counter);
+                }
+            }
+            ExprKind::Block(b) => {
+                for st in &b.stmts {
+                    Self::collect_strings_in_stmt(st, pool, counter);
+                }
+                if let Some(t) = &b.tail {
+                    Self::collect_strings_in_expr(t, pool, counter);
+                }
+            }
+            ExprKind::If { cond, then_block, else_branch } => {
+                Self::collect_strings_in_expr(cond, pool, counter);
+                for st in &then_block.stmts {
+                    Self::collect_strings_in_stmt(st, pool, counter);
+                }
+                if let Some(t) = &then_block.tail {
+                    Self::collect_strings_in_expr(t, pool, counter);
+                }
+                if let Some(eb) = else_branch {
+                    Self::collect_strings_in_expr(eb, pool, counter);
+                }
+            }
             _ => {}
         }
     }
@@ -79,28 +142,202 @@ impl LlvmEmitter {
         match &s.kind {
             StmtKind::Let { init: Some(e), .. } => Self::collect_strings_in_expr(e, pool, counter),
             StmtKind::Assign { value, .. } => Self::collect_strings_in_expr(value, pool, counter),
-            StmtKind::Expr(e) | StmtKind::Return(Some(e)) => Self::collect_strings_in_expr(e, pool, counter),
+            StmtKind::Expr(e) | StmtKind::Return(Some(e)) => {
+                Self::collect_strings_in_expr(e, pool, counter)
+            }
             StmtKind::While { cond, body } => {
                 Self::collect_strings_in_expr(cond, pool, counter);
-                for st in &body.stmts { Self::collect_strings_in_stmt(st, pool, counter); }
-                if let Some(t) = &body.tail { Self::collect_strings_in_expr(t, pool, counter); }
+                for st in &body.stmts {
+                    Self::collect_strings_in_stmt(st, pool, counter);
+                }
+                if let Some(t) = &body.tail {
+                    Self::collect_strings_in_expr(t, pool, counter);
+                }
             }
             _ => {}
         }
+    }
+
+    fn collect_free_vars(e: &Expr, bound: &HashSet<String>, out: &mut BTreeSet<String>) {
+        match &e.kind {
+            ExprKind::Path(segs) if segs.len() == 1 => {
+                let name = &segs[0];
+                if !bound.contains(name) {
+                    out.insert(name.clone());
+                }
+            }
+            ExprKind::Unary { expr, .. } | ExprKind::Paren(expr) | ExprKind::Cast { expr, .. } => {
+                Self::collect_free_vars(expr, bound, out);
+            }
+            ExprKind::Binary { left, right, .. } => {
+                Self::collect_free_vars(left, bound, out);
+                Self::collect_free_vars(right, bound, out);
+            }
+            ExprKind::Call { callee, args } => {
+                if !matches!(&callee.kind, ExprKind::Path(segs) if segs.len() == 1) {
+                    Self::collect_free_vars(callee, bound, out);
+                }
+                for a in args {
+                    Self::collect_free_vars(a, bound, out);
+                }
+            }
+            ExprKind::Field { object, .. } => Self::collect_free_vars(object, bound, out),
+            ExprKind::Index { object, index } => {
+                Self::collect_free_vars(object, bound, out);
+                Self::collect_free_vars(index, bound, out);
+            }
+            ExprKind::StructLit { fields, .. } => {
+                for (_, fe) in fields {
+                    Self::collect_free_vars(fe, bound, out);
+                }
+            }
+            ExprKind::Block(b) => {
+                let mut inner_bound = bound.clone();
+                for st in &b.stmts {
+                    Self::collect_free_vars_stmt(st, &mut inner_bound, out);
+                }
+                if let Some(t) = &b.tail {
+                    Self::collect_free_vars(t, &inner_bound, out);
+                }
+            }
+            ExprKind::If { cond, then_block, else_branch } => {
+                Self::collect_free_vars(cond, bound, out);
+                let mut tb = bound.clone();
+                for st in &then_block.stmts {
+                    Self::collect_free_vars_stmt(st, &mut tb, out);
+                }
+                if let Some(t) = &then_block.tail {
+                    Self::collect_free_vars(t, &tb, out);
+                }
+                if let Some(eb) = else_branch {
+                    Self::collect_free_vars(eb, bound, out);
+                }
+            }
+            ExprKind::Closure { params, body, .. } => {
+                let mut cb = bound.clone();
+                for (p, _) in params {
+                    cb.insert(p.clone());
+                }
+                Self::collect_free_vars(body, &cb, out);
+            }
+            _ => {}
+        }
+    }
+
+    fn collect_free_vars_stmt(
+        s: &Stmt,
+        bound: &mut HashSet<String>,
+        out: &mut BTreeSet<String>,
+    ) {
+        match &s.kind {
+            StmtKind::Let { name, init, .. } => {
+                if let Some(e) = init {
+                    Self::collect_free_vars(e, bound, out);
+                }
+                bound.insert(name.clone());
+            }
+            StmtKind::Assign { target, value } => {
+                Self::collect_free_vars(target, bound, out);
+                Self::collect_free_vars(value, bound, out);
+            }
+            StmtKind::Expr(e) | StmtKind::Return(Some(e)) => {
+                Self::collect_free_vars(e, bound, out);
+            }
+            StmtKind::While { cond, body } => {
+                Self::collect_free_vars(cond, bound, out);
+                let mut wb = bound.clone();
+                for st in &body.stmts {
+                    Self::collect_free_vars_stmt(st, &mut wb, out);
+                }
+                if let Some(t) = &body.tail {
+                    Self::collect_free_vars(t, &wb, out);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn collect_mutated_vars_expr(e: &Expr, out: &mut BTreeSet<String>) {
+        match &e.kind {
+            ExprKind::Block(b) => {
+                for st in &b.stmts {
+                    Self::collect_mutated_vars_stmt(st, out);
+                }
+                if let Some(t) = &b.tail {
+                    Self::collect_mutated_vars_expr(t, out);
+                }
+            }
+            ExprKind::If { cond, then_block, else_branch } => {
+                Self::collect_mutated_vars_expr(cond, out);
+                for st in &then_block.stmts {
+                    Self::collect_mutated_vars_stmt(st, out);
+                }
+                if let Some(t) = &then_block.tail {
+                    Self::collect_mutated_vars_expr(t, out);
+                }
+                if let Some(eb) = else_branch {
+                    Self::collect_mutated_vars_expr(eb, out);
+                }
+            }
+            ExprKind::Paren(inner) | ExprKind::Unary { expr: inner, .. } | ExprKind::Cast { expr: inner, .. } => {
+                Self::collect_mutated_vars_expr(inner, out);
+            }
+            ExprKind::Binary { left, right, .. } => {
+                Self::collect_mutated_vars_expr(left, out);
+                Self::collect_mutated_vars_expr(right, out);
+            }
+            _ => {}
+        }
+    }
+
+    fn collect_mutated_vars_stmt(s: &Stmt, out: &mut BTreeSet<String>) {
+        match &s.kind {
+            StmtKind::Assign { target, value } => {
+                if let ExprKind::Path(segs) = &target.kind {
+                    if segs.len() == 1 {
+                        out.insert(segs[0].clone());
+                    }
+                }
+                Self::collect_mutated_vars_expr(value, out);
+            }
+            StmtKind::Let { init: Some(e), .. } | StmtKind::Expr(e) | StmtKind::Return(Some(e)) => {
+                Self::collect_mutated_vars_expr(e, out);
+            }
+            StmtKind::While { cond, body } => {
+                Self::collect_mutated_vars_expr(cond, out);
+                for st in &body.stmts {
+                    Self::collect_mutated_vars_stmt(st, out);
+                }
+                if let Some(t) = &body.tail {
+                    Self::collect_mutated_vars_expr(t, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    fn llvm_fn_ptr_ty(param_count: usize, is_void: bool) -> String {
+        let ret = if is_void { "void" } else { "i64" };
+        let params = vec!["i64"; param_count].join(", ");
+        format!("{} ({})*", ret, params)
     }
 
     fn emit_file(&mut self, file: &File) {
         writeln!(self.out, "; ModuleID = 'aster'").ok();
         writeln!(self.out, "source_filename = \"aster\"").ok();
         writeln!(self.out).ok();
+
         // Pass: collect string literals and emit globals
         {
             let mut counter = 0usize;
-            let mut pool = std::collections::HashMap::new();
+            let mut pool = HashMap::new();
             for item in &file.items {
                 if let ItemKind::Fn(sig) = &item.kind {
-                    for s in &sig.body.stmts { Self::collect_strings_in_stmt(s, &mut pool, &mut counter); }
-                    if let Some(t) = &sig.body.tail { Self::collect_strings_in_expr(t, &mut pool, &mut counter); }
+                    for s in &sig.body.stmts {
+                        Self::collect_strings_in_stmt(s, &mut pool, &mut counter);
+                    }
+                    if let Some(t) = &sig.body.tail {
+                        Self::collect_strings_in_expr(t, &mut pool, &mut counter);
+                    }
                 }
             }
             self.string_pool = pool;
@@ -110,9 +347,17 @@ impl LlvmEmitter {
         for (s, idx) in &sorted_strings {
             let len = s.len() + 1;
             let escaped = Self::escape_llvm_string(s);
-            writeln!(self.out, "@.str.{} = private constant [{} x i8] c\"{}\\00\"", idx, len, escaped).ok();
+            writeln!(
+                self.out,
+                "@.str.{} = private constant [{} x i8] c\"{}\\00\"",
+                idx, len, escaped
+            )
+            .ok();
         }
-        if !self.string_pool.is_empty() { writeln!(self.out).ok(); }
+        if !self.string_pool.is_empty() {
+            writeln!(self.out).ok();
+        }
+
         // FFI: emit `declare` stubs for extern fns so call sites resolve.
         for item in &file.items {
             if let ItemKind::ExternBlock(eb) = &item.kind {
@@ -123,9 +368,8 @@ impl LlvmEmitter {
                 }
             }
         }
+
         // Builtin function declares - Aster provides these as runtime imports.
-        // Match call-site signatures from emit_expr: i64 for int returns,
-        // i64 args for print_int, i64 for print_str pointer-as-i64.
         writeln!(self.out, "declare i64 @print_int(i64)").ok();
         writeln!(self.out, "declare i64 @print_str(i64)").ok();
         writeln!(self.out, "declare i64 @print(i64)").ok();
@@ -148,16 +392,128 @@ impl LlvmEmitter {
         writeln!(self.out, "declare i64 @aster_str_contains(i64, i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_starts_with(i64, i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_ends_with(i64, i64)").ok();
+
         for item in &file.items {
             if let ItemKind::Fn(sig) = &item.kind {
                 self.emit_fn(sig);
             }
         }
+
+        // Emit synthesized closure implementations + trampolines collected during function emission.
+        let collected_closures = std::mem::take(&mut self.closures);
+        for c in collected_closures {
+            self.emit_closure_and_trampoline(&c);
+        }
+    }
+
+    fn emit_closure_and_trampoline(&mut self, c: &ClosureInfo) {
+        let ret_ty = if c.is_void { "void" } else { "i64" };
+        let fn_name = format!("__closure_{}", c.id);
+        let tramp_name = format!("__closure_{}_trampoline", c.id);
+
+        // 1. Emit @__closure_N(i64 %p0, ..., i64 %__env)
+        write!(self.out, "define internal {} @{}(", ret_ty, fn_name).ok();
+        for (i, p) in c.params.iter().enumerate() {
+            if i > 0 {
+                self.out.push_str(", ");
+            }
+            write!(self.out, "i64 %{}", p).ok();
+        }
+        if !c.params.is_empty() {
+            self.out.push_str(", ");
+        }
+        writeln!(self.out, "i64 %__env) {{").ok();
+        writeln!(self.out, "entry:").ok();
+
+        let mut locals: HashMap<String, VarStore> = HashMap::new();
+        for p in &c.params {
+            locals.insert(p.clone(), VarStore::Ssa(format!("%{}", p)));
+        }
+
+        if !c.captures.is_empty() {
+            let k = c.captures.len();
+            let env_ptr = self.tmp();
+            writeln!(self.out, "  {} = inttoptr i64 %__env to [{} x i64]*", env_ptr, k).ok();
+            for (idx, cap_name) in c.captures.iter().enumerate() {
+                let gep = self.tmp();
+                let val = self.tmp();
+                writeln!(
+                    self.out,
+                    "  {} = getelementptr inbounds [{} x i64], [{} x i64]* {}, i64 0, i64 {}",
+                    gep, k, k, env_ptr, idx
+                )
+                .ok();
+                writeln!(self.out, "  {} = load i64, i64* {}", val, gep).ok();
+                if c.by_ref_captures.contains(cap_name) {
+                    let cap_ptr = self.tmp();
+                    writeln!(self.out, "  {} = inttoptr i64 {} to i64*", cap_ptr, val).ok();
+                    locals.insert(cap_name.clone(), VarStore::Ptr(cap_ptr));
+                } else {
+                    locals.insert(cap_name.clone(), VarStore::Ssa(val));
+                }
+            }
+        }
+
+        if let ExprKind::Block(b) = &c.body.kind {
+            let mut body_locals = locals.clone();
+            let mut returned = false;
+            for stmt in &b.stmts {
+                self.emit_stmt(stmt, &mut body_locals, false, ret_ty);
+                if matches!(stmt.kind, StmtKind::Return(_)) {
+                    returned = true;
+                    break;
+                }
+            }
+            if !returned {
+                if let Some(tail) = &b.tail {
+                    self.emit_return_expr(tail, &body_locals, false, ret_ty);
+                } else {
+                    self.emit_default_return(ret_ty);
+                }
+            }
+        } else {
+            self.emit_return_expr(&c.body, &locals, false, ret_ty);
+        }
+        writeln!(self.out, "}}").ok();
+        writeln!(self.out).ok();
+
+        // 2. Emit @__closure_N_trampoline(i64 %p0, ..., i64 %__raw_env)
+        write!(self.out, "define internal {} @{}(", ret_ty, tramp_name).ok();
+        for (i, p) in c.params.iter().enumerate() {
+            if i > 0 {
+                self.out.push_str(", ");
+            }
+            write!(self.out, "i64 %{}", p).ok();
+        }
+        if !c.params.is_empty() {
+            self.out.push_str(", ");
+        }
+        writeln!(self.out, "i64 %__raw_env) {{").ok();
+        writeln!(self.out, "entry:").ok();
+
+        let mut call_args: Vec<String> = c.params.iter().map(|p| format!("i64 %{}", p)).collect();
+        call_args.push("i64 %__raw_env".to_string());
+        if c.is_void {
+            writeln!(self.out, "  call void @{}({})", fn_name, call_args.join(", ")).ok();
+            writeln!(self.out, "  ret void").ok();
+        } else {
+            let res = self.tmp();
+            writeln!(self.out, "  {} = call i64 @{}({})", res, fn_name, call_args.join(", ")).ok();
+            writeln!(self.out, "  ret i64 {}", res).ok();
+        }
+        writeln!(self.out, "}}").ok();
+        writeln!(self.out).ok();
     }
 
     fn fn_ret(sig: &FnSig) -> &'static str {
         let is_main = sig.name == "main" && sig.params.is_empty();
-        if is_main { "i32" } else if sig.ret.is_none() { "void" } else { "i64" }
+        if is_main {
+            "i32"
+        } else if sig.ret.is_none() {
+            "void"
+        } else {
+            "i64"
+        }
     }
 
     fn emit_fn(&mut self, sig: &FnSig) {
@@ -167,13 +523,66 @@ impl LlvmEmitter {
         write!(self.out, "define {} @{}(", ret_ty, sig.name).ok();
         if !sig.params.is_empty() {
             for (i, (pname, pty)) in sig.params.iter().enumerate() {
-                if i > 0 { self.out.push_str(", "); }
+                if i > 0 {
+                    self.out.push_str(", ");
+                }
                 let pt = self.param_ty(pty, sig.body.span);
                 write!(self.out, "{} %{}", pt, pname).ok();
             }
         }
         writeln!(self.out, ") {{").ok();
         writeln!(self.out, "entry:").ok();
+
+        // Special indirect call lowering for monomorphized capturing HRTB trampoline wrappers:
+        // aster_call_capfn_<sig>(__cap_fn: aster_capfn_<sig>, __a0: ..., ...) -> ret
+        if sig.name.starts_with("aster_call_capfn_") && !sig.params.is_empty() {
+            let cap_param = &sig.params[0].0;
+            let user_params = &sig.params[1..];
+            let pair_ptr = self.tmp();
+            writeln!(self.out, "  {} = inttoptr i64 %{} to [2 x i64]*", pair_ptr, cap_param).ok();
+
+            let fn_slot = self.tmp();
+            let fn_i64 = self.tmp();
+            writeln!(
+                self.out,
+                "  {} = getelementptr inbounds [2 x i64], [2 x i64]* {}, i64 0, i64 0",
+                fn_slot, pair_ptr
+            )
+            .ok();
+            writeln!(self.out, "  {} = load i64, i64* {}", fn_i64, fn_slot).ok();
+
+            let env_slot = self.tmp();
+            let env_i64 = self.tmp();
+            writeln!(
+                self.out,
+                "  {} = getelementptr inbounds [2 x i64], [2 x i64]* {}, i64 0, i64 1",
+                env_slot, pair_ptr
+            )
+            .ok();
+            writeln!(self.out, "  {} = load i64, i64* {}", env_slot, env_slot).ok();
+
+            let fn_ptr_ty = Self::llvm_fn_ptr_ty(user_params.len() + 1, ret_ty == "void");
+            let fn_ptr = self.tmp();
+            writeln!(self.out, "  {} = inttoptr i64 {} to {}", fn_ptr, fn_i64, fn_ptr_ty).ok();
+
+            let mut call_args: Vec<String> = user_params
+                .iter()
+                .map(|(pname, _)| format!("i64 %{}", pname))
+                .collect();
+            call_args.push(format!("i64 {}", env_i64));
+
+            if ret_ty == "void" {
+                writeln!(self.out, "  call void {}({})", fn_ptr, call_args.join(", ")).ok();
+                writeln!(self.out, "  ret void").ok();
+            } else {
+                let res = self.tmp();
+                writeln!(self.out, "  {} = call i64 {}({})", res, fn_ptr, call_args.join(", ")).ok();
+                writeln!(self.out, "  ret i64 {}", res).ok();
+            }
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out).ok();
+            return;
+        }
 
         let mut locals: HashMap<String, VarStore> = HashMap::new();
         for (pname, _) in &sig.params {
@@ -186,7 +595,10 @@ impl LlvmEmitter {
         let mut returned = false;
         for stmt in &sig.body.stmts {
             self.emit_stmt(stmt, &mut locals, is_main, ret_ty);
-            if matches!(stmt.kind, StmtKind::Return(_)) { returned = true; break; }
+            if matches!(stmt.kind, StmtKind::Return(_)) {
+                returned = true;
+                break;
+            }
         }
         if !returned {
             if let Some(tail) = &sig.body.tail {
@@ -200,17 +612,139 @@ impl LlvmEmitter {
         writeln!(self.out).ok();
     }
 
-    fn emit_stmt(&mut self, stmt: &Stmt, locals: &mut HashMap<String, VarStore>, is_main: bool, ret_ty: &str) {
+    fn bind_closure_expr(
+        &mut self,
+        params: &[(String, crate::ast::Ty)],
+        ret: Option<&crate::ast::Ty>,
+        body: &Expr,
+        locals: &HashMap<String, VarStore>,
+    ) -> (usize, String) {
+        let id = self.next_closure;
+        self.next_closure += 1;
+
+        let mut bound = HashSet::new();
+        for (p, _) in params {
+            bound.insert(p.clone());
+        }
+        let mut free = BTreeSet::new();
+        Self::collect_free_vars(body, &bound, &mut free);
+        let captures: Vec<String> = free
+            .into_iter()
+            .filter(|name| locals.contains_key(name))
+            .collect();
+
+        let mut mutated = BTreeSet::new();
+        Self::collect_mutated_vars_expr(body, &mut mutated);
+        let mut by_ref_captures = HashSet::new();
+        for cap_name in &captures {
+            if mutated.contains(cap_name) {
+                if let Some(VarStore::Ptr(_)) = locals.get(cap_name) {
+                    by_ref_captures.insert(cap_name.clone());
+                } else {
+                    self.error(
+                        format!("cannot mutate captured variable `{}` (not `let mut`)", cap_name),
+                        body.span,
+                    );
+                }
+            }
+        }
+
+        let env_i64 = if captures.is_empty() {
+            "0".to_string()
+        } else {
+            let k = captures.len();
+            let env_alloca = self.tmp();
+            writeln!(self.out, "  {} = alloca [{} x i64]", env_alloca, k).ok();
+            for (idx, cap_name) in captures.iter().enumerate() {
+                let cap_val = if by_ref_captures.contains(cap_name) {
+                    if let Some(VarStore::Ptr(p)) = locals.get(cap_name) {
+                        let addr_i64 = self.tmp();
+                        writeln!(self.out, "  {} = ptrtoint i64* {} to i64", addr_i64, p).ok();
+                        addr_i64
+                    } else {
+                        "0".to_string()
+                    }
+                } else {
+                    self.load_var_i64(cap_name, locals, body.span)
+                };
+                let slot = self.tmp();
+                writeln!(
+                    self.out,
+                    "  {} = getelementptr inbounds [{} x i64], [{} x i64]* {}, i64 0, i64 {}",
+                    slot, k, k, env_alloca, idx
+                )
+                .ok();
+                writeln!(self.out, "  store i64 {}, i64* {}", cap_val, slot).ok();
+            }
+            let as_i64 = self.tmp();
+            writeln!(self.out, "  {} = ptrtoint [{} x i64]* {} to i64", as_i64, k, env_alloca).ok();
+            as_i64
+        };
+
+        self.closures.push(ClosureInfo {
+            id,
+            params: params.iter().map(|(p, _)| p.clone()).collect(),
+            captures,
+            by_ref_captures,
+            body: body.clone(),
+            is_void: ret.is_none() && false,
+        });
+
+        (id, env_i64)
+    }
+
+    fn load_var_i64(
+        &mut self,
+        name: &str,
+        locals: &HashMap<String, VarStore>,
+        span: Span,
+    ) -> String {
+        match locals.get(name) {
+            Some(VarStore::Ssa(s)) => s.clone(),
+            Some(VarStore::Ptr(p)) => {
+                let t = self.tmp();
+                writeln!(self.out, "  {} = load i64, i64* {}", t, p).ok();
+                t
+            }
+            Some(VarStore::Closure { env_i64, .. }) => env_i64.clone(),
+            None => {
+                self.error(format!("undefined variable `{}`", name), span);
+                "0".to_string()
+            }
+        }
+    }
+
+    fn emit_stmt(
+        &mut self,
+        stmt: &Stmt,
+        locals: &mut HashMap<String, VarStore>,
+        is_main: bool,
+        ret_ty: &str,
+    ) {
         match &stmt.kind {
             StmtKind::Let { mutable, name, init, .. } => {
+                if let Some(init_expr) = init {
+                    if let ExprKind::Closure { params, ret, body } = &init_expr.kind {
+                        let (id, env_i64) =
+                            self.bind_closure_expr(params, ret.as_ref(), body, locals);
+                        locals.insert(name.clone(), VarStore::Closure { id, env_i64 });
+                        return;
+                    }
+                }
                 if *mutable {
                     let ptr = format!("%{}_ptr", name);
                     writeln!(self.out, "  {} = alloca i64", ptr).ok();
-                    let val = init.as_ref().map(|e| self.emit_expr(e, locals)).unwrap_or_else(|| "0".to_string());
+                    let val = init
+                        .as_ref()
+                        .map(|e| self.emit_expr(e, locals))
+                        .unwrap_or_else(|| "0".to_string());
                     writeln!(self.out, "  store i64 {}, i64* {}", val, ptr).ok();
                     locals.insert(name.clone(), VarStore::Ptr(ptr));
                 } else {
-                    let val = match init { Some(e) => self.emit_expr(e, locals), None => "0".to_string() };
+                    let val = match init {
+                        Some(e) => self.emit_expr(e, locals),
+                        None => "0".to_string(),
+                    };
                     let ssa = format!("%{}", name);
                     writeln!(self.out, "  {} = add i64 0, {}", ssa, val).ok();
                     locals.insert(name.clone(), VarStore::Ssa(ssa));
@@ -222,20 +756,36 @@ impl LlvmEmitter {
                         let name = &segs[0];
                         let val = self.emit_expr(value, locals);
                         match locals.get(name).cloned() {
-                            Some(VarStore::Ptr(ptr)) => { writeln!(self.out, "  store i64 {}, i64* {}", val, ptr).ok(); }
-                            _ => self.error(format!("cannot assign to `{}` (not let mut)", name), stmt.span),
+                            Some(VarStore::Ptr(ptr)) => {
+                                writeln!(self.out, "  store i64 {}, i64* {}", val, ptr).ok();
+                            }
+                            _ => self.error(
+                                format!("cannot assign to `{}` (not let mut)", name),
+                                stmt.span,
+                            ),
                         }
                     }
                 }
             }
             StmtKind::Expr(e) => match &e.kind {
                 ExprKind::If { cond, then_block, else_branch } => {
-                    self.emit_if_stmt(cond, then_block, else_branch.as_deref(), locals, is_main, ret_ty);
+                    self.emit_if_stmt(
+                        cond,
+                        then_block,
+                        else_branch.as_deref(),
+                        locals,
+                        is_main,
+                        ret_ty,
+                    );
                 }
                 ExprKind::Block(b) => {
-                    for s in &b.stmts { self.emit_stmt(s, locals, is_main, ret_ty); }
+                    for s in &b.stmts {
+                        self.emit_stmt(s, locals, is_main, ret_ty);
+                    }
                 }
-                _ => { let _ = self.emit_expr(e, locals); }
+                _ => {
+                    let _ = self.emit_expr(e, locals);
+                }
             },
             StmtKind::While { cond, body } => self.emit_while(cond, body, locals, is_main, ret_ty),
             StmtKind::Return(Some(e)) => self.emit_return_expr(e, locals, is_main, ret_ty),
@@ -244,7 +794,15 @@ impl LlvmEmitter {
         }
     }
 
-    fn emit_if_stmt(&mut self, cond: &Expr, then_block: &Block, else_branch: Option<&Expr>, locals: &mut HashMap<String, VarStore>, is_main: bool, ret_ty: &str) {
+    fn emit_if_stmt(
+        &mut self,
+        cond: &Expr,
+        then_block: &Block,
+        else_branch: Option<&Expr>,
+        locals: &mut HashMap<String, VarStore>,
+        is_main: bool,
+        ret_ty: &str,
+    ) {
         let then_lbl = self.label();
         let else_lbl = self.label();
         let end_lbl = self.label();
@@ -255,7 +813,9 @@ impl LlvmEmitter {
         writeln!(self.out, "  br i1 {}, label %{}, label %{}", cmp, then_lbl, else_target).ok();
 
         writeln!(self.out, "{}:", then_lbl).ok();
-        for s in &then_block.stmts { self.emit_stmt(s, locals, is_main, ret_ty); }
+        for s in &then_block.stmts {
+            self.emit_stmt(s, locals, is_main, ret_ty);
+        }
         if !block_ends_with_return(then_block) {
             writeln!(self.out, "  br label %{}", end_lbl).ok();
         }
@@ -263,7 +823,9 @@ impl LlvmEmitter {
         if let Some(eb) = else_branch {
             writeln!(self.out, "{}:", else_lbl).ok();
             if let ExprKind::Block(b) = &eb.kind {
-                for s in &b.stmts { self.emit_stmt(s, locals, is_main, ret_ty); }
+                for s in &b.stmts {
+                    self.emit_stmt(s, locals, is_main, ret_ty);
+                }
                 if !block_ends_with_return(b) {
                     writeln!(self.out, "  br label %{}", end_lbl).ok();
                 }
@@ -275,7 +837,14 @@ impl LlvmEmitter {
         writeln!(self.out, "{}:", end_lbl).ok();
     }
 
-    fn emit_while(&mut self, cond: &Expr, body: &Block, locals: &mut HashMap<String, VarStore>, is_main: bool, ret_ty: &str) {
+    fn emit_while(
+        &mut self,
+        cond: &Expr,
+        body: &Block,
+        locals: &mut HashMap<String, VarStore>,
+        is_main: bool,
+        ret_ty: &str,
+    ) {
         let start = self.label();
         let body_lbl = self.label();
         let end = self.label();
@@ -286,12 +855,20 @@ impl LlvmEmitter {
         writeln!(self.out, "  {} = icmp ne i64 {}, 0", cmp, cond_val).ok();
         writeln!(self.out, "  br i1 {}, label %{}, label %{}", cmp, body_lbl, end).ok();
         writeln!(self.out, "{}:", body_lbl).ok();
-        for s in &body.stmts { self.emit_stmt(s, locals, is_main, ret_ty); }
+        for s in &body.stmts {
+            self.emit_stmt(s, locals, is_main, ret_ty);
+        }
         writeln!(self.out, "  br label %{}", start).ok();
         writeln!(self.out, "{}:", end).ok();
     }
 
-    fn emit_return_expr(&mut self, e: &Expr, locals: &HashMap<String, VarStore>, is_main: bool, ret_ty: &str) {
+    fn emit_return_expr(
+        &mut self,
+        e: &Expr,
+        locals: &HashMap<String, VarStore>,
+        is_main: bool,
+        ret_ty: &str,
+    ) {
         if is_main {
             if let ExprKind::Lit(Lit::Int(s)) = &e.kind {
                 writeln!(self.out, "  ret i32 {}", s).ok();
@@ -302,69 +879,173 @@ impl LlvmEmitter {
             writeln!(self.out, "  ret i32 %_ret").ok();
         } else {
             match ret_ty {
-                "i64" => { let v = self.emit_expr(e, locals); writeln!(self.out, "  ret i64 {}", v).ok(); }
-                _ => { let _ = self.emit_expr(e, locals); writeln!(self.out, "  ret void").ok(); }
+                "i64" => {
+                    let v = self.emit_expr(e, locals);
+                    writeln!(self.out, "  ret i64 {}", v).ok();
+                }
+                _ => {
+                    let _ = self.emit_expr(e, locals);
+                    writeln!(self.out, "  ret void").ok();
+                }
             }
         }
     }
 
     fn emit_default_return(&mut self, ret_ty: &str) {
         match ret_ty {
-            "i32" => { writeln!(self.out, "  ret i32 0").ok(); }
-            "i64" => { writeln!(self.out, "  ret i64 0").ok(); }
-            _ => { writeln!(self.out, "  ret void").ok(); }
+            "i32" => {
+                writeln!(self.out, "  ret i32 0").ok();
+            }
+            "i64" => {
+                writeln!(self.out, "  ret i64 0").ok();
+            }
+            _ => {
+                writeln!(self.out, "  ret void").ok();
+            }
         }
     }
 
     fn emit_expr(&mut self, e: &Expr, locals: &HashMap<String, VarStore>) -> String {
         match &e.kind {
             ExprKind::Lit(Lit::Int(s)) => s.clone(),
-            ExprKind::Lit(Lit::Bool(b)) => if *b { "1".to_string() } else { "0".to_string() },
+            ExprKind::Lit(Lit::Bool(b)) => {
+                if *b {
+                    "1".to_string()
+                } else {
+                    "0".to_string()
+                }
+            }
             ExprKind::Path(segs) if segs.len() == 1 => {
-                match locals.get(&segs[0]) {
-                    Some(VarStore::Ssa(s)) => s.clone(),
-                    Some(VarStore::Ptr(p)) => {
-                        let t = self.tmp();
-                        writeln!(self.out, "  {} = load i64, i64* {}", t, p).ok();
-                        t
+                self.load_var_i64(&segs[0], locals, e.span)
+            }
+            ExprKind::Paren(inner) | ExprKind::Cast { expr: inner, .. } => {
+                self.emit_expr(inner, locals)
+            }
+            ExprKind::Unary { op, expr } => match op {
+                UnOp::Neg => {
+                    let inner = self.emit_expr(expr, locals);
+                    let t = self.tmp();
+                    writeln!(self.out, "  {} = sub i64 0, {}", t, inner).ok();
+                    t
+                }
+                UnOp::Not => {
+                    let inner = self.emit_expr(expr, locals);
+                    let t = self.tmp();
+                    writeln!(self.out, "  {} = xor i64 {}, -1", t, inner).ok();
+                    t
+                }
+                UnOp::Ref | UnOp::RefMut => {
+                    if let ExprKind::Path(segs) = &expr.kind {
+                        if segs.len() == 1 {
+                            match locals.get(&segs[0]) {
+                                Some(VarStore::Ptr(p)) => {
+                                    let t = self.tmp();
+                                    writeln!(self.out, "  {} = ptrtoint i64* {} to i64", t, p).ok();
+                                    return t;
+                                }
+                                Some(VarStore::Ssa(s)) => {
+                                    let spill = self.tmp();
+                                    writeln!(self.out, "  {} = alloca i64", spill).ok();
+                                    writeln!(self.out, "  store i64 {}, i64* {}", s, spill).ok();
+                                    let t = self.tmp();
+                                    writeln!(self.out, "  {} = ptrtoint i64* {} to i64", t, spill)
+                                        .ok();
+                                    return t;
+                                }
+                                _ => {}
+                            }
+                        }
                     }
-                    None => { self.error(format!("undefined variable `{}`", segs[0]), e.span); "0".to_string() }
+                    let val = self.emit_expr(expr, locals);
+                    let spill = self.tmp();
+                    writeln!(self.out, "  {} = alloca i64", spill).ok();
+                    writeln!(self.out, "  store i64 {}, i64* {}", val, spill).ok();
+                    let t = self.tmp();
+                    writeln!(self.out, "  {} = ptrtoint i64* {} to i64", t, spill).ok();
+                    t
                 }
-            }
-            ExprKind::Paren(inner) => self.emit_expr(inner, locals),
-            ExprKind::Unary { op, expr } => {
-                let inner = self.emit_expr(expr, locals);
-                let t = self.tmp();
-                match op {
-                    UnOp::Neg => { writeln!(self.out, "  {} = sub i64 0, {}", t, inner).ok(); t }
-                    UnOp::Not => { writeln!(self.out, "  {} = xor i64 {}, -1", t, inner).ok(); t }
-                    _ => { self.error("step 5: unsupported unary", e.span); "0".to_string() }
+                UnOp::Deref => {
+                    let addr = self.emit_expr(expr, locals);
+                    let ptr = self.tmp();
+                    let val = self.tmp();
+                    writeln!(self.out, "  {} = inttoptr i64 {} to i64*", ptr, addr).ok();
+                    writeln!(self.out, "  {} = load i64, i64* {}", val, ptr).ok();
+                    val
                 }
-            }
+                _ => {
+                    self.error("step 5: unsupported unary", e.span);
+                    "0".to_string()
+                }
+            },
             ExprKind::Binary { op, left, right } => {
                 let l = self.emit_expr(left, locals);
                 let r = self.emit_expr(right, locals);
                 let t = self.tmp();
                 match op {
-                    BinOp::Add => { writeln!(self.out, "  {} = add i64 {}, {}", t, l, r).ok(); t }
-                    BinOp::Sub => { writeln!(self.out, "  {} = sub i64 {}, {}", t, l, r).ok(); t }
-                    BinOp::Mul => { writeln!(self.out, "  {} = mul i64 {}, {}", t, l, r).ok(); t }
-                    BinOp::Div => { writeln!(self.out, "  {} = sdiv i64 {}, {}", t, l, r).ok(); t }
-                    BinOp::Rem => { writeln!(self.out, "  {} = srem i64 {}, {}", t, l, r).ok(); t }
-                    BinOp::BitAnd => { writeln!(self.out, "  {} = and i64 {}, {}", t, l, r).ok(); t }
-                    BinOp::BitOr => { writeln!(self.out, "  {} = or i64 {}, {}", t, l, r).ok(); t }
-                    BinOp::BitXor => { writeln!(self.out, "  {} = xor i64 {}, {}", t, l, r).ok(); t }
-                    BinOp::Shl => { writeln!(self.out, "  {} = shl i64 {}, {}", t, l, r).ok(); t }
-                    BinOp::Shr => { writeln!(self.out, "  {} = ashr i64 {}, {}", t, l, r).ok(); t }
-                    BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
+                    BinOp::Add => {
+                        writeln!(self.out, "  {} = add i64 {}, {}", t, l, r).ok();
+                        t
+                    }
+                    BinOp::Sub => {
+                        writeln!(self.out, "  {} = sub i64 {}, {}", t, l, r).ok();
+                        t
+                    }
+                    BinOp::Mul => {
+                        writeln!(self.out, "  {} = mul i64 {}, {}", t, l, r).ok();
+                        t
+                    }
+                    BinOp::Div => {
+                        writeln!(self.out, "  {} = sdiv i64 {}, {}", t, l, r).ok();
+                        t
+                    }
+                    BinOp::Rem => {
+                        writeln!(self.out, "  {} = srem i64 {}, {}", t, l, r).ok();
+                        t
+                    }
+                    BinOp::BitAnd => {
+                        writeln!(self.out, "  {} = and i64 {}, {}", t, l, r).ok();
+                        t
+                    }
+                    BinOp::BitOr => {
+                        writeln!(self.out, "  {} = or i64 {}, {}", t, l, r).ok();
+                        t
+                    }
+                    BinOp::BitXor => {
+                        writeln!(self.out, "  {} = xor i64 {}, {}", t, l, r).ok();
+                        t
+                    }
+                    BinOp::Shl => {
+                        writeln!(self.out, "  {} = shl i64 {}, {}", t, l, r).ok();
+                        t
+                    }
+                    BinOp::Shr => {
+                        writeln!(self.out, "  {} = ashr i64 {}, {}", t, l, r).ok();
+                        t
+                    }
+                    BinOp::Eq
+                    | BinOp::Ne
+                    | BinOp::Lt
+                    | BinOp::Le
+                    | BinOp::Gt
+                    | BinOp::Ge => {
                         let cmp = self.tmp();
-                        let opc = match op { BinOp::Eq=>"eq", BinOp::Ne=>"ne", BinOp::Lt=>"slt", BinOp::Le=>"sle", BinOp::Gt=>"sgt", BinOp::Ge=>"sge", _=>unreachable!("comparison outer arm filtered Eq|Ne|Lt|Le|Gt|Ge, inner match should never see other variants") };
+                        let opc = match op {
+                            BinOp::Eq => "eq",
+                            BinOp::Ne => "ne",
+                            BinOp::Lt => "slt",
+                            BinOp::Le => "sle",
+                            BinOp::Gt => "sgt",
+                            BinOp::Ge => "sge",
+                            _ => unreachable!(),
+                        };
                         writeln!(self.out, "  {} = icmp {} i64 {}, {}", cmp, opc, l, r).ok();
                         writeln!(self.out, "  {} = zext i1 {} to i64", t, cmp).ok();
                         t
                     }
                     BinOp::And | BinOp::Or => {
-                        let a = self.tmp(); let b = self.tmp(); let c = self.tmp();
+                        let a = self.tmp();
+                        let b = self.tmp();
+                        let c = self.tmp();
                         writeln!(self.out, "  {} = icmp ne i64 {}, 0", a, l).ok();
                         writeln!(self.out, "  {} = icmp ne i64 {}, 0", b, r).ok();
                         if matches!(op, BinOp::And) {
@@ -377,17 +1058,95 @@ impl LlvmEmitter {
                     }
                 }
             }
+            ExprKind::StructLit { name, fields } if name.starts_with("aster_capfn_") => {
+                let mut fn_ptr_val = "0".to_string();
+                let mut env_val = "0".to_string();
+                for (fname, fexpr) in fields {
+                    let v = self.emit_expr(fexpr, locals);
+                    if fname == "fn_ptr" {
+                        fn_ptr_val = v;
+                    } else if fname == "env" {
+                        env_val = v;
+                    }
+                }
+                let pair = self.tmp();
+                writeln!(self.out, "  {} = alloca [2 x i64]", pair).ok();
+                let s0 = self.tmp();
+                writeln!(
+                    self.out,
+                    "  {} = getelementptr inbounds [2 x i64], [2 x i64]* {}, i64 0, i64 0",
+                    s0, pair
+                )
+                .ok();
+                writeln!(self.out, "  store i64 {}, i64* {}", fn_ptr_val, s0).ok();
+                let s1 = self.tmp();
+                writeln!(
+                    self.out,
+                    "  {} = getelementptr inbounds [2 x i64], [2 x i64]* {}, i64 0, i64 1",
+                    s1, pair
+                )
+                .ok();
+                writeln!(self.out, "  store i64 {}, i64* {}", env_val, s1).ok();
+                let as_i64 = self.tmp();
+                writeln!(self.out, "  {} = ptrtoint [2 x i64]* {} to i64", as_i64, pair).ok();
+                as_i64
+            }
             ExprKind::Call { callee, args } => {
                 let name = match &callee.kind {
                     ExprKind::Path(segs) if segs.len() == 1 => segs[0].clone(),
-                    _ => { self.error("step 5: only direct calls", callee.span); return "0".to_string(); }
+                    _ => {
+                        self.error("step 5: only direct calls", callee.span);
+                        return "0".to_string();
+                    }
                 };
+                if name == "__aster_trampoline_of" && args.len() == 1 {
+                    if let ExprKind::Path(segs) = &args[0].kind {
+                        if segs.len() == 1 {
+                            if let Some(VarStore::Closure { id, .. }) = locals.get(&segs[0]) {
+                                let id = *id;
+                                let param_count = self
+                                    .closures
+                                    .iter()
+                                    .find(|c| c.id == id)
+                                    .map(|c| c.params.len() + 1)
+                                    .unwrap_or(1);
+                                let fn_ty = Self::llvm_fn_ptr_ty(param_count, false);
+                                let t = self.tmp();
+                                writeln!(
+                                    self.out,
+                                    "  {} = ptrtoint {} @__closure_{}_trampoline to i64",
+                                    t, fn_ty, id
+                                )
+                                .ok();
+                                return t;
+                            }
+                        }
+                    }
+                    self.error("__aster_trampoline_of expects a bound closure variable", e.span);
+                    return "0".to_string();
+                }
+                if name == "__aster_env_of" && args.len() == 1 {
+                    if let ExprKind::Path(segs) = &args[0].kind {
+                        if segs.len() == 1 {
+                            if let Some(VarStore::Closure { env_i64, .. }) = locals.get(&segs[0]) {
+                                return env_i64.clone();
+                            }
+                        }
+                    }
+                    self.error("__aster_env_of expects a bound closure variable", e.span);
+                    return "0".to_string();
+                }
+
                 let mut arg_strs = Vec::new();
-                for arg in args { arg_strs.push(self.emit_expr(arg, locals)); }
+                for arg in args {
+                    arg_strs.push(self.emit_expr(arg, locals));
+                }
                 let t = self.tmp();
                 write!(self.out, "  {} = call i64 @{}(", t, name).ok();
                 for (i, a) in arg_strs.iter().enumerate() {
-                    if i > 0 { self.out.push_str(", "); }
+                    if i > 0 {
+                        self.out.push_str(", ");
+                    }
                     write!(self.out, "i64 {}", a).ok();
                 }
                 writeln!(self.out, ")").ok();
@@ -397,21 +1156,25 @@ impl LlvmEmitter {
                 let idx = self.string_pool.get(s).copied().unwrap_or(0);
                 let len = s.len() + 1;
                 let gep = self.tmp();
-                writeln!(self.out, "  {} = getelementptr inbounds [{} x i8], [{} x i8]* @.str.{}, i32 0, i32 0", gep, len, len, idx).ok();
+                writeln!(
+                    self.out,
+                    "  {} = getelementptr inbounds [{} x i8], [{} x i8]* @.str.{}, i32 0, i32 0",
+                    gep, len, len, idx
+                )
+                .ok();
                 let as_i64 = self.tmp();
                 writeln!(self.out, "  {} = ptrtoint i8* {} to i64", as_i64, gep).ok();
                 as_i64
             }
-            _ => { self.error("step 5: unsupported expression", e.span); "0".to_string() }
+            _ => {
+                self.error("step 5: unsupported expression", e.span);
+                "0".to_string()
+            }
         }
     }
 
-    fn param_ty(&mut self, ty: &crate::ast::Ty, span: Span) -> &'static str {
-        use crate::ast::TyKind;
-        match &ty.kind {
-            TyKind::Path(segs) if segs.len() == 1 && segs[0] == "int" => "i64",
-            _ => { self.error("step 5 supports only int params", span); "i64" }
-        }
+    fn param_ty(&mut self, _ty: &crate::ast::Ty, _span: Span) -> &'static str {
+        "i64"
     }
 }
 

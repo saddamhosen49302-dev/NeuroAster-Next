@@ -76,7 +76,7 @@ impl Parser {
                                 if let TokenKind::Ident(b) = self.current().clone() {
                                     self.bump();
                                     // P3c-p1: `Fn(params) -> ret` signature — consume syntactically
-                                    if b == "Fn" && self.at(TokenKind::LParen) {
+                                    if matches!(b.as_str(), "Fn" | "FnMut" | "FnOnce") && self.at(TokenKind::LParen) {
                                         self.bump();
                                         let mut depth = 1usize;
                                         while depth > 0 && !self.at(TokenKind::Eof) {
