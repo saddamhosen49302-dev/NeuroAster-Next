@@ -66,11 +66,6 @@ fn write_ty_mangle_part(ty: &Ty, out: &mut String) {
     }
 }
 
-fn ty_mangle_part(ty: &Ty) -> String {
-    let mut out = String::with_capacity(24);
-    write_ty_mangle_part(ty, &mut out);
-    out
-}
 
 impl PartialEq for LitKind {
     fn eq(&self, other: &Self) -> bool {
@@ -94,12 +89,26 @@ impl LitKind {
             LitKind::Char => "char".to_string(),
             LitKind::Struct(name) => name.clone(),
             LitKind::Fn(params, ret) => {
-                let ps: Vec<String> = params.iter().map(ty_mangle_part).collect();
-                format!("fn_{}_to_{}", ps.join("_"), ty_mangle_part(ret))
+                let mut out = String::with_capacity(24);
+                out.push_str("fn_");
+                for (i, p) in params.iter().enumerate() {
+                    if i > 0 { out.push('_'); }
+                    write_ty_mangle_part(p, &mut out);
+                }
+                out.push_str("_to_");
+                write_ty_mangle_part(ret, &mut out);
+                out
             }
             LitKind::CapFn(params, ret) => {
-                let ps: Vec<String> = params.iter().map(ty_mangle_part).collect();
-                format!("capfn_{}_to_{}", ps.join("_"), ty_mangle_part(ret))
+                let mut out = String::with_capacity(28);
+                out.push_str("capfn_");
+                for (i, p) in params.iter().enumerate() {
+                    if i > 0 { out.push('_'); }
+                    write_ty_mangle_part(p, &mut out);
+                }
+                out.push_str("_to_");
+                write_ty_mangle_part(ret, &mut out);
+                out
             }
         }
     }
@@ -113,10 +122,17 @@ impl LitKind {
                 },
                 Span::dummy(),
             ),
-            LitKind::CapFn(_params, _ret) => Ty::new(
-                TyKind::Path(vec![format!("aster_{}", self.suffix())]),
-                Span::dummy(),
-            ),
+            LitKind::CapFn(params, ret) => {
+                let mut name = String::with_capacity(34);
+                name.push_str("aster_capfn_");
+                for (i, p) in params.iter().enumerate() {
+                    if i > 0 { name.push('_'); }
+                    write_ty_mangle_part(p, &mut name);
+                }
+                name.push_str("_to_");
+                write_ty_mangle_part(ret, &mut name);
+                Ty::new(TyKind::Path(vec![name]), Span::dummy())
+            }
             _ => Ty::new(
                 TyKind::Path(vec![self.suffix()]),
                 Span::dummy(),
@@ -406,16 +422,14 @@ fn rewrite_capfn_calls_in_expr(expr: &mut Expr, fn_param: &str, cparams: &[Ty], 
         let _ = (cparams, cret);
         if let ExprKind::Path(segs) = &callee.kind {
             if segs.len() == 1 && segs[0] == fn_param {
-                let suffix = format!(
-                    "capfn_{}_to_{}",
-                    cparams
-                        .iter()
-                        .map(ty_mangle_part)
-                        .collect::<Vec<_>>()
-                        .join("_"),
-                    ty_mangle_part(cret)
-                );
-                let helper_name = format!("aster_call_{}", suffix);
+                let mut helper_name = String::with_capacity(40);
+                helper_name.push_str("aster_call_capfn_");
+                for (i, p) in cparams.iter().enumerate() {
+                    if i > 0 { helper_name.push('_'); }
+                    write_ty_mangle_part(p, &mut helper_name);
+                }
+                helper_name.push_str("_to_");
+                write_ty_mangle_part(cret, &mut helper_name);
                 *callee = Box::new(Expr::new(
                     ExprKind::Path(vec![helper_name]),
                     Span::dummy(),
@@ -572,7 +586,7 @@ fn collect_locals_with_known_fns(
     top_fns: &HashMap<String, LitKind>,
     known_fns: &std::collections::HashSet<String>,
 ) -> HashMap<String, LitKind> {
-    let mut out = top_fns.clone();
+    let mut out = if top_fns.is_empty() { HashMap::new() } else { top_fns.clone() };
     for (name, ty) in &sig.params {
         if let Some(k) = ty_to_litkind(ty) {
             out.insert(name.clone(), k);

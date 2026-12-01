@@ -1656,7 +1656,7 @@ impl CEmitter {
                 for path in &paths {
                     let mut access = String::from("(*_etmp)");
                     for f in path {
-                        access.push_str(&format!(".{}", f));
+                        access.push('.'); access.push_str(&f);
                     }
                     write!(self.out, " free({}); {} = NULL;", access, access).ok();
                 }
@@ -2009,7 +2009,7 @@ impl CEmitter {
                     let ret_ct = ret.clone();
                     let ret_c_ty = ret_ct.to_c();
                     self.write_indent();
-                    self.out.push_str(&format!("{} __aster_ret = ", ret_c_ty));
+                    let _ = write!(self.out, "{} __aster_ret = ", ret_c_ty);
                     if let ExprKind::Lit(Lit::Str(_)) = &tail.kind {
                         self.out.push_str("aster_strdup(");
                         self.emit_expr(tail);
@@ -2140,7 +2140,7 @@ impl CEmitter {
             let tmp_name = format!("__aster_str_tmp_{}", self.closure_counter);
             self.closure_counter += 1;
             self.write_indent();
-            self.out.push_str(&format!("char* {} = ", tmp_name));
+            let _ = write!(self.out, "char* {} = ", tmp_name);
             self.emit_expr(&rewritten);
             self.out.push_str(";\n");
             if let Some(m) = self.locals.last_mut() {
@@ -4365,9 +4365,9 @@ impl CEmitter {
                         .unwrap_or(0);
                     self.emit_expr(scrutinee);
                     if has_payload {
-                        self.out.push_str(&format!(".tag == {}", idx));
+                        let _ = write!(self.out, ".tag == {}", idx);
                     } else {
-                        self.out.push_str(&format!(" == {}_{}", enum_name, variant_name));
+                        let _ = write!(self.out, " == {}_{}", enum_name, variant_name);
                     }
                     if !payload_binds.is_empty() {
                         let max = self.max_payloads_for(enum_name);
@@ -4479,7 +4479,7 @@ impl CEmitter {
             let mut body_eff = arm.body.clone();
             match &arm.pattern {
                 Pattern::EnumVariant { enum_name, variant_name, .. } => {
-                    self.out.push_str(&format!("case {}_{}: ", enum_name, variant_name));
+                    let _ = write!(self.out, "case {}_{}: ", enum_name, variant_name);
                 }
                 Pattern::Wildcard => {
                     self.out.push_str("default: ");
