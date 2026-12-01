@@ -13,3 +13,9 @@ path = "src/lib.rs"
 
 [dependencies]
 unicode-ident = { workspace = true }
+[dev-dependencies]
+criterion = { version = "0.5", features = ["html_reports"] }
+
+[[bench]]
+name = "compiler_throughput"
+harness = false

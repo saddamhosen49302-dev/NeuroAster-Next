@@ -155,7 +155,7 @@ struct CEmitter {
 impl CEmitter {
     fn new() -> Self {
         Self {
-            out: String::new(),
+            out: String::with_capacity(8192),
             errors: Vec::new(),
             fn_sigs: HashMap::new(),
             closure_ids: HashMap::new(),
@@ -703,7 +703,11 @@ impl CEmitter {
         writeln!(self.out).ok();
 
         // Emit enum typedefs
-        let enum_snapshot: Vec<(String, Vec<String>)> = self.enums.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        let enum_snapshot: Vec<(String, Vec<String>)> = if self.enums.is_empty() {
+            Vec::new()
+        } else {
+            self.enums.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
+        };
         for (ename, variants) in &enum_snapshot {
             let has_payload = self
                 .enum_payloads

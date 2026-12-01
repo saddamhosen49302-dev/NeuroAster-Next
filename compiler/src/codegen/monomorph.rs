@@ -164,7 +164,7 @@ pub fn specialize_generic_fns(file: &File) -> File {
     }
 
     // 3. Build specialized fns + spec_map
-    let mut new_items: Vec<Item> = Vec::new();
+    let mut new_items: Vec<Item> = Vec::with_capacity(file.items.len());
     let mut spec_map: HashMap<(String, LitKind), String> = HashMap::new();
 
     let mut emitted_capfn_structs: Vec<String> = Vec::new();
@@ -216,7 +216,7 @@ pub fn specialize_generic_fns(file: &File) -> File {
     }
 
     // 4. Rewrite call sites
-    let mut final_items: Vec<Item> = Vec::new();
+    let mut final_items: Vec<Item> = Vec::with_capacity(new_items.len() + 4);
     for item in new_items {
         match item.kind {
             ItemKind::Fn(mut sig) => {
@@ -519,12 +519,20 @@ fn collect_locals_with_fns(sig: &FnSig, top_fns: &HashMap<String, LitKind>) -> H
             out.insert(name.clone(), k);
         }
     }
-    collect_locals_into(&sig.body, &mut out);
+    let known_fns: std::collections::HashSet<String> = top_fns
+        .iter()
+        .filter(|(_, k)| matches!(k, LitKind::Fn(..)))
+        .map(|(n, _)| n.clone())
+        .collect();
+    collect_locals_into(&sig.body, &known_fns, &mut out);
     out
 }
 
-fn collect_locals_into(block: &Block, out: &mut HashMap<String, LitKind>) {
-    let known_fns: std::collections::HashSet<String> = out.iter().filter(|(_, k)| matches!(k, LitKind::Fn(..))).map(|(n, _)| n.clone()).collect();
+fn collect_locals_into(
+    block: &Block,
+    known_fns: &std::collections::HashSet<String>,
+    out: &mut HashMap<String, LitKind>,
+) {
     for stmt in &block.stmts {
         match &stmt.kind {
             StmtKind::Let {
@@ -540,17 +548,17 @@ fn collect_locals_into(block: &Block, out: &mut HashMap<String, LitKind>) {
                 if let ExprKind::StructLit { name: sname, .. } = &e.kind {
                     out.insert(name.clone(), LitKind::Struct(sname.clone()));
                 }
-                if let Some(ck) = closure_to_litkind(e, &known_fns) {
+                if let Some(ck) = closure_to_litkind(e, known_fns) {
                     out.insert(name.clone(), ck);
                 }
             }
-            StmtKind::While { body, .. } => collect_locals_into(body, out),
+            StmtKind::While { body, .. } => collect_locals_into(body, known_fns, out),
             _ => {}
         }
     }
     if let Some(tail) = &block.tail {
         if let ExprKind::Block(b) = &tail.kind {
-            collect_locals_into(b, out);
+            collect_locals_into(b, known_fns, out);
         }
     }
 }
@@ -1166,7 +1174,7 @@ pub fn specialize_generic_structs(file: &File) -> File {
     }
 
     // 3. Emit specialized structs; drop originals
-    let mut new_items: Vec<Item> = Vec::new();
+    let mut new_items: Vec<Item> = Vec::with_capacity(file.items.len());
     let mut spec_map: HashMap<(String, String), String> = HashMap::new();
 
     for item in &file.items {
@@ -1235,7 +1243,7 @@ pub fn specialize_generic_structs(file: &File) -> File {
             .push((concrete.clone(), spec_name.clone()));
     }
 
-    let mut final_items: Vec<Item> = Vec::new();
+    let mut final_items: Vec<Item> = Vec::with_capacity(new_items.len() + 4);
     for item in &new_items {
         if let ItemKind::Impl(ib) = &item.kind {
             if let Some(gname) = generic_structs.get(&ib.type_name) {
