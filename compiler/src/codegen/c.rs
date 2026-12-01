@@ -1,4 +1,4 @@
-//! The C emitter.
+﻿//! The C emitter.
 
 use crate::ast::{Pattern,
     BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, StructDef, Ty, TyKind, UnOp,
@@ -962,13 +962,9 @@ impl CEmitter {
         writeln!(self.out, "#include <string.h>").ok();
         writeln!(self.out).ok();
 
-        // Emit enum typedefs
-        let enum_snapshot: Vec<(String, Vec<String>)> = if self.enums.is_empty() {
-            Vec::new()
-        } else {
-            self.enums.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
-        };
-        for (ename, variants) in &enum_snapshot {
+        // Emit enum typedefs (temporarily take self.enums to avoid cloning)
+        let enums_taken = std::mem::take(&mut self.enums);
+        for (ename, variants) in &enums_taken {
             let has_payload = self
                 .enum_payloads
                 .get(ename)
@@ -996,7 +992,8 @@ impl CEmitter {
                 writeln!(self.out, " }} {};", ename).ok();
             }
         }
-        if !enum_snapshot.is_empty() {
+        self.enums = enums_taken;
+        if !self.enums.is_empty() {
             writeln!(self.out).ok();
         }
 
@@ -1091,7 +1088,7 @@ impl CEmitter {
             for (i, (pname, pty)) in sig.params.iter().enumerate() {
                 if i > 0 { param_str.push_str(", "); }
                 let ct = self.ty_to_ctype(pty, sig.body.span);
-                param_str.push_str(&format!("{} {}", ct.to_c(), pname));
+                write!(param_str, "{} {}", ct.to_c(), pname).ok();
             }
             if param_str.is_empty() { param_str.push_str("void"); }
             writeln!(self.out, "static {} {}_init({});", fname, sig.name, param_str).ok();
@@ -1114,7 +1111,7 @@ impl CEmitter {
         }
         // Closures Shot 2c: emit closure fn definitions (before bodies)
         #[allow(clippy::type_complexity)]
-        let closures_snapshot: Vec<(String, Vec<(String, CType)>, Option<CType>, Expr, Vec<(String, CType)>)> = self.closure_defs.clone();
+        let closures_snapshot = std::mem::take(&mut self.closure_defs);
         for (id, _params, _ret, _body, captures) in &closures_snapshot {
             if !captures.is_empty() {
                 write!(self.out, "typedef struct {{").ok();
@@ -1152,11 +1149,9 @@ impl CEmitter {
         // Traits-1A: impl method decls
         for item in &file.items {
             if let ItemKind::Impl(ib) = &item.kind {
-                let tname = ib.type_name.clone();
-                let methods = ib.methods.clone();
-                for m in &methods {
+                for m in &ib.methods {
                     let mut renamed = m.clone();
-                    renamed.name = format!("{}_{}", tname, m.name);
+                    renamed.name = format!("{}_{}", ib.type_name, m.name);
                     self.emit_fn_decl(&renamed);
                 }
             }
@@ -1173,11 +1168,9 @@ impl CEmitter {
         // Traits-1A: emit impl method bodies as TypeName_methodname
         for item in &file.items {
             if let ItemKind::Impl(ib) = &item.kind {
-                let tname = ib.type_name.clone();
-                let methods = ib.methods.clone();
-                for m in &methods {
+                for m in &ib.methods {
                     let mut renamed = m.clone();
-                    renamed.name = format!("{}_{}", tname, m.name);
+                    renamed.name = format!("{}_{}", ib.type_name, m.name);
                     self.emit_fn_body(&renamed);
                 }
             }
@@ -1190,7 +1183,7 @@ impl CEmitter {
             for (i, (pname, pty)) in sig.params.iter().enumerate() {
                 if i > 0 { param_str.push_str(", "); }
                 let ct = self.ty_to_ctype(pty, sig.body.span);
-                param_str.push_str(&format!("{} {}", ct.to_c(), pname));
+                write!(param_str, "{} {}", ct.to_c(), pname).ok();
             }
             if param_str.is_empty() { param_str.push_str("void"); }
             writeln!(self.out, "__attribute__((unused)) static {} {}_init({}) {{", fname, sig.name, param_str).ok();

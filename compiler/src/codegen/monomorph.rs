@@ -1,4 +1,4 @@
-//! Stage D: Monomorphization (generic fn specialization).
+﻿//! Stage D: Monomorphization (generic fn specialization).
 //! D-2a: identity generics + literal args.
 //! D-2b: + variable args (let-literal init + fn params).
 //! D-2c (current): + non-identity bodies (multi-arg fns like add<T>(x,y) { x + y }).
@@ -161,12 +161,20 @@ pub fn specialize_generic_fns(file: &File) -> std::borrow::Cow<'_, File> {
         }
     }
 
-    // 2. Walk all fn bodies for call sites (per-fn locals + top_fns)
+    let known_fns: std::collections::HashSet<String> = top_fns
+        .iter()
+        .filter(|(_, k)| matches!(k, LitKind::Fn(..)))
+        .map(|(n, _)| n.clone())
+        .collect();
+
+    // 2. Walk all fn bodies for call sites (per-fn locals + top_fns), caching locals for Step 4
     let mut calls: HashMap<String, Vec<LitKind>> = HashMap::new();
+    let mut locals_by_fn: HashMap<String, HashMap<String, LitKind>> = HashMap::with_capacity(file.items.len());
     for item in &file.items {
         if let ItemKind::Fn(sig) = &item.kind {
-            let locals = collect_locals_with_fns(sig, &top_fns);
+            let locals = collect_locals_with_known_fns(sig, &top_fns, &known_fns);
             walk_block_for_calls(&sig.body, &generic_fns, &locals, &mut calls);
+            locals_by_fn.insert(sig.name.clone(), locals);
         }
     }
 
@@ -181,7 +189,7 @@ pub fn specialize_generic_fns(file: &File) -> std::borrow::Cow<'_, File> {
     }
 
     // 3. Build specialized fns + spec_map
-    let mut new_items: Vec<Item> = Vec::with_capacity(file.items.len());
+    let mut new_items: Vec<Item> = Vec::with_capacity(file.items.len() + 4);
     let mut spec_map: HashMap<(String, LitKind), String> = HashMap::new();
 
     let mut emitted_capfn_structs: Vec<String> = Vec::new();
@@ -197,15 +205,16 @@ pub fn specialize_generic_fns(file: &File) -> std::borrow::Cow<'_, File> {
                             continue;
                         }
                         seen.push(kind.clone());
+                        let suffix = kind.suffix();
                         if let LitKind::CapFn(ref cparams, ref cret) = kind {
-                            let struct_name = format!("aster_{}", kind.suffix());
+                            let struct_name = format!("aster_{}", suffix);
                             if !emitted_capfn_structs.contains(&struct_name) {
                                 emitted_capfn_structs.push(struct_name.clone());
                                 new_items.push(make_capfn_struct_item(&struct_name));
-                                new_items.push(make_capfn_caller_fn_item(&kind.suffix(), &struct_name, cparams, cret));
+                                new_items.push(make_capfn_caller_fn_item(&suffix, &struct_name, cparams, cret));
                             }
                         }
-                        let new_name = format!("{}_{}", sig.name, kind.suffix());
+                        let new_name = format!("{}_{}", sig.name, suffix);
                         let new_sig = specialize_sig(sig, gname, kind.clone(), &new_name);
                         new_items.push(Item {
                             source_module: None,
@@ -232,26 +241,21 @@ pub fn specialize_generic_fns(file: &File) -> std::borrow::Cow<'_, File> {
         }
     }
 
-    // 4. Rewrite call sites
-    let mut final_items: Vec<Item> = Vec::with_capacity(new_items.len() + 4);
-    for item in new_items {
-        match item.kind {
-            ItemKind::Fn(mut sig) => {
-                let locals = collect_locals_with_fns(&sig, &top_fns);
+    // 4. Rewrite call sites in-place (reusing cached locals for non-synthesized fns)
+    for item in &mut new_items {
+        item.source_module = None;
+        if let ItemKind::Fn(sig) = &mut item.kind {
+            if let Some(locals) = locals_by_fn.get(&sig.name) {
+                rewrite_block_calls(&mut sig.body, &spec_map, locals);
+            } else {
+                let locals = collect_locals_with_known_fns(sig, &top_fns, &known_fns);
                 rewrite_block_calls(&mut sig.body, &spec_map, &locals);
-                final_items.push(Item {
-                    source_module: None,
-                    is_pub: item.is_pub,
-                    kind: ItemKind::Fn(sig),
-                    span: item.span,
-                });
             }
-            _ => final_items.push(item),
         }
     }
 
     std::borrow::Cow::Owned(File {
-        items: final_items,
+        items: new_items,
         span: file.span,
     })
 }
@@ -530,18 +534,26 @@ fn collect_locals(sig: &FnSig) -> HashMap<String, LitKind> {
 }
 
 fn collect_locals_with_fns(sig: &FnSig, top_fns: &HashMap<String, LitKind>) -> HashMap<String, LitKind> {
+    let known_fns: std::collections::HashSet<String> = top_fns
+        .iter()
+        .filter(|(_, k)| matches!(k, LitKind::Fn(..)))
+        .map(|(n, _)| n.clone())
+        .collect();
+    collect_locals_with_known_fns(sig, top_fns, &known_fns)
+}
+
+fn collect_locals_with_known_fns(
+    sig: &FnSig,
+    top_fns: &HashMap<String, LitKind>,
+    known_fns: &std::collections::HashSet<String>,
+) -> HashMap<String, LitKind> {
     let mut out = top_fns.clone();
     for (name, ty) in &sig.params {
         if let Some(k) = ty_to_litkind(ty) {
             out.insert(name.clone(), k);
         }
     }
-    let known_fns: std::collections::HashSet<String> = top_fns
-        .iter()
-        .filter(|(_, k)| matches!(k, LitKind::Fn(..)))
-        .map(|(n, _)| n.clone())
-        .collect();
-    collect_locals_into(&sig.body, &known_fns, &mut out);
+    collect_locals_into(&sig.body, known_fns, &mut out);
     out
 }
 
