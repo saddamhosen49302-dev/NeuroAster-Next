@@ -1146,6 +1146,7 @@ impl CEmitter {
                 writeln!(self.out, "}}\n").ok();
             }
         }
+        self.closure_defs = closures_snapshot;
         // Traits-1A: impl method decls
         for item in &file.items {
             if let ItemKind::Impl(ib) = &item.kind {
@@ -2350,8 +2351,8 @@ impl CEmitter {
                                 }
                                 self.out.push_str("};\n");
                                 self.env_vars.insert(name.clone(), env_var);
-                                self.var_closure_ids.insert(name.clone(), id.clone());
                             }
+                            self.var_closure_ids.insert(name.clone(), id.clone());
                             self.write_indent();
                             ret_ct.write_c(&mut self.out);
                             self.out.push_str(" (*");
