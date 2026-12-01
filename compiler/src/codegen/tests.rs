@@ -1,4 +1,4 @@
-//! Codegen unit tests.
+﻿//! Codegen unit tests.
 
 use super::emit_c;
 use crate::parser::parse_source;
@@ -438,6 +438,39 @@ fn llvm_binary_add() {
 fn llvm_binary_mul() {
     let ll = emit_llvm_ok("fn main() -> int { let a = 5; let b = 6; return a * b; }");
     assert!(ll.contains("= mul i64 %a, %b"), "ll: {}", ll);
+}
+
+#[test]
+fn llvm_f64_arithmetic_and_comparisons() {
+    let src = r#"
+        fn main() -> int {
+            let a = 3.5;
+            let b: f64 = 2.0;
+            let sum = a + b;
+            let diff = a - b;
+            let prod = sum * diff;
+            let quot = prod / b;
+            let neg = -quot;
+            print_float(neg);
+            if a > b {
+                if neg < 0.0 {
+                    return 1;
+                }
+            }
+            return 0;
+        }
+    "#;
+    let ll = emit_llvm_ok(src);
+    assert!(ll.contains("bitcast double 3.5 to i64"), "ll: {}", ll);
+    assert!(ll.contains("bitcast double 2.0 to i64"), "ll: {}", ll);
+    assert!(ll.contains("= fadd double "), "ll: {}", ll);
+    assert!(ll.contains("= fsub double "), "ll: {}", ll);
+    assert!(ll.contains("= fmul double "), "ll: {}", ll);
+    assert!(ll.contains("= fdiv double "), "ll: {}", ll);
+    assert!(ll.contains("= fneg double "), "ll: {}", ll);
+    assert!(ll.contains("= fcmp ogt double "), "ll: {}", ll);
+    assert!(ll.contains("= fcmp olt double "), "ll: {}", ll);
+    assert!(ll.contains("call i64 @print_float(double "), "ll: {}", ll);
 }
 
 #[test]

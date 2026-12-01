@@ -44,6 +44,7 @@ struct LlvmEmitter {
     next_closure: usize,
     string_pool: HashMap<String, usize>,
     closures: Vec<ClosureInfo>,
+    float_vars: HashSet<String>,
 }
 
 impl LlvmEmitter {
@@ -56,6 +57,7 @@ impl LlvmEmitter {
             next_closure: 0,
             string_pool: HashMap::new(),
             closures: Vec::new(),
+            float_vars: HashSet::new(),
         }
     }
 
@@ -584,8 +586,12 @@ impl LlvmEmitter {
             return;
         }
 
+        self.float_vars.clear();
         let mut locals: HashMap<String, VarStore> = HashMap::new();
-        for (pname, _) in &sig.params {
+        for (pname, pty) in &sig.params {
+            if Self::is_float_ty(pty) {
+                self.float_vars.insert(pname.clone());
+            }
             let ptr = format!("%{}_ptr", pname);
             writeln!(self.out, "  {} = alloca i64", ptr).ok();
             writeln!(self.out, "  store i64 %{}, i64* {}", pname, ptr).ok();
@@ -722,7 +728,14 @@ impl LlvmEmitter {
         ret_ty: &str,
     ) {
         match &stmt.kind {
-            StmtKind::Let { mutable, name, init, .. } => {
+            StmtKind::Let { mutable, name, ty, init, .. } => {
+                if ty.as_ref().map(Self::is_float_ty).unwrap_or(false)
+                    || init.as_ref().map(|e| self.is_float_expr(e)).unwrap_or(false)
+                {
+                    self.float_vars.insert(name.clone());
+                } else {
+                    self.float_vars.remove(name);
+                }
                 if let Some(init_expr) = init {
                     if let ExprKind::Closure { params, ret, body } = &init_expr.kind {
                         let (id, env_i64) =
@@ -814,6 +827,9 @@ impl LlvmEmitter {
         for s in &then_block.stmts {
             self.emit_stmt(s, locals, is_main, ret_ty);
         }
+        if let Some(tail) = &then_block.tail {
+            let _ = self.emit_expr(tail, locals);
+        }
         if !block_ends_with_return(then_block) {
             writeln!(self.out, "  br label %{}", end_lbl).ok();
         }
@@ -823,6 +839,9 @@ impl LlvmEmitter {
             if let ExprKind::Block(b) = &eb.kind {
                 for s in &b.stmts {
                     self.emit_stmt(s, locals, is_main, ret_ty);
+                }
+                if let Some(tail) = &b.tail {
+                    let _ = self.emit_expr(tail, locals);
                 }
                 if !block_ends_with_return(b) {
                     writeln!(self.out, "  br label %{}", end_lbl).ok();
@@ -906,19 +925,35 @@ impl LlvmEmitter {
             ExprKind::Paren(inner) => self.emit_cond_i1(inner, locals),
             ExprKind::Lit(Lit::Bool(b)) => if *b { "1".to_string() } else { "0".to_string() },
             ExprKind::Binary { op, left, right } if matches!(op, BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge) => {
+                let is_fp = self.is_float_expr(left) || self.is_float_expr(right);
                 let l = self.emit_expr(left, locals);
                 let r = self.emit_expr(right, locals);
                 let cmp = self.tmp();
-                let opc = match op {
-                    BinOp::Eq => "eq",
-                    BinOp::Ne => "ne",
-                    BinOp::Lt => "slt",
-                    BinOp::Le => "sle",
-                    BinOp::Gt => "sgt",
-                    BinOp::Ge => "sge",
-                    _ => unreachable!(),
-                };
-                writeln!(self.out, "  {} = icmp {} i64 {}, {}", cmp, opc, l, r).ok();
+                if is_fp {
+                    let lf = self.unbox_f64(&l);
+                    let rf = self.unbox_f64(&r);
+                    let opc = match op {
+                        BinOp::Eq => "oeq",
+                        BinOp::Ne => "one",
+                        BinOp::Lt => "olt",
+                        BinOp::Le => "ole",
+                        BinOp::Gt => "ogt",
+                        BinOp::Ge => "oge",
+                        _ => unreachable!(),
+                    };
+                    writeln!(self.out, "  {} = fcmp {} double {}, {}", cmp, opc, lf, rf).ok();
+                } else {
+                    let opc = match op {
+                        BinOp::Eq => "eq",
+                        BinOp::Ne => "ne",
+                        BinOp::Lt => "slt",
+                        BinOp::Le => "sle",
+                        BinOp::Gt => "sgt",
+                        BinOp::Ge => "sge",
+                        _ => unreachable!(),
+                    };
+                    writeln!(self.out, "  {} = icmp {} i64 {}, {}", cmp, opc, l, r).ok();
+                }
                 cmp
             }
             ExprKind::Binary { op: BinOp::And, left, right } => {
@@ -947,6 +982,12 @@ impl LlvmEmitter {
     fn emit_expr(&mut self, e: &Expr, locals: &HashMap<String, VarStore>) -> String {
         match &e.kind {
             ExprKind::Lit(Lit::Int(s)) => s.clone(),
+            ExprKind::Lit(Lit::Float(s)) => {
+                let lit = Self::normalize_f64_lit(s);
+                let t = self.tmp();
+                writeln!(self.out, "  {} = bitcast double {} to i64", t, lit).ok();
+                t
+            }
             ExprKind::Lit(Lit::Bool(b)) => {
                 if *b {
                     "1".to_string()
@@ -962,10 +1003,18 @@ impl LlvmEmitter {
             }
             ExprKind::Unary { op, expr } => match op {
                 UnOp::Neg => {
+                    let is_fp = self.is_float_expr(expr);
                     let inner = self.emit_expr(expr, locals);
-                    let t = self.tmp();
-                    writeln!(self.out, "  {} = sub i64 0, {}", t, inner).ok();
-                    t
+                    if is_fp {
+                        let f = self.unbox_f64(&inner);
+                        let neg = self.tmp();
+                        writeln!(self.out, "  {} = fneg double {}", neg, f).ok();
+                        self.box_f64(&neg)
+                    } else {
+                        let t = self.tmp();
+                        writeln!(self.out, "  {} = sub i64 0, {}", t, inner).ok();
+                        t
+                    }
                 }
                 UnOp::Not => {
                     let inner = self.emit_expr(expr, locals);
@@ -1017,9 +1066,64 @@ impl LlvmEmitter {
                 }
             },
             ExprKind::Binary { op, left, right } => {
+                let is_fp = self.is_float_expr(left) || self.is_float_expr(right);
                 let l = self.emit_expr(left, locals);
                 let r = self.emit_expr(right, locals);
                 let t = self.tmp();
+                if is_fp
+                    && matches!(
+                        op,
+                        BinOp::Add
+                            | BinOp::Sub
+                            | BinOp::Mul
+                            | BinOp::Div
+                            | BinOp::Rem
+                            | BinOp::Eq
+                            | BinOp::Ne
+                            | BinOp::Lt
+                            | BinOp::Le
+                            | BinOp::Gt
+                            | BinOp::Ge
+                    )
+                {
+                    let lf = self.unbox_f64(&l);
+                    let rf = self.unbox_f64(&r);
+                    match op {
+                        BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Rem => {
+                            let fop = match op {
+                                BinOp::Add => "fadd",
+                                BinOp::Sub => "fsub",
+                                BinOp::Mul => "fmul",
+                                BinOp::Div => "fdiv",
+                                BinOp::Rem => "frem",
+                                _ => unreachable!(),
+                            };
+                            writeln!(self.out, "  {} = {} double {}, {}", t, fop, lf, rf).ok();
+                            return self.box_f64(&t);
+                        }
+                        BinOp::Eq
+                        | BinOp::Ne
+                        | BinOp::Lt
+                        | BinOp::Le
+                        | BinOp::Gt
+                        | BinOp::Ge => {
+                            let cmp = self.tmp();
+                            let opc = match op {
+                                BinOp::Eq => "oeq",
+                                BinOp::Ne => "one",
+                                BinOp::Lt => "olt",
+                                BinOp::Le => "ole",
+                                BinOp::Gt => "ogt",
+                                BinOp::Ge => "oge",
+                                _ => unreachable!(),
+                            };
+                            writeln!(self.out, "  {} = fcmp {} double {}, {}", cmp, opc, lf, rf).ok();
+                            writeln!(self.out, "  {} = zext i1 {} to i64", t, cmp).ok();
+                            return t;
+                        }
+                        _ => unreachable!(),
+                    }
+                }
                 match op {
                     BinOp::Add => {
                         writeln!(self.out, "  {} = add i64 {}, {}", t, l, r).ok();
@@ -1180,6 +1284,12 @@ impl LlvmEmitter {
                 for arg in args {
                     arg_strs.push(self.emit_expr(arg, locals));
                 }
+                if name == "print_float" && arg_strs.len() == 1 {
+                    let df = self.unbox_f64(&arg_strs[0]);
+                    let t = self.tmp();
+                    writeln!(self.out, "  {} = call i64 @print_float(double {})", t, df).ok();
+                    return t;
+                }
                 let t = self.tmp();
                 write!(self.out, "  {} = call i64 @{}(", t, name).ok();
                 for (i, a) in arg_strs.iter().enumerate() {
@@ -1205,6 +1315,56 @@ impl LlvmEmitter {
                 writeln!(self.out, "  {} = ptrtoint i8* {} to i64", as_i64, gep).ok();
                 as_i64
             }
+            ExprKind::If { cond, then_block, else_branch } => {
+                let res_ptr = self.tmp();
+                writeln!(self.out, "  {} = alloca i64", res_ptr).ok();
+                writeln!(self.out, "  store i64 0, i64* {}", res_ptr).ok();
+                let then_lbl = self.label();
+                let else_lbl = self.label();
+                let end_lbl = self.label();
+                let cmp = self.emit_cond_i1(cond, locals);
+                let else_target = if else_branch.is_some() { &else_lbl } else { &end_lbl };
+                writeln!(self.out, "  br i1 {}, label %{}, label %{}", cmp, then_lbl, else_target).ok();
+
+                let mut local_scope = locals.clone();
+                writeln!(self.out, "{}:", then_lbl).ok();
+                for s in &then_block.stmts {
+                    self.emit_stmt(s, &mut local_scope, false, "i64");
+                }
+                if let Some(tail) = &then_block.tail {
+                    let v = self.emit_expr(tail, &local_scope);
+                    writeln!(self.out, "  store i64 {}, i64* {}", v, res_ptr).ok();
+                }
+                if !block_ends_with_return(then_block) {
+                    writeln!(self.out, "  br label %{}", end_lbl).ok();
+                }
+
+                if let Some(eb) = else_branch {
+                    writeln!(self.out, "{}:", else_lbl).ok();
+                    if let ExprKind::Block(b) = &eb.kind {
+                        let mut else_scope = locals.clone();
+                        for s in &b.stmts {
+                            self.emit_stmt(s, &mut else_scope, false, "i64");
+                        }
+                        if let Some(tail) = &b.tail {
+                            let v = self.emit_expr(tail, &else_scope);
+                            writeln!(self.out, "  store i64 {}, i64* {}", v, res_ptr).ok();
+                        }
+                        if !block_ends_with_return(b) {
+                            writeln!(self.out, "  br label %{}", end_lbl).ok();
+                        }
+                    } else {
+                        let v = self.emit_expr(eb, locals);
+                        writeln!(self.out, "  store i64 {}, i64* {}", v, res_ptr).ok();
+                        writeln!(self.out, "  br label %{}", end_lbl).ok();
+                    }
+                }
+
+                writeln!(self.out, "{}:", end_lbl).ok();
+                let out = self.tmp();
+                writeln!(self.out, "  {} = load i64, i64* {}", out, res_ptr).ok();
+                out
+            }
             _ => {
                 self.error("step 5: unsupported expression", e.span);
                 "0".to_string()
@@ -1214,6 +1374,48 @@ impl LlvmEmitter {
 
     fn param_ty(&mut self, _ty: &crate::ast::Ty, _span: Span) -> &'static str {
         "i64"
+    }
+
+    fn is_float_ty(ty: &crate::ast::Ty) -> bool {
+        matches!(&ty.kind, crate::ast::TyKind::Path(segs) if segs.last().map(|s| s == "f64" || s == "f32" || s == "float").unwrap_or(false))
+    }
+
+    fn is_float_expr(&self, e: &Expr) -> bool {
+        match &e.kind {
+            ExprKind::Lit(Lit::Float(_)) => true,
+            ExprKind::Path(segs) if segs.len() == 1 => self.float_vars.contains(&segs[0]),
+            ExprKind::Paren(inner) => self.is_float_expr(inner),
+            ExprKind::Cast { ty, .. } => Self::is_float_ty(ty),
+            ExprKind::Unary { op: UnOp::Neg, expr } => self.is_float_expr(expr),
+            ExprKind::Binary { op, left, right } => {
+                matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Rem)
+                    && (self.is_float_expr(left) || self.is_float_expr(right))
+            }
+            _ => false,
+        }
+    }
+
+    fn normalize_f64_lit(raw: &str) -> String {
+        let cleaned = raw.trim_end_matches("f64").trim_end_matches("f32").replace('_', "");
+        if cleaned.ends_with('.') {
+            format!("{}0", cleaned)
+        } else if !cleaned.contains('.') && !cleaned.contains('e') && !cleaned.contains('E') {
+            format!("{}.0", cleaned)
+        } else {
+            cleaned
+        }
+    }
+
+    fn unbox_f64(&mut self, reg: &str) -> String {
+        let t = self.tmp();
+        writeln!(self.out, "  {} = bitcast i64 {} to double", t, reg).ok();
+        t
+    }
+
+    fn box_f64(&mut self, f_reg: &str) -> String {
+        let t = self.tmp();
+        writeln!(self.out, "  {} = bitcast double {} to i64", t, f_reg).ok();
+        t
     }
 }
 
