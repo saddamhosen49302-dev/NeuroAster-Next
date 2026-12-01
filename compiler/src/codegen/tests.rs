@@ -2376,3 +2376,21 @@ fn main() -> int {
     assert!(ir.contains("sitofp i64 "), "expected sitofp in IR:\n{}", ir);
     assert!(ir.contains("fptosi double "), "expected fptosi in IR:\n{}", ir);
 }
+
+#[test]
+fn llvm_inferred_float_var_from_fn_call() {
+    let src = r#"
+fn get_pi() -> f64 {
+    return 3.14;
+}
+
+fn main() -> int {
+    let x = get_pi();
+    let y = x + 1.0;
+    return y as int;
+}
+"#;
+    let ast = crate::parse_source(src).expect("parse failed");
+    let ir = crate::codegen::emit_llvm(&ast).expect("emit_llvm failed");
+    assert!(ir.contains("fadd double "), "expected fadd double for inferred x in IR:\n{}", ir);
+}

@@ -45,6 +45,7 @@ struct LlvmEmitter {
     string_pool: HashMap<String, usize>,
     closures: Vec<ClosureInfo>,
     float_vars: HashSet<String>,
+    fn_ret_floats: HashSet<String>,
 }
 
 impl LlvmEmitter {
@@ -58,6 +59,7 @@ impl LlvmEmitter {
             string_pool: HashMap::new(),
             closures: Vec::new(),
             float_vars: HashSet::new(),
+            fn_ret_floats: HashSet::new(),
         }
     }
 
@@ -394,6 +396,15 @@ impl LlvmEmitter {
         writeln!(self.out, "declare i64 @aster_str_contains(i64, i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_starts_with(i64, i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_ends_with(i64, i64)").ok();
+
+        self.fn_ret_floats.clear();
+        for item in &file.items {
+            if let ItemKind::Fn(sig) = &item.kind {
+                if sig.ret.as_ref().map(Self::is_float_ty).unwrap_or(false) {
+                    self.fn_ret_floats.insert(sig.name.clone());
+                }
+            }
+        }
 
         for item in &file.items {
             if let ItemKind::Fn(sig) = &item.kind {
@@ -1411,6 +1422,13 @@ impl LlvmEmitter {
             ExprKind::Binary { op, left, right } => {
                 matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Rem)
                     && (self.is_float_expr(left) || self.is_float_expr(right))
+            }
+            ExprKind::Call { callee, .. } => {
+                if let ExprKind::Path(segs) = &callee.kind {
+                    segs.len() == 1 && self.fn_ret_floats.contains(&segs[0])
+                } else {
+                    false
+                }
             }
             _ => false,
         }

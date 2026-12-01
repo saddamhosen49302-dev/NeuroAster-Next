@@ -172,3 +172,5 @@ codegen_backends/*.broken
 codegen_backends/test_out.S
 dist_targets/
 *.obj
+
+bench_work/
