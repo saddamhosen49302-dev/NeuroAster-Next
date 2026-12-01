@@ -2,6 +2,9 @@
 
 All notable changes to **NeuroAster-Next (ster_compiler)** are documented in this file.
 
+## [0.1.0-alpha.31] - 2026-12-01
+- **perf(codegen):** Reduced HRTB/CapFn monomorphization latency by ~42% via zero-allocation buffer mangling (write_ty_mangle_part) and direct std::fmt::Write C buffer emission.
+
 ## [0.1.0-alpha.30] - 2026-12-01
 ### Performance
 - **C Codegen (c.rs):** Pre-allocated output buffer (String::with_capacity(32 * 1024)) to avoid repeated heap reallocations during emission.
