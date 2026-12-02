@@ -1,4 +1,4 @@
-﻿//! Codegen unit tests.
+//! Codegen unit tests.
 
 use super::emit_c;
 use crate::parser::parse_source;
@@ -2467,5 +2467,36 @@ fn trig_round(theta: float) -> float {
     assert!(wat_out.contains("call $tan"), "expected call $tan in WAT:\n{}", wat_out);
     assert!(wat_out.contains("f64.floor"), "expected f64.floor in WAT:\n{}", wat_out);
     assert!(wat_out.contains("f64.ceil"), "expected f64.ceil in WAT:\n{}", wat_out);
+    assert!(wat_out.contains("f64.nearest"), "expected f64.nearest in WAT:\n{}", wat_out);
+}
+
+#[test]
+fn math_constants_and_bangla_aliases_c_and_wasm() {
+    let src = r#"
+fn circle_wave(r: float) -> float {
+    let area = PI * ঘাত(r, 2.0);
+    let root = বর্গমূল(area + E + TAU);
+    let wave = সাইন(পাই) + কস(0.0);
+    return রাউন্ড(root + wave);
+}
+"#;
+    let ast = crate::parse_source(src).expect("parse failed");
+    let c_out = crate::codegen::emit_c(&ast).expect("emit_c failed");
+    assert!(c_out.contains("3.141592653589793"), "expected PI/পাই in C:\n{}", c_out);
+    assert!(c_out.contains("2.718281828459045"), "expected E in C:\n{}", c_out);
+    assert!(c_out.contains("6.283185307179586"), "expected TAU in C:\n{}", c_out);
+    assert!(c_out.contains("pow("), "expected pow in C:\n{}", c_out);
+    assert!(c_out.contains("sqrt("), "expected sqrt in C:\n{}", c_out);
+    assert!(c_out.contains("sin("), "expected sin in C:\n{}", c_out);
+    assert!(c_out.contains("cos("), "expected cos in C:\n{}", c_out);
+    assert!(c_out.contains("round("), "expected round in C:\n{}", c_out);
+
+    let wat_out = crate::codegen::emit_wasm(&ast).expect("emit_wasm failed");
+    assert!(wat_out.contains("f64.const 3.141592653589793"), "expected PI/পাই f64.const in WAT:\n{}", wat_out);
+    assert!(wat_out.contains("f64.const 2.718281828459045"), "expected E f64.const in WAT:\n{}", wat_out);
+    assert!(wat_out.contains("f64.const 6.283185307179586"), "expected TAU f64.const in WAT:\n{}", wat_out);
+    assert!(wat_out.contains("f64.sqrt"), "expected f64.sqrt in WAT:\n{}", wat_out);
+    assert!(wat_out.contains("call $sin"), "expected call $sin in WAT:\n{}", wat_out);
+    assert!(wat_out.contains("call $cos"), "expected call $cos in WAT:\n{}", wat_out);
     assert!(wat_out.contains("f64.nearest"), "expected f64.nearest in WAT:\n{}", wat_out);
 }

@@ -1,4 +1,4 @@
-﻿//! The C emitter.
+//! The C emitter.
 
 use crate::ast::{Pattern,
     BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, StructDef, Ty, TyKind, UnOp,
@@ -3331,6 +3331,24 @@ impl CEmitter {
             }
             ExprKind::Lit(l) => self.emit_lit(l),
             ExprKind::Path(segs) if segs.len() == 1 => {
+                let is_local = self.locals.iter().rev().any(|m| m.contains_key(&segs[0]));
+                if !is_local {
+                    match segs[0].as_str() {
+                        "PI" | "পাই" => {
+                            self.out.push_str("3.141592653589793");
+                            return;
+                        }
+                        "E" => {
+                            self.out.push_str("2.718281828459045");
+                            return;
+                        }
+                        "TAU" => {
+                            self.out.push_str("6.283185307179586");
+                            return;
+                        }
+                        _ => {}
+                    }
+                }
                 self.out.push_str(&segs[0]);
             }
             ExprKind::Path(segs) if segs.len() == 2 => {
@@ -3758,7 +3776,21 @@ impl CEmitter {
                     }
                 }
                 let name = match &callee.kind {
-                    ExprKind::Path(segs) if segs.len() == 1 => segs[0].clone(),
+                    ExprKind::Path(segs) if segs.len() == 1 => match segs[0].as_str() {
+                        "পরমমান" => "abs".to_string(),
+                        "বর্গমূল" => "sqrt".to_string(),
+                        "ঘাত" => "pow".to_string(),
+                        "সর্বনিম্ন" => "min".to_string(),
+                        "সর্বোচ্চ" => "max".to_string(),
+                        "সীমাবদ্ধ" => "clamp".to_string(),
+                        "সাইন" => "sin".to_string(),
+                        "কস" => "cos".to_string(),
+                        "ট্যান" => "tan".to_string(),
+                        "ফ্লোর" => "floor".to_string(),
+                        "সিল" => "ceil".to_string(),
+                        "রাউন্ড" => "round".to_string(),
+                        _ => segs[0].clone(),
+                    },
                     _ => {
                         self.error("only direct calls supported", callee.span);
                         self.out.push_str("__error");
@@ -4644,6 +4676,9 @@ impl CEmitter {
                         return Some(t.clone());
                     }
                 }
+                if matches!(name.as_str(), "PI" | "E" | "TAU" | "পাই") {
+                    return Some(CType::Float);
+                }
                 self.fn_sigs.get(name).map(|(_, ret)| ret.clone())
             }
             ExprKind::Paren(inner) => self.infer_ty(inner),
@@ -4763,17 +4798,32 @@ impl CEmitter {
                         if segs[0] == "aster_str_index_of" {
                             return Some(CType::Int);
                         }
-                    if matches!(segs[0].as_str(), "sqrt" | "pow" | "sin" | "cos" | "tan" | "floor" | "ceil" | "round") {
+                    let mname = match segs[0].as_str() {
+                        "পরমমান" => "abs",
+                        "বর্গমূল" => "sqrt",
+                        "ঘাত" => "pow",
+                        "সর্বনিম্ন" => "min",
+                        "সর্বোচ্চ" => "max",
+                        "সীমাবদ্ধ" => "clamp",
+                        "সাইন" => "sin",
+                        "কস" => "cos",
+                        "ট্যান" => "tan",
+                        "ফ্লোর" => "floor",
+                        "সিল" => "ceil",
+                        "রাউন্ড" => "round",
+                        other => other,
+                    };
+                    if matches!(mname, "sqrt" | "pow" | "sin" | "cos" | "tan" | "floor" | "ceil" | "round") {
                         return Some(CType::Float);
                     }
-                    if segs[0] == "abs" {
+                    if mname == "abs" {
                         return if matches!(args.first().and_then(|a| self.infer_ty(a)), Some(CType::Float | CType::F32)) {
                             Some(CType::Float)
                         } else {
                             Some(CType::Int)
                         };
                     }
-                    if matches!(segs[0].as_str(), "min" | "max" | "clamp") {
+                    if matches!(mname, "min" | "max" | "clamp") {
                         let any_float = args.iter().any(|a| matches!(self.infer_ty(a), Some(CType::Float | CType::F32)));
                         return Some(if any_float { CType::Float } else { CType::Int });
                     }

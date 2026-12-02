@@ -1284,6 +1284,20 @@ impl WasmEmitter {
             }
             ExprKind::Lit(l) => self.emit_lit(l),
             ExprKind::Path(segs) if segs.len() == 1 => {
+                let is_local = self.locals.iter().rev().any(|m| m.contains_key(&segs[0]));
+                if !is_local {
+                    let const_val = match segs[0].as_str() {
+                        "PI" | "পাই" => Some("3.141592653589793"),
+                        "E" => Some("2.718281828459045"),
+                        "TAU" => Some("6.283185307179586"),
+                        _ => None,
+                    };
+                    if let Some(val) = const_val {
+                        self.ind();
+                        writeln!(self.out, "f64.const {}", val).ok();
+                        return;
+                    }
+                }
                 self.ind();
                 writeln!(self.out, "local.get ${}", segs[0]).ok();
                 if let Some(&val_ty) = self.addr_taken_tys.get(&segs[0]) {
@@ -1429,7 +1443,21 @@ impl WasmEmitter {
                     return;
                 }
                 let name = match &callee.kind {
-                    ExprKind::Path(segs) if segs.len() == 1 => segs[0].clone(),
+                    ExprKind::Path(segs) if segs.len() == 1 => match segs[0].as_str() {
+                        "পরমমান" => "abs".to_string(),
+                        "বর্গমূল" => "sqrt".to_string(),
+                        "ঘাত" => "pow".to_string(),
+                        "সর্বনিম্ন" => "min".to_string(),
+                        "সর্বোচ্চ" => "max".to_string(),
+                        "সীমাবদ্ধ" => "clamp".to_string(),
+                        "সাইন" => "sin".to_string(),
+                        "কস" => "cos".to_string(),
+                        "ট্যান" => "tan".to_string(),
+                        "ফ্লোর" => "floor".to_string(),
+                        "সিল" => "ceil".to_string(),
+                        "রাউন্ড" => "round".to_string(),
+                        _ => segs[0].clone(),
+                    },
                     _ => { self.error("only direct calls supported in WASM", callee.span); return; }
                 };
                 match name.as_str() {
@@ -2050,7 +2078,22 @@ impl WasmEmitter {
                         return Some(WasmTy::I32);
                     }
                     if segs.len() == 1 {
-                        match segs[0].as_str() {
+                        let mname = match segs[0].as_str() {
+                            "পরমমান" => "abs",
+                            "বর্গমূল" => "sqrt",
+                            "ঘাত" => "pow",
+                            "সর্বনিম্ন" => "min",
+                            "সর্বোচ্চ" => "max",
+                            "সীমাবদ্ধ" => "clamp",
+                            "সাইন" => "sin",
+                            "কস" => "cos",
+                            "ট্যান" => "tan",
+                            "ফ্লোর" => "floor",
+                            "সিল" => "ceil",
+                            "রাউন্ড" => "round",
+                            other => other,
+                        };
+                        match mname {
                             "print" | "print_int" => return Some(WasmTy::Void),
                             "sqrt" | "pow" | "sin" | "cos" | "tan" | "floor" | "ceil" | "round" => return Some(WasmTy::F64),
                             "abs" => {
@@ -2099,7 +2142,13 @@ impl WasmEmitter {
                 None
             }
             ExprKind::Path(segs) if segs.len() == 1 => {
-                self.locals.iter().rev().find_map(|m| m.get(&segs[0]).cloned())
+                self.locals.iter().rev().find_map(|m| m.get(&segs[0]).cloned()).or_else(|| {
+                    if matches!(segs[0].as_str(), "PI" | "E" | "TAU" | "পাই") {
+                        Some(WasmTy::F64)
+                    } else {
+                        None
+                    }
+                })
             }
             ExprKind::Paren(inner) => self.infer_ty(inner),
             ExprKind::Unary { op, expr } => match op {

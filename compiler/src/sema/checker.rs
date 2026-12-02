@@ -1,4 +1,4 @@
-﻿//! The actual semantic checker implementation.
+//! The actual semantic checker implementation.
 
 use super::context::{BorrowInfo, BorrowKind, OwnershipState, ScopeStack, VarInfo};
 use super::helpers::block_has_return;
@@ -1762,7 +1762,22 @@ impl Checker {
                 // atomic_* builtins Ã¢â‚¬â€ inline __atomic_* emission, no extern needed
                 if let ExprKind::Path(asegs) = &callee.kind {
                     if asegs.len() == 1 {
-                        match asegs[0].as_str() {
+                        let canonical_name = match asegs[0].as_str() {
+                            "পরমমান" => "abs",
+                            "বর্গমূল" => "sqrt",
+                            "ঘাত" => "pow",
+                            "সর্বনিম্ন" => "min",
+                            "সর্বোচ্চ" => "max",
+                            "সীমাবদ্ধ" => "clamp",
+                            "সাইন" => "sin",
+                            "কস" => "cos",
+                            "ট্যান" => "tan",
+                            "ফ্লোর" => "floor",
+                            "সিল" => "ceil",
+                            "রাউন্ড" => "round",
+                            other => other,
+                        };
+                        match canonical_name {
                             "atomic_load" => {
                                 if args.len() != 1 {
                                     collector.emit(Diagnostic::error("atomic_load expects 1 arg (var)".to_string(), expr.span));
@@ -2760,6 +2775,11 @@ impl Checker {
     fn path_ty(&mut self, segs: &[String], span: Span, collector: &mut Collector) -> SemTy {
         if segs.len() == 1 {
             let name = &segs[0];
+            if self.scopes.lookup(name).is_none()
+                && matches!(name.as_str(), "PI" | "E" | "TAU" | "পাই")
+            {
+                return SemTy::Float;
+            }
             if let Some(info) = self.scopes.lookup(name) {
                 if info.state == OwnershipState::Moved {
                     collector.emit(Diagnostic::error(
