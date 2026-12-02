@@ -1779,6 +1779,13 @@ impl Checker {
                             "ফাইল_লেখো" => "write_file",
                             "আর্গুমেন্ট_সংখ্যা" => "args_count",
                             "আর্গুমেন্ট_নাও" => "arg_at",
+                            "টিসিপি_শোনো" => "tcp_listen",
+                            "টিসিপি_গ্রহণ" => "tcp_accept",
+                            "টিসিপি_যুক্ত" => "tcp_connect",
+                            "টিসিপি_পড়ো" => "tcp_read",
+                            "টিসিপি_লেখো" => "tcp_write",
+                            "টিসিপি_বন্ধ" => "tcp_close",
+                            "এইচটিটিপি_উত্তর" => "http_response",
                             other => other,
                         };
                         match canonical_name {
@@ -1845,6 +1852,160 @@ impl Checker {
                                     collector.emit(Diagnostic::error(
                                         format!("`arg_at` index must be `int`, got {:?}", ity),
                                         args[0].span,
+                                    ));
+                                }
+                                return SemTy::String;
+                            }
+                            "tcp_listen" => {
+                                if args.len() != 1 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`tcp_listen` takes 1 argument (port: int), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let pty = self.check_expr(&args[0], collector);
+                                if pty != SemTy::Int && pty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`tcp_listen` port must be `int`, got {:?}", pty),
+                                        args[0].span,
+                                    ));
+                                }
+                                return SemTy::Int;
+                            }
+                            "tcp_accept" => {
+                                if args.len() != 1 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`tcp_accept` takes 1 argument (server_fd: int), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let fty = self.check_expr(&args[0], collector);
+                                if fty != SemTy::Int && fty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`tcp_accept` server_fd must be `int`, got {:?}", fty),
+                                        args[0].span,
+                                    ));
+                                }
+                                return SemTy::Int;
+                            }
+                            "tcp_connect" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`tcp_connect` takes 2 arguments (host, port), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let hty = self.check_expr(&args[0], collector);
+                                let pty = self.check_expr(&args[1], collector);
+                                if hty != SemTy::String && hty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`tcp_connect` host must be `string`, got {:?}", hty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if pty != SemTy::Int && pty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`tcp_connect` port must be `int`, got {:?}", pty),
+                                        args[1].span,
+                                    ));
+                                }
+                                return SemTy::Int;
+                            }
+                            "tcp_read" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`tcp_read` takes 2 arguments (fd, max_bytes), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let fty = self.check_expr(&args[0], collector);
+                                let bty = self.check_expr(&args[1], collector);
+                                if fty != SemTy::Int && fty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`tcp_read` fd must be `int`, got {:?}", fty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if bty != SemTy::Int && bty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`tcp_read` max_bytes must be `int`, got {:?}", bty),
+                                        args[1].span,
+                                    ));
+                                }
+                                return SemTy::String;
+                            }
+                            "tcp_write" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`tcp_write` takes 2 arguments (fd, data), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let fty = self.check_expr(&args[0], collector);
+                                let dty = self.check_expr(&args[1], collector);
+                                if fty != SemTy::Int && fty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`tcp_write` fd must be `int`, got {:?}", fty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if dty != SemTy::String && dty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`tcp_write` data must be `string`, got {:?}", dty),
+                                        args[1].span,
+                                    ));
+                                }
+                                return SemTy::Int;
+                            }
+                            "tcp_close" => {
+                                if args.len() != 1 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`tcp_close` takes 1 argument (fd: int), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let fty = self.check_expr(&args[0], collector);
+                                if fty != SemTy::Int && fty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`tcp_close` fd must be `int`, got {:?}", fty),
+                                        args[0].span,
+                                    ));
+                                }
+                                return SemTy::Unit;
+                            }
+                            "http_response" => {
+                                if args.len() != 3 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`http_response` takes 3 arguments (status, content_type, body), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let sty = self.check_expr(&args[0], collector);
+                                let cty = self.check_expr(&args[1], collector);
+                                let bty = self.check_expr(&args[2], collector);
+                                if sty != SemTy::Int && sty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`http_response` status must be `int`, got {:?}", sty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if cty != SemTy::String && cty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`http_response` content_type must be `string`, got {:?}", cty),
+                                        args[1].span,
+                                    ));
+                                }
+                                if bty != SemTy::String && bty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`http_response` body must be `string`, got {:?}", bty),
+                                        args[2].span,
                                     ));
                                 }
                                 return SemTy::String;

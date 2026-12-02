@@ -2563,3 +2563,42 @@ fn main() -> int {
     assert!(c_out.contains("free(p);"), "expected RAII free(p) in C:\n{}", c_out);
     assert!(c_out.contains("free(bp);"), "expected RAII free(bp) in C:\n{}", c_out);
 }
+
+#[test]
+fn tcp_and_http_response_c_codegen_and_raii() {
+    let src = r#"
+fn main() -> int {
+    let srv = tcp_listen(8080);
+    let bsrv = টিসিপি_শোনো(8081);
+    let cli = tcp_accept(srv);
+    let bcli = টিসিপি_গ্রহণ(bsrv);
+    let req = tcp_read(cli, 1024);
+    let breq = টিসিপি_পড়ো(bcli, 1024);
+    let res = http_response(200, "application/json", "{\"ok\":true}");
+    let bres = এইচটিটিপি_উত্তর(200, "text/plain", "hi");
+    let sent = tcp_write(cli, res);
+    let bsent = টিসিপি_লেখো(bcli, bres);
+    tcp_close(cli);
+    টিসিপি_বন্ধ(bcli);
+    tcp_close(srv);
+    টিসিপি_বন্ধ(bsrv);
+    if sent >= 0 && bsent >= 0 {
+        print(req);
+        print(breq);
+    }
+    return 0;
+}
+"#;
+    let ast = crate::parse_source(src).expect("parse failed");
+    let c_out = crate::codegen::emit_c(&ast).expect("emit_c failed");
+    assert!(c_out.contains("aster_tcp_listen("), "expected aster_tcp_listen in C");
+    assert!(c_out.contains("aster_tcp_accept("), "expected aster_tcp_accept in C");
+    assert!(c_out.contains("aster_tcp_read("), "expected aster_tcp_read in C");
+    assert!(c_out.contains("aster_tcp_write("), "expected aster_tcp_write in C");
+    assert!(c_out.contains("aster_tcp_close("), "expected aster_tcp_close in C");
+    assert!(c_out.contains("aster_http_response("), "expected aster_http_response in C");
+    assert!(c_out.contains("free(req);"), "expected RAII free(req)");
+    assert!(c_out.contains("free(breq);"), "expected RAII free(breq)");
+    assert!(c_out.contains("free(res);"), "expected RAII free(res)");
+    assert!(c_out.contains("free(bres);"), "expected RAII free(bres)");
+}

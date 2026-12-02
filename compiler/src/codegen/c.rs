@@ -406,6 +406,7 @@ struct CEmitter {
     bare: bool,
     uses_cli_args: bool,
     uses_file_io: bool,
+    uses_net: bool,
     /// True when emitting an expression whose target type is 32.
     /// Used to emit 3.5f instead of 3.5 (C float literal vs double).
     in_f32_context: bool,
@@ -442,6 +443,7 @@ impl CEmitter {
             bare: false,
             uses_cli_args: false,
             uses_file_io: false,
+            uses_net: false,
             in_f32_context: false,
             source_name: None,
             line_starts: Vec::new(),
@@ -968,6 +970,20 @@ impl CEmitter {
             || dbg_ast.contains("\"write_file\"")
             || dbg_ast.contains("\"ফাইল_পড়ো\"")
             || dbg_ast.contains("\"ফাইল_লেখো\"");
+        self.uses_net = dbg_ast.contains("\"tcp_listen\"")
+            || dbg_ast.contains("\"tcp_accept\"")
+            || dbg_ast.contains("\"tcp_connect\"")
+            || dbg_ast.contains("\"tcp_read\"")
+            || dbg_ast.contains("\"tcp_write\"")
+            || dbg_ast.contains("\"tcp_close\"")
+            || dbg_ast.contains("\"http_response\"")
+            || dbg_ast.contains("\"টিসিপি_শোনো\"")
+            || dbg_ast.contains("\"টিসিপি_গ্রহণ\"")
+            || dbg_ast.contains("\"টিসিপি_যুক্ত\"")
+            || dbg_ast.contains("\"টিসিপি_পড়ো\"")
+            || dbg_ast.contains("\"টিসিপি_লেখো\"")
+            || dbg_ast.contains("\"টিসিপি_বন্ধ\"")
+            || dbg_ast.contains("\"এইচটিটিপি_উত্তর\"");
         let dbg_ast = format!("{:?}", file);
         self.uses_cli_args = dbg_ast.contains("\"args_count\"")
             || dbg_ast.contains("\"arg_at\"")
@@ -977,6 +993,20 @@ impl CEmitter {
             || dbg_ast.contains("\"write_file\"")
             || dbg_ast.contains("\"ফাইল_পড়ো\"")
             || dbg_ast.contains("\"ফাইল_লেখো\"");
+        self.uses_net = dbg_ast.contains("\"tcp_listen\"")
+            || dbg_ast.contains("\"tcp_accept\"")
+            || dbg_ast.contains("\"tcp_connect\"")
+            || dbg_ast.contains("\"tcp_read\"")
+            || dbg_ast.contains("\"tcp_write\"")
+            || dbg_ast.contains("\"tcp_close\"")
+            || dbg_ast.contains("\"http_response\"")
+            || dbg_ast.contains("\"টিসিপি_শোনো\"")
+            || dbg_ast.contains("\"টিসিপি_গ্রহণ\"")
+            || dbg_ast.contains("\"টিসিপি_যুক্ত\"")
+            || dbg_ast.contains("\"টিসিপি_পড়ো\"")
+            || dbg_ast.contains("\"টিসিপি_লেখো\"")
+            || dbg_ast.contains("\"টিসিপি_বন্ধ\"")
+            || dbg_ast.contains("\"এইচটিটিপি_উত্তর\"");
         let dbg_ast = format!("{:?}", file);
         self.uses_cli_args = dbg_ast.contains("\"args_count\"")
             || dbg_ast.contains("\"arg_at\"")
@@ -986,14 +1016,161 @@ impl CEmitter {
             || dbg_ast.contains("\"write_file\"")
             || dbg_ast.contains("\"ফাইল_পড়ো\"")
             || dbg_ast.contains("\"ফাইল_লেখো\"");
+        self.uses_net = dbg_ast.contains("\"tcp_listen\"")
+            || dbg_ast.contains("\"tcp_accept\"")
+            || dbg_ast.contains("\"tcp_connect\"")
+            || dbg_ast.contains("\"tcp_read\"")
+            || dbg_ast.contains("\"tcp_write\"")
+            || dbg_ast.contains("\"tcp_close\"")
+            || dbg_ast.contains("\"http_response\"")
+            || dbg_ast.contains("\"টিসিপি_শোনো\"")
+            || dbg_ast.contains("\"টিসিপি_গ্রহণ\"")
+            || dbg_ast.contains("\"টিসিপি_যুক্ত\"")
+            || dbg_ast.contains("\"টিসিপি_পড়ো\"")
+            || dbg_ast.contains("\"টিসিপি_লেখো\"")
+            || dbg_ast.contains("\"টিসিপি_বন্ধ\"")
+            || dbg_ast.contains("\"এইচটিটিপি_উত্তর\"");
         if !self.bare {
             writeln!(self.out, "#include <stdio.h>").ok();
         }
         writeln!(self.out, "#include <stddef.h>").ok();
         writeln!(self.out, "#include <string.h>").ok();
         writeln!(self.out, "#include <math.h>").ok();
-        if !self.bare && (self.uses_cli_args || self.uses_file_io) {
+        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net) {
             writeln!(self.out, "#include <stdlib.h>").ok();
+        }
+        if !self.bare && self.uses_net {
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "#include <winsock2.h>").ok();
+            writeln!(self.out, "#include <ws2tcpip.h>").ok();
+            writeln!(self.out, "typedef SOCKET aster_sock_t;").ok();
+            writeln!(self.out, "#define ASTER_INVALID_SOCK INVALID_SOCKET").ok();
+            writeln!(self.out, "#define ASTER_SOCK_ERR SOCKET_ERROR").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "#include <sys/types.h>").ok();
+            writeln!(self.out, "#include <sys/socket.h>").ok();
+            writeln!(self.out, "#include <netinet/in.h>").ok();
+            writeln!(self.out, "#include <arpa/inet.h>").ok();
+            writeln!(self.out, "#include <netdb.h>").ok();
+            writeln!(self.out, "#include <unistd.h>").ok();
+            writeln!(self.out, "typedef int aster_sock_t;").ok();
+            writeln!(self.out, "#define ASTER_INVALID_SOCK (-1)").ok();
+            writeln!(self.out, "#define ASTER_SOCK_ERR (-1)").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "__attribute__((unused)) static void aster_net_init_once(void) {{").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "    static int inited = 0;").ok();
+            writeln!(self.out, "    if (!inited) {{ WSADATA wsa; if (WSAStartup(MAKEWORD(2, 2), &wsa) == 0) inited = 1; }}").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_tcp_listen(long long port) {{").ok();
+            writeln!(self.out, "    aster_net_init_once();").ok();
+            writeln!(self.out, "    aster_sock_t s = socket(AF_INET, SOCK_STREAM, 0);").ok();
+            writeln!(self.out, "    if (s == ASTER_INVALID_SOCK) return -1;").ok();
+            writeln!(self.out, "    int opt = 1;").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, (const char*)&opt, sizeof(opt));").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "    struct sockaddr_in addr;").ok();
+            writeln!(self.out, "    memset(&addr, 0, sizeof(addr));").ok();
+            writeln!(self.out, "    addr.sin_family = AF_INET;").ok();
+            writeln!(self.out, "    addr.sin_addr.s_addr = htonl(INADDR_ANY);").ok();
+            writeln!(self.out, "    addr.sin_port = htons((uint16_t)port);").ok();
+            writeln!(self.out, "    if (bind(s, (struct sockaddr*)&addr, sizeof(addr)) == ASTER_SOCK_ERR) {{").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "        closesocket(s);").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "        close(s);").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "        return -1;").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    if (listen(s, 16) == ASTER_SOCK_ERR) {{").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "        closesocket(s);").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "        close(s);").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "        return -1;").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    return (long long)s;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_tcp_accept(long long srv_fd) {{").ok();
+            writeln!(self.out, "    if (srv_fd < 0) return -1;").ok();
+            writeln!(self.out, "    aster_sock_t c = accept((aster_sock_t)srv_fd, NULL, NULL);").ok();
+            writeln!(self.out, "    if (c == ASTER_INVALID_SOCK) return -1;").ok();
+            writeln!(self.out, "    return (long long)c;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_tcp_connect(const char* host, long long port) {{").ok();
+            writeln!(self.out, "    aster_net_init_once();").ok();
+            writeln!(self.out, "    if (!host) return -1;").ok();
+            writeln!(self.out, "    struct addrinfo hints, *res = NULL;").ok();
+            writeln!(self.out, "    memset(&hints, 0, sizeof(hints));").ok();
+            writeln!(self.out, "    hints.ai_family = AF_INET;").ok();
+            writeln!(self.out, "    hints.ai_socktype = SOCK_STREAM;").ok();
+            writeln!(self.out, "    char pbuf[16];").ok();
+            writeln!(self.out, "    snprintf(pbuf, sizeof(pbuf), \"%lld\", port);").ok();
+            writeln!(self.out, "    if (getaddrinfo(host, pbuf, &hints, &res) != 0 || !res) return -1;").ok();
+            writeln!(self.out, "    aster_sock_t s = socket(res->ai_family, res->ai_socktype, res->ai_protocol);").ok();
+            writeln!(self.out, "    long long out_fd = -1;").ok();
+            writeln!(self.out, "    if (s != ASTER_INVALID_SOCK) {{").ok();
+            writeln!(self.out, "        if (connect(s, res->ai_addr, (int)res->ai_addrlen) != ASTER_SOCK_ERR) {{").ok();
+            writeln!(self.out, "            out_fd = (long long)s;").ok();
+            writeln!(self.out, "        }} else {{").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "            closesocket(s);").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "            close(s);").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "        }}").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    freeaddrinfo(res);").ok();
+            writeln!(self.out, "    return out_fd;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_tcp_read(long long fd, long long max_bytes) {{").ok();
+            writeln!(self.out, "    if (fd < 0 || max_bytes <= 0) {{ char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+            writeln!(self.out, "    size_t cap = (size_t)max_bytes;").ok();
+            writeln!(self.out, "    char* buf = (char*)malloc(cap + 1);").ok();
+            writeln!(self.out, "    if (!buf) return NULL;").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "    int n = recv((aster_sock_t)fd, buf, (int)cap, 0);").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "    ssize_t n = recv((aster_sock_t)fd, buf, cap, 0);").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "    if (n <= 0) {{ buf[0] = '\\0'; return buf; }}").ok();
+            writeln!(self.out, "    buf[(size_t)n] = '\\0';").ok();
+            writeln!(self.out, "    return buf;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_tcp_write(long long fd, const char* data) {{").ok();
+            writeln!(self.out, "    if (fd < 0 || !data) return -1;").ok();
+            writeln!(self.out, "    size_t len = strlen(data);").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "    int sent = send((aster_sock_t)fd, data, (int)len, 0);").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "    ssize_t sent = send((aster_sock_t)fd, data, len, 0);").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "    return (long long)sent;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static void aster_tcp_close(long long fd) {{").ok();
+            writeln!(self.out, "    if (fd < 0) return;").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "    closesocket((aster_sock_t)fd);").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "    close((aster_sock_t)fd);").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_http_response(long long status, const char* ctype, const char* body) {{").ok();
+            writeln!(self.out, "    const char* ct = (ctype && *ctype) ? ctype : \"text/plain; charset=utf-8\";").ok();
+            writeln!(self.out, "    const char* bd = body ? body : \"\";").ok();
+            writeln!(self.out, "    const char* reason = (status == 200) ? \"OK\" : (status == 201) ? \"Created\" : (status == 400) ? \"Bad Request\" : (status == 404) ? \"Not Found\" : \"Internal Server Error\";").ok();
+            writeln!(self.out, "    size_t blen = strlen(bd);").ok();
+            writeln!(self.out, "    size_t cap = strlen(ct) + blen + 256;").ok();
+            writeln!(self.out, "    char* out = (char*)malloc(cap);").ok();
+            writeln!(self.out, "    if (!out) return NULL;").ok();
+            writeln!(self.out, "    snprintf(out, cap, \"HTTP/1.1 %lld %s\\r\\nContent-Type: %s\\r\\nContent-Length: %zu\\r\\nConnection: close\\r\\n\\r\\n%s\", status, reason, ct, blen, bd);").ok();
+            writeln!(self.out, "    return out;").ok();
+            writeln!(self.out, "}}").ok();
         }
         if !self.bare && self.uses_cli_args {
             writeln!(self.out, "static int __aster_argc = 0;").ok();
@@ -1035,8 +1212,141 @@ impl CEmitter {
             writeln!(self.out, "    return ok;").ok();
             writeln!(self.out, "}}").ok();
         }
-        if !self.bare && (self.uses_cli_args || self.uses_file_io) {
+        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net) {
             writeln!(self.out, "#include <stdlib.h>").ok();
+        }
+        if !self.bare && self.uses_net {
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "#include <winsock2.h>").ok();
+            writeln!(self.out, "#include <ws2tcpip.h>").ok();
+            writeln!(self.out, "typedef SOCKET aster_sock_t;").ok();
+            writeln!(self.out, "#define ASTER_INVALID_SOCK INVALID_SOCKET").ok();
+            writeln!(self.out, "#define ASTER_SOCK_ERR SOCKET_ERROR").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "#include <sys/types.h>").ok();
+            writeln!(self.out, "#include <sys/socket.h>").ok();
+            writeln!(self.out, "#include <netinet/in.h>").ok();
+            writeln!(self.out, "#include <arpa/inet.h>").ok();
+            writeln!(self.out, "#include <netdb.h>").ok();
+            writeln!(self.out, "#include <unistd.h>").ok();
+            writeln!(self.out, "typedef int aster_sock_t;").ok();
+            writeln!(self.out, "#define ASTER_INVALID_SOCK (-1)").ok();
+            writeln!(self.out, "#define ASTER_SOCK_ERR (-1)").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "__attribute__((unused)) static void aster_net_init_once(void) {{").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "    static int inited = 0;").ok();
+            writeln!(self.out, "    if (!inited) {{ WSADATA wsa; if (WSAStartup(MAKEWORD(2, 2), &wsa) == 0) inited = 1; }}").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_tcp_listen(long long port) {{").ok();
+            writeln!(self.out, "    aster_net_init_once();").ok();
+            writeln!(self.out, "    aster_sock_t s = socket(AF_INET, SOCK_STREAM, 0);").ok();
+            writeln!(self.out, "    if (s == ASTER_INVALID_SOCK) return -1;").ok();
+            writeln!(self.out, "    int opt = 1;").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, (const char*)&opt, sizeof(opt));").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "    struct sockaddr_in addr;").ok();
+            writeln!(self.out, "    memset(&addr, 0, sizeof(addr));").ok();
+            writeln!(self.out, "    addr.sin_family = AF_INET;").ok();
+            writeln!(self.out, "    addr.sin_addr.s_addr = htonl(INADDR_ANY);").ok();
+            writeln!(self.out, "    addr.sin_port = htons((uint16_t)port);").ok();
+            writeln!(self.out, "    if (bind(s, (struct sockaddr*)&addr, sizeof(addr)) == ASTER_SOCK_ERR) {{").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "        closesocket(s);").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "        close(s);").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "        return -1;").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    if (listen(s, 16) == ASTER_SOCK_ERR) {{").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "        closesocket(s);").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "        close(s);").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "        return -1;").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    return (long long)s;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_tcp_accept(long long srv_fd) {{").ok();
+            writeln!(self.out, "    if (srv_fd < 0) return -1;").ok();
+            writeln!(self.out, "    aster_sock_t c = accept((aster_sock_t)srv_fd, NULL, NULL);").ok();
+            writeln!(self.out, "    if (c == ASTER_INVALID_SOCK) return -1;").ok();
+            writeln!(self.out, "    return (long long)c;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_tcp_connect(const char* host, long long port) {{").ok();
+            writeln!(self.out, "    aster_net_init_once();").ok();
+            writeln!(self.out, "    if (!host) return -1;").ok();
+            writeln!(self.out, "    struct addrinfo hints, *res = NULL;").ok();
+            writeln!(self.out, "    memset(&hints, 0, sizeof(hints));").ok();
+            writeln!(self.out, "    hints.ai_family = AF_INET;").ok();
+            writeln!(self.out, "    hints.ai_socktype = SOCK_STREAM;").ok();
+            writeln!(self.out, "    char pbuf[16];").ok();
+            writeln!(self.out, "    snprintf(pbuf, sizeof(pbuf), \"%lld\", port);").ok();
+            writeln!(self.out, "    if (getaddrinfo(host, pbuf, &hints, &res) != 0 || !res) return -1;").ok();
+            writeln!(self.out, "    aster_sock_t s = socket(res->ai_family, res->ai_socktype, res->ai_protocol);").ok();
+            writeln!(self.out, "    long long out_fd = -1;").ok();
+            writeln!(self.out, "    if (s != ASTER_INVALID_SOCK) {{").ok();
+            writeln!(self.out, "        if (connect(s, res->ai_addr, (int)res->ai_addrlen) != ASTER_SOCK_ERR) {{").ok();
+            writeln!(self.out, "            out_fd = (long long)s;").ok();
+            writeln!(self.out, "        }} else {{").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "            closesocket(s);").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "            close(s);").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "        }}").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    freeaddrinfo(res);").ok();
+            writeln!(self.out, "    return out_fd;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_tcp_read(long long fd, long long max_bytes) {{").ok();
+            writeln!(self.out, "    if (fd < 0 || max_bytes <= 0) {{ char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+            writeln!(self.out, "    size_t cap = (size_t)max_bytes;").ok();
+            writeln!(self.out, "    char* buf = (char*)malloc(cap + 1);").ok();
+            writeln!(self.out, "    if (!buf) return NULL;").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "    int n = recv((aster_sock_t)fd, buf, (int)cap, 0);").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "    ssize_t n = recv((aster_sock_t)fd, buf, cap, 0);").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "    if (n <= 0) {{ buf[0] = '\\0'; return buf; }}").ok();
+            writeln!(self.out, "    buf[(size_t)n] = '\\0';").ok();
+            writeln!(self.out, "    return buf;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_tcp_write(long long fd, const char* data) {{").ok();
+            writeln!(self.out, "    if (fd < 0 || !data) return -1;").ok();
+            writeln!(self.out, "    size_t len = strlen(data);").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "    int sent = send((aster_sock_t)fd, data, (int)len, 0);").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "    ssize_t sent = send((aster_sock_t)fd, data, len, 0);").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "    return (long long)sent;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static void aster_tcp_close(long long fd) {{").ok();
+            writeln!(self.out, "    if (fd < 0) return;").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "    closesocket((aster_sock_t)fd);").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "    close((aster_sock_t)fd);").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_http_response(long long status, const char* ctype, const char* body) {{").ok();
+            writeln!(self.out, "    const char* ct = (ctype && *ctype) ? ctype : \"text/plain; charset=utf-8\";").ok();
+            writeln!(self.out, "    const char* bd = body ? body : \"\";").ok();
+            writeln!(self.out, "    const char* reason = (status == 200) ? \"OK\" : (status == 201) ? \"Created\" : (status == 400) ? \"Bad Request\" : (status == 404) ? \"Not Found\" : \"Internal Server Error\";").ok();
+            writeln!(self.out, "    size_t blen = strlen(bd);").ok();
+            writeln!(self.out, "    size_t cap = strlen(ct) + blen + 256;").ok();
+            writeln!(self.out, "    char* out = (char*)malloc(cap);").ok();
+            writeln!(self.out, "    if (!out) return NULL;").ok();
+            writeln!(self.out, "    snprintf(out, cap, \"HTTP/1.1 %lld %s\\r\\nContent-Type: %s\\r\\nContent-Length: %zu\\r\\nConnection: close\\r\\n\\r\\n%s\", status, reason, ct, blen, bd);").ok();
+            writeln!(self.out, "    return out;").ok();
+            writeln!(self.out, "}}").ok();
         }
         if !self.bare && self.uses_cli_args {
             writeln!(self.out, "static int __aster_argc = 0;").ok();
@@ -1078,8 +1388,141 @@ impl CEmitter {
             writeln!(self.out, "    return ok;").ok();
             writeln!(self.out, "}}").ok();
         }
-        if !self.bare && (self.uses_cli_args || self.uses_file_io) {
+        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net) {
             writeln!(self.out, "#include <stdlib.h>").ok();
+        }
+        if !self.bare && self.uses_net {
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "#include <winsock2.h>").ok();
+            writeln!(self.out, "#include <ws2tcpip.h>").ok();
+            writeln!(self.out, "typedef SOCKET aster_sock_t;").ok();
+            writeln!(self.out, "#define ASTER_INVALID_SOCK INVALID_SOCKET").ok();
+            writeln!(self.out, "#define ASTER_SOCK_ERR SOCKET_ERROR").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "#include <sys/types.h>").ok();
+            writeln!(self.out, "#include <sys/socket.h>").ok();
+            writeln!(self.out, "#include <netinet/in.h>").ok();
+            writeln!(self.out, "#include <arpa/inet.h>").ok();
+            writeln!(self.out, "#include <netdb.h>").ok();
+            writeln!(self.out, "#include <unistd.h>").ok();
+            writeln!(self.out, "typedef int aster_sock_t;").ok();
+            writeln!(self.out, "#define ASTER_INVALID_SOCK (-1)").ok();
+            writeln!(self.out, "#define ASTER_SOCK_ERR (-1)").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "__attribute__((unused)) static void aster_net_init_once(void) {{").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "    static int inited = 0;").ok();
+            writeln!(self.out, "    if (!inited) {{ WSADATA wsa; if (WSAStartup(MAKEWORD(2, 2), &wsa) == 0) inited = 1; }}").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_tcp_listen(long long port) {{").ok();
+            writeln!(self.out, "    aster_net_init_once();").ok();
+            writeln!(self.out, "    aster_sock_t s = socket(AF_INET, SOCK_STREAM, 0);").ok();
+            writeln!(self.out, "    if (s == ASTER_INVALID_SOCK) return -1;").ok();
+            writeln!(self.out, "    int opt = 1;").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, (const char*)&opt, sizeof(opt));").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "    struct sockaddr_in addr;").ok();
+            writeln!(self.out, "    memset(&addr, 0, sizeof(addr));").ok();
+            writeln!(self.out, "    addr.sin_family = AF_INET;").ok();
+            writeln!(self.out, "    addr.sin_addr.s_addr = htonl(INADDR_ANY);").ok();
+            writeln!(self.out, "    addr.sin_port = htons((uint16_t)port);").ok();
+            writeln!(self.out, "    if (bind(s, (struct sockaddr*)&addr, sizeof(addr)) == ASTER_SOCK_ERR) {{").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "        closesocket(s);").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "        close(s);").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "        return -1;").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    if (listen(s, 16) == ASTER_SOCK_ERR) {{").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "        closesocket(s);").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "        close(s);").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "        return -1;").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    return (long long)s;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_tcp_accept(long long srv_fd) {{").ok();
+            writeln!(self.out, "    if (srv_fd < 0) return -1;").ok();
+            writeln!(self.out, "    aster_sock_t c = accept((aster_sock_t)srv_fd, NULL, NULL);").ok();
+            writeln!(self.out, "    if (c == ASTER_INVALID_SOCK) return -1;").ok();
+            writeln!(self.out, "    return (long long)c;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_tcp_connect(const char* host, long long port) {{").ok();
+            writeln!(self.out, "    aster_net_init_once();").ok();
+            writeln!(self.out, "    if (!host) return -1;").ok();
+            writeln!(self.out, "    struct addrinfo hints, *res = NULL;").ok();
+            writeln!(self.out, "    memset(&hints, 0, sizeof(hints));").ok();
+            writeln!(self.out, "    hints.ai_family = AF_INET;").ok();
+            writeln!(self.out, "    hints.ai_socktype = SOCK_STREAM;").ok();
+            writeln!(self.out, "    char pbuf[16];").ok();
+            writeln!(self.out, "    snprintf(pbuf, sizeof(pbuf), \"%lld\", port);").ok();
+            writeln!(self.out, "    if (getaddrinfo(host, pbuf, &hints, &res) != 0 || !res) return -1;").ok();
+            writeln!(self.out, "    aster_sock_t s = socket(res->ai_family, res->ai_socktype, res->ai_protocol);").ok();
+            writeln!(self.out, "    long long out_fd = -1;").ok();
+            writeln!(self.out, "    if (s != ASTER_INVALID_SOCK) {{").ok();
+            writeln!(self.out, "        if (connect(s, res->ai_addr, (int)res->ai_addrlen) != ASTER_SOCK_ERR) {{").ok();
+            writeln!(self.out, "            out_fd = (long long)s;").ok();
+            writeln!(self.out, "        }} else {{").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "            closesocket(s);").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "            close(s);").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "        }}").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    freeaddrinfo(res);").ok();
+            writeln!(self.out, "    return out_fd;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_tcp_read(long long fd, long long max_bytes) {{").ok();
+            writeln!(self.out, "    if (fd < 0 || max_bytes <= 0) {{ char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+            writeln!(self.out, "    size_t cap = (size_t)max_bytes;").ok();
+            writeln!(self.out, "    char* buf = (char*)malloc(cap + 1);").ok();
+            writeln!(self.out, "    if (!buf) return NULL;").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "    int n = recv((aster_sock_t)fd, buf, (int)cap, 0);").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "    ssize_t n = recv((aster_sock_t)fd, buf, cap, 0);").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "    if (n <= 0) {{ buf[0] = '\\0'; return buf; }}").ok();
+            writeln!(self.out, "    buf[(size_t)n] = '\\0';").ok();
+            writeln!(self.out, "    return buf;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_tcp_write(long long fd, const char* data) {{").ok();
+            writeln!(self.out, "    if (fd < 0 || !data) return -1;").ok();
+            writeln!(self.out, "    size_t len = strlen(data);").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "    int sent = send((aster_sock_t)fd, data, (int)len, 0);").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "    ssize_t sent = send((aster_sock_t)fd, data, len, 0);").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "    return (long long)sent;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static void aster_tcp_close(long long fd) {{").ok();
+            writeln!(self.out, "    if (fd < 0) return;").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "    closesocket((aster_sock_t)fd);").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "    close((aster_sock_t)fd);").ok();
+            writeln!(self.out, "#endif").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_http_response(long long status, const char* ctype, const char* body) {{").ok();
+            writeln!(self.out, "    const char* ct = (ctype && *ctype) ? ctype : \"text/plain; charset=utf-8\";").ok();
+            writeln!(self.out, "    const char* bd = body ? body : \"\";").ok();
+            writeln!(self.out, "    const char* reason = (status == 200) ? \"OK\" : (status == 201) ? \"Created\" : (status == 400) ? \"Bad Request\" : (status == 404) ? \"Not Found\" : \"Internal Server Error\";").ok();
+            writeln!(self.out, "    size_t blen = strlen(bd);").ok();
+            writeln!(self.out, "    size_t cap = strlen(ct) + blen + 256;").ok();
+            writeln!(self.out, "    char* out = (char*)malloc(cap);").ok();
+            writeln!(self.out, "    if (!out) return NULL;").ok();
+            writeln!(self.out, "    snprintf(out, cap, \"HTTP/1.1 %lld %s\\r\\nContent-Type: %s\\r\\nContent-Length: %zu\\r\\nConnection: close\\r\\n\\r\\n%s\", status, reason, ct, blen, bd);").ok();
+            writeln!(self.out, "    return out;").ok();
+            writeln!(self.out, "}}").ok();
         }
         if !self.bare && self.uses_cli_args {
             writeln!(self.out, "static int __aster_argc = 0;").ok();
@@ -3961,6 +4404,13 @@ impl CEmitter {
                         "write_file" | "ফাইল_লেখো" => "aster_write_file".to_string(),
                         "args_count" | "আর্গুমেন্ট_সংখ্যা" => "aster_args_count".to_string(),
                         "arg_at" | "আর্গুমেন্ট_নাও" => "aster_arg_at".to_string(),
+                        "tcp_listen" | "টিসিপি_শোনো" => "aster_tcp_listen".to_string(),
+                        "tcp_accept" | "টিসিপি_গ্রহণ" => "aster_tcp_accept".to_string(),
+                        "tcp_connect" | "টিসিপি_যুক্ত" => "aster_tcp_connect".to_string(),
+                        "tcp_read" | "টিসিপি_পড়ো" => "aster_tcp_read".to_string(),
+                        "tcp_write" | "টিসিপি_লেখো" => "aster_tcp_write".to_string(),
+                        "tcp_close" | "টিসিপি_বন্ধ" => "aster_tcp_close".to_string(),
+                        "http_response" | "এইচটিটিপি_উত্তর" => "aster_http_response".to_string(),
                         _ => segs[0].clone(),
                     },
                     _ => {
@@ -4985,13 +5435,13 @@ impl CEmitter {
                         "রাউন্ড" => "round",
                         other => other,
                     };
-                    if matches!(mname, "read_file" | "ফাইল_পড়ো" | "arg_at" | "আর্গুমেন্ট_নাও") {
+                    if matches!(mname, "read_file" | "ফাইল_পড়ো" | "arg_at" | "আর্গুমেন্ট_নাও" | "tcp_read" | "টিসিপি_পড়ো" | "http_response" | "এইচটিটিপি_উত্তর") {
                         return Some(CType::String);
                     }
                     if matches!(mname, "write_file" | "ফাইল_লেখো") {
                         return Some(CType::Bool);
                     }
-                    if matches!(mname, "args_count" | "আর্গুমেন্ট_সংখ্যা") {
+                    if matches!(mname, "args_count" | "আর্গুমেন্ট_সংখ্যা" | "tcp_listen" | "টিসিপি_শোনো" | "tcp_accept" | "টিসিপি_গ্রহণ" | "tcp_connect" | "টিসিপি_যুক্ত" | "tcp_write" | "টিসিপি_লেখো") {
                         return Some(CType::Int);
                     }
                     if matches!(mname, "sqrt" | "pow" | "sin" | "cos" | "tan" | "floor" | "ceil" | "round") {
