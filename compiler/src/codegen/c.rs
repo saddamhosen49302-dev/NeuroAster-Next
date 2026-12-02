@@ -330,6 +330,84 @@ __attribute__((unused)) static void aster_await_unit(void) { }
 
 "#;
 
+impl CEmitter {
+    pub fn link_flags_for_target(&self, is_windows: bool) -> Vec<&'static str> {
+        let mut flags: Vec<&'static str> = Vec::new();
+        if is_windows {
+            if self.uses_net {
+                if !flags.contains(&"-lws2_32") {
+                    flags.push("-lws2_32");
+                }
+            }
+            if self.uses_https {
+                if !flags.contains(&"-lwinhttp") {
+                    flags.push("-lwinhttp");
+                }
+            }
+        } else if self.uses_https {
+            if !flags.contains(&"-lssl") {
+                flags.push("-lssl");
+            }
+            if !flags.contains(&"-lcrypto") {
+                flags.push("-lcrypto");
+            }
+        }
+        if self.uses_sqlite {
+            if !flags.contains(&"-lsqlite3") {
+                flags.push("-lsqlite3");
+            }
+        }
+        flags
+    }
+
+    pub fn link_flags(&self) -> Vec<&'static str> {
+        self.link_flags_for_target(cfg!(windows))
+    }
+}
+
+pub fn c_link_flags(file: &File) -> Vec<&'static str> {
+    let mut gen = CEmitter::new();
+    let dbg_ast = format!("{:?}", file);
+    gen.uses_https = dbg_ast.contains("\"https_get\"")
+        || dbg_ast.contains("\"https_post\"")
+        || dbg_ast.contains("\"এইচটিটিপিএস_গেট\"")
+        || dbg_ast.contains("\"এইচটিটিপিএস_পোস্ট\"");
+    gen.uses_net = gen.uses_https
+        || dbg_ast.contains("\"tcp_listen\"")
+        || dbg_ast.contains("\"টিসিপি_শোনো\"")
+        || dbg_ast.contains("\"tcp_accept\"")
+        || dbg_ast.contains("\"টিসিপি_গ্রহণ\"")
+        || dbg_ast.contains("\"tcp_connect\"")
+        || dbg_ast.contains("\"টিসিপি_যুক্ত\"")
+        || dbg_ast.contains("\"tcp_read\"")
+        || dbg_ast.contains("\"টিসিপি_পড়ো\"")
+        || dbg_ast.contains("\"tcp_write\"")
+        || dbg_ast.contains("\"টিসিপি_লেখো\"")
+        || dbg_ast.contains("\"tcp_close\"")
+        || dbg_ast.contains("\"টিসিপি_বন্ধ\"")
+        || dbg_ast.contains("\"http_response\"")
+        || dbg_ast.contains("\"এইচটিটিপি_উত্তর\"")
+        || dbg_ast.contains("\"http_get\"")
+        || dbg_ast.contains("\"http_post\"")
+        || dbg_ast.contains("\"এইচটিটিপি_গেট\"")
+        || dbg_ast.contains("\"এইচটিটিপি_পোস্ট\"")
+        || dbg_ast.contains("\"ws_upgrade\"")
+        || dbg_ast.contains("\"ws_send\"")
+        || dbg_ast.contains("\"ws_recv\"")
+        || dbg_ast.contains("\"ডব্লিউএস_আপগ্রেড\"")
+        || dbg_ast.contains("\"ডব্লিউএস_পাঠাও\"")
+        || dbg_ast.contains("\"ডব্লিউএস_পড়ো\"");
+    gen.uses_sqlite = dbg_ast.contains("\"sqlite_open\"")
+        || dbg_ast.contains("\"sqlite_exec\"")
+        || dbg_ast.contains("\"sqlite_query\"")
+        || dbg_ast.contains("\"sqlite_close\"")
+        || dbg_ast.contains("\"এসকিউএল_খোলো\"")
+        || dbg_ast.contains("\"এসকিউএল_চালাও\"")
+        || dbg_ast.contains("\"এসকিউএল_খোঁজো\"")
+        || dbg_ast.contains("\"এসকিউএল_বন্ধ\"");
+    gen.link_flags()
+}
+
 pub fn emit_c(file: &File) -> Result<String, Vec<Diagnostic>> {
     let mut e = CEmitter::new();
     e.emit_file(file);
@@ -1090,6 +1168,10 @@ impl CEmitter {
         writeln!(self.out, "#include <stddef.h>").ok();
         writeln!(self.out, "#include <string.h>").ok();
         writeln!(self.out, "#include <math.h>").ok();
+        let link_flags = self.link_flags();
+        if !self.bare && !link_flags.is_empty() {
+            writeln!(self.out, "// aster-c-link-flags: {}", link_flags.join(" ")).ok();
+        }
         if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sqlite) {
             writeln!(self.out, "#include <stdlib.h>").ok();
         }
@@ -1650,6 +1732,10 @@ impl CEmitter {
             writeln!(self.out, "    return ok;").ok();
             writeln!(self.out, "}}").ok();
         }
+        let link_flags = self.link_flags();
+        if !self.bare && !link_flags.is_empty() {
+            writeln!(self.out, "// aster-c-link-flags: {}", link_flags.join(" ")).ok();
+        }
         if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sqlite) {
             writeln!(self.out, "#include <stdlib.h>").ok();
         }
@@ -1692,6 +1778,10 @@ impl CEmitter {
             writeln!(self.out, "    }}").ok();
             writeln!(self.out, "    return ok;").ok();
             writeln!(self.out, "}}").ok();
+        }
+        let link_flags = self.link_flags();
+        if !self.bare && !link_flags.is_empty() {
+            writeln!(self.out, "// aster-c-link-flags: {}", link_flags.join(" ")).ok();
         }
         if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sqlite) {
             writeln!(self.out, "#include <stdlib.h>").ok();

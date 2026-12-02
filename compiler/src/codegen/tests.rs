@@ -2721,3 +2721,30 @@ fn main() -> int {
     assert!(c_out.contains("free(g);"), "expected RAII free(g)");
     assert!(c_out.contains("free(p);"), "expected RAII free(p)");
 }
+
+#[test]
+fn c_link_flags_net_https_sqlite() {
+    let src = r#"
+fn main() -> int {
+    let srv = tcp_listen(8080);
+    tcp_close(srv);
+    let h = https_get("https://example.com");
+    let db = sqlite_open(":memory:");
+    sqlite_close(db);
+    print(h);
+    return 0;
+}
+"#;
+    let ast = crate::parse_source(src).expect("parse failed");
+    let c_out = crate::codegen::emit_c(&ast).expect("emit_c failed");
+    let flags = crate::codegen::c::c_link_flags(&ast);
+    assert!(flags.contains(&"-lsqlite3"), "expected -lsqlite3 in flags: {:?}", flags);
+    if cfg!(windows) {
+        assert!(flags.contains(&"-lws2_32"), "expected -lws2_32 on Windows");
+        assert!(flags.contains(&"-lwinhttp"), "expected -lwinhttp on Windows");
+        assert!(c_out.contains("// aster-c-link-flags:"));
+    } else {
+        assert!(flags.contains(&"-lssl"), "expected -lssl on POSIX");
+        assert!(flags.contains(&"-lcrypto"), "expected -lcrypto on POSIX");
+    }
+}
