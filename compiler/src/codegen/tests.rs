@@ -2748,3 +2748,42 @@ fn main() -> int {
         assert!(flags.contains(&"-lcrypto"), "expected -lcrypto on POSIX");
     }
 }
+
+#[test]
+fn os_threads_stdin_and_env_get_c_codegen_and_raii() {
+    let src = r#"
+fn worker(fd: int) -> int {
+    tcp_write(fd, "ok");
+    tcp_close(fd);
+    return 0;
+}
+
+fn main() -> int {
+    let line = read_line();
+    let bline = লাইন_পড়ো();
+    let env_val = env_get("ASTER_PORT");
+    let benv_val = এনভ_নাও("ASTER_HOST");
+    let srv = tcp_listen(8080);
+    let cli = tcp_accept(srv);
+    let th = thread_spawn(worker, cli);
+    let joined = thread_join(th);
+    tcp_close(srv);
+    print(line);
+    print(bline);
+    print(env_val);
+    print(benv_val);
+    if joined == 0 {
+        return 0;
+    }
+    return 1;
+}
+"#;
+    let ast = crate::parse_source(src).expect("parse failed");
+    let c_out = crate::codegen::emit_c(&ast).expect("emit_c failed");
+    assert!(c_out.contains("aster_read_line("), "expected aster_read_line in C");
+    assert!(c_out.contains("aster_env_get("), "expected aster_env_get in C");
+    assert!(c_out.contains("aster_thread_spawn("), "expected aster_thread_spawn in C");
+    assert!(c_out.contains("aster_thread_join("), "expected aster_thread_join in C");
+    assert!(c_out.contains("free(line);"), "expected RAII free(line)");
+    assert!(c_out.contains("free(env_val);"), "expected RAII free(env_val)");
+}

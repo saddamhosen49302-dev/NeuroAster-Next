@@ -487,6 +487,7 @@ struct CEmitter {
     uses_net: bool,
     uses_ws: bool,
     uses_https: bool,
+    uses_sys_threads: bool,
     uses_sqlite: bool,
     /// True when emitting an expression whose target type is 32.
     /// Used to emit 3.5f instead of 3.5 (C float literal vs double).
@@ -527,6 +528,7 @@ impl CEmitter {
             uses_net: false,
             uses_ws: false,
             uses_https: false,
+            uses_sys_threads: false,
             uses_sqlite: false,
             in_f32_context: false,
             source_name: None,
@@ -1054,6 +1056,14 @@ impl CEmitter {
             || dbg_ast.contains("\"write_file\"")
             || dbg_ast.contains("\"ফাইল_পড়ো\"")
             || dbg_ast.contains("\"ফাইল_লেখো\"");
+        self.uses_sys_threads = dbg_ast.contains("\"read_line\"")
+            || dbg_ast.contains("\"env_get\"")
+            || dbg_ast.contains("\"thread_spawn\"")
+            || dbg_ast.contains("\"thread_join\"")
+            || dbg_ast.contains("\"লাইন_পড়ো\"")
+            || dbg_ast.contains("\"এনভ_নাও\"")
+            || dbg_ast.contains("\"থ্রেড_চালো\"")
+            || dbg_ast.contains("\"থ্রেড_অপেক্ষা\"");
         self.uses_https = dbg_ast.contains("\"https_get\"")
             || dbg_ast.contains("\"https_post\"")
             || dbg_ast.contains("\"এইচটিটিপিএস_গেট\"")
@@ -1093,6 +1103,14 @@ impl CEmitter {
             || dbg_ast.contains("\"write_file\"")
             || dbg_ast.contains("\"ফাইল_পড়ো\"")
             || dbg_ast.contains("\"ফাইল_লেখো\"");
+        self.uses_sys_threads = dbg_ast.contains("\"read_line\"")
+            || dbg_ast.contains("\"env_get\"")
+            || dbg_ast.contains("\"thread_spawn\"")
+            || dbg_ast.contains("\"thread_join\"")
+            || dbg_ast.contains("\"লাইন_পড়ো\"")
+            || dbg_ast.contains("\"এনভ_নাও\"")
+            || dbg_ast.contains("\"থ্রেড_চালো\"")
+            || dbg_ast.contains("\"থ্রেড_অপেক্ষা\"");
         self.uses_https = dbg_ast.contains("\"https_get\"")
             || dbg_ast.contains("\"https_post\"")
             || dbg_ast.contains("\"এইচটিটিপিএস_গেট\"")
@@ -1132,6 +1150,14 @@ impl CEmitter {
             || dbg_ast.contains("\"write_file\"")
             || dbg_ast.contains("\"ফাইল_পড়ো\"")
             || dbg_ast.contains("\"ফাইল_লেখো\"");
+        self.uses_sys_threads = dbg_ast.contains("\"read_line\"")
+            || dbg_ast.contains("\"env_get\"")
+            || dbg_ast.contains("\"thread_spawn\"")
+            || dbg_ast.contains("\"thread_join\"")
+            || dbg_ast.contains("\"লাইন_পড়ো\"")
+            || dbg_ast.contains("\"এনভ_নাও\"")
+            || dbg_ast.contains("\"থ্রেড_চালো\"")
+            || dbg_ast.contains("\"থ্রেড_অপেক্ষা\"");
         self.uses_https = dbg_ast.contains("\"https_get\"")
             || dbg_ast.contains("\"https_post\"")
             || dbg_ast.contains("\"এইচটিটিপিএস_গেট\"")
@@ -1172,7 +1198,7 @@ impl CEmitter {
         if !self.bare && !link_flags.is_empty() {
             writeln!(self.out, "// aster-c-link-flags: {}", link_flags.join(" ")).ok();
         }
-        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sqlite) {
+        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sys_threads || self.uses_sqlite) {
             writeln!(self.out, "#include <stdlib.h>").ok();
         }
         if !self.bare && self.uses_net {
@@ -1609,6 +1635,81 @@ impl CEmitter {
             writeln!(self.out, "__attribute__((unused)) static char* aster_https_post(const char* url, const char* ctype, const char* body) {{ return aster_https_request_posix(\"POST\", url, ctype, body); }}").ok();
             writeln!(self.out, "#endif").ok();
         }
+        if !self.bare && self.uses_sys_threads {
+            writeln!(self.out, "#include <stdio.h>").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_read_line(void) {{").ok();
+            writeln!(self.out, "    size_t cap = 256, len = 0;").ok();
+            writeln!(self.out, "    char* buf = (char*)malloc(cap);").ok();
+            writeln!(self.out, "    if (!buf) return NULL;").ok();
+            writeln!(self.out, "    int ch;").ok();
+            writeln!(self.out, "    while ((ch = fgetc(stdin)) != EOF) {{").ok();
+            writeln!(self.out, "        if (ch == '\\n') break;").ok();
+            writeln!(self.out, "        if (len + 2 >= cap) {{ cap *= 2; char* nb = (char*)realloc(buf, cap); if (!nb) break; buf = nb; }}").ok();
+            writeln!(self.out, "        buf[len++] = (char)ch;").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    if (len > 0 && buf[len - 1] == '\\r') len--;").ok();
+            writeln!(self.out, "    buf[len] = '\\0';").ok();
+            writeln!(self.out, "    return buf;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_env_get(const char* name) {{").ok();
+            writeln!(self.out, "    const char* val = name ? getenv(name) : NULL;").ok();
+            writeln!(self.out, "    const char* src = val ? val : \"\";").ok();
+            writeln!(self.out, "    size_t n = strlen(src);").ok();
+            writeln!(self.out, "    char* out = (char*)malloc(n + 1);").ok();
+            writeln!(self.out, "    if (!out) return NULL;").ok();
+            writeln!(self.out, "    memcpy(out, src, n + 1);").ok();
+            writeln!(self.out, "    return out;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "typedef long long (*aster_thread_fn_t)(long long);").ok();
+            writeln!(self.out, "typedef struct {{ aster_thread_fn_t fn; long long arg; long long ret; }} aster_thread_task_t;").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "#include <windows.h>").ok();
+            writeln!(self.out, "static DWORD WINAPI aster_win_thread_entry(LPVOID param) {{").ok();
+            writeln!(self.out, "    aster_thread_task_t* task = (aster_thread_task_t*)param;").ok();
+            writeln!(self.out, "    if (task && task->fn) task->ret = task->fn(task->arg);").ok();
+            writeln!(self.out, "    return 0;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_thread_spawn(void* fn_ptr, long long arg) {{").ok();
+            writeln!(self.out, "    if (!fn_ptr) return -1;").ok();
+            writeln!(self.out, "    aster_thread_task_t* task = (aster_thread_task_t*)malloc(sizeof(aster_thread_task_t));").ok();
+            writeln!(self.out, "    if (!task) return -1;").ok();
+            writeln!(self.out, "    task->fn = (aster_thread_fn_t)fn_ptr; task->arg = arg; task->ret = 0;").ok();
+            writeln!(self.out, "    HANDLE h = CreateThread(NULL, 0, aster_win_thread_entry, task, 0, NULL);").ok();
+            writeln!(self.out, "    if (!h) {{ free(task); return -1; }}").ok();
+            writeln!(self.out, "    return (long long)(intptr_t)h;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_thread_join(long long handle_val) {{").ok();
+            writeln!(self.out, "    if (handle_val <= 0) return -1;").ok();
+            writeln!(self.out, "    HANDLE h = (HANDLE)(intptr_t)handle_val;").ok();
+            writeln!(self.out, "    WaitForSingleObject(h, INFINITE);").ok();
+            writeln!(self.out, "    CloseHandle(h);").ok();
+            writeln!(self.out, "    return 0;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "#include <pthread.h>").ok();
+            writeln!(self.out, "static void* aster_posix_thread_entry(void* param) {{").ok();
+            writeln!(self.out, "    aster_thread_task_t* task = (aster_thread_task_t*)param;").ok();
+            writeln!(self.out, "    if (task && task->fn) task->ret = task->fn(task->arg);").ok();
+            writeln!(self.out, "    return NULL;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_thread_spawn(void* fn_ptr, long long arg) {{").ok();
+            writeln!(self.out, "    if (!fn_ptr) return -1;").ok();
+            writeln!(self.out, "    aster_thread_task_t* task = (aster_thread_task_t*)malloc(sizeof(aster_thread_task_t));").ok();
+            writeln!(self.out, "    if (!task) return -1;").ok();
+            writeln!(self.out, "    task->fn = (aster_thread_fn_t)fn_ptr; task->arg = arg; task->ret = 0;").ok();
+            writeln!(self.out, "    pthread_t* th = (pthread_t*)malloc(sizeof(pthread_t));").ok();
+            writeln!(self.out, "    if (!th || pthread_create(th, NULL, aster_posix_thread_entry, task) != 0) {{ free(task); free(th); return -1; }}").ok();
+            writeln!(self.out, "    return (long long)(intptr_t)th;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_thread_join(long long handle_val) {{").ok();
+            writeln!(self.out, "    if (handle_val <= 0) return -1;").ok();
+            writeln!(self.out, "    pthread_t* th = (pthread_t*)handle_val;").ok();
+            writeln!(self.out, "    pthread_join(*th, NULL);").ok();
+            writeln!(self.out, "    free(th);").ok();
+            writeln!(self.out, "    return 0;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "#endif").ok();
+        }
         if !self.bare && self.uses_sqlite {
             writeln!(self.out, "#include <sqlite3.h>").ok();
             writeln!(self.out, "static sqlite3* aster_sqlite_handles[64];").ok();
@@ -1736,7 +1837,7 @@ impl CEmitter {
         if !self.bare && !link_flags.is_empty() {
             writeln!(self.out, "// aster-c-link-flags: {}", link_flags.join(" ")).ok();
         }
-        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sqlite) {
+        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sys_threads || self.uses_sqlite) {
             writeln!(self.out, "#include <stdlib.h>").ok();
         }
         if !self.bare && self.uses_cli_args {
@@ -1783,7 +1884,7 @@ impl CEmitter {
         if !self.bare && !link_flags.is_empty() {
             writeln!(self.out, "// aster-c-link-flags: {}", link_flags.join(" ")).ok();
         }
-        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sqlite) {
+        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sys_threads || self.uses_sqlite) {
             writeln!(self.out, "#include <stdlib.h>").ok();
         }
         if !self.bare && self.uses_cli_args {
@@ -4677,6 +4778,10 @@ impl CEmitter {
                         "http_post" | "এইচটিটিপি_পোস্ট" => "aster_http_post".to_string(),
                         "https_get" | "এইচটিটিপিএস_গেট" => "aster_https_get".to_string(),
                         "https_post" | "এইচটিটিপিএস_পোস্ট" => "aster_https_post".to_string(),
+                        "read_line" | "লাইন_পড়ো" => "aster_read_line".to_string(),
+                        "env_get" | "এনভ_নাও" => "aster_env_get".to_string(),
+                        "thread_spawn" | "থ্রেড_চালো" => "aster_thread_spawn".to_string(),
+                        "thread_join" | "থ্রেড_অপেক্ষা" => "aster_thread_join".to_string(),
                         "sqlite_open" | "এসকিউএল_খোলো" => "aster_sqlite_open".to_string(),
                         "sqlite_exec" | "এসকিউএল_চালাও" => "aster_sqlite_exec".to_string(),
                         "sqlite_query" | "এসকিউএল_খোঁজো" => "aster_sqlite_query".to_string(),
@@ -5708,13 +5813,13 @@ impl CEmitter {
                         "রাউন্ড" => "round",
                         other => other,
                     };
-                    if matches!(mname, "read_file" | "ফাইল_পড়ো" | "arg_at" | "আর্গুমেন্ট_নাও" | "tcp_read" | "টিসিপি_পড়ো" | "http_response" | "এইচটিটিপি_উত্তর" | "http_get" | "এইচটিটিপি_গেট" | "http_post" | "এইচটিটিপি_পোস্ট" | "https_get" | "এইচটিটিপিএস_গেট" | "https_post" | "এইচটিটিপিএস_পোস্ট" | "sqlite_query" | "এসকিউএল_খোঁজো" | "ws_recv" | "ডব্লিউএস_পড়ো") {
+                    if matches!(mname, "read_file" | "ফাইল_পড়ো" | "arg_at" | "আর্গুমেন্ট_নাও" | "tcp_read" | "টিসিপি_পড়ো" | "http_response" | "এইচটিটিপি_উত্তর" | "http_get" | "এইচটিটিপি_গেট" | "http_post" | "এইচটিটিপি_পোস্ট" | "https_get" | "এইচটিটিপিএস_গেট" | "https_post" | "এইচটিটিপিএস_পোস্ট" | "read_line" | "লাইন_পড়ো" | "env_get" | "এনভ_নাও" | "sqlite_query" | "এসকিউএল_খোঁজো" | "ws_recv" | "ডব্লিউএস_পড়ো") {
                         return Some(CType::String);
                     }
                     if matches!(mname, "write_file" | "ফাইল_লেখো" | "ws_upgrade" | "ডব্লিউএস_আপগ্রেড") {
                         return Some(CType::Bool);
                     }
-                    if matches!(mname, "args_count" | "আর্গুমেন্ট_সংখ্যা" | "tcp_listen" | "টিসিপি_শোনো" | "tcp_accept" | "টিসিপি_গ্রহণ" | "tcp_connect" | "টিসিপি_যুক্ত" | "tcp_write" | "টিসিপি_লেখো" | "sqlite_open" | "এসকিউএল_খোলো" | "sqlite_exec" | "এসকিউএল_চালাও" | "ws_send" | "ডব্লিউএস_পাঠাও") {
+                    if matches!(mname, "args_count" | "আর্গুমেন্ট_সংখ্যা" | "tcp_listen" | "টিসিপি_শোনো" | "tcp_accept" | "টিসিপি_গ্রহণ" | "tcp_connect" | "টিসিপি_যুক্ত" | "tcp_write" | "টিসিপি_লেখো" | "thread_spawn" | "থ্রেড_চালো" | "thread_join" | "থ্রেড_অপেক্ষা" | "sqlite_open" | "এসকিউএল_খোলো" | "sqlite_exec" | "এসকিউএল_চালাও" | "ws_send" | "ডব্লিউএস_পাঠাও") {
                         return Some(CType::Int);
                     }
                     if matches!(mname, "sqrt" | "pow" | "sin" | "cos" | "tan" | "floor" | "ceil" | "round") {

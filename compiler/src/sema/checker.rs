@@ -2145,6 +2145,68 @@ impl Checker {
                                 }
                                 return SemTy::String;
                             }
+                            "read_line" => {
+                                if !args.is_empty() {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`read_line` takes 0 arguments, got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                return SemTy::String;
+                            }
+                            "env_get" => {
+                                if args.len() != 1 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`env_get` takes 1 argument (name: string), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let nty = self.check_expr(&args[0], collector);
+                                if nty != SemTy::String && nty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`env_get` name must be `string`, got {:?}", nty),
+                                        args[0].span,
+                                    ));
+                                }
+                                return SemTy::String;
+                            }
+                            "thread_spawn" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`thread_spawn` takes 2 arguments (fn, arg: int), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let _fty = self.check_expr(&args[0], collector);
+                                let aty = self.check_expr(&args[1], collector);
+                                if aty != SemTy::Int && aty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`thread_spawn` arg must be `int`, got {:?}", aty),
+                                        args[1].span,
+                                    ));
+                                }
+                                return SemTy::Int;
+                            }
+                            "thread_join" => {
+                                if args.len() != 1 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`thread_join` takes 1 argument (handle: int), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let hty = self.check_expr(&args[0], collector);
+                                if hty != SemTy::Int && hty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`thread_join` handle must be `int`, got {:?}", hty),
+                                        args[0].span,
+                                    ));
+                                }
+                                return SemTy::Int;
+                            }
                             "sqlite_open" => {
                                 if args.len() != 1 {
                                     collector.emit(Diagnostic::error(
