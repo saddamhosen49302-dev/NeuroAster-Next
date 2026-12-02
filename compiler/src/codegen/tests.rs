@@ -2602,3 +2602,21 @@ fn main() -> int {
     assert!(c_out.contains("free(res);"), "expected RAII free(res)");
     assert!(c_out.contains("free(bres);"), "expected RAII free(bres)");
 }
+
+#[test]
+fn http_get_client_c_codegen_and_raii() {
+    let src = r#"
+fn main() -> int {
+    let body = http_get("example.com", 80, "/api/status");
+    let bbody = এইচটিটিপি_গেট("localhost", 8080, "/");
+    print(body);
+    print(bbody);
+    return 0;
+}
+"#;
+    let ast = crate::parse_source(src).expect("parse failed");
+    let c_out = crate::codegen::emit_c(&ast).expect("emit_c failed");
+    assert!(c_out.contains("aster_http_get("), "expected aster_http_get in C");
+    assert!(c_out.contains("free(body);"), "expected RAII free(body)");
+    assert!(c_out.contains("free(bbody);"), "expected RAII free(bbody)");
+}

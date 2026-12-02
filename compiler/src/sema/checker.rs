@@ -1786,6 +1786,7 @@ impl Checker {
                             "টিসিপি_লেখো" => "tcp_write",
                             "টিসিপি_বন্ধ" => "tcp_close",
                             "এইচটিটিপি_উত্তর" => "http_response",
+                            "এইচটিটিপি_গেট" => "http_get",
                             other => other,
                         };
                         match canonical_name {
@@ -2005,6 +2006,37 @@ impl Checker {
                                 if bty != SemTy::String && bty != SemTy::Error {
                                     collector.emit(Diagnostic::error(
                                         format!("`http_response` body must be `string`, got {:?}", bty),
+                                        args[2].span,
+                                    ));
+                                }
+                                return SemTy::String;
+                            }
+                            "http_get" => {
+                                if args.len() != 3 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`http_get` takes 3 arguments (host, port, path), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let hty = self.check_expr(&args[0], collector);
+                                let pty = self.check_expr(&args[1], collector);
+                                let pathty = self.check_expr(&args[2], collector);
+                                if hty != SemTy::String && hty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`http_get` host must be `string`, got {:?}", hty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if pty != SemTy::Int && pty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`http_get` port must be `int`, got {:?}", pty),
+                                        args[1].span,
+                                    ));
+                                }
+                                if pathty != SemTy::String && pathty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`http_get` path must be `string`, got {:?}", pathty),
                                         args[2].span,
                                     ));
                                 }
