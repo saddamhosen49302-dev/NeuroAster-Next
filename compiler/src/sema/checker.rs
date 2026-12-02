@@ -1788,6 +1788,10 @@ impl Checker {
                             "এইচটিটিপি_উত্তর" => "http_response",
                             "এইচটিটিপি_গেট" => "http_get",
                             "এইচটিটিপি_পোস্ট" => "http_post",
+                            "এসকিউএল_খোলো" => "sqlite_open",
+                            "এসকিউএল_চালাও" => "sqlite_exec",
+                            "এসকিউএল_খোঁজো" => "sqlite_query",
+                            "এসকিউএল_বন্ধ" => "sqlite_close",
                             other => other,
                         };
                         match canonical_name {
@@ -2087,6 +2091,88 @@ impl Checker {
                                     ));
                                 }
                                 return SemTy::String;
+                            }
+                            "sqlite_open" => {
+                                if args.len() != 1 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`sqlite_open` takes 1 argument (path: string), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let pty = self.check_expr(&args[0], collector);
+                                if pty != SemTy::String && pty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`sqlite_open` path must be `string`, got {:?}", pty),
+                                        args[0].span,
+                                    ));
+                                }
+                                return SemTy::Int;
+                            }
+                            "sqlite_exec" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`sqlite_exec` takes 2 arguments (db: int, sql: string), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let dty = self.check_expr(&args[0], collector);
+                                let sty = self.check_expr(&args[1], collector);
+                                if dty != SemTy::Int && dty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`sqlite_exec` db handle must be `int`, got {:?}", dty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if sty != SemTy::String && sty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`sqlite_exec` sql must be `string`, got {:?}", sty),
+                                        args[1].span,
+                                    ));
+                                }
+                                return SemTy::Int;
+                            }
+                            "sqlite_query" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`sqlite_query` takes 2 arguments (db: int, sql: string), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let dty = self.check_expr(&args[0], collector);
+                                let sty = self.check_expr(&args[1], collector);
+                                if dty != SemTy::Int && dty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`sqlite_query` db handle must be `int`, got {:?}", dty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if sty != SemTy::String && sty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`sqlite_query` sql must be `string`, got {:?}", sty),
+                                        args[1].span,
+                                    ));
+                                }
+                                return SemTy::String;
+                            }
+                            "sqlite_close" => {
+                                if args.len() != 1 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`sqlite_close` takes 1 argument (db: int), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let dty = self.check_expr(&args[0], collector);
+                                if dty != SemTy::Int && dty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`sqlite_close` db handle must be `int`, got {:?}", dty),
+                                        args[0].span,
+                                    ));
+                                }
+                                return SemTy::Unit;
                             }
                             "atomic_load" => {
                                 if args.len() != 1 {

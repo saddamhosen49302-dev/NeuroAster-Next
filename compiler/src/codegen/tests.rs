@@ -2638,3 +2638,34 @@ fn main() -> int {
     assert!(c_out.contains("free(res1);"), "expected RAII free(res1)");
     assert!(c_out.contains("free(res2);"), "expected RAII free(res2)");
 }
+
+#[test]
+fn sqlite_crud_c_codegen_and_raii() {
+    let src = r#"
+fn main() -> int {
+    let db = sqlite_open(":memory:");
+    let bdb = এসকিউএল_খোলো("app.db");
+    let rc1 = sqlite_exec(db, "CREATE TABLE users (id INT, name TEXT);");
+    let rc2 = এসকিউএল_চালাও(bdb, "INSERT INTO users VALUES (1, 'Saddam');");
+    let rows = sqlite_query(db, "SELECT id, name FROM users;");
+    let brows = এসকিউএল_খোঁজো(bdb, "SELECT * FROM users;");
+    print(rows);
+    print(brows);
+    sqlite_close(db);
+    এসকিউএল_বন্ধ(bdb);
+    if rc1 == 0 && rc2 == 0 {
+        return 0;
+    }
+    return 1;
+}
+"#;
+    let ast = crate::parse_source(src).expect("parse failed");
+    let c_out = crate::codegen::emit_c(&ast).expect("emit_c failed");
+    assert!(c_out.contains("#include <sqlite3.h>"), "expected sqlite3.h include");
+    assert!(c_out.contains("aster_sqlite_open("), "expected aster_sqlite_open in C");
+    assert!(c_out.contains("aster_sqlite_exec("), "expected aster_sqlite_exec in C");
+    assert!(c_out.contains("aster_sqlite_query("), "expected aster_sqlite_query in C");
+    assert!(c_out.contains("aster_sqlite_close("), "expected aster_sqlite_close in C");
+    assert!(c_out.contains("free(rows);"), "expected RAII free(rows)");
+    assert!(c_out.contains("free(brows);"), "expected RAII free(brows)");
+}

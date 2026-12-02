@@ -407,6 +407,7 @@ struct CEmitter {
     uses_cli_args: bool,
     uses_file_io: bool,
     uses_net: bool,
+    uses_sqlite: bool,
     /// True when emitting an expression whose target type is 32.
     /// Used to emit 3.5f instead of 3.5 (C float literal vs double).
     in_f32_context: bool,
@@ -444,6 +445,7 @@ impl CEmitter {
             uses_cli_args: false,
             uses_file_io: false,
             uses_net: false,
+            uses_sqlite: false,
             in_f32_context: false,
             source_name: None,
             line_starts: Vec::new(),
@@ -988,6 +990,7 @@ impl CEmitter {
             || dbg_ast.contains("\"টিসিপি_লেখো\"")
             || dbg_ast.contains("\"টিসিপি_বন্ধ\"")
             || dbg_ast.contains("\"এইচটিটিপি_উত্তর\"");
+        self.uses_sqlite = dbg_ast.contains("\"sqlite_open\"") || dbg_ast.contains("\"sqlite_exec\"") || dbg_ast.contains("\"sqlite_query\"") || dbg_ast.contains("\"sqlite_close\"") || dbg_ast.contains("\"এসকিউএল_খোলো\"") || dbg_ast.contains("\"এসকিউএল_চালাও\"") || dbg_ast.contains("\"এসকিউএল_খোঁজো\"") || dbg_ast.contains("\"এসকিউএল_বন্ধ\"");
         let dbg_ast = format!("{:?}", file);
         self.uses_cli_args = dbg_ast.contains("\"args_count\"")
             || dbg_ast.contains("\"arg_at\"")
@@ -1015,6 +1018,7 @@ impl CEmitter {
             || dbg_ast.contains("\"টিসিপি_লেখো\"")
             || dbg_ast.contains("\"টিসিপি_বন্ধ\"")
             || dbg_ast.contains("\"এইচটিটিপি_উত্তর\"");
+        self.uses_sqlite = dbg_ast.contains("\"sqlite_open\"") || dbg_ast.contains("\"sqlite_exec\"") || dbg_ast.contains("\"sqlite_query\"") || dbg_ast.contains("\"sqlite_close\"") || dbg_ast.contains("\"এসকিউএল_খোলো\"") || dbg_ast.contains("\"এসকিউএল_চালাও\"") || dbg_ast.contains("\"এসকিউএল_খোঁজো\"") || dbg_ast.contains("\"এসকিউএল_বন্ধ\"");
         let dbg_ast = format!("{:?}", file);
         self.uses_cli_args = dbg_ast.contains("\"args_count\"")
             || dbg_ast.contains("\"arg_at\"")
@@ -1042,13 +1046,14 @@ impl CEmitter {
             || dbg_ast.contains("\"টিসিপি_লেখো\"")
             || dbg_ast.contains("\"টিসিপি_বন্ধ\"")
             || dbg_ast.contains("\"এইচটিটিপি_উত্তর\"");
+        self.uses_sqlite = dbg_ast.contains("\"sqlite_open\"") || dbg_ast.contains("\"sqlite_exec\"") || dbg_ast.contains("\"sqlite_query\"") || dbg_ast.contains("\"sqlite_close\"") || dbg_ast.contains("\"এসকিউএল_খোলো\"") || dbg_ast.contains("\"এসকিউএল_চালাও\"") || dbg_ast.contains("\"এসকিউএল_খোঁজো\"") || dbg_ast.contains("\"এসকিউএল_বন্ধ\"");
         if !self.bare {
             writeln!(self.out, "#include <stdio.h>").ok();
         }
         writeln!(self.out, "#include <stddef.h>").ok();
         writeln!(self.out, "#include <string.h>").ok();
         writeln!(self.out, "#include <math.h>").ok();
-        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net) {
+        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_sqlite) {
             writeln!(self.out, "#include <stdlib.h>").ok();
         }
         if !self.bare && self.uses_net {
@@ -1255,6 +1260,89 @@ impl CEmitter {
             writeln!(self.out, "    return out;").ok();
             writeln!(self.out, "}}").ok();
         }
+        if !self.bare && self.uses_sqlite {
+            writeln!(self.out, "#include <sqlite3.h>").ok();
+            writeln!(self.out, "static sqlite3* aster_sqlite_handles[64];").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_sqlite_open(const char* path) {{").ok();
+            writeln!(self.out, "    if (!path) return -1;").ok();
+            writeln!(self.out, "    int slot = -1;").ok();
+            writeln!(self.out, "    for (int i = 1; i < 64; i++) {{ if (!aster_sqlite_handles[i]) {{ slot = i; break; }} }}").ok();
+            writeln!(self.out, "    if (slot < 0) return -1;").ok();
+            writeln!(self.out, "    sqlite3* db = NULL;").ok();
+            writeln!(self.out, "    if (sqlite3_open(path, &db) != SQLITE_OK) {{ if (db) sqlite3_close(db); return -1; }}").ok();
+            writeln!(self.out, "    aster_sqlite_handles[slot] = db;").ok();
+            writeln!(self.out, "    return (long long)slot;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_sqlite_exec(long long h, const char* sql) {{").ok();
+            writeln!(self.out, "    if (h <= 0 || h >= 64 || !aster_sqlite_handles[h] || !sql) return -1;").ok();
+            writeln!(self.out, "    char* err = NULL;").ok();
+            writeln!(self.out, "    int rc = sqlite3_exec(aster_sqlite_handles[h], sql, NULL, NULL, &err);").ok();
+            writeln!(self.out, "    if (err) sqlite3_free(err);").ok();
+            writeln!(self.out, "    return (rc == SQLITE_OK) ? 0 : -1;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static void aster_json_append_escaped(char** buf, size_t* len, size_t* cap, const char* s) {{").ok();
+            writeln!(self.out, "    const char* p = s ? s : \"\";").ok();
+            writeln!(self.out, "    while (*p) {{").ok();
+            writeln!(self.out, "        if (*len + 8 >= *cap) {{ *cap *= 2; char* nb = (char*)realloc(*buf, *cap); if (!nb) return; *buf = nb; }}").ok();
+            writeln!(self.out, "        char c = *p++;").ok();
+            writeln!(self.out, "        if (c == '\"' || c == '\\\\') {{ (*buf)[(*len)++] = '\\\\'; (*buf)[(*len)++] = c; }}").ok();
+            writeln!(self.out, "        else if (c == '\\n') {{ (*buf)[(*len)++] = '\\\\'; (*buf)[(*len)++] = 'n'; }}").ok();
+            writeln!(self.out, "        else if (c == '\\r') {{ (*buf)[(*len)++] = '\\\\'; (*buf)[(*len)++] = 'r'; }}").ok();
+            writeln!(self.out, "        else if (c == '\\t') {{ (*buf)[(*len)++] = '\\\\'; (*buf)[(*len)++] = 't'; }}").ok();
+            writeln!(self.out, "        else {{ (*buf)[(*len)++] = c; }}").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_sqlite_query(long long h, const char* sql) {{").ok();
+            writeln!(self.out, "    size_t cap = 512, len = 0;").ok();
+            writeln!(self.out, "    char* out = (char*)malloc(cap);").ok();
+            writeln!(self.out, "    if (!out) return NULL;").ok();
+            writeln!(self.out, "    out[len++] = '[';").ok();
+            writeln!(self.out, "    if (h > 0 && h < 64 && aster_sqlite_handles[h] && sql) {{").ok();
+            writeln!(self.out, "        sqlite3_stmt* stmt = NULL;").ok();
+            writeln!(self.out, "        if (sqlite3_prepare_v2(aster_sqlite_handles[h], sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {{").ok();
+            writeln!(self.out, "            int cols = sqlite3_column_count(stmt);").ok();
+            writeln!(self.out, "            int row_idx = 0;").ok();
+            writeln!(self.out, "            while (sqlite3_step(stmt) == SQLITE_ROW) {{").ok();
+            writeln!(self.out, "                if (len + 16 >= cap) {{ cap *= 2; char* nb = (char*)realloc(out, cap); if (!nb) break; out = nb; }}").ok();
+            writeln!(self.out, "                if (row_idx++ > 0) out[len++] = ',';").ok();
+            writeln!(self.out, "                out[len++] = '{{';").ok();
+            writeln!(self.out, "                for (int c = 0; c < cols; c++) {{").ok();
+            writeln!(self.out, "                    if (len + 16 >= cap) {{ cap *= 2; char* nb = (char*)realloc(out, cap); if (!nb) break; out = nb; }}").ok();
+            writeln!(self.out, "                    if (c > 0) out[len++] = ',';").ok();
+            writeln!(self.out, "                    out[len++] = '\"';").ok();
+            writeln!(self.out, "                    aster_json_append_escaped(&out, &len, &cap, sqlite3_column_name(stmt, c));").ok();
+            writeln!(self.out, "                    out[len++] = '\"'; out[len++] = ':';").ok();
+            writeln!(self.out, "                    int ctype = sqlite3_column_type(stmt, c);").ok();
+            writeln!(self.out, "                    if (ctype == SQLITE_NULL) {{").ok();
+            writeln!(self.out, "                        if (len + 8 >= cap) {{ cap *= 2; char* nb = (char*)realloc(out, cap); if (!nb) break; out = nb; }}").ok();
+            writeln!(self.out, "                        memcpy(out + len, \"null\", 4); len += 4;").ok();
+            writeln!(self.out, "                    }} else if (ctype == SQLITE_INTEGER || ctype == SQLITE_FLOAT) {{").ok();
+            writeln!(self.out, "                        const char* num = (const char*)sqlite3_column_text(stmt, c);").ok();
+            writeln!(self.out, "                        aster_json_append_escaped(&out, &len, &cap, num ? num : \"0\");").ok();
+            writeln!(self.out, "                    }} else {{").ok();
+            writeln!(self.out, "                        out[len++] = '\"';").ok();
+            writeln!(self.out, "                        aster_json_append_escaped(&out, &len, &cap, (const char*)sqlite3_column_text(stmt, c));").ok();
+            writeln!(self.out, "                        out[len++] = '\"';").ok();
+            writeln!(self.out, "                    }}").ok();
+            writeln!(self.out, "                }}").ok();
+            writeln!(self.out, "                if (len + 4 >= cap) {{ cap *= 2; char* nb = (char*)realloc(out, cap); if (!nb) break; out = nb; }}").ok();
+            writeln!(self.out, "                out[len++] = '}}';").ok();
+            writeln!(self.out, "            }}").ok();
+            writeln!(self.out, "            sqlite3_finalize(stmt);").ok();
+            writeln!(self.out, "        }}").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    if (len + 4 >= cap) {{ cap += 8; char* nb = (char*)realloc(out, cap); if (nb) out = nb; }}").ok();
+            writeln!(self.out, "    out[len++] = ']';").ok();
+            writeln!(self.out, "    out[len] = '\\0';").ok();
+            writeln!(self.out, "    return out;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static void aster_sqlite_close(long long h) {{").ok();
+            writeln!(self.out, "    if (h > 0 && h < 64 && aster_sqlite_handles[h]) {{").ok();
+            writeln!(self.out, "        sqlite3_close(aster_sqlite_handles[h]);").ok();
+            writeln!(self.out, "        aster_sqlite_handles[h] = NULL;").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "}}").ok();
+        }
         if !self.bare && self.uses_cli_args {
             writeln!(self.out, "static int __aster_argc = 0;").ok();
             writeln!(self.out, "static char** __aster_argv = NULL;").ok();
@@ -1295,7 +1383,7 @@ impl CEmitter {
             writeln!(self.out, "    return ok;").ok();
             writeln!(self.out, "}}").ok();
         }
-        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net) {
+        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_sqlite) {
             writeln!(self.out, "#include <stdlib.h>").ok();
         }
         if !self.bare && self.uses_cli_args {
@@ -1338,7 +1426,7 @@ impl CEmitter {
             writeln!(self.out, "    return ok;").ok();
             writeln!(self.out, "}}").ok();
         }
-        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net) {
+        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_sqlite) {
             writeln!(self.out, "#include <stdlib.h>").ok();
         }
         if !self.bare && self.uses_cli_args {
@@ -4230,6 +4318,10 @@ impl CEmitter {
                         "http_response" | "এইচটিটিপি_উত্তর" => "aster_http_response".to_string(),
                         "http_get" | "এইচটিটিপি_গেট" => "aster_http_get".to_string(),
                         "http_post" | "এইচটিটিপি_পোস্ট" => "aster_http_post".to_string(),
+                        "sqlite_open" | "এসকিউএল_খোলো" => "aster_sqlite_open".to_string(),
+                        "sqlite_exec" | "এসকিউএল_চালাও" => "aster_sqlite_exec".to_string(),
+                        "sqlite_query" | "এসকিউএল_খোঁজো" => "aster_sqlite_query".to_string(),
+                        "sqlite_close" | "এসকিউএল_বন্ধ" => "aster_sqlite_close".to_string(),
                         _ => segs[0].clone(),
                     },
                     _ => {
@@ -5254,13 +5346,13 @@ impl CEmitter {
                         "রাউন্ড" => "round",
                         other => other,
                     };
-                    if matches!(mname, "read_file" | "ফাইল_পড়ো" | "arg_at" | "আর্গুমেন্ট_নাও" | "tcp_read" | "টিসিপি_পড়ো" | "http_response" | "এইচটিটিপি_উত্তর" | "http_get" | "এইচটিটিপি_গেট" | "http_post" | "এইচটিটিপি_পোস্ট") {
+                    if matches!(mname, "read_file" | "ফাইল_পড়ো" | "arg_at" | "আর্গুমেন্ট_নাও" | "tcp_read" | "টিসিপি_পড়ো" | "http_response" | "এইচটিটিপি_উত্তর" | "http_get" | "এইচটিটিপি_গেট" | "http_post" | "এইচটিটিপি_পোস্ট" | "sqlite_query" | "এসকিউএল_খোঁজো") {
                         return Some(CType::String);
                     }
                     if matches!(mname, "write_file" | "ফাইল_লেখো") {
                         return Some(CType::Bool);
                     }
-                    if matches!(mname, "args_count" | "আর্গুমেন্ট_সংখ্যা" | "tcp_listen" | "টিসিপি_শোনো" | "tcp_accept" | "টিসিপি_গ্রহণ" | "tcp_connect" | "টিসিপি_যুক্ত" | "tcp_write" | "টিসিপি_লেখো") {
+                    if matches!(mname, "args_count" | "আর্গুমেন্ট_সংখ্যা" | "tcp_listen" | "টিসিপি_শোনো" | "tcp_accept" | "টিসিপি_গ্রহণ" | "tcp_connect" | "টিসিপি_যুক্ত" | "tcp_write" | "টিসিপি_লেখো" | "sqlite_open" | "এসকিউএল_খোলো" | "sqlite_exec" | "এসকিউএল_চালাও") {
                         return Some(CType::Int);
                     }
                     if matches!(mname, "sqrt" | "pow" | "sin" | "cos" | "tan" | "floor" | "ceil" | "round") {
