@@ -2669,3 +2669,34 @@ fn main() -> int {
     assert!(c_out.contains("free(rows);"), "expected RAII free(rows)");
     assert!(c_out.contains("free(brows);"), "expected RAII free(brows)");
 }
+
+#[test]
+fn websocket_rfc6455_c_codegen_and_raii() {
+    let src = r#"
+fn main() -> int {
+    let srv = tcp_listen(9001);
+    let cli = tcp_accept(srv);
+    let req = tcp_read(cli, 1024);
+    if ws_upgrade(cli, req) {
+        let msg = ws_recv(cli);
+        let bmsg = ডব্লিউএস_পড়ো(cli);
+        let s1 = ws_send(cli, msg);
+        let s2 = ডব্লিউএস_পাঠাও(cli, bmsg);
+        if s1 > 0 && s2 > 0 {
+            print(msg);
+        }
+    }
+    tcp_close(cli);
+    tcp_close(srv);
+    return 0;
+}
+"#;
+    let ast = crate::parse_source(src).expect("parse failed");
+    let c_out = crate::codegen::emit_c(&ast).expect("emit_c failed");
+    assert!(c_out.contains("aster_sha1("), "expected embedded SHA-1 in C");
+    assert!(c_out.contains("aster_ws_upgrade("), "expected aster_ws_upgrade in C");
+    assert!(c_out.contains("aster_ws_recv("), "expected aster_ws_recv in C");
+    assert!(c_out.contains("aster_ws_send("), "expected aster_ws_send in C");
+    assert!(c_out.contains("free(msg);"), "expected RAII free(msg)");
+    assert!(c_out.contains("free(bmsg);"), "expected RAII free(bmsg)");
+}

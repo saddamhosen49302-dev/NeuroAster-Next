@@ -1792,6 +1792,9 @@ impl Checker {
                             "এসকিউএল_চালাও" => "sqlite_exec",
                             "এসকিউএল_খোঁজো" => "sqlite_query",
                             "এসকিউএল_বন্ধ" => "sqlite_close",
+                            "ডব্লিউএস_আপগ্রেড" => "ws_upgrade",
+                            "ডব্লিউএস_পাঠাও" => "ws_send",
+                            "ডব্লিউএস_পড়ো" => "ws_recv",
                             other => other,
                         };
                         match canonical_name {
@@ -2173,6 +2176,71 @@ impl Checker {
                                     ));
                                 }
                                 return SemTy::Unit;
+                            }
+                            "ws_upgrade" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`ws_upgrade` takes 2 arguments (fd: int, request: string), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let fty = self.check_expr(&args[0], collector);
+                                let rty = self.check_expr(&args[1], collector);
+                                if fty != SemTy::Int && fty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`ws_upgrade` fd must be `int`, got {:?}", fty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if rty != SemTy::String && rty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`ws_upgrade` request must be `string`, got {:?}", rty),
+                                        args[1].span,
+                                    ));
+                                }
+                                return SemTy::Bool;
+                            }
+                            "ws_send" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`ws_send` takes 2 arguments (fd: int, message: string), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let fty = self.check_expr(&args[0], collector);
+                                let mty = self.check_expr(&args[1], collector);
+                                if fty != SemTy::Int && fty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`ws_send` fd must be `int`, got {:?}", fty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if mty != SemTy::String && mty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`ws_send` message must be `string`, got {:?}", mty),
+                                        args[1].span,
+                                    ));
+                                }
+                                return SemTy::Int;
+                            }
+                            "ws_recv" => {
+                                if args.len() != 1 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`ws_recv` takes 1 argument (fd: int), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let fty = self.check_expr(&args[0], collector);
+                                if fty != SemTy::Int && fty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`ws_recv` fd must be `int`, got {:?}", fty),
+                                        args[0].span,
+                                    ));
+                                }
+                                return SemTy::String;
                             }
                             "atomic_load" => {
                                 if args.len() != 1 {

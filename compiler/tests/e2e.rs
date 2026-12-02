@@ -655,3 +655,121 @@ fn main() -> int {{
     assert!(stdout.contains("hello_from_aster_server"));
     assert!(stdout.contains("created"));
 }
+
+#[test]
+fn e2e_c_real_websocket_handshake_and_echo() {
+    use std::io::{Read, Write};
+    use std::net::{TcpListener, TcpStream};
+    use std::thread;
+    use std::time::Duration;
+
+    // একটি ফ্রি পোর্ট রিজার্ভ করে সাথে সাথে ছেড়ে দেওয়া যাতে Aster সার্ভার ওই পোর্টে লিসেন করতে পারে
+    let probe = TcpListener::bind("127.0.0.1:0").expect("bind probe");
+    let port = probe.local_addr().unwrap().port();
+    drop(probe);
+
+    let src = format!(
+        r#"
+fn main() -> int {{
+    let srv = tcp_listen({port});
+    let cli = tcp_accept(srv);
+    let req = tcp_read(cli, 1024);
+    let ok = ws_upgrade(cli, req);
+    let incoming = ws_recv(cli);
+    if ok {{
+        ws_send(cli, incoming);
+    }}
+    tcp_close(cli);
+    tcp_close(srv);
+    return 0;
+}}
+"#,
+        port = port
+    );
+
+    let ast = aster_compiler::parse_source(&src).expect("parse failed");
+    let c_code = aster_compiler::codegen::emit_c(&ast).expect("emit_c failed");
+
+    let tmp_dir = std::env::temp_dir().join(format!("aster_e2e_ws_{}", port));
+    let _ = std::fs::create_dir_all(&tmp_dir);
+    let c_file = tmp_dir.join("ws_test.c");
+    let exe_file = tmp_dir.join(if cfg!(windows) { "ws_test.exe" } else { "ws_test" });
+    std::fs::write(&c_file, &c_code).expect("write c file");
+
+    let compiler = if std::process::Command::new("gcc").arg("--version").output().is_ok() {
+        "gcc"
+    } else if std::process::Command::new("clang").arg("--version").output().is_ok() {
+        "clang"
+    } else {
+        eprintln!("skipping e2e_c_real_websocket_handshake_and_echo: no gcc/clang");
+        return;
+    };
+
+    let mut cmd = std::process::Command::new(compiler);
+    cmd.arg(&c_file).arg("-o").arg(&exe_file);
+    #[cfg(windows)]
+    cmd.arg("-lws2_32");
+
+    let build = cmd.output().expect("run C compiler");
+    assert!(
+        build.status.success(),
+        "C compile failed:\n{}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+
+    let mut server_child = std::process::Command::new(&exe_file)
+        .spawn()
+        .expect("spawn Aster WS server");
+
+    // সার্ভার লিসেন শুরু করার জন্য সামান্য অপেক্ষা করে RFC 6455 টেস্ট ভেক্টর দিয়ে কানেক্ট করা
+    let mut client = None;
+    for _ in 0..30 {
+        if let Ok(s) = TcpStream::connect(("127.0.0.1", port)) {
+            client = Some(s);
+            break;
+        }
+        thread::sleep(Duration::from_millis(30));
+    }
+    let mut stream = client.expect("connect to Aster WS server");
+    stream.set_read_timeout(Some(Duration::from_secs(3))).ok();
+
+    // RFC 6455 Section 1.3 অফিসিয়াল হ্যান্ডশেক কী -> প্রত্যাশিত Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+    let handshake = format!(
+        "GET /chat HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n",
+        port
+    );
+    stream.write_all(handshake.as_bytes()).expect("send handshake");
+
+    let mut resp_buf = [0u8; 512];
+    let n = stream.read(&mut resp_buf).expect("read handshake response");
+    let resp_str = String::from_utf8_lossy(&resp_buf[..n]);
+    assert!(resp_str.contains("101 Switching Protocols"), "bad status: {}", resp_str);
+    assert!(
+        resp_str.contains("Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo="),
+        "bad SHA-1/Base64 accept key: {}",
+        resp_str
+    );
+
+    // ক্লায়েন্ট থেকে Masked Text Frame ("Hello Aster WS") পাঠানো
+    let msg = b"Hello Aster WS";
+    let mask = [0x12u8, 0x34u8, 0x56u8, 0x78u8];
+    let mut frame = vec![0x81u8, 0x80u8 | (msg.len() as u8)];
+    frame.extend_from_slice(&mask);
+    for (i, b) in msg.iter().enumerate() {
+        frame.push(b ^ mask[i % 4]);
+    }
+    stream.write_all(&frame).expect("send masked frame");
+
+    // Aster সার্ভারের পাঠানো Unmasked Echo Frame পড়া
+    let mut echo_hdr = [0u8; 2];
+    stream.read_exact(&mut echo_hdr).expect("read echo header");
+    assert_eq!(echo_hdr[0], 0x81);
+    let echo_len = (echo_hdr[1] & 0x7F) as usize;
+    let mut echo_body = vec![0u8; echo_len];
+    stream.read_exact(&mut echo_body).expect("read echo payload");
+    assert_eq!(String::from_utf8_lossy(&echo_body), "Hello Aster WS");
+
+    let status = server_child.wait().expect("wait Aster WS server");
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+    assert!(status.success());
+}

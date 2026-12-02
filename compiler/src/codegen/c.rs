@@ -407,6 +407,7 @@ struct CEmitter {
     uses_cli_args: bool,
     uses_file_io: bool,
     uses_net: bool,
+    uses_ws: bool,
     uses_sqlite: bool,
     /// True when emitting an expression whose target type is 32.
     /// Used to emit 3.5f instead of 3.5 (C float literal vs double).
@@ -445,6 +446,7 @@ impl CEmitter {
             uses_cli_args: false,
             uses_file_io: false,
             uses_net: false,
+            uses_ws: false,
             uses_sqlite: false,
             in_f32_context: false,
             source_name: None,
@@ -972,7 +974,14 @@ impl CEmitter {
             || dbg_ast.contains("\"write_file\"")
             || dbg_ast.contains("\"ফাইল_পড়ো\"")
             || dbg_ast.contains("\"ফাইল_লেখো\"");
-        self.uses_net = dbg_ast.contains("\"tcp_listen\"")
+        self.uses_ws = dbg_ast.contains("\"ws_upgrade\"")
+            || dbg_ast.contains("\"ws_send\"")
+            || dbg_ast.contains("\"ws_recv\"")
+            || dbg_ast.contains("\"ডব্লিউএস_আপগ্রেড\"")
+            || dbg_ast.contains("\"ডব্লিউএস_পাঠাও\"")
+            || dbg_ast.contains("\"ডব্লিউএস_পড়ো\"");
+        self.uses_net = self.uses_ws
+            || dbg_ast.contains("\"tcp_listen\"")
             || dbg_ast.contains("\"tcp_accept\"")
             || dbg_ast.contains("\"tcp_connect\"")
             || dbg_ast.contains("\"tcp_read\"")
@@ -1000,7 +1009,14 @@ impl CEmitter {
             || dbg_ast.contains("\"write_file\"")
             || dbg_ast.contains("\"ফাইল_পড়ো\"")
             || dbg_ast.contains("\"ফাইল_লেখো\"");
-        self.uses_net = dbg_ast.contains("\"tcp_listen\"")
+        self.uses_ws = dbg_ast.contains("\"ws_upgrade\"")
+            || dbg_ast.contains("\"ws_send\"")
+            || dbg_ast.contains("\"ws_recv\"")
+            || dbg_ast.contains("\"ডব্লিউএস_আপগ্রেড\"")
+            || dbg_ast.contains("\"ডব্লিউএস_পাঠাও\"")
+            || dbg_ast.contains("\"ডব্লিউএস_পড়ো\"");
+        self.uses_net = self.uses_ws
+            || dbg_ast.contains("\"tcp_listen\"")
             || dbg_ast.contains("\"tcp_accept\"")
             || dbg_ast.contains("\"tcp_connect\"")
             || dbg_ast.contains("\"tcp_read\"")
@@ -1028,7 +1044,14 @@ impl CEmitter {
             || dbg_ast.contains("\"write_file\"")
             || dbg_ast.contains("\"ফাইল_পড়ো\"")
             || dbg_ast.contains("\"ফাইল_লেখো\"");
-        self.uses_net = dbg_ast.contains("\"tcp_listen\"")
+        self.uses_ws = dbg_ast.contains("\"ws_upgrade\"")
+            || dbg_ast.contains("\"ws_send\"")
+            || dbg_ast.contains("\"ws_recv\"")
+            || dbg_ast.contains("\"ডব্লিউএস_আপগ্রেড\"")
+            || dbg_ast.contains("\"ডব্লিউএস_পাঠাও\"")
+            || dbg_ast.contains("\"ডব্লিউএস_পড়ো\"");
+        self.uses_net = self.uses_ws
+            || dbg_ast.contains("\"tcp_listen\"")
             || dbg_ast.contains("\"tcp_accept\"")
             || dbg_ast.contains("\"tcp_connect\"")
             || dbg_ast.contains("\"tcp_read\"")
@@ -1259,6 +1282,137 @@ impl CEmitter {
             writeln!(self.out, "    free(raw);").ok();
             writeln!(self.out, "    return out;").ok();
             writeln!(self.out, "}}").ok();
+            if self.uses_ws {
+                writeln!(self.out, "static uint32_t aster_sha1_rol(uint32_t v, int b) {{ return (v << b) | (v >> (32 - b)); }}").ok();
+                writeln!(self.out, "static void aster_sha1(const uint8_t* data, size_t len, uint8_t out[20]) {{").ok();
+                writeln!(self.out, "    uint32_t h0 = 0x67452301u, h1 = 0xEFCDAB89u, h2 = 0x98BADCFEu, h3 = 0x10325476u, h4 = 0xC3D2E1F0u;").ok();
+                writeln!(self.out, "    size_t new_len = len + 1;").ok();
+                writeln!(self.out, "    while ((new_len % 64) != 56) new_len++;").ok();
+                writeln!(self.out, "    uint8_t* msg = (uint8_t*)calloc(new_len + 8, 1);").ok();
+                writeln!(self.out, "    if (!msg) return;").ok();
+                writeln!(self.out, "    memcpy(msg, data, len);").ok();
+                writeln!(self.out, "    msg[len] = 0x80;").ok();
+                writeln!(self.out, "    uint64_t bits = (uint64_t)len * 8u;").ok();
+                writeln!(self.out, "    for (int i = 0; i < 8; i++) msg[new_len + i] = (uint8_t)((bits >> ((7 - i) * 8)) & 0xFFu);").ok();
+                writeln!(self.out, "    for (size_t off = 0; off < new_len + 8; off += 64) {{").ok();
+                writeln!(self.out, "        uint32_t w[80];").ok();
+                writeln!(self.out, "        for (int i = 0; i < 16; i++) w[i] = ((uint32_t)msg[off+i*4]<<24)|((uint32_t)msg[off+i*4+1]<<16)|((uint32_t)msg[off+i*4+2]<<8)|(uint32_t)msg[off+i*4+3];").ok();
+                writeln!(self.out, "        for (int i = 16; i < 80; i++) w[i] = aster_sha1_rol(w[i-3] ^ w[i-8] ^ w[i-14] ^ w[i-16], 1);").ok();
+                writeln!(self.out, "        uint32_t a = h0, b = h1, c = h2, d = h3, e = h4;").ok();
+                writeln!(self.out, "        for (int i = 0; i < 80; i++) {{").ok();
+                writeln!(self.out, "            uint32_t f, k;").ok();
+                writeln!(self.out, "            if (i < 20) {{ f = (b & c) | ((~b) & d); k = 0x5A827999u; }}").ok();
+                writeln!(self.out, "            else if (i < 40) {{ f = b ^ c ^ d; k = 0x6ED9EBA1u; }}").ok();
+                writeln!(self.out, "            else if (i < 60) {{ f = (b & c) | (b & d) | (c & d); k = 0x8F1BBCDCu; }}").ok();
+                writeln!(self.out, "            else {{ f = b ^ c ^ d; k = 0xCA62C1D6u; }}").ok();
+                writeln!(self.out, "            uint32_t tmp = aster_sha1_rol(a, 5) + f + e + k + w[i];").ok();
+                writeln!(self.out, "            e = d; d = c; c = aster_sha1_rol(b, 30); b = a; a = tmp;").ok();
+                writeln!(self.out, "        }}").ok();
+                writeln!(self.out, "        h0 += a; h1 += b; h2 += c; h3 += d; h4 += e;").ok();
+                writeln!(self.out, "    }}").ok();
+                writeln!(self.out, "    free(msg);").ok();
+                writeln!(self.out, "    uint32_t hs[5] = {{ h0, h1, h2, h3, h4 }};").ok();
+                writeln!(self.out, "    for (int i = 0; i < 5; i++) {{ out[i*4]=(uint8_t)(hs[i]>>24); out[i*4+1]=(uint8_t)(hs[i]>>16); out[i*4+2]=(uint8_t)(hs[i]>>8); out[i*4+3]=(uint8_t)hs[i]; }}").ok();
+                writeln!(self.out, "}}").ok();
+                writeln!(self.out, "static void aster_b64_encode_20(const uint8_t in[20], char out[32]) {{").ok();
+                writeln!(self.out, "    static const char tbl[] = \"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/\";").ok();
+                writeln!(self.out, "    int j = 0;").ok();
+                writeln!(self.out, "    for (int i = 0; i < 20; i += 3) {{").ok();
+                writeln!(self.out, "        uint32_t v = ((uint32_t)in[i] << 16) | ((i + 1 < 20) ? ((uint32_t)in[i + 1] << 8) : 0u) | ((i + 2 < 20) ? (uint32_t)in[i + 2] : 0u);").ok();
+                writeln!(self.out, "        out[j++] = tbl[(v >> 18) & 0x3Fu];").ok();
+                writeln!(self.out, "        out[j++] = tbl[(v >> 12) & 0x3Fu];").ok();
+                writeln!(self.out, "        out[j++] = (i + 1 < 20) ? tbl[(v >> 6) & 0x3Fu] : '=';").ok();
+                writeln!(self.out, "        out[j++] = (i + 2 < 20) ? tbl[v & 0x3Fu] : '=';").ok();
+                writeln!(self.out, "    }}").ok();
+                writeln!(self.out, "    out[j] = '\\0';").ok();
+                writeln!(self.out, "}}").ok();
+                writeln!(self.out, "static int aster_sock_read_exact(aster_sock_t s, uint8_t* buf, size_t n) {{").ok();
+                writeln!(self.out, "    size_t got = 0;").ok();
+                writeln!(self.out, "    while (got < n) {{").ok();
+                writeln!(self.out, "#ifdef _WIN32").ok();
+                writeln!(self.out, "        int r = recv(s, (char*)(buf + got), (int)(n - got), 0);").ok();
+                writeln!(self.out, "#else").ok();
+                writeln!(self.out, "        ssize_t r = recv(s, buf + got, n - got, 0);").ok();
+                writeln!(self.out, "#endif").ok();
+                writeln!(self.out, "        if (r <= 0) return 0;").ok();
+                writeln!(self.out, "        got += (size_t)r;").ok();
+                writeln!(self.out, "    }}").ok();
+                writeln!(self.out, "    return 1;").ok();
+                writeln!(self.out, "}}").ok();
+                writeln!(self.out, "__attribute__((unused)) static bool aster_ws_upgrade(long long fd, const char* req) {{").ok();
+                writeln!(self.out, "    if (fd < 0 || !req) return false;").ok();
+                writeln!(self.out, "    const char* key_hdr = NULL;").ok();
+                writeln!(self.out, "    for (const char* p = req; *p; p++) {{").ok();
+                writeln!(self.out, "        if ((p == req || *(p - 1) == '\\n') && strncmp(p, \"Sec-WebSocket-Key:\", 18) == 0) {{ key_hdr = p + 18; break; }}").ok();
+                writeln!(self.out, "        if ((p == req || *(p - 1) == '\\n') && strncmp(p, \"sec-websocket-key:\", 18) == 0) {{ key_hdr = p + 18; break; }}").ok();
+                writeln!(self.out, "    }}").ok();
+                writeln!(self.out, "    if (!key_hdr) return false;").ok();
+                writeln!(self.out, "    while (*key_hdr == ' ' || *key_hdr == '\\t') key_hdr++;").ok();
+                writeln!(self.out, "    char combined[160];").ok();
+                writeln!(self.out, "    size_t klen = 0;").ok();
+                writeln!(self.out, "    while (key_hdr[klen] && key_hdr[klen] != '\\r' && key_hdr[klen] != '\\n' && klen < 64) {{").ok();
+                writeln!(self.out, "        combined[klen] = key_hdr[klen];").ok();
+                writeln!(self.out, "        klen++;").ok();
+                writeln!(self.out, "    }}").ok();
+                writeln!(self.out, "    const char* guid = \"258EAFA5-E914-47DA-95CA-C5AB0DC85B11\";").ok();
+                writeln!(self.out, "    memcpy(combined + klen, guid, 36);").ok();
+                writeln!(self.out, "    uint8_t digest[20];").ok();
+                writeln!(self.out, "    aster_sha1((const uint8_t*)combined, klen + 36, digest);").ok();
+                writeln!(self.out, "    char accept_key[32];").ok();
+                writeln!(self.out, "    aster_b64_encode_20(digest, accept_key);").ok();
+                writeln!(self.out, "    char resp[256];").ok();
+                writeln!(self.out, "    int rlen = snprintf(resp, sizeof(resp), \"HTTP/1.1 101 Switching Protocols\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Accept: %s\\r\\n\\r\\n\", accept_key);").ok();
+                writeln!(self.out, "    if (rlen <= 0) return false;").ok();
+                writeln!(self.out, "#ifdef _WIN32").ok();
+                writeln!(self.out, "    int sent = send((aster_sock_t)fd, resp, rlen, 0);").ok();
+                writeln!(self.out, "#else").ok();
+                writeln!(self.out, "    ssize_t sent = send((aster_sock_t)fd, resp, (size_t)rlen, 0);").ok();
+                writeln!(self.out, "#endif").ok();
+                writeln!(self.out, "    return sent == rlen;").ok();
+                writeln!(self.out, "}}").ok();
+                writeln!(self.out, "__attribute__((unused)) static long long aster_ws_send(long long fd, const char* msg) {{").ok();
+                writeln!(self.out, "    if (fd < 0 || !msg) return -1;").ok();
+                writeln!(self.out, "    size_t plen = strlen(msg);").ok();
+                writeln!(self.out, "    uint8_t hdr[10];").ok();
+                writeln!(self.out, "    size_t hlen = 0;").ok();
+                writeln!(self.out, "    hdr[0] = 0x81u;").ok();
+                writeln!(self.out, "    if (plen <= 125) {{ hdr[1] = (uint8_t)plen; hlen = 2; }}").ok();
+                writeln!(self.out, "    else if (plen <= 65535) {{ hdr[1] = 126u; hdr[2] = (uint8_t)((plen >> 8) & 0xFFu); hdr[3] = (uint8_t)(plen & 0xFFu); hlen = 4; }}").ok();
+                writeln!(self.out, "    else {{ hdr[1] = 127u; uint64_t l64 = (uint64_t)plen; for (int i = 0; i < 8; i++) hdr[2+i] = (uint8_t)((l64 >> ((7-i)*8)) & 0xFFu); hlen = 10; }}").ok();
+                writeln!(self.out, "#ifdef _WIN32").ok();
+                writeln!(self.out, "    if (send((aster_sock_t)fd, (const char*)hdr, (int)hlen, 0) <= 0) return -1;").ok();
+                writeln!(self.out, "    if (plen > 0 && send((aster_sock_t)fd, msg, (int)plen, 0) <= 0) return -1;").ok();
+                writeln!(self.out, "#else").ok();
+                writeln!(self.out, "    if (send((aster_sock_t)fd, hdr, hlen, 0) <= 0) return -1;").ok();
+                writeln!(self.out, "    if (plen > 0 && send((aster_sock_t)fd, msg, plen, 0) <= 0) return -1;").ok();
+                writeln!(self.out, "#endif").ok();
+                writeln!(self.out, "    return (long long)plen;").ok();
+                writeln!(self.out, "}}").ok();
+                writeln!(self.out, "__attribute__((unused)) static char* aster_ws_recv(long long fd) {{").ok();
+                writeln!(self.out, "    if (fd < 0) {{ char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+                writeln!(self.out, "    aster_sock_t s = (aster_sock_t)fd;").ok();
+                writeln!(self.out, "    for (;;) {{").ok();
+                writeln!(self.out, "        uint8_t h2[2];").ok();
+                writeln!(self.out, "        if (!aster_sock_read_exact(s, h2, 2)) {{ char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+                writeln!(self.out, "        uint8_t opcode = h2[0] & 0x0Fu;").ok();
+                writeln!(self.out, "        int masked = (h2[1] & 0x80u) != 0;").ok();
+                writeln!(self.out, "        uint64_t plen = (uint64_t)(h2[1] & 0x7Fu);").ok();
+                writeln!(self.out, "        if (plen == 126u) {{ uint8_t ext[2]; if (!aster_sock_read_exact(s, ext, 2)) {{ char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }} plen = ((uint64_t)ext[0] << 8) | (uint64_t)ext[1]; }}").ok();
+                writeln!(self.out, "        else if (plen == 127u) {{ uint8_t ext[8]; if (!aster_sock_read_exact(s, ext, 8)) {{ char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }} plen = 0; for (int i = 0; i < 8; i++) plen = (plen << 8) | (uint64_t)ext[i]; }}").ok();
+                writeln!(self.out, "        uint8_t mask[4] = {{ 0, 0, 0, 0 }};").ok();
+                writeln!(self.out, "        if (masked && !aster_sock_read_exact(s, mask, 4)) {{ char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+                writeln!(self.out, "        if (plen > 16777216ull) {{ char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+                writeln!(self.out, "        char* payload = (char*)malloc((size_t)plen + 1);").ok();
+                writeln!(self.out, "        if (!payload) return NULL;").ok();
+                writeln!(self.out, "        if (plen > 0 && !aster_sock_read_exact(s, (uint8_t*)payload, (size_t)plen)) {{ free(payload); char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+                writeln!(self.out, "        if (masked) {{ for (size_t i = 0; i < (size_t)plen; i++) payload[i] = (char)((uint8_t)payload[i] ^ mask[i & 3u]); }}").ok();
+                writeln!(self.out, "        payload[(size_t)plen] = '\\0';").ok();
+                writeln!(self.out, "        if (opcode == 0x8u) {{ free(payload); char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+                writeln!(self.out, "        if (opcode == 0x9u) {{ uint8_t pong[2] = {{ 0x8Au, 0x00u }}; send(s, (const char*)pong, 2, 0); free(payload); continue; }}").ok();
+                writeln!(self.out, "        return payload;").ok();
+                writeln!(self.out, "    }}").ok();
+                writeln!(self.out, "}}").ok();
+            }
         }
         if !self.bare && self.uses_sqlite {
             writeln!(self.out, "#include <sqlite3.h>").ok();
@@ -4322,6 +4476,9 @@ impl CEmitter {
                         "sqlite_exec" | "এসকিউএল_চালাও" => "aster_sqlite_exec".to_string(),
                         "sqlite_query" | "এসকিউএল_খোঁজো" => "aster_sqlite_query".to_string(),
                         "sqlite_close" | "এসকিউএল_বন্ধ" => "aster_sqlite_close".to_string(),
+                        "ws_upgrade" | "ডব্লিউএস_আপগ্রেড" => "aster_ws_upgrade".to_string(),
+                        "ws_send" | "ডব্লিউএস_পাঠাও" => "aster_ws_send".to_string(),
+                        "ws_recv" | "ডব্লিউএস_পড়ো" => "aster_ws_recv".to_string(),
                         _ => segs[0].clone(),
                     },
                     _ => {
@@ -5346,13 +5503,13 @@ impl CEmitter {
                         "রাউন্ড" => "round",
                         other => other,
                     };
-                    if matches!(mname, "read_file" | "ফাইল_পড়ো" | "arg_at" | "আর্গুমেন্ট_নাও" | "tcp_read" | "টিসিপি_পড়ো" | "http_response" | "এইচটিটিপি_উত্তর" | "http_get" | "এইচটিটিপি_গেট" | "http_post" | "এইচটিটিপি_পোস্ট" | "sqlite_query" | "এসকিউএল_খোঁজো") {
+                    if matches!(mname, "read_file" | "ফাইল_পড়ো" | "arg_at" | "আর্গুমেন্ট_নাও" | "tcp_read" | "টিসিপি_পড়ো" | "http_response" | "এইচটিটিপি_উত্তর" | "http_get" | "এইচটিটিপি_গেট" | "http_post" | "এইচটিটিপি_পোস্ট" | "sqlite_query" | "এসকিউএল_খোঁজো" | "ws_recv" | "ডব্লিউএস_পড়ো") {
                         return Some(CType::String);
                     }
-                    if matches!(mname, "write_file" | "ফাইল_লেখো") {
+                    if matches!(mname, "write_file" | "ফাইল_লেখো" | "ws_upgrade" | "ডব্লিউএস_আপগ্রেড") {
                         return Some(CType::Bool);
                     }
-                    if matches!(mname, "args_count" | "আর্গুমেন্ট_সংখ্যা" | "tcp_listen" | "টিসিপি_শোনো" | "tcp_accept" | "টিসিপি_গ্রহণ" | "tcp_connect" | "টিসিপি_যুক্ত" | "tcp_write" | "টিসিপি_লেখো" | "sqlite_open" | "এসকিউএল_খোলো" | "sqlite_exec" | "এসকিউএল_চালাও") {
+                    if matches!(mname, "args_count" | "আর্গুমেন্ট_সংখ্যা" | "tcp_listen" | "টিসিপি_শোনো" | "tcp_accept" | "টিসিপি_গ্রহণ" | "tcp_connect" | "টিসিপি_যুক্ত" | "tcp_write" | "টিসিপি_লেখো" | "sqlite_open" | "এসকিউএল_খোলো" | "sqlite_exec" | "এসকিউএল_চালাও" | "ws_send" | "ডব্লিউএস_পাঠাও") {
                         return Some(CType::Int);
                     }
                     if matches!(mname, "sqrt" | "pow" | "sin" | "cos" | "tan" | "floor" | "ceil" | "round") {
