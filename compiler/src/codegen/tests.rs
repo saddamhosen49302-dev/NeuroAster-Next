@@ -2500,3 +2500,34 @@ fn circle_wave(r: float) -> float {
     assert!(wat_out.contains("call $cos"), "expected call $cos in WAT:\n{}", wat_out);
     assert!(wat_out.contains("f64.nearest"), "expected f64.nearest in WAT:\n{}", wat_out);
 }
+
+#[test]
+fn math_builtins_and_bangla_llvm_ir() {
+    let src = r#"
+fn wave_llvm(r: float, k: int) -> float {
+    let a = PI * ঘাত(r, 2.0);
+    let b = বর্গমূল(a + E + TAU);
+    let c = সাইন(পাই) + কস(0.0) + tan(0.5);
+    let d = ফ্লোর(b) + সিল(c) + রাউন্ড(1.4);
+    let m = পরমমান(-3.5) + সীমাবদ্ধ(12.0, 0.0, 10.0);
+    let ki = পরমমান(k) + সর্বনিম্ন(k, 5) + সর্বোচ্চ(k, 10);
+    return d + m + (ki as float);
+}
+"#;
+    let ast = crate::parse_source(src).expect("parse failed");
+    let ir = crate::codegen::emit_llvm(&ast).expect("emit_llvm failed");
+    assert!(ir.contains("bitcast double 3.141592653589793 to i64"), "expected PI/পাই in LLVM IR:\n{}", ir);
+    assert!(ir.contains("bitcast double 2.718281828459045 to i64"), "expected E in LLVM IR:\n{}", ir);
+    assert!(ir.contains("bitcast double 6.283185307179586 to i64"), "expected TAU in LLVM IR:\n{}", ir);
+    assert!(ir.contains("call double @llvm.pow.f64"), "expected llvm.pow.f64 in LLVM IR:\n{}", ir);
+    assert!(ir.contains("call double @llvm.sqrt.f64"), "expected llvm.sqrt.f64 in LLVM IR:\n{}", ir);
+    assert!(ir.contains("call double @llvm.sin.f64"), "expected llvm.sin.f64 in LLVM IR:\n{}", ir);
+    assert!(ir.contains("call double @llvm.cos.f64"), "expected llvm.cos.f64 in LLVM IR:\n{}", ir);
+    assert!(ir.contains("call double @tan("), "expected @tan in LLVM IR:\n{}", ir);
+    assert!(ir.contains("call double @llvm.floor.f64"), "expected llvm.floor.f64 in LLVM IR:\n{}", ir);
+    assert!(ir.contains("call double @llvm.ceil.f64"), "expected llvm.ceil.f64 in LLVM IR:\n{}", ir);
+    assert!(ir.contains("call double @llvm.round.f64"), "expected llvm.round.f64 in LLVM IR:\n{}", ir);
+    assert!(ir.contains("call double @llvm.fabs.f64"), "expected llvm.fabs.f64 in LLVM IR:\n{}", ir);
+    assert!(ir.contains("call double @llvm.minnum.f64"), "expected llvm.minnum.f64 in LLVM IR:\n{}", ir);
+    assert!(ir.contains("call double @llvm.maxnum.f64"), "expected llvm.maxnum.f64 in LLVM IR:\n{}", ir);
+}

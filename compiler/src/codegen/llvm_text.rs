@@ -1,4 +1,4 @@
-﻿//! LLVM IR text generation (step 5 + capturing HRTB closures).
+//! LLVM IR text generation (step 5 + capturing HRTB closures).
 
 use crate::ast::{BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, UnOp};
 use crate::diagnostics::Diagnostic;
@@ -396,6 +396,17 @@ impl LlvmEmitter {
         writeln!(self.out, "declare i64 @aster_str_contains(i64, i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_starts_with(i64, i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_ends_with(i64, i64)").ok();
+        writeln!(self.out, "declare double @llvm.sqrt.f64(double)").ok();
+        writeln!(self.out, "declare double @llvm.pow.f64(double, double)").ok();
+        writeln!(self.out, "declare double @llvm.sin.f64(double)").ok();
+        writeln!(self.out, "declare double @llvm.cos.f64(double)").ok();
+        writeln!(self.out, "declare double @tan(double)").ok();
+        writeln!(self.out, "declare double @llvm.floor.f64(double)").ok();
+        writeln!(self.out, "declare double @llvm.ceil.f64(double)").ok();
+        writeln!(self.out, "declare double @llvm.round.f64(double)").ok();
+        writeln!(self.out, "declare double @llvm.fabs.f64(double)").ok();
+        writeln!(self.out, "declare double @llvm.minnum.f64(double, double)").ok();
+        writeln!(self.out, "declare double @llvm.maxnum.f64(double, double)").ok();
 
         self.fn_ret_floats.clear();
         for item in &file.items {
@@ -1007,6 +1018,19 @@ impl LlvmEmitter {
                 }
             }
             ExprKind::Path(segs) if segs.len() == 1 => {
+                if !locals.contains_key(&segs[0]) {
+                    let const_lit = match segs[0].as_str() {
+                        "PI" | "পাই" => Some("3.141592653589793"),
+                        "E" => Some("2.718281828459045"),
+                        "TAU" => Some("6.283185307179586"),
+                        _ => None,
+                    };
+                    if let Some(lit) = const_lit {
+                        let t = self.tmp();
+                        writeln!(self.out, "  {} = bitcast double {} to i64", t, lit).ok();
+                        return t;
+                    }
+                }
                 self.load_var_i64(&segs[0], locals, e.span)
             }
             ExprKind::Paren(inner) => self.emit_expr(inner, locals),
@@ -1308,6 +1332,156 @@ impl LlvmEmitter {
                     return "0".to_string();
                 }
 
+                let canonical = match name.as_str() {
+                    "পরমমান" => "abs",
+                    "বর্গমূল" => "sqrt",
+                    "ঘাত" => "pow",
+                    "সর্বনিম্ন" => "min",
+                    "সর্বোচ্চ" => "max",
+                    "সীমাবদ্ধ" => "clamp",
+                    "সাইন" => "sin",
+                    "কস" => "cos",
+                    "ট্যান" => "tan",
+                    "ফ্লোর" => "floor",
+                    "সিল" => "ceil",
+                    "রাউন্ড" => "round",
+                    other => other,
+                };
+
+                // Unary f64 math intrinsics
+                if matches!(canonical, "sqrt" | "sin" | "cos" | "tan" | "floor" | "ceil" | "round") && args.len() == 1 {
+                    let raw = self.emit_expr(&args[0], locals);
+                    let df = if self.is_float_expr(&args[0]) {
+                        self.unbox_f64(&raw)
+                    } else {
+                        let c = self.tmp();
+                        writeln!(self.out, "  {} = sitofp i64 {} to double", c, raw).ok();
+                        c
+                    };
+                    let sym = match canonical {
+                        "sqrt" => "@llvm.sqrt.f64",
+                        "sin" => "@llvm.sin.f64",
+                        "cos" => "@llvm.cos.f64",
+                        "tan" => "@tan",
+                        "floor" => "@llvm.floor.f64",
+                        "ceil" => "@llvm.ceil.f64",
+                        _ => "@llvm.round.f64",
+                    };
+                    let res_f = self.tmp();
+                    writeln!(self.out, "  {} = call double {}(double {})", res_f, sym, df).ok();
+                    let boxed = self.tmp();
+                    writeln!(self.out, "  {} = bitcast double {} to i64", boxed, res_f).ok();
+                    return boxed;
+                }
+
+                // Binary pow(base, exp)
+                if canonical == "pow" && args.len() == 2 {
+                    let b_raw = self.emit_expr(&args[0], locals);
+                    let b_f = if self.is_float_expr(&args[0]) {
+                        self.unbox_f64(&b_raw)
+                    } else {
+                        let c = self.tmp();
+                        writeln!(self.out, "  {} = sitofp i64 {} to double", c, b_raw).ok();
+                        c
+                    };
+                    let e_raw = self.emit_expr(&args[1], locals);
+                    let e_f = if self.is_float_expr(&args[1]) {
+                        self.unbox_f64(&e_raw)
+                    } else {
+                        let c = self.tmp();
+                        writeln!(self.out, "  {} = sitofp i64 {} to double", c, e_raw).ok();
+                        c
+                    };
+                    let res_f = self.tmp();
+                    writeln!(self.out, "  {} = call double @llvm.pow.f64(double {}, double {})", res_f, b_f, e_f).ok();
+                    let boxed = self.tmp();
+                    writeln!(self.out, "  {} = bitcast double {} to i64", boxed, res_f).ok();
+                    return boxed;
+                }
+
+                // abs(x): int or float
+                if canonical == "abs" && args.len() == 1 {
+                    let raw = self.emit_expr(&args[0], locals);
+                    if self.is_float_expr(&args[0]) {
+                        let df = self.unbox_f64(&raw);
+                        let res_f = self.tmp();
+                        writeln!(self.out, "  {} = call double @llvm.fabs.f64(double {})", res_f, df).ok();
+                        let boxed = self.tmp();
+                        writeln!(self.out, "  {} = bitcast double {} to i64", boxed, res_f).ok();
+                        return boxed;
+                    } else {
+                        let is_neg = self.tmp();
+                        let neg_val = self.tmp();
+                        let res_i = self.tmp();
+                        writeln!(self.out, "  {} = icmp slt i64 {}, 0", is_neg, raw).ok();
+                        writeln!(self.out, "  {} = sub i64 0, {}", neg_val, raw).ok();
+                        writeln!(self.out, "  {} = select i1 {}, i64 {}, i64 {}", res_i, is_neg, neg_val, raw).ok();
+                        return res_i;
+                    }
+                }
+
+                // min(a, b) / max(a, b): int or float
+                if matches!(canonical, "min" | "max") && args.len() == 2 {
+                    let a_raw = self.emit_expr(&args[0], locals);
+                    let b_raw = self.emit_expr(&args[1], locals);
+                    if self.is_float_expr(&args[0]) || self.is_float_expr(&args[1]) {
+                        let af = if self.is_float_expr(&args[0]) { self.unbox_f64(&a_raw) } else {
+                            let c = self.tmp(); writeln!(self.out, "  {} = sitofp i64 {} to double", c, a_raw).ok(); c
+                        };
+                        let bf = if self.is_float_expr(&args[1]) { self.unbox_f64(&b_raw) } else {
+                            let c = self.tmp(); writeln!(self.out, "  {} = sitofp i64 {} to double", c, b_raw).ok(); c
+                        };
+                        let sym = if canonical == "min" { "@llvm.minnum.f64" } else { "@llvm.maxnum.f64" };
+                        let res_f = self.tmp();
+                        writeln!(self.out, "  {} = call double {}(double {}, double {})", res_f, sym, af, bf).ok();
+                        let boxed = self.tmp();
+                        writeln!(self.out, "  {} = bitcast double {} to i64", boxed, res_f).ok();
+                        return boxed;
+                    } else {
+                        let pred = if canonical == "min" { "slt" } else { "sgt" };
+                        let cmp = self.tmp();
+                        let res_i = self.tmp();
+                        writeln!(self.out, "  {} = icmp {} i64 {}, {}", cmp, pred, a_raw, b_raw).ok();
+                        writeln!(self.out, "  {} = select i1 {}, i64 {}, i64 {}", res_i, cmp, a_raw, b_raw).ok();
+                        return res_i;
+                    }
+                }
+
+                // clamp(x, lo, hi): int or float
+                if canonical == "clamp" && args.len() == 3 {
+                    let x_raw = self.emit_expr(&args[0], locals);
+                    let lo_raw = self.emit_expr(&args[1], locals);
+                    let hi_raw = self.emit_expr(&args[2], locals);
+                    if self.is_float_expr(&args[0]) || self.is_float_expr(&args[1]) || self.is_float_expr(&args[2]) {
+                        let xf = if self.is_float_expr(&args[0]) { self.unbox_f64(&x_raw) } else {
+                            let c = self.tmp(); writeln!(self.out, "  {} = sitofp i64 {} to double", c, x_raw).ok(); c
+                        };
+                        let lof = if self.is_float_expr(&args[1]) { self.unbox_f64(&lo_raw) } else {
+                            let c = self.tmp(); writeln!(self.out, "  {} = sitofp i64 {} to double", c, lo_raw).ok(); c
+                        };
+                        let hif = if self.is_float_expr(&args[2]) { self.unbox_f64(&hi_raw) } else {
+                            let c = self.tmp(); writeln!(self.out, "  {} = sitofp i64 {} to double", c, hi_raw).ok(); c
+                        };
+                        let t1 = self.tmp();
+                        let t2 = self.tmp();
+                        let boxed = self.tmp();
+                        writeln!(self.out, "  {} = call double @llvm.minnum.f64(double {}, double {})", t1, xf, hif).ok();
+                        writeln!(self.out, "  {} = call double @llvm.maxnum.f64(double {}, double {})", t2, t1, lof).ok();
+                        writeln!(self.out, "  {} = bitcast double {} to i64", boxed, t2).ok();
+                        return boxed;
+                    } else {
+                        let c1 = self.tmp();
+                        let t1 = self.tmp();
+                        let c2 = self.tmp();
+                        let t2 = self.tmp();
+                        writeln!(self.out, "  {} = icmp slt i64 {}, {}", c1, x_raw, hi_raw).ok();
+                        writeln!(self.out, "  {} = select i1 {}, i64 {}, i64 {}", t1, c1, x_raw, hi_raw).ok();
+                        writeln!(self.out, "  {} = icmp sgt i64 {}, {}", c2, t1, lo_raw).ok();
+                        writeln!(self.out, "  {} = select i1 {}, i64 {}, i64 {}", t2, c2, t1, lo_raw).ok();
+                        return t2;
+                    }
+                }
+
                 let mut arg_strs = Vec::new();
                 for arg in args {
                     arg_strs.push(self.emit_expr(arg, locals));
@@ -1415,7 +1589,10 @@ impl LlvmEmitter {
     fn is_float_expr(&self, e: &Expr) -> bool {
         match &e.kind {
             ExprKind::Lit(Lit::Float(_)) => true,
-            ExprKind::Path(segs) if segs.len() == 1 => self.float_vars.contains(&segs[0]),
+            ExprKind::Path(segs) if segs.len() == 1 => {
+                self.float_vars.contains(&segs[0])
+                    || matches!(segs[0].as_str(), "PI" | "E" | "TAU" | "পাই")
+            }
             ExprKind::Paren(inner) => self.is_float_expr(inner),
             ExprKind::Cast { ty, .. } => Self::is_float_ty(ty),
             ExprKind::Unary { op: UnOp::Neg, expr } => self.is_float_expr(expr),
@@ -1423,12 +1600,34 @@ impl LlvmEmitter {
                 matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Rem)
                     && (self.is_float_expr(left) || self.is_float_expr(right))
             }
-            ExprKind::Call { callee, .. } => {
+            ExprKind::Call { callee, args } => {
                 if let ExprKind::Path(segs) = &callee.kind {
-                    segs.len() == 1 && self.fn_ret_floats.contains(&segs[0])
-                } else {
-                    false
+                    if segs.len() == 1 {
+                        let cname = match segs[0].as_str() {
+                            "পরমমান" => "abs",
+                            "বর্গমূল" => "sqrt",
+                            "ঘাত" => "pow",
+                            "সর্বনিম্ন" => "min",
+                            "সর্বোচ্চ" => "max",
+                            "সীমাবদ্ধ" => "clamp",
+                            "সাইন" => "sin",
+                            "কস" => "cos",
+                            "ট্যান" => "tan",
+                            "ফ্লোর" => "floor",
+                            "সিল" => "ceil",
+                            "রাউন্ড" => "round",
+                            other => other,
+                        };
+                        if matches!(cname, "sqrt" | "pow" | "sin" | "cos" | "tan" | "floor" | "ceil" | "round") {
+                            return true;
+                        }
+                        if matches!(cname, "abs" | "min" | "max" | "clamp") {
+                            return args.iter().any(|a| self.is_float_expr(a));
+                        }
+                        return self.fn_ret_floats.contains(&segs[0]);
+                    }
                 }
+                false
             }
             _ => false,
         }
