@@ -400,7 +400,7 @@ pub fn c_link_flags(file: &File) -> Vec<&'static str> {
     gen.uses_sqlite = dbg_ast.contains("\"sqlite_open\"")
         || dbg_ast.contains("\"sqlite_exec\"")
         || dbg_ast.contains("\"sqlite_query\"")
-        || dbg_ast.contains("\"sqlite_close\"")
+        || dbg_ast.contains("\"sqlite_close\"") || dbg_ast.contains("\"sqlite_prepare\"")
         || dbg_ast.contains("\"এসকিউএল_খোলো\"")
         || dbg_ast.contains("\"এসকিউএল_চালাও\"")
         || dbg_ast.contains("\"এসকিউএল_খোঁজো\"")
@@ -1122,7 +1122,7 @@ impl CEmitter {
             || dbg_ast.contains("\"টিসিপি_বন্ধ\"")
             || dbg_ast.contains("\"এইচটিটিপি_উত্তর\"");
         self.uses_json = dbg_ast.contains("\"json_get_str\"") || dbg_ast.contains("\"json_get_int\"") || dbg_ast.contains("\"json_array_len\"") || dbg_ast.contains("\"json_array_get\"") || dbg_ast.contains("\"json_obj_str\"") || dbg_ast.contains("\"json_obj_int\"") || dbg_ast.contains("\"জেসন_নাও_স্ট্রিং\"") || dbg_ast.contains("\"জেসন_নাও_সংখ্যা\"") || dbg_ast.contains("\"জেসন_তালিকা_দৈর্ঘ্য\"") || dbg_ast.contains("\"জেসন_তালিকা_নাও\"") || dbg_ast.contains("\"জেসন_গড়ো_স্ট্রিং\"") || dbg_ast.contains("\"জেসন_গড়ো_সংখ্যা\"");
-        self.uses_sqlite = dbg_ast.contains("\"sqlite_open\"") || dbg_ast.contains("\"sqlite_exec\"") || dbg_ast.contains("\"sqlite_query\"") || dbg_ast.contains("\"sqlite_close\"") || dbg_ast.contains("\"এসকিউএল_খোলো\"") || dbg_ast.contains("\"এসকিউএল_চালাও\"") || dbg_ast.contains("\"এসকিউএল_খোঁজো\"") || dbg_ast.contains("\"এসকিউএল_বন্ধ\"");
+        self.uses_sqlite = dbg_ast.contains("\"sqlite_open\"") || dbg_ast.contains("\"sqlite_exec\"") || dbg_ast.contains("\"sqlite_query\"") || dbg_ast.contains("\"sqlite_close\"") || dbg_ast.contains("\"sqlite_prepare\"") || dbg_ast.contains("\"এসকিউএল_খোলো\"") || dbg_ast.contains("\"এসকিউএল_চালাও\"") || dbg_ast.contains("\"এসকিউএল_খোঁজো\"") || dbg_ast.contains("\"এসকিউএল_বন্ধ\"");
         let dbg_ast = format!("{:?}", file);
         self.uses_cli_args = dbg_ast.contains("\"args_count\"")
             || dbg_ast.contains("\"arg_at\"")
@@ -1194,7 +1194,7 @@ impl CEmitter {
             || dbg_ast.contains("\"টিসিপি_বন্ধ\"")
             || dbg_ast.contains("\"এইচটিটিপি_উত্তর\"");
         self.uses_json = dbg_ast.contains("\"json_get_str\"") || dbg_ast.contains("\"json_get_int\"") || dbg_ast.contains("\"json_array_len\"") || dbg_ast.contains("\"json_array_get\"") || dbg_ast.contains("\"json_obj_str\"") || dbg_ast.contains("\"json_obj_int\"") || dbg_ast.contains("\"জেসন_নাও_স্ট্রিং\"") || dbg_ast.contains("\"জেসন_নাও_সংখ্যা\"") || dbg_ast.contains("\"জেসন_তালিকা_দৈর্ঘ্য\"") || dbg_ast.contains("\"জেসন_তালিকা_নাও\"") || dbg_ast.contains("\"জেসন_গড়ো_স্ট্রিং\"") || dbg_ast.contains("\"জেসন_গড়ো_সংখ্যা\"");
-        self.uses_sqlite = dbg_ast.contains("\"sqlite_open\"") || dbg_ast.contains("\"sqlite_exec\"") || dbg_ast.contains("\"sqlite_query\"") || dbg_ast.contains("\"sqlite_close\"") || dbg_ast.contains("\"এসকিউএল_খোলো\"") || dbg_ast.contains("\"এসকিউএল_চালাও\"") || dbg_ast.contains("\"এসকিউএল_খোঁজো\"") || dbg_ast.contains("\"এসকিউএল_বন্ধ\"");
+        self.uses_sqlite = dbg_ast.contains("\"sqlite_open\"") || dbg_ast.contains("\"sqlite_exec\"") || dbg_ast.contains("\"sqlite_query\"") || dbg_ast.contains("\"sqlite_close\"") || dbg_ast.contains("\"sqlite_prepare\"") || dbg_ast.contains("\"এসকিউএল_খোলো\"") || dbg_ast.contains("\"এসকিউএল_চালাও\"") || dbg_ast.contains("\"এসকিউএল_খোঁজো\"") || dbg_ast.contains("\"এসকিউএল_বন্ধ\"");
         let dbg_ast = format!("{:?}", file);
         self.uses_cli_args = dbg_ast.contains("\"args_count\"")
             || dbg_ast.contains("\"arg_at\"")
@@ -1266,7 +1266,7 @@ impl CEmitter {
             || dbg_ast.contains("\"টিসিপি_বন্ধ\"")
             || dbg_ast.contains("\"এইচটিটিপি_উত্তর\"");
         self.uses_json = dbg_ast.contains("\"json_get_str\"") || dbg_ast.contains("\"json_get_int\"") || dbg_ast.contains("\"json_array_len\"") || dbg_ast.contains("\"json_array_get\"") || dbg_ast.contains("\"json_obj_str\"") || dbg_ast.contains("\"json_obj_int\"") || dbg_ast.contains("\"জেসন_নাও_স্ট্রিং\"") || dbg_ast.contains("\"জেসন_নাও_সংখ্যা\"") || dbg_ast.contains("\"জেসন_তালিকা_দৈর্ঘ্য\"") || dbg_ast.contains("\"জেসন_তালিকা_নাও\"") || dbg_ast.contains("\"জেসন_গড়ো_স্ট্রিং\"") || dbg_ast.contains("\"জেসন_গড়ো_সংখ্যা\"");
-        self.uses_sqlite = dbg_ast.contains("\"sqlite_open\"") || dbg_ast.contains("\"sqlite_exec\"") || dbg_ast.contains("\"sqlite_query\"") || dbg_ast.contains("\"sqlite_close\"") || dbg_ast.contains("\"এসকিউএল_খোলো\"") || dbg_ast.contains("\"এসকিউএল_চালাও\"") || dbg_ast.contains("\"এসকিউএল_খোঁজো\"") || dbg_ast.contains("\"এসকিউএল_বন্ধ\"");
+        self.uses_sqlite = dbg_ast.contains("\"sqlite_open\"") || dbg_ast.contains("\"sqlite_exec\"") || dbg_ast.contains("\"sqlite_query\"") || dbg_ast.contains("\"sqlite_close\"") || dbg_ast.contains("\"sqlite_prepare\"") || dbg_ast.contains("\"এসকিউএল_খোলো\"") || dbg_ast.contains("\"এসকিউএল_চালাও\"") || dbg_ast.contains("\"এসকিউএল_খোঁজো\"") || dbg_ast.contains("\"এসকিউএল_বন্ধ\"");
         if !self.bare {
             writeln!(self.out, "#include <stdio.h>").ok();
         }
@@ -2174,6 +2174,40 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
             writeln!(self.out, "        aster_sqlite_handles[h] = NULL;").ok();
             writeln!(self.out, "    }}").ok();
             writeln!(self.out, "}}").ok();
+        }
+        if !self.bare && self.uses_sqlite {
+            self.out.push_str(r#"static sqlite3_stmt* aster_sqlite_stmts[128];
+__attribute__((unused)) static long long aster_sqlite_prepare(long long h, const char* sql) {
+    if (h <= 0 || h >= 64 || !aster_sqlite_handles[h] || !sql) return -1;
+    int slot = -1;
+    for (int i = 1; i < 128; i++) { if (!aster_sqlite_stmts[i]) { slot = i; break; } }
+    if (slot < 0) return -1;
+    sqlite3_stmt* stmt = NULL;
+    if (sqlite3_prepare_v2(aster_sqlite_handles[h], sql, -1, &stmt, NULL) != SQLITE_OK || !stmt) return -1;
+    aster_sqlite_stmts[slot] = stmt;
+    return (long long)slot;
+}
+__attribute__((unused)) static long long aster_sqlite_bind_int(long long sh, long long idx, long long val) {
+    if (sh <= 0 || sh >= 128 || !aster_sqlite_stmts[sh]) return -1;
+    return (sqlite3_bind_int64(aster_sqlite_stmts[sh], (int)idx, val) == SQLITE_OK) ? 0 : -1;
+}
+__attribute__((unused)) static long long aster_sqlite_bind_str(long long sh, long long idx, const char* val) {
+    if (sh <= 0 || sh >= 128 || !aster_sqlite_stmts[sh]) return -1;
+    return (sqlite3_bind_text(aster_sqlite_stmts[sh], (int)idx, val ? val : "", -1, SQLITE_STATIC) == SQLITE_OK) ? 0 : -1;
+}
+__attribute__((unused)) static long long aster_sqlite_step(long long sh) {
+    if (sh <= 0 || sh >= 128 || !aster_sqlite_stmts[sh]) return -1;
+    int rc = sqlite3_step(aster_sqlite_stmts[sh]);
+    sqlite3_reset(aster_sqlite_stmts[sh]);
+    return (rc == SQLITE_DONE || rc == SQLITE_ROW) ? 0 : -1;
+}
+__attribute__((unused)) static void aster_sqlite_finalize(long long sh) {
+    if (sh > 0 && sh < 128 && aster_sqlite_stmts[sh]) {
+        sqlite3_finalize(aster_sqlite_stmts[sh]);
+        aster_sqlite_stmts[sh] = NULL;
+    }
+}
+"#);
         }
         if !self.bare && self.uses_cli_args {
             writeln!(self.out, "static int __aster_argc = 0;").ok();
@@ -5347,6 +5381,11 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                         "sqlite_exec" | "এসকিউএল_চালাও" => "aster_sqlite_exec".to_string(),
                         "sqlite_query" | "এসকিউএল_খোঁজো" => "aster_sqlite_query".to_string(),
                         "sqlite_close" | "এসকিউএল_বন্ধ" => "aster_sqlite_close".to_string(),
+                        "sqlite_prepare" | "এসকিউএল_প্রস্তুত" => "aster_sqlite_prepare".to_string(),
+                        "sqlite_bind_int" | "এসকিউএল_বাইন্ড_সংখ্যা" => "aster_sqlite_bind_int".to_string(),
+                        "sqlite_bind_str" | "এসকিউএল_বাইন্ড_স্ট্রিং" => "aster_sqlite_bind_str".to_string(),
+                        "sqlite_step" | "এসকিউএল_ধাপ" => "aster_sqlite_step".to_string(),
+                        "sqlite_finalize" | "এসকিউএল_সমাপ্ত" => "aster_sqlite_finalize".to_string(),
                         "ws_upgrade" | "ডব্লিউএস_আপগ্রেড" => "aster_ws_upgrade".to_string(),
                         "ws_send" | "ডব্লিউএস_পাঠাও" => "aster_ws_send".to_string(),
                         "ws_recv" | "ডব্লিউএস_পড়ো" => "aster_ws_recv".to_string(),
