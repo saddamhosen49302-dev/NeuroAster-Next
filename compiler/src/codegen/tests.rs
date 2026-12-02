@@ -2819,3 +2819,34 @@ fn main() -> int {
     assert!(c_out.contains("free(item);"), "expected RAII free(item)");
     assert!(c_out.contains("free(lang);"), "expected RAII free(lang)");
 }
+
+#[test]
+fn os_mutex_synchronization_c_codegen() {
+    let src = r#"
+fn main() -> int {
+    let mtx = mutex_new();
+    let bmtx = মিউটেক্স_নতুন();
+    let v = vec_new();
+    mutex_lock(mtx);
+    vec_push_int(v, 100);
+    mutex_unlock(mtx);
+
+    মিউটেক্স_লক(bmtx);
+    vec_push_int(v, 200);
+    মিউটেক্স_আনলক(bmtx);
+
+    vec_free(v);
+    mutex_free(mtx);
+    মিউটেক্স_মুক্ত(bmtx);
+    return 0;
+}
+"#;
+    let ast = crate::parse_source(src).expect("parse failed");
+    let c_out = crate::codegen::emit_c(&ast).expect("emit_c failed");
+    assert!(c_out.contains("aster_mutex_new("), "expected aster_mutex_new in C");
+    assert!(c_out.contains("aster_mutex_lock("), "expected aster_mutex_lock in C");
+    assert!(c_out.contains("aster_mutex_unlock("), "expected aster_mutex_unlock in C");
+    assert!(c_out.contains("aster_mutex_free("), "expected aster_mutex_free in C");
+    assert!(c_out.contains("InitializeCriticalSection"), "expected Windows CRITICAL_SECTION");
+    assert!(c_out.contains("pthread_mutex_init"), "expected POSIX pthread_mutex_init");
+}

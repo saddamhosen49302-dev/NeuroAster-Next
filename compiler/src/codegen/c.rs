@@ -1069,7 +1069,15 @@ impl CEmitter {
             || dbg_ast.contains("\"লাইন_পড়ো\"")
             || dbg_ast.contains("\"এনভ_নাও\"")
             || dbg_ast.contains("\"থ্রেড_চালো\"")
-            || dbg_ast.contains("\"থ্রেড_অপেক্ষা\"");
+            || dbg_ast.contains("\"থ্রেড_অপেক্ষা\"")
+            || dbg_ast.contains("\"mutex_new\"")
+            || dbg_ast.contains("\"mutex_lock\"")
+            || dbg_ast.contains("\"mutex_unlock\"")
+            || dbg_ast.contains("\"mutex_free\"")
+            || dbg_ast.contains("\"মিউটেক্স_নতুন\"")
+            || dbg_ast.contains("\"মিউটেক্স_লক\"")
+            || dbg_ast.contains("\"মিউটেক্স_আনলক\"")
+            || dbg_ast.contains("\"মিউটেক্স_মুক্ত\"");
         self.uses_https = dbg_ast.contains("\"https_get\"")
             || dbg_ast.contains("\"https_post\"")
             || dbg_ast.contains("\"এইচটিটিপিএস_গেট\"")
@@ -1120,7 +1128,15 @@ impl CEmitter {
             || dbg_ast.contains("\"লাইন_পড়ো\"")
             || dbg_ast.contains("\"এনভ_নাও\"")
             || dbg_ast.contains("\"থ্রেড_চালো\"")
-            || dbg_ast.contains("\"থ্রেড_অপেক্ষা\"");
+            || dbg_ast.contains("\"থ্রেড_অপেক্ষা\"")
+            || dbg_ast.contains("\"mutex_new\"")
+            || dbg_ast.contains("\"mutex_lock\"")
+            || dbg_ast.contains("\"mutex_unlock\"")
+            || dbg_ast.contains("\"mutex_free\"")
+            || dbg_ast.contains("\"মিউটেক্স_নতুন\"")
+            || dbg_ast.contains("\"মিউটেক্স_লক\"")
+            || dbg_ast.contains("\"মিউটেক্স_আনলক\"")
+            || dbg_ast.contains("\"মিউটেক্স_মুক্ত\"");
         self.uses_https = dbg_ast.contains("\"https_get\"")
             || dbg_ast.contains("\"https_post\"")
             || dbg_ast.contains("\"এইচটিটিপিএস_গেট\"")
@@ -1171,7 +1187,15 @@ impl CEmitter {
             || dbg_ast.contains("\"লাইন_পড়ো\"")
             || dbg_ast.contains("\"এনভ_নাও\"")
             || dbg_ast.contains("\"থ্রেড_চালো\"")
-            || dbg_ast.contains("\"থ্রেড_অপেক্ষা\"");
+            || dbg_ast.contains("\"থ্রেড_অপেক্ষা\"")
+            || dbg_ast.contains("\"mutex_new\"")
+            || dbg_ast.contains("\"mutex_lock\"")
+            || dbg_ast.contains("\"mutex_unlock\"")
+            || dbg_ast.contains("\"mutex_free\"")
+            || dbg_ast.contains("\"মিউটেক্স_নতুন\"")
+            || dbg_ast.contains("\"মিউটেক্স_লক\"")
+            || dbg_ast.contains("\"মিউটেক্স_আনলক\"")
+            || dbg_ast.contains("\"মিউটেক্স_মুক্ত\"");
         self.uses_https = dbg_ast.contains("\"https_get\"")
             || dbg_ast.contains("\"https_post\"")
             || dbg_ast.contains("\"এইচটিটিপিএস_গেট\"")
@@ -1699,6 +1723,28 @@ impl CEmitter {
             writeln!(self.out, "    CloseHandle(h);").ok();
             writeln!(self.out, "    return 0;").ok();
             writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_mutex_new(void) {{").ok();
+            writeln!(self.out, "    CRITICAL_SECTION* cs = (CRITICAL_SECTION*)malloc(sizeof(CRITICAL_SECTION));").ok();
+            writeln!(self.out, "    if (!cs) return -1;").ok();
+            writeln!(self.out, "    InitializeCriticalSection(cs);").ok();
+            writeln!(self.out, "    return (long long)(intptr_t)cs;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_mutex_lock(long long h) {{").ok();
+            writeln!(self.out, "    if (h <= 0) return -1;").ok();
+            writeln!(self.out, "    EnterCriticalSection((CRITICAL_SECTION*)(intptr_t)h);").ok();
+            writeln!(self.out, "    return 0;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_mutex_unlock(long long h) {{").ok();
+            writeln!(self.out, "    if (h <= 0) return -1;").ok();
+            writeln!(self.out, "    LeaveCriticalSection((CRITICAL_SECTION*)(intptr_t)h);").ok();
+            writeln!(self.out, "    return 0;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static void aster_mutex_free(long long h) {{").ok();
+            writeln!(self.out, "    if (h <= 0) return;").ok();
+            writeln!(self.out, "    CRITICAL_SECTION* cs = (CRITICAL_SECTION*)(intptr_t)h;").ok();
+            writeln!(self.out, "    DeleteCriticalSection(cs);").ok();
+            writeln!(self.out, "    free(cs);").ok();
+            writeln!(self.out, "}}").ok();
             writeln!(self.out, "#else").ok();
             writeln!(self.out, "#include <pthread.h>").ok();
             writeln!(self.out, "static void* aster_posix_thread_entry(void* param) {{").ok();
@@ -1721,6 +1767,26 @@ impl CEmitter {
             writeln!(self.out, "    pthread_join(*th, NULL);").ok();
             writeln!(self.out, "    free(th);").ok();
             writeln!(self.out, "    return 0;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_mutex_new(void) {{").ok();
+            writeln!(self.out, "    pthread_mutex_t* mtx = (pthread_mutex_t*)malloc(sizeof(pthread_mutex_t));").ok();
+            writeln!(self.out, "    if (!mtx) return -1;").ok();
+            writeln!(self.out, "    if (pthread_mutex_init(mtx, NULL) != 0) {{ free(mtx); return -1; }}").ok();
+            writeln!(self.out, "    return (long long)(intptr_t)mtx;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_mutex_lock(long long h) {{").ok();
+            writeln!(self.out, "    if (h <= 0) return -1;").ok();
+            writeln!(self.out, "    return pthread_mutex_lock((pthread_mutex_t*)(intptr_t)h) == 0 ? 0 : -1;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_mutex_unlock(long long h) {{").ok();
+            writeln!(self.out, "    if (h <= 0) return -1;").ok();
+            writeln!(self.out, "    return pthread_mutex_unlock((pthread_mutex_t*)(intptr_t)h) == 0 ? 0 : -1;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static void aster_mutex_free(long long h) {{").ok();
+            writeln!(self.out, "    if (h <= 0) return;").ok();
+            writeln!(self.out, "    pthread_mutex_t* mtx = (pthread_mutex_t*)(intptr_t)h;").ok();
+            writeln!(self.out, "    pthread_mutex_destroy(mtx);").ok();
+            writeln!(self.out, "    free(mtx);").ok();
             writeln!(self.out, "}}").ok();
             writeln!(self.out, "#endif").ok();
         }
@@ -4926,6 +4992,10 @@ impl CEmitter {
                         "env_get" | "এনভ_নাও" => "aster_env_get".to_string(),
                         "thread_spawn" | "থ্রেড_চালো" => "aster_thread_spawn".to_string(),
                         "thread_join" | "থ্রেড_অপেক্ষা" => "aster_thread_join".to_string(),
+                        "mutex_new" | "মিউটেক্স_নতুন" => "aster_mutex_new".to_string(),
+                        "mutex_lock" | "মিউটেক্স_লক" => "aster_mutex_lock".to_string(),
+                        "mutex_unlock" | "মিউটেক্স_আনলক" => "aster_mutex_unlock".to_string(),
+                        "mutex_free" | "মিউটেক্স_মুক্ত" => "aster_mutex_free".to_string(),
                         "vec_new" | "ভেক্টর_নতুন" => "aster_vec_new".to_string(),
                         "vec_push_int" | "ভেক্টর_যোগ_সংখ্যা" => "aster_vec_push_int".to_string(),
                         "vec_get_int" | "ভেক্টর_নাও_সংখ্যা" => "aster_vec_get_int".to_string(),
@@ -5978,7 +6048,7 @@ impl CEmitter {
                     if matches!(mname, "write_file" | "ফাইল_লেখো" | "ws_upgrade" | "ডব্লিউএস_আপগ্রেড" | "map_has" | "ম্যাপ_আছে") {
                         return Some(CType::Bool);
                     }
-                    if matches!(mname, "args_count" | "আর্গুমেন্ট_সংখ্যা" | "tcp_listen" | "টিসিপি_শোনো" | "tcp_accept" | "টিসিপি_গ্রহণ" | "tcp_connect" | "টিসিপি_যুক্ত" | "tcp_write" | "টিসিপি_লেখো" | "thread_spawn" | "থ্রেড_চালো" | "thread_join" | "থ্রেড_অপেক্ষা" | "sqlite_open" | "এসকিউএল_খোলো" | "sqlite_exec" | "এসকিউএল_চালাও" | "ws_send" | "ডব্লিউএস_পাঠাও" | "vec_new" | "ভেক্টর_নতুন" | "vec_push_int" | "ভেক্টর_যোগ_সংখ্যা" | "vec_get_int" | "ভেক্টর_নাও_সংখ্যা" | "vec_push_str" | "ভেক্টর_যোগ_স্ট্রিং" | "vec_len" | "ভেক্টর_দৈর্ঘ্য" | "map_new" | "ম্যাপ_নতুন" | "map_set_int" | "ম্যাপ_রাখো_সংখ্যা" | "map_get_int" | "ম্যাপ_নাও_সংখ্যা" | "map_set_str" | "ম্যাপ_রাখো_স্ট্রিং" | "map_len" | "ম্যাপ_দৈর্ঘ্য") {
+                    if matches!(mname, "args_count" | "আর্গুমেন্ট_সংখ্যা" | "tcp_listen" | "টিসিপি_শোনো" | "tcp_accept" | "টিসিপি_গ্রহণ" | "tcp_connect" | "টিসিপি_যুক্ত" | "tcp_write" | "টিসিপি_লেখো" | "thread_spawn" | "থ্রেড_চালো" | "thread_join" | "থ্রেড_অপেক্ষা" | "mutex_new" | "মিউটেক্স_নতুন" | "mutex_lock" | "মিউটেক্স_লক" | "mutex_unlock" | "মিউটেক্স_আনলক" | "sqlite_open" | "এসকিউএল_খোলো" | "sqlite_exec" | "এসকিউএল_চালাও" | "ws_send" | "ডব্লিউএস_পাঠাও" | "vec_new" | "ভেক্টর_নতুন" | "vec_push_int" | "ভেক্টর_যোগ_সংখ্যা" | "vec_get_int" | "ভেক্টর_নাও_সংখ্যা" | "vec_push_str" | "ভেক্টর_যোগ_স্ট্রিং" | "vec_len" | "ভেক্টর_দৈর্ঘ্য" | "map_new" | "ম্যাপ_নতুন" | "map_set_int" | "ম্যাপ_রাখো_সংখ্যা" | "map_get_int" | "ম্যাপ_নাও_সংখ্যা" | "map_set_str" | "ম্যাপ_রাখো_স্ট্রিং" | "map_len" | "ম্যাপ_দৈর্ঘ্য") {
                         return Some(CType::Int);
                     }
                     if matches!(mname, "sqrt" | "pow" | "sin" | "cos" | "tan" | "floor" | "ceil" | "round") {

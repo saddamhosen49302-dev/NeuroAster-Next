@@ -2207,6 +2207,50 @@ impl Checker {
                                 }
                                 return SemTy::Int;
                             }
+                            "mutex_new" => {
+                                if !args.is_empty() {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`mutex_new` takes 0 arguments, got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                return SemTy::Int;
+                            }
+                            "mutex_lock" | "mutex_unlock" => {
+                                if args.len() != 1 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`{}` takes 1 argument (handle: int), got {}", canonical_name, args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let hty = self.check_expr(&args[0], collector);
+                                if hty != SemTy::Int && hty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`{}` handle must be `int`, got {:?}", canonical_name, hty),
+                                        args[0].span,
+                                    ));
+                                }
+                                return SemTy::Int;
+                            }
+                            "mutex_free" => {
+                                if args.len() != 1 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`mutex_free` takes 1 argument (handle: int), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let hty = self.check_expr(&args[0], collector);
+                                if hty != SemTy::Int && hty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`mutex_free` handle must be `int`, got {:?}", hty),
+                                        args[0].span,
+                                    ));
+                                }
+                                return SemTy::Unit;
+                            }
                             "vec_new" | "map_new" => {
                                 if !args.is_empty() {
                                     collector.emit(Diagnostic::error(
