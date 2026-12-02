@@ -2787,3 +2787,35 @@ fn main() -> int {
     assert!(c_out.contains("free(line);"), "expected RAII free(line)");
     assert!(c_out.contains("free(env_val);"), "expected RAII free(env_val)");
 }
+
+#[test]
+fn dynamic_vec_and_hashmap_c_codegen_and_raii() {
+    let src = r#"
+fn main() -> int {
+    let v = vec_new();
+    vec_push_int(v, 42);
+    vec_push_str(v, "Dhaka");
+    let item = vec_get_str(v, 1);
+
+    let m = ম্যাপ_নতুন();
+    map_set_int(m, "port", 8080);
+    ম্যাপ_রাখো_স্ট্রিং(m, "lang", "Aster");
+    let lang = ম্যাপ_নাও_স্ট্রিং(m, "lang");
+
+    if map_has(m, "port") && vec_len(v) == 2 && map_len(m) == 2 {
+        print(item);
+        print(lang);
+    }
+    vec_free(v);
+    ম্যাপ_মুক্ত(m);
+    return 0;
+}
+"#;
+    let ast = crate::parse_source(src).expect("parse failed");
+    let c_out = crate::codegen::emit_c(&ast).expect("emit_c failed");
+    assert!(c_out.contains("aster_vec_new("), "expected aster_vec_new in C");
+    assert!(c_out.contains("aster_map_new("), "expected aster_map_new in C");
+    assert!(c_out.contains("aster_fnv1a("), "expected FNV-1a hash in C");
+    assert!(c_out.contains("free(item);"), "expected RAII free(item)");
+    assert!(c_out.contains("free(lang);"), "expected RAII free(lang)");
+}

@@ -2207,6 +2207,256 @@ impl Checker {
                                 }
                                 return SemTy::Int;
                             }
+                            "vec_new" | "map_new" => {
+                                if !args.is_empty() {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`{}` takes 0 arguments, got {}", canonical_name, args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                return SemTy::Int;
+                            }
+                            "vec_len" | "map_len" => {
+                                if args.len() != 1 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`{}` takes 1 argument (handle: int), got {}", canonical_name, args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let hty = self.check_expr(&args[0], collector);
+                                if hty != SemTy::Int && hty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`{}` handle must be `int`, got {:?}", canonical_name, hty),
+                                        args[0].span,
+                                    ));
+                                }
+                                return SemTy::Int;
+                            }
+                            "vec_free" | "map_free" => {
+                                if args.len() != 1 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`{}` takes 1 argument (handle: int), got {}", canonical_name, args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let hty = self.check_expr(&args[0], collector);
+                                if hty != SemTy::Int && hty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`{}` handle must be `int`, got {:?}", canonical_name, hty),
+                                        args[0].span,
+                                    ));
+                                }
+                                return SemTy::Unit;
+                            }
+                            "vec_push_int" | "vec_get_int" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`{}` takes 2 arguments, got {}", canonical_name, args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let hty = self.check_expr(&args[0], collector);
+                                let vty = self.check_expr(&args[1], collector);
+                                if hty != SemTy::Int && hty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`{}` handle must be `int`, got {:?}", canonical_name, hty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if vty != SemTy::Int && vty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`{}` second argument must be `int`, got {:?}", canonical_name, vty),
+                                        args[1].span,
+                                    ));
+                                }
+                                return SemTy::Int;
+                            }
+                            "vec_push_str" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`vec_push_str` takes 2 arguments (handle: int, val: string), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let hty = self.check_expr(&args[0], collector);
+                                let sty = self.check_expr(&args[1], collector);
+                                if hty != SemTy::Int && hty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`vec_push_str` handle must be `int`, got {:?}", hty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if sty != SemTy::String && sty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`vec_push_str` value must be `string`, got {:?}", sty),
+                                        args[1].span,
+                                    ));
+                                }
+                                return SemTy::Int;
+                            }
+                            "vec_get_str" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`vec_get_str` takes 2 arguments (handle: int, index: int), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let hty = self.check_expr(&args[0], collector);
+                                let ity = self.check_expr(&args[1], collector);
+                                if hty != SemTy::Int && hty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`vec_get_str` handle must be `int`, got {:?}", hty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if ity != SemTy::Int && ity != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`vec_get_str` index must be `int`, got {:?}", ity),
+                                        args[1].span,
+                                    ));
+                                }
+                                return SemTy::String;
+                            }
+                            "map_set_int" => {
+                                if args.len() != 3 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`map_set_int` takes 3 arguments (handle: int, key: string, val: int), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let hty = self.check_expr(&args[0], collector);
+                                let kty = self.check_expr(&args[1], collector);
+                                let vty = self.check_expr(&args[2], collector);
+                                if hty != SemTy::Int && hty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`map_set_int` handle must be `int`, got {:?}", hty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if kty != SemTy::String && kty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`map_set_int` key must be `string`, got {:?}", kty),
+                                        args[1].span,
+                                    ));
+                                }
+                                if vty != SemTy::Int && vty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`map_set_int` value must be `int`, got {:?}", vty),
+                                        args[2].span,
+                                    ));
+                                }
+                                return SemTy::Int;
+                            }
+                            "map_set_str" => {
+                                if args.len() != 3 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`map_set_str` takes 3 arguments (handle: int, key: string, val: string), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let hty = self.check_expr(&args[0], collector);
+                                let kty = self.check_expr(&args[1], collector);
+                                let vty = self.check_expr(&args[2], collector);
+                                if hty != SemTy::Int && hty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`map_set_str` handle must be `int`, got {:?}", hty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if kty != SemTy::String && kty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`map_set_str` key must be `string`, got {:?}", kty),
+                                        args[1].span,
+                                    ));
+                                }
+                                if vty != SemTy::String && vty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`map_set_str` value must be `string`, got {:?}", vty),
+                                        args[2].span,
+                                    ));
+                                }
+                                return SemTy::Int;
+                            }
+                            "map_get_int" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`map_get_int` takes 2 arguments (handle: int, key: string), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let hty = self.check_expr(&args[0], collector);
+                                let kty = self.check_expr(&args[1], collector);
+                                if hty != SemTy::Int && hty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`map_get_int` handle must be `int`, got {:?}", hty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if kty != SemTy::String && kty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`map_get_int` key must be `string`, got {:?}", kty),
+                                        args[1].span,
+                                    ));
+                                }
+                                return SemTy::Int;
+                            }
+                            "map_get_str" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`map_get_str` takes 2 arguments (handle: int, key: string), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let hty = self.check_expr(&args[0], collector);
+                                let kty = self.check_expr(&args[1], collector);
+                                if hty != SemTy::Int && hty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`map_get_str` handle must be `int`, got {:?}", hty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if kty != SemTy::String && kty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`map_get_str` key must be `string`, got {:?}", kty),
+                                        args[1].span,
+                                    ));
+                                }
+                                return SemTy::String;
+                            }
+                            "map_has" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`map_has` takes 2 arguments (handle: int, key: string), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let hty = self.check_expr(&args[0], collector);
+                                let kty = self.check_expr(&args[1], collector);
+                                if hty != SemTy::Int && hty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`map_has` handle must be `int`, got {:?}", hty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if kty != SemTy::String && kty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`map_has` key must be `string`, got {:?}", kty),
+                                        args[1].span,
+                                    ));
+                                }
+                                return SemTy::Bool;
+                            }
                             "sqlite_open" => {
                                 if args.len() != 1 {
                                     collector.emit(Diagnostic::error(

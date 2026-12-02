@@ -488,6 +488,7 @@ struct CEmitter {
     uses_ws: bool,
     uses_https: bool,
     uses_sys_threads: bool,
+    uses_collections: bool,
     uses_sqlite: bool,
     /// True when emitting an expression whose target type is 32.
     /// Used to emit 3.5f instead of 3.5 (C float literal vs double).
@@ -529,6 +530,7 @@ impl CEmitter {
             uses_ws: false,
             uses_https: false,
             uses_sys_threads: false,
+            uses_collections: false,
             uses_sqlite: false,
             in_f32_context: false,
             source_name: None,
@@ -1056,6 +1058,10 @@ impl CEmitter {
             || dbg_ast.contains("\"write_file\"")
             || dbg_ast.contains("\"ফাইল_পড়ো\"")
             || dbg_ast.contains("\"ফাইল_লেখো\"");
+        self.uses_collections = dbg_ast.contains("\"vec_new\"")
+            || dbg_ast.contains("\"map_new\"")
+            || dbg_ast.contains("\"ভেক্টর_নতুন\"")
+            || dbg_ast.contains("\"ম্যাপ_নতুন\"");
         self.uses_sys_threads = dbg_ast.contains("\"read_line\"")
             || dbg_ast.contains("\"env_get\"")
             || dbg_ast.contains("\"thread_spawn\"")
@@ -1103,6 +1109,10 @@ impl CEmitter {
             || dbg_ast.contains("\"write_file\"")
             || dbg_ast.contains("\"ফাইল_পড়ো\"")
             || dbg_ast.contains("\"ফাইল_লেখো\"");
+        self.uses_collections = dbg_ast.contains("\"vec_new\"")
+            || dbg_ast.contains("\"map_new\"")
+            || dbg_ast.contains("\"ভেক্টর_নতুন\"")
+            || dbg_ast.contains("\"ম্যাপ_নতুন\"");
         self.uses_sys_threads = dbg_ast.contains("\"read_line\"")
             || dbg_ast.contains("\"env_get\"")
             || dbg_ast.contains("\"thread_spawn\"")
@@ -1150,6 +1160,10 @@ impl CEmitter {
             || dbg_ast.contains("\"write_file\"")
             || dbg_ast.contains("\"ফাইল_পড়ো\"")
             || dbg_ast.contains("\"ফাইল_লেখো\"");
+        self.uses_collections = dbg_ast.contains("\"vec_new\"")
+            || dbg_ast.contains("\"map_new\"")
+            || dbg_ast.contains("\"ভেক্টর_নতুন\"")
+            || dbg_ast.contains("\"ম্যাপ_নতুন\"");
         self.uses_sys_threads = dbg_ast.contains("\"read_line\"")
             || dbg_ast.contains("\"env_get\"")
             || dbg_ast.contains("\"thread_spawn\"")
@@ -1198,7 +1212,7 @@ impl CEmitter {
         if !self.bare && !link_flags.is_empty() {
             writeln!(self.out, "// aster-c-link-flags: {}", link_flags.join(" ")).ok();
         }
-        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sys_threads || self.uses_sqlite) {
+        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sys_threads || self.uses_collections || self.uses_sqlite) {
             writeln!(self.out, "#include <stdlib.h>").ok();
         }
         if !self.bare && self.uses_net {
@@ -1710,6 +1724,136 @@ impl CEmitter {
             writeln!(self.out, "}}").ok();
             writeln!(self.out, "#endif").ok();
         }
+        if !self.bare && self.uses_collections {
+            writeln!(self.out, "static char* aster_col_dup(const char* s) {{").ok();
+            writeln!(self.out, "    const char* src = s ? s : \"\";").ok();
+            writeln!(self.out, "    size_t n = strlen(src);").ok();
+            writeln!(self.out, "    char* p = (char*)malloc(n + 1);").ok();
+            writeln!(self.out, "    if (p) memcpy(p, src, n + 1);").ok();
+            writeln!(self.out, "    return p;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "typedef struct {{ long long* items; int* is_str; size_t len; size_t cap; }} aster_vec_t;").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_vec_new(void) {{").ok();
+            writeln!(self.out, "    aster_vec_t* v = (aster_vec_t*)calloc(1, sizeof(aster_vec_t));").ok();
+            writeln!(self.out, "    if (!v) return -1;").ok();
+            writeln!(self.out, "    v->cap = 8;").ok();
+            writeln!(self.out, "    v->items = (long long*)calloc(v->cap, sizeof(long long));").ok();
+            writeln!(self.out, "    v->is_str = (int*)calloc(v->cap, sizeof(int));").ok();
+            writeln!(self.out, "    return (long long)(intptr_t)v;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "static int aster_vec_grow(aster_vec_t* v) {{").ok();
+            writeln!(self.out, "    if (v->len < v->cap) return 1;").ok();
+            writeln!(self.out, "    size_t ncap = v->cap ? v->cap * 2 : 8;").ok();
+            writeln!(self.out, "    long long* ni = (long long*)realloc(v->items, ncap * sizeof(long long));").ok();
+            writeln!(self.out, "    int* ns = (int*)realloc(v->is_str, ncap * sizeof(int));").ok();
+            writeln!(self.out, "    if (!ni || !ns) return 0;").ok();
+            writeln!(self.out, "    v->items = ni; v->is_str = ns; v->cap = ncap;").ok();
+            writeln!(self.out, "    return 1;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_vec_push_int(long long h, long long val) {{").ok();
+            writeln!(self.out, "    aster_vec_t* v = (aster_vec_t*)(intptr_t)h;").ok();
+            writeln!(self.out, "    if (!v || !aster_vec_grow(v)) return -1;").ok();
+            writeln!(self.out, "    v->items[v->len] = val; v->is_str[v->len] = 0; v->len++;").ok();
+            writeln!(self.out, "    return (long long)v->len;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_vec_get_int(long long h, long long idx) {{").ok();
+            writeln!(self.out, "    aster_vec_t* v = (aster_vec_t*)(intptr_t)h;").ok();
+            writeln!(self.out, "    if (!v || idx < 0 || (size_t)idx >= v->len) return 0;").ok();
+            writeln!(self.out, "    return v->items[idx];").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_vec_push_str(long long h, const char* val) {{").ok();
+            writeln!(self.out, "    aster_vec_t* v = (aster_vec_t*)(intptr_t)h;").ok();
+            writeln!(self.out, "    if (!v || !aster_vec_grow(v)) return -1;").ok();
+            writeln!(self.out, "    v->items[v->len] = (long long)(intptr_t)aster_col_dup(val); v->is_str[v->len] = 1; v->len++;").ok();
+            writeln!(self.out, "    return (long long)v->len;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_vec_get_str(long long h, long long idx) {{").ok();
+            writeln!(self.out, "    aster_vec_t* v = (aster_vec_t*)(intptr_t)h;").ok();
+            writeln!(self.out, "    if (!v || idx < 0 || (size_t)idx >= v->len || !v->is_str[idx]) return aster_col_dup(\"\");").ok();
+            writeln!(self.out, "    return aster_col_dup((const char*)(intptr_t)v->items[idx]);").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_vec_len(long long h) {{").ok();
+            writeln!(self.out, "    aster_vec_t* v = (aster_vec_t*)(intptr_t)h;").ok();
+            writeln!(self.out, "    return v ? (long long)v->len : 0;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static void aster_vec_free(long long h) {{").ok();
+            writeln!(self.out, "    aster_vec_t* v = (aster_vec_t*)(intptr_t)h;").ok();
+            writeln!(self.out, "    if (!v) return;").ok();
+            writeln!(self.out, "    for (size_t i = 0; i < v->len; i++) {{ if (v->is_str[i]) free((void*)(intptr_t)v->items[i]); }}").ok();
+            writeln!(self.out, "    free(v->items); free(v->is_str); free(v);").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "typedef struct {{ char* key; long long val; int is_str; int used; }} aster_map_entry_t;").ok();
+            writeln!(self.out, "typedef struct {{ aster_map_entry_t* entries; size_t cap; size_t len; }} aster_map_t;").ok();
+            writeln!(self.out, "static uint64_t aster_fnv1a(const char* s) {{").ok();
+            writeln!(self.out, "    uint64_t h = 14695981039346656037ULL;").ok();
+            writeln!(self.out, "    if (!s) return h;").ok();
+            writeln!(self.out, "    while (*s) {{ h ^= (uint8_t)(*s++); h *= 1099511628211ULL; }}").ok();
+            writeln!(self.out, "    return h;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_map_new(void) {{").ok();
+            writeln!(self.out, "    aster_map_t* m = (aster_map_t*)calloc(1, sizeof(aster_map_t));").ok();
+            writeln!(self.out, "    if (!m) return -1;").ok();
+            writeln!(self.out, "    m->cap = 16;").ok();
+            writeln!(self.out, "    m->entries = (aster_map_entry_t*)calloc(m->cap, sizeof(aster_map_entry_t));").ok();
+            writeln!(self.out, "    return (long long)(intptr_t)m;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "static void aster_map_rehash(aster_map_t* m) {{").ok();
+            writeln!(self.out, "    size_t ncap = m->cap * 2;").ok();
+            writeln!(self.out, "    aster_map_entry_t* nent = (aster_map_entry_t*)calloc(ncap, sizeof(aster_map_entry_t));").ok();
+            writeln!(self.out, "    if (!nent) return;").ok();
+            writeln!(self.out, "    for (size_t i = 0; i < m->cap; i++) {{").ok();
+            writeln!(self.out, "        if (m->entries[i].used) {{").ok();
+            writeln!(self.out, "            size_t idx = (size_t)(aster_fnv1a(m->entries[i].key) & (ncap - 1));").ok();
+            writeln!(self.out, "            while (nent[idx].used) idx = (idx + 1) & (ncap - 1);").ok();
+            writeln!(self.out, "            nent[idx] = m->entries[i];").ok();
+            writeln!(self.out, "        }}").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    free(m->entries); m->entries = nent; m->cap = ncap;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "static long long aster_map_put_raw(long long h, const char* key, long long val, int is_str) {{").ok();
+            writeln!(self.out, "    aster_map_t* m = (aster_map_t*)(intptr_t)h;").ok();
+            writeln!(self.out, "    if (!m || !key) return -1;").ok();
+            writeln!(self.out, "    if ((m->len + 1) * 10 >= m->cap * 7) aster_map_rehash(m);").ok();
+            writeln!(self.out, "    size_t idx = (size_t)(aster_fnv1a(key) & (m->cap - 1));").ok();
+            writeln!(self.out, "    while (m->entries[idx].used) {{").ok();
+            writeln!(self.out, "        if (strcmp(m->entries[idx].key, key) == 0) {{").ok();
+            writeln!(self.out, "            if (m->entries[idx].is_str) free((void*)(intptr_t)m->entries[idx].val);").ok();
+            writeln!(self.out, "            m->entries[idx].val = is_str ? (long long)(intptr_t)aster_col_dup((const char*)(intptr_t)val) : val;").ok();
+            writeln!(self.out, "            m->entries[idx].is_str = is_str;").ok();
+            writeln!(self.out, "            return (long long)m->len;").ok();
+            writeln!(self.out, "        }}").ok();
+            writeln!(self.out, "        idx = (idx + 1) & (m->cap - 1);").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    m->entries[idx].key = aster_col_dup(key);").ok();
+            writeln!(self.out, "    m->entries[idx].val = is_str ? (long long)(intptr_t)aster_col_dup((const char*)(intptr_t)val) : val;").ok();
+            writeln!(self.out, "    m->entries[idx].is_str = is_str;").ok();
+            writeln!(self.out, "    m->entries[idx].used = 1;").ok();
+            writeln!(self.out, "    m->len++;").ok();
+            writeln!(self.out, "    return (long long)m->len;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_map_set_int(long long h, const char* k, long long v) {{ return aster_map_put_raw(h, k, v, 0); }}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_map_set_str(long long h, const char* k, const char* v) {{ return aster_map_put_raw(h, k, (long long)(intptr_t)v, 1); }}").ok();
+            writeln!(self.out, "static aster_map_entry_t* aster_map_find(aster_map_t* m, const char* key) {{").ok();
+            writeln!(self.out, "    if (!m || !key) return NULL;").ok();
+            writeln!(self.out, "    size_t idx = (size_t)(aster_fnv1a(key) & (m->cap - 1));").ok();
+            writeln!(self.out, "    for (size_t i = 0; i < m->cap; i++) {{").ok();
+            writeln!(self.out, "        if (!m->entries[idx].used) return NULL;").ok();
+            writeln!(self.out, "        if (strcmp(m->entries[idx].key, key) == 0) return &m->entries[idx];").ok();
+            writeln!(self.out, "        idx = (idx + 1) & (m->cap - 1);").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    return NULL;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static bool aster_map_has(long long h, const char* k) {{ return aster_map_find((aster_map_t*)(intptr_t)h, k) != NULL; }}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_map_get_int(long long h, const char* k) {{ aster_map_entry_t* e = aster_map_find((aster_map_t*)(intptr_t)h, k); return e ? e->val : 0; }}").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_map_get_str(long long h, const char* k) {{ aster_map_entry_t* e = aster_map_find((aster_map_t*)(intptr_t)h, k); return (e && e->is_str) ? aster_col_dup((const char*)(intptr_t)e->val) : aster_col_dup(\"\"); }}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_map_len(long long h) {{ aster_map_t* m = (aster_map_t*)(intptr_t)h; return m ? (long long)m->len : 0; }}").ok();
+            writeln!(self.out, "__attribute__((unused)) static void aster_map_free(long long h) {{").ok();
+            writeln!(self.out, "    aster_map_t* m = (aster_map_t*)(intptr_t)h;").ok();
+            writeln!(self.out, "    if (!m) return;").ok();
+            writeln!(self.out, "    for (size_t i = 0; i < m->cap; i++) {{ if (m->entries[i].used) {{ free(m->entries[i].key); if (m->entries[i].is_str) free((void*)(intptr_t)m->entries[i].val); }} }}").ok();
+            writeln!(self.out, "    free(m->entries); free(m);").ok();
+            writeln!(self.out, "}}").ok();
+        }
         if !self.bare && self.uses_sqlite {
             writeln!(self.out, "#include <sqlite3.h>").ok();
             writeln!(self.out, "static sqlite3* aster_sqlite_handles[64];").ok();
@@ -1837,7 +1981,7 @@ impl CEmitter {
         if !self.bare && !link_flags.is_empty() {
             writeln!(self.out, "// aster-c-link-flags: {}", link_flags.join(" ")).ok();
         }
-        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sys_threads || self.uses_sqlite) {
+        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sys_threads || self.uses_collections || self.uses_sqlite) {
             writeln!(self.out, "#include <stdlib.h>").ok();
         }
         if !self.bare && self.uses_cli_args {
@@ -1884,7 +2028,7 @@ impl CEmitter {
         if !self.bare && !link_flags.is_empty() {
             writeln!(self.out, "// aster-c-link-flags: {}", link_flags.join(" ")).ok();
         }
-        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sys_threads || self.uses_sqlite) {
+        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sys_threads || self.uses_collections || self.uses_sqlite) {
             writeln!(self.out, "#include <stdlib.h>").ok();
         }
         if !self.bare && self.uses_cli_args {
@@ -4782,6 +4926,21 @@ impl CEmitter {
                         "env_get" | "এনভ_নাও" => "aster_env_get".to_string(),
                         "thread_spawn" | "থ্রেড_চালো" => "aster_thread_spawn".to_string(),
                         "thread_join" | "থ্রেড_অপেক্ষা" => "aster_thread_join".to_string(),
+                        "vec_new" | "ভেক্টর_নতুন" => "aster_vec_new".to_string(),
+                        "vec_push_int" | "ভেক্টর_যোগ_সংখ্যা" => "aster_vec_push_int".to_string(),
+                        "vec_get_int" | "ভেক্টর_নাও_সংখ্যা" => "aster_vec_get_int".to_string(),
+                        "vec_push_str" | "ভেক্টর_যোগ_স্ট্রিং" => "aster_vec_push_str".to_string(),
+                        "vec_get_str" | "ভেক্টর_নাও_স্ট্রিং" => "aster_vec_get_str".to_string(),
+                        "vec_len" | "ভেক্টর_দৈর্ঘ্য" => "aster_vec_len".to_string(),
+                        "vec_free" | "ভেক্টর_মুক্ত" => "aster_vec_free".to_string(),
+                        "map_new" | "ম্যাপ_নতুন" => "aster_map_new".to_string(),
+                        "map_set_int" | "ম্যাপ_রাখো_সংখ্যা" => "aster_map_set_int".to_string(),
+                        "map_get_int" | "ম্যাপ_নাও_সংখ্যা" => "aster_map_get_int".to_string(),
+                        "map_set_str" | "ম্যাপ_রাখো_স্ট্রিং" => "aster_map_set_str".to_string(),
+                        "map_get_str" | "ম্যাপ_নাও_স্ট্রিং" => "aster_map_get_str".to_string(),
+                        "map_has" | "ম্যাপ_আছে" => "aster_map_has".to_string(),
+                        "map_len" | "ম্যাপ_দৈর্ঘ্য" => "aster_map_len".to_string(),
+                        "map_free" | "ম্যাপ_মুক্ত" => "aster_map_free".to_string(),
                         "sqlite_open" | "এসকিউএল_খোলো" => "aster_sqlite_open".to_string(),
                         "sqlite_exec" | "এসকিউএল_চালাও" => "aster_sqlite_exec".to_string(),
                         "sqlite_query" | "এসকিউএল_খোঁজো" => "aster_sqlite_query".to_string(),
@@ -5813,13 +5972,13 @@ impl CEmitter {
                         "রাউন্ড" => "round",
                         other => other,
                     };
-                    if matches!(mname, "read_file" | "ফাইল_পড়ো" | "arg_at" | "আর্গুমেন্ট_নাও" | "tcp_read" | "টিসিপি_পড়ো" | "http_response" | "এইচটিটিপি_উত্তর" | "http_get" | "এইচটিটিপি_গেট" | "http_post" | "এইচটিটিপি_পোস্ট" | "https_get" | "এইচটিটিপিএস_গেট" | "https_post" | "এইচটিটিপিএস_পোস্ট" | "read_line" | "লাইন_পড়ো" | "env_get" | "এনভ_নাও" | "sqlite_query" | "এসকিউএল_খোঁজো" | "ws_recv" | "ডব্লিউএস_পড়ো") {
+                    if matches!(mname, "read_file" | "ফাইল_পড়ো" | "arg_at" | "আর্গুমেন্ট_নাও" | "tcp_read" | "টিসিপি_পড়ো" | "http_response" | "এইচটিটিপি_উত্তর" | "http_get" | "এইচটিটিপি_গেট" | "http_post" | "এইচটিটিপি_পোস্ট" | "https_get" | "এইচটিটিপিএস_গেট" | "https_post" | "এইচটিটিপিএস_পোস্ট" | "read_line" | "লাইন_পড়ো" | "env_get" | "এনভ_নাও" | "sqlite_query" | "এসকিউএল_খোঁজো" | "ws_recv" | "ডব্লিউএস_পড়ো" | "vec_get_str" | "ভেক্টর_নাও_স্ট্রিং" | "map_get_str" | "ম্যাপ_নাও_স্ট্রিং") {
                         return Some(CType::String);
                     }
-                    if matches!(mname, "write_file" | "ফাইল_লেখো" | "ws_upgrade" | "ডব্লিউএস_আপগ্রেড") {
+                    if matches!(mname, "write_file" | "ফাইল_লেখো" | "ws_upgrade" | "ডব্লিউএস_আপগ্রেড" | "map_has" | "ম্যাপ_আছে") {
                         return Some(CType::Bool);
                     }
-                    if matches!(mname, "args_count" | "আর্গুমেন্ট_সংখ্যা" | "tcp_listen" | "টিসিপি_শোনো" | "tcp_accept" | "টিসিপি_গ্রহণ" | "tcp_connect" | "টিসিপি_যুক্ত" | "tcp_write" | "টিসিপি_লেখো" | "thread_spawn" | "থ্রেড_চালো" | "thread_join" | "থ্রেড_অপেক্ষা" | "sqlite_open" | "এসকিউএল_খোলো" | "sqlite_exec" | "এসকিউএল_চালাও" | "ws_send" | "ডব্লিউএস_পাঠাও") {
+                    if matches!(mname, "args_count" | "আর্গুমেন্ট_সংখ্যা" | "tcp_listen" | "টিসিপি_শোনো" | "tcp_accept" | "টিসিপি_গ্রহণ" | "tcp_connect" | "টিসিপি_যুক্ত" | "tcp_write" | "টিসিপি_লেখো" | "thread_spawn" | "থ্রেড_চালো" | "thread_join" | "থ্রেড_অপেক্ষা" | "sqlite_open" | "এসকিউএল_খোলো" | "sqlite_exec" | "এসকিউএল_চালাও" | "ws_send" | "ডব্লিউএস_পাঠাও" | "vec_new" | "ভেক্টর_নতুন" | "vec_push_int" | "ভেক্টর_যোগ_সংখ্যা" | "vec_get_int" | "ভেক্টর_নাও_সংখ্যা" | "vec_push_str" | "ভেক্টর_যোগ_স্ট্রিং" | "vec_len" | "ভেক্টর_দৈর্ঘ্য" | "map_new" | "ম্যাপ_নতুন" | "map_set_int" | "ম্যাপ_রাখো_সংখ্যা" | "map_get_int" | "ম্যাপ_নাও_সংখ্যা" | "map_set_str" | "ম্যাপ_রাখো_স্ট্রিং" | "map_len" | "ম্যাপ_দৈর্ঘ্য") {
                         return Some(CType::Int);
                     }
                     if matches!(mname, "sqrt" | "pow" | "sin" | "cos" | "tan" | "floor" | "ceil" | "round") {
