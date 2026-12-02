@@ -1787,6 +1787,7 @@ impl Checker {
                             "টিসিপি_বন্ধ" => "tcp_close",
                             "এইচটিটিপি_উত্তর" => "http_response",
                             "এইচটিটিপি_গেট" => "http_get",
+                            "এইচটিটিপি_পোস্ট" => "http_post",
                             other => other,
                         };
                         match canonical_name {
@@ -2038,6 +2039,51 @@ impl Checker {
                                     collector.emit(Diagnostic::error(
                                         format!("`http_get` path must be `string`, got {:?}", pathty),
                                         args[2].span,
+                                    ));
+                                }
+                                return SemTy::String;
+                            }
+                            "http_post" => {
+                                if args.len() != 5 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`http_post` takes 5 arguments (host, port, path, content_type, body), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let hty = self.check_expr(&args[0], collector);
+                                let pty = self.check_expr(&args[1], collector);
+                                let pathty = self.check_expr(&args[2], collector);
+                                let cty = self.check_expr(&args[3], collector);
+                                let bty = self.check_expr(&args[4], collector);
+                                if hty != SemTy::String && hty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`http_post` host must be `string`, got {:?}", hty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if pty != SemTy::Int && pty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`http_post` port must be `int`, got {:?}", pty),
+                                        args[1].span,
+                                    ));
+                                }
+                                if pathty != SemTy::String && pathty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`http_post` path must be `string`, got {:?}", pathty),
+                                        args[2].span,
+                                    ));
+                                }
+                                if cty != SemTy::String && cty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`http_post` content_type must be `string`, got {:?}", cty),
+                                        args[3].span,
+                                    ));
+                                }
+                                if bty != SemTy::String && bty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`http_post` body must be `string`, got {:?}", bty),
+                                        args[4].span,
                                     ));
                                 }
                                 return SemTy::String;

@@ -2620,3 +2620,21 @@ fn main() -> int {
     assert!(c_out.contains("free(body);"), "expected RAII free(body)");
     assert!(c_out.contains("free(bbody);"), "expected RAII free(bbody)");
 }
+
+#[test]
+fn http_post_client_c_codegen_and_raii() {
+    let src = r#"
+fn main() -> int {
+    let res1 = http_post("example.com", 80, "/api/items", "application/json", "{\"name\":\"Aster\"}");
+    let res2 = এইচটিটিপি_পোস্ট("localhost", 8080, "/submit", "application/x-www-form-urlencoded", "a=1&b=2");
+    print(res1);
+    print(res2);
+    return 0;
+}
+"#;
+    let ast = crate::parse_source(src).expect("parse failed");
+    let c_out = crate::codegen::emit_c(&ast).expect("emit_c failed");
+    assert!(c_out.contains("aster_http_post("), "expected aster_http_post in C");
+    assert!(c_out.contains("free(res1);"), "expected RAII free(res1)");
+    assert!(c_out.contains("free(res2);"), "expected RAII free(res2)");
+}
