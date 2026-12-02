@@ -1,11 +1,12 @@
-﻿
+
 //! Signature help: when cursor is inside a fn call, show parameter hints.
 
 use aster_compiler::parser;
 use aster_compiler::symbols::symbols;
 use tower_lsp::lsp_types::{
-    ParameterInformation, ParameterLabel, SignatureHelp, SignatureInformation,
+    Documentation, ParameterInformation, ParameterLabel, SignatureHelp, SignatureInformation,
 };
+use crate::builtins::find_builtin;
 
 pub fn signature_help(content: &str, offset: usize) -> Option<SignatureHelp> {
     // Walk left from cursor to find enclosing `(`.
@@ -47,7 +48,7 @@ pub fn signature_help(content: &str, offset: usize) -> Option<SignatureHelp> {
     let mut name_start = j;
     while name_start > 0 {
         let b = bytes[name_start - 1];
-        if b.is_ascii_alphanumeric() || b == b'_' || b == b':' {
+        if !b.is_ascii() || b.is_ascii_alphanumeric() || b == b'_' || b == b':' {
             name_start -= 1;
         } else {
             break;
@@ -59,6 +60,27 @@ pub fn signature_help(content: &str, offset: usize) -> Option<SignatureHelp> {
     let name = std::str::from_utf8(&bytes[name_start..name_end]).ok()?;
     // Strip module qualifier if any (`m::foo` -> `foo` for lookup fallback).
     let bare = name.rsplit("::").next().unwrap_or(name);
+
+    if let Some(b) = find_builtin(bare).or_else(|| find_builtin(name)) {
+        let params = parse_params(b.signature)?;
+        let param_infos: Vec<ParameterInformation> = params
+            .iter()
+            .map(|p| ParameterInformation {
+                label: ParameterLabel::Simple(p.clone()),
+                documentation: None,
+            })
+            .collect();
+        return Some(SignatureHelp {
+            signatures: vec![SignatureInformation {
+                label: b.signature.to_string(),
+                documentation: Some(Documentation::String(b.doc.to_string())),
+                parameters: Some(param_infos),
+                active_parameter: None,
+            }],
+            active_parameter: Some(comma_count.max(0) as u32),
+            active_signature: Some(0),
+        });
+    }
 
     // Look up fn symbol.
     let file = parser::parse_source(content).ok()?;

@@ -11,6 +11,7 @@ mod backend;
 mod diagnostics;
 mod formatting;
 mod goto_def;
+mod builtins;
 mod hover;
 mod position;
 mod signature;

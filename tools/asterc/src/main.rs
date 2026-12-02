@@ -1,4 +1,4 @@
-﻿//! # asterc Ã¢â‚¬â€ NeuroAster CLI
+//! # asterc Ã¢â‚¬â€ NeuroAster CLI
 
 use std::env;
 use std::fs;
@@ -63,6 +63,7 @@ fn run() -> Result<(), String> {
     let mut port: Option<String> = None;
     let mut cc: Option<PathBuf> = None;
     let mut libs: Vec<String> = Vec::new();
+    let mut lib_dirs: Vec<String> = Vec::new();
     let mut format_mode = false;
     let mut portable = false;
     let mut opt_level: Option<u8> = None;
@@ -108,6 +109,11 @@ fn run() -> Result<(), String> {
                 i += 1;
                 let v = args.get(i).ok_or("--lib requires a value")?;
                 libs.push(v.clone());
+            }
+            "--lib-dir" | "-L" => {
+                i += 1;
+                let v = args.get(i).ok_or("--lib-dir requires a path")?;
+                lib_dirs.push(v.clone());
             }
             "--format" => format_mode = true,
             "--portable" => portable = true,
@@ -346,14 +352,19 @@ fn run() -> Result<(), String> {
             fs::write(&c_path, &c_src).map_err(|e| format!("cannot write {}: {}", c_path.display(), e))?;
             println!("wrote {}", c_path.display());
             if emit == Emit::Exe {
-                link(&c_path, exe_override.as_deref(), cc.as_deref(), &libs, portable)?;
+                for auto_lib in aster_compiler::codegen::c_link_flags(&file) {
+                    if !libs.iter().any(|l| l == auto_lib) {
+                        libs.push(auto_lib.to_string());
+                    }
+                }
+                link(&c_path, exe_override.as_deref(), cc.as_deref(), &libs, &lib_dirs, portable)?;
             }
         }
     }
     Ok(())
 }
 
-fn link(c_path: &Path, exe_override: Option<&Path>, explicit_cc: Option<&Path>, libs: &[String], portable: bool) -> Result<(), String> {
+fn link(c_path: &Path, exe_override: Option<&Path>, explicit_cc: Option<&Path>, libs: &[String], lib_dirs: &[String], portable: bool) -> Result<(), String> {
     let exe: PathBuf = match exe_override {
         Some(p) => p.to_path_buf(),
         None => c_path.with_extension(if cfg!(windows) { "exe" } else { "out" }),
@@ -373,7 +384,7 @@ fn link(c_path: &Path, exe_override: Option<&Path>, explicit_cc: Option<&Path>, 
     // --cc <path> override: user wants this exact compiler.
     if let Some(ccp) = explicit_cc {
         let argv: Vec<String> = vec![ccp.to_string_lossy().to_string()];
-        if try_link(&argv, &opt_flags, true, c_path, &exe, libs) { return Ok(()); }
+        if try_link(&argv, &opt_flags, true, c_path, &exe, libs, lib_dirs) { return Ok(()); }
         return Err(format!("compiler {} failed", ccp.display()));
     }
 
@@ -386,7 +397,7 @@ fn link(c_path: &Path, exe_override: Option<&Path>, explicit_cc: Option<&Path>, 
             "cc" => vec!["cc".into()],
             other => vec![other.to_string()],
         };
-        if try_link(&argv, &opt_flags, false, c_path, &exe, libs) { return Ok(()); }
+        if try_link(&argv, &opt_flags, false, c_path, &exe, libs, lib_dirs) { return Ok(()); }
         return Err(format!("ASTERC_CC={} failed", cc_env));
     }
 
@@ -400,13 +411,13 @@ fn link(c_path: &Path, exe_override: Option<&Path>, explicit_cc: Option<&Path>, 
     for cand in candidates {
         if which(cand[0]).is_none() { continue; }
         let argv: Vec<String> = cand.iter().map(|s| s.to_string()).collect();
-        if try_link(&argv, &opt_flags, false, c_path, &exe, libs) { return Ok(()); }
+        if try_link(&argv, &opt_flags, false, c_path, &exe, libs, lib_dirs) { return Ok(()); }
         eprintln!("warning: {} failed, trying next compiler", cand.join(" "));
     }
     Err("all C compilers failed (zig cc, clang, gcc, cc); use --cc <path> or ASTERC_CC=<compiler>".into())
 }
 
-fn try_link(argv: &[String], opt_flags: &[&str], use_static: bool, c_path: &Path, exe: &Path, libs: &[String]) -> bool {
+fn try_link(argv: &[String], opt_flags: &[&str], use_static: bool, c_path: &Path, exe: &Path, libs: &[String], lib_dirs: &[String]) -> bool {
     if argv.is_empty() { return false; }
     let mut cmd = Command::new(&argv[0]);
     for arg in &argv[1..] { cmd.arg(arg); }
@@ -416,6 +427,7 @@ fn try_link(argv: &[String], opt_flags: &[&str], use_static: bool, c_path: &Path
     cmd.arg("-o").arg(exe);
     if use_static { cmd.arg("-static"); }
     cmd.arg("-lm");
+    for dir in lib_dirs { cmd.arg(format!("-L{}", dir)); }
     for lib in libs { cmd.arg(format!("-l{}", lib)); }
     match cmd.output() {
         Ok(o) if o.status.success() => {

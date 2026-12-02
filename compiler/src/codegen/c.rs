@@ -489,6 +489,7 @@ struct CEmitter {
     uses_https: bool,
     uses_sys_threads: bool,
     uses_collections: bool,
+    uses_json: bool,
     uses_sqlite: bool,
     /// True when emitting an expression whose target type is 32.
     /// Used to emit 3.5f instead of 3.5 (C float literal vs double).
@@ -531,6 +532,7 @@ impl CEmitter {
             uses_https: false,
             uses_sys_threads: false,
             uses_collections: false,
+            uses_json: false,
             uses_sqlite: false,
             in_f32_context: false,
             source_name: None,
@@ -1058,6 +1060,18 @@ impl CEmitter {
             || dbg_ast.contains("\"write_file\"")
             || dbg_ast.contains("\"ফাইল_পড়ো\"")
             || dbg_ast.contains("\"ফাইল_লেখো\"");
+        self.uses_json = dbg_ast.contains("\"json_get_str\"")
+            || dbg_ast.contains("\"json_get_int\"")
+            || dbg_ast.contains("\"json_array_len\"")
+            || dbg_ast.contains("\"json_array_get\"")
+            || dbg_ast.contains("\"json_obj_str\"")
+            || dbg_ast.contains("\"json_obj_int\"")
+            || dbg_ast.contains("\"জেসন_নাও_স্ট্রিং\"")
+            || dbg_ast.contains("\"জেসন_নাও_সংখ্যা\"")
+            || dbg_ast.contains("\"জেসন_তালিকা_দৈর্ঘ্য\"")
+            || dbg_ast.contains("\"জেসন_তালিকা_নাও\"")
+            || dbg_ast.contains("\"জেসন_গড়ো_স্ট্রিং\"")
+            || dbg_ast.contains("\"জেসন_গড়ো_সংখ্যা\"");
         self.uses_collections = dbg_ast.contains("\"vec_new\"")
             || dbg_ast.contains("\"map_new\"")
             || dbg_ast.contains("\"ভেক্টর_নতুন\"")
@@ -1107,6 +1121,7 @@ impl CEmitter {
             || dbg_ast.contains("\"টিসিপি_লেখো\"")
             || dbg_ast.contains("\"টিসিপি_বন্ধ\"")
             || dbg_ast.contains("\"এইচটিটিপি_উত্তর\"");
+        self.uses_json = dbg_ast.contains("\"json_get_str\"") || dbg_ast.contains("\"json_get_int\"") || dbg_ast.contains("\"json_array_len\"") || dbg_ast.contains("\"json_array_get\"") || dbg_ast.contains("\"json_obj_str\"") || dbg_ast.contains("\"json_obj_int\"") || dbg_ast.contains("\"জেসন_নাও_স্ট্রিং\"") || dbg_ast.contains("\"জেসন_নাও_সংখ্যা\"") || dbg_ast.contains("\"জেসন_তালিকা_দৈর্ঘ্য\"") || dbg_ast.contains("\"জেসন_তালিকা_নাও\"") || dbg_ast.contains("\"জেসন_গড়ো_স্ট্রিং\"") || dbg_ast.contains("\"জেসন_গড়ো_সংখ্যা\"");
         self.uses_sqlite = dbg_ast.contains("\"sqlite_open\"") || dbg_ast.contains("\"sqlite_exec\"") || dbg_ast.contains("\"sqlite_query\"") || dbg_ast.contains("\"sqlite_close\"") || dbg_ast.contains("\"এসকিউএল_খোলো\"") || dbg_ast.contains("\"এসকিউএল_চালাও\"") || dbg_ast.contains("\"এসকিউএল_খোঁজো\"") || dbg_ast.contains("\"এসকিউএল_বন্ধ\"");
         let dbg_ast = format!("{:?}", file);
         self.uses_cli_args = dbg_ast.contains("\"args_count\"")
@@ -1117,6 +1132,18 @@ impl CEmitter {
             || dbg_ast.contains("\"write_file\"")
             || dbg_ast.contains("\"ফাইল_পড়ো\"")
             || dbg_ast.contains("\"ফাইল_লেখো\"");
+        self.uses_json = dbg_ast.contains("\"json_get_str\"")
+            || dbg_ast.contains("\"json_get_int\"")
+            || dbg_ast.contains("\"json_array_len\"")
+            || dbg_ast.contains("\"json_array_get\"")
+            || dbg_ast.contains("\"json_obj_str\"")
+            || dbg_ast.contains("\"json_obj_int\"")
+            || dbg_ast.contains("\"জেসন_নাও_স্ট্রিং\"")
+            || dbg_ast.contains("\"জেসন_নাও_সংখ্যা\"")
+            || dbg_ast.contains("\"জেসন_তালিকা_দৈর্ঘ্য\"")
+            || dbg_ast.contains("\"জেসন_তালিকা_নাও\"")
+            || dbg_ast.contains("\"জেসন_গড়ো_স্ট্রিং\"")
+            || dbg_ast.contains("\"জেসন_গড়ো_সংখ্যা\"");
         self.uses_collections = dbg_ast.contains("\"vec_new\"")
             || dbg_ast.contains("\"map_new\"")
             || dbg_ast.contains("\"ভেক্টর_নতুন\"")
@@ -1166,6 +1193,7 @@ impl CEmitter {
             || dbg_ast.contains("\"টিসিপি_লেখো\"")
             || dbg_ast.contains("\"টিসিপি_বন্ধ\"")
             || dbg_ast.contains("\"এইচটিটিপি_উত্তর\"");
+        self.uses_json = dbg_ast.contains("\"json_get_str\"") || dbg_ast.contains("\"json_get_int\"") || dbg_ast.contains("\"json_array_len\"") || dbg_ast.contains("\"json_array_get\"") || dbg_ast.contains("\"json_obj_str\"") || dbg_ast.contains("\"json_obj_int\"") || dbg_ast.contains("\"জেসন_নাও_স্ট্রিং\"") || dbg_ast.contains("\"জেসন_নাও_সংখ্যা\"") || dbg_ast.contains("\"জেসন_তালিকা_দৈর্ঘ্য\"") || dbg_ast.contains("\"জেসন_তালিকা_নাও\"") || dbg_ast.contains("\"জেসন_গড়ো_স্ট্রিং\"") || dbg_ast.contains("\"জেসন_গড়ো_সংখ্যা\"");
         self.uses_sqlite = dbg_ast.contains("\"sqlite_open\"") || dbg_ast.contains("\"sqlite_exec\"") || dbg_ast.contains("\"sqlite_query\"") || dbg_ast.contains("\"sqlite_close\"") || dbg_ast.contains("\"এসকিউএল_খোলো\"") || dbg_ast.contains("\"এসকিউএল_চালাও\"") || dbg_ast.contains("\"এসকিউএল_খোঁজো\"") || dbg_ast.contains("\"এসকিউএল_বন্ধ\"");
         let dbg_ast = format!("{:?}", file);
         self.uses_cli_args = dbg_ast.contains("\"args_count\"")
@@ -1176,6 +1204,18 @@ impl CEmitter {
             || dbg_ast.contains("\"write_file\"")
             || dbg_ast.contains("\"ফাইল_পড়ো\"")
             || dbg_ast.contains("\"ফাইল_লেখো\"");
+        self.uses_json = dbg_ast.contains("\"json_get_str\"")
+            || dbg_ast.contains("\"json_get_int\"")
+            || dbg_ast.contains("\"json_array_len\"")
+            || dbg_ast.contains("\"json_array_get\"")
+            || dbg_ast.contains("\"json_obj_str\"")
+            || dbg_ast.contains("\"json_obj_int\"")
+            || dbg_ast.contains("\"জেসন_নাও_স্ট্রিং\"")
+            || dbg_ast.contains("\"জেসন_নাও_সংখ্যা\"")
+            || dbg_ast.contains("\"জেসন_তালিকা_দৈর্ঘ্য\"")
+            || dbg_ast.contains("\"জেসন_তালিকা_নাও\"")
+            || dbg_ast.contains("\"জেসন_গড়ো_স্ট্রিং\"")
+            || dbg_ast.contains("\"জেসন_গড়ো_সংখ্যা\"");
         self.uses_collections = dbg_ast.contains("\"vec_new\"")
             || dbg_ast.contains("\"map_new\"")
             || dbg_ast.contains("\"ভেক্টর_নতুন\"")
@@ -1225,6 +1265,7 @@ impl CEmitter {
             || dbg_ast.contains("\"টিসিপি_লেখো\"")
             || dbg_ast.contains("\"টিসিপি_বন্ধ\"")
             || dbg_ast.contains("\"এইচটিটিপি_উত্তর\"");
+        self.uses_json = dbg_ast.contains("\"json_get_str\"") || dbg_ast.contains("\"json_get_int\"") || dbg_ast.contains("\"json_array_len\"") || dbg_ast.contains("\"json_array_get\"") || dbg_ast.contains("\"json_obj_str\"") || dbg_ast.contains("\"json_obj_int\"") || dbg_ast.contains("\"জেসন_নাও_স্ট্রিং\"") || dbg_ast.contains("\"জেসন_নাও_সংখ্যা\"") || dbg_ast.contains("\"জেসন_তালিকা_দৈর্ঘ্য\"") || dbg_ast.contains("\"জেসন_তালিকা_নাও\"") || dbg_ast.contains("\"জেসন_গড়ো_স্ট্রিং\"") || dbg_ast.contains("\"জেসন_গড়ো_সংখ্যা\"");
         self.uses_sqlite = dbg_ast.contains("\"sqlite_open\"") || dbg_ast.contains("\"sqlite_exec\"") || dbg_ast.contains("\"sqlite_query\"") || dbg_ast.contains("\"sqlite_close\"") || dbg_ast.contains("\"এসকিউএল_খোলো\"") || dbg_ast.contains("\"এসকিউএল_চালাও\"") || dbg_ast.contains("\"এসকিউএল_খোঁজো\"") || dbg_ast.contains("\"এসকিউএল_বন্ধ\"");
         if !self.bare {
             writeln!(self.out, "#include <stdio.h>").ok();
@@ -1236,7 +1277,7 @@ impl CEmitter {
         if !self.bare && !link_flags.is_empty() {
             writeln!(self.out, "// aster-c-link-flags: {}", link_flags.join(" ")).ok();
         }
-        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sys_threads || self.uses_collections || self.uses_sqlite) {
+        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sys_threads || self.uses_collections || self.uses_json || self.uses_sqlite) {
             writeln!(self.out, "#include <stdlib.h>").ok();
         }
         if !self.bare && self.uses_net {
@@ -1920,6 +1961,137 @@ impl CEmitter {
             writeln!(self.out, "    free(m->entries); free(m);").ok();
             writeln!(self.out, "}}").ok();
         }
+        if !self.bare && self.uses_json {
+            self.out.push_str(r#"static char* aster_json_empty(void) { char* e = (char*)malloc(1); if (e) e[0] = '\0'; return e; }
+static const char* aster_json_find_val(const char* json, const char* key) {
+    if (!json || !key) return NULL;
+    size_t klen = strlen(key);
+    const char* p = json;
+    while (*p) {
+        if (*p == '"') {
+            p++;
+            const char* kstart = p;
+            while (*p && *p != '"') { if (*p == '\\' && *(p + 1)) p += 2; else p++; }
+            size_t found_len = (size_t)(p - kstart);
+            if (*p == '"') p++;
+            const char* ws = p;
+            while (*ws == ' ' || *ws == '\t' || *ws == '\r' || *ws == '\n') ws++;
+            if (*ws == ':' && found_len == klen && strncmp(kstart, key, klen) == 0) {
+                ws++;
+                while (*ws == ' ' || *ws == '\t' || *ws == '\r' || *ws == '\n') ws++;
+                return ws;
+            }
+        } else { p++; }
+    }
+    return NULL;
+}
+__attribute__((unused)) static char* aster_json_get_str(const char* json, const char* key) {
+    const char* v = aster_json_find_val(json, key);
+    if (!v) return aster_json_empty();
+    if (*v == '"') {
+        v++;
+        size_t cap = 64, len = 0;
+        char* out = (char*)malloc(cap);
+        if (!out) return NULL;
+        while (*v && *v != '"') {
+            char ch = *v++;
+            if (ch == '\\' && *v) {
+                char esc = *v++;
+                if (esc == 'n') ch = '\n'; else if (esc == 'r') ch = '\r'; else if (esc == 't') ch = '\t'; else ch = esc;
+            }
+            if (len + 2 >= cap) { cap *= 2; char* nb = (char*)realloc(out, cap); if (!nb) break; out = nb; }
+            out[len++] = ch;
+        }
+        out[len] = '\0';
+        return out;
+    }
+    const char* end = v;
+    while (*end && *end != ',' && *end != '}' && *end != ']' && *end != ' ' && *end != '\r' && *end != '\n') end++;
+    size_t n = (size_t)(end - v);
+    char* out = (char*)malloc(n + 1);
+    if (!out) return NULL;
+    memcpy(out, v, n); out[n] = '\0';
+    return out;
+}
+__attribute__((unused)) static long long aster_json_get_int(const char* json, const char* key) {
+    const char* v = aster_json_find_val(json, key);
+    if (!v) return 0;
+    if (*v == '"') v++;
+    if (strncmp(v, "true", 4) == 0) return 1;
+    if (strncmp(v, "false", 5) == 0) return 0;
+    return strtoll(v, NULL, 10);
+}
+static int aster_json_array_slice(const char* json, long long target_idx, const char** out_start, const char** out_end, long long* out_count) {
+    if (out_count) *out_count = 0;
+    if (!json) return 0;
+    const char* p = json;
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+    if (*p != '[') return 0;
+    p++;
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+    if (*p == ']') return 1;
+    long long idx = 0; int depth = 0; int in_str = 0;
+    const char* elem_start = p;
+    while (*p) {
+        char c = *p;
+        if (in_str) { if (c == '\\' && *(p + 1)) { p += 2; continue; } if (c == '"') in_str = 0; }
+        else {
+            if (c == '"') in_str = 1;
+            else if (c == '{' || c == '[') depth++;
+            else if (c == '}' || c == ']') {
+                if (depth == 0 && c == ']') {
+                    if (out_start && out_end && idx == target_idx) { *out_start = elem_start; *out_end = p; }
+                    idx++; break;
+                }
+                if (depth > 0) depth--;
+            } else if (c == ',' && depth == 0) {
+                if (out_start && out_end && idx == target_idx) { *out_start = elem_start; *out_end = p; }
+                idx++; elem_start = p + 1;
+            }
+        }
+        p++;
+    }
+    if (out_count) *out_count = idx;
+    return 1;
+}
+__attribute__((unused)) static long long aster_json_array_len(const char* json) { long long cnt = 0; aster_json_array_slice(json, -1, NULL, NULL, &cnt); return cnt; }
+__attribute__((unused)) static char* aster_json_array_get(const char* json, long long idx) {
+    const char* s = NULL; const char* e = NULL;
+    if (!aster_json_array_slice(json, idx, &s, &e, NULL) || !s || !e || e <= s) return aster_json_empty();
+    while (s < e && (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n')) s++;
+    while (e > s && (*(e - 1) == ' ' || *(e - 1) == '\t' || *(e - 1) == '\r' || *(e - 1) == '\n')) e--;
+    size_t n = (size_t)(e - s);
+    char* out = (char*)malloc(n + 1);
+    if (!out) return NULL;
+    memcpy(out, s, n); out[n] = '\0';
+    return out;
+}
+__attribute__((unused)) static char* aster_json_obj_str(const char* key, const char* val) {
+    const char* k = key ? key : ""; const char* v = val ? val : "";
+    size_t cap = strlen(k) * 2 + strlen(v) * 2 + 16;
+    char* out = (char*)malloc(cap);
+    if (!out) return NULL;
+    size_t j = 0; out[j++] = '{'; out[j++] = '"';
+    for (const char* p = k; *p; p++) { if (*p == '"' || *p == '\\') out[j++] = '\\'; out[j++] = *p; }
+    out[j++] = '"'; out[j++] = ':'; out[j++] = '"';
+    for (const char* p = v; *p; p++) { if (*p == '"' || *p == '\\') out[j++] = '\\'; else if (*p == '\n') { out[j++] = '\\'; out[j++] = 'n'; continue; } out[j++] = *p; }
+    out[j++] = '"'; out[j++] = '}'; out[j] = '\0';
+    return out;
+}
+__attribute__((unused)) static char* aster_json_obj_int(const char* key, long long val) {
+    const char* k = key ? key : "";
+    size_t cap = strlen(k) * 2 + 48;
+    char* out = (char*)malloc(cap);
+    if (!out) return NULL;
+    size_t j = 0; out[j++] = '{'; out[j++] = '"';
+    for (const char* p = k; *p; p++) { if (*p == '"' || *p == '\\') out[j++] = '\\'; out[j++] = *p; }
+    out[j++] = '"'; out[j++] = ':';
+    j += (size_t)snprintf(out + j, cap - j, "%lld", val);
+    out[j++] = '}'; out[j] = '\0';
+    return out;
+}
+"#);
+        }
         if !self.bare && self.uses_sqlite {
             writeln!(self.out, "#include <sqlite3.h>").ok();
             writeln!(self.out, "static sqlite3* aster_sqlite_handles[64];").ok();
@@ -2047,7 +2219,7 @@ impl CEmitter {
         if !self.bare && !link_flags.is_empty() {
             writeln!(self.out, "// aster-c-link-flags: {}", link_flags.join(" ")).ok();
         }
-        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sys_threads || self.uses_collections || self.uses_sqlite) {
+        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sys_threads || self.uses_collections || self.uses_json || self.uses_sqlite) {
             writeln!(self.out, "#include <stdlib.h>").ok();
         }
         if !self.bare && self.uses_cli_args {
@@ -2094,7 +2266,7 @@ impl CEmitter {
         if !self.bare && !link_flags.is_empty() {
             writeln!(self.out, "// aster-c-link-flags: {}", link_flags.join(" ")).ok();
         }
-        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sys_threads || self.uses_collections || self.uses_sqlite) {
+        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sys_threads || self.uses_collections || self.uses_json || self.uses_sqlite) {
             writeln!(self.out, "#include <stdlib.h>").ok();
         }
         if !self.bare && self.uses_cli_args {
@@ -5011,6 +5183,12 @@ impl CEmitter {
                         "map_has" | "ম্যাপ_আছে" => "aster_map_has".to_string(),
                         "map_len" | "ম্যাপ_দৈর্ঘ্য" => "aster_map_len".to_string(),
                         "map_free" | "ম্যাপ_মুক্ত" => "aster_map_free".to_string(),
+                        "json_get_str" | "জেসন_নাও_স্ট্রিং" => "aster_json_get_str".to_string(),
+                        "json_get_int" | "জেসন_নাও_সংখ্যা" => "aster_json_get_int".to_string(),
+                        "json_array_len" | "জেসন_তালিকা_দৈর্ঘ্য" => "aster_json_array_len".to_string(),
+                        "json_array_get" | "জেসন_তালিকা_নাও" => "aster_json_array_get".to_string(),
+                        "json_obj_str" | "জেসন_গড়ো_স্ট্রিং" => "aster_json_obj_str".to_string(),
+                        "json_obj_int" | "জেসন_গড়ো_সংখ্যা" => "aster_json_obj_int".to_string(),
                         "sqlite_open" | "এসকিউএল_খোলো" => "aster_sqlite_open".to_string(),
                         "sqlite_exec" | "এসকিউএল_চালাও" => "aster_sqlite_exec".to_string(),
                         "sqlite_query" | "এসকিউএল_খোঁজো" => "aster_sqlite_query".to_string(),
@@ -6042,13 +6220,13 @@ impl CEmitter {
                         "রাউন্ড" => "round",
                         other => other,
                     };
-                    if matches!(mname, "read_file" | "ফাইল_পড়ো" | "arg_at" | "আর্গুমেন্ট_নাও" | "tcp_read" | "টিসিপি_পড়ো" | "http_response" | "এইচটিটিপি_উত্তর" | "http_get" | "এইচটিটিপি_গেট" | "http_post" | "এইচটিটিপি_পোস্ট" | "https_get" | "এইচটিটিপিএস_গেট" | "https_post" | "এইচটিটিপিএস_পোস্ট" | "read_line" | "লাইন_পড়ো" | "env_get" | "এনভ_নাও" | "sqlite_query" | "এসকিউএল_খোঁজো" | "ws_recv" | "ডব্লিউএস_পড়ো" | "vec_get_str" | "ভেক্টর_নাও_স্ট্রিং" | "map_get_str" | "ম্যাপ_নাও_স্ট্রিং") {
+                    if matches!(mname, "read_file" | "ফাইল_পড়ো" | "arg_at" | "আর্গুমেন্ট_নাও" | "tcp_read" | "টিসিপি_পড়ো" | "http_response" | "এইচটিটিপি_উত্তর" | "http_get" | "এইচটিটিপি_গেট" | "http_post" | "এইচটিটিপি_পোস্ট" | "https_get" | "এইচটিটিপিএস_গেট" | "https_post" | "এইচটিটিপিএস_পোস্ট" | "read_line" | "লাইন_পড়ো" | "env_get" | "এনভ_নাও" | "sqlite_query" | "এসকিউএল_খোঁজো" | "ws_recv" | "ডব্লিউএস_পড়ো" | "vec_get_str" | "ভেক্টর_নাও_স্ট্রিং" | "map_get_str" | "ম্যাপ_নাও_স্ট্রিং" | "json_get_str" | "জেসন_নাও_স্ট্রিং" | "json_array_get" | "জেসন_তালিকা_নাও" | "json_obj_str" | "জেসন_গড়ো_স্ট্রিং" | "json_obj_int" | "জেসন_গড়ো_সংখ্যা") {
                         return Some(CType::String);
                     }
                     if matches!(mname, "write_file" | "ফাইল_লেখো" | "ws_upgrade" | "ডব্লিউএস_আপগ্রেড" | "map_has" | "ম্যাপ_আছে") {
                         return Some(CType::Bool);
                     }
-                    if matches!(mname, "args_count" | "আর্গুমেন্ট_সংখ্যা" | "tcp_listen" | "টিসিপি_শোনো" | "tcp_accept" | "টিসিপি_গ্রহণ" | "tcp_connect" | "টিসিপি_যুক্ত" | "tcp_write" | "টিসিপি_লেখো" | "thread_spawn" | "থ্রেড_চালো" | "thread_join" | "থ্রেড_অপেক্ষা" | "mutex_new" | "মিউটেক্স_নতুন" | "mutex_lock" | "মিউটেক্স_লক" | "mutex_unlock" | "মিউটেক্স_আনলক" | "sqlite_open" | "এসকিউএল_খোলো" | "sqlite_exec" | "এসকিউএল_চালাও" | "ws_send" | "ডব্লিউএস_পাঠাও" | "vec_new" | "ভেক্টর_নতুন" | "vec_push_int" | "ভেক্টর_যোগ_সংখ্যা" | "vec_get_int" | "ভেক্টর_নাও_সংখ্যা" | "vec_push_str" | "ভেক্টর_যোগ_স্ট্রিং" | "vec_len" | "ভেক্টর_দৈর্ঘ্য" | "map_new" | "ম্যাপ_নতুন" | "map_set_int" | "ম্যাপ_রাখো_সংখ্যা" | "map_get_int" | "ম্যাপ_নাও_সংখ্যা" | "map_set_str" | "ম্যাপ_রাখো_স্ট্রিং" | "map_len" | "ম্যাপ_দৈর্ঘ্য") {
+                    if matches!(mname, "args_count" | "আর্গুমেন্ট_সংখ্যা" | "tcp_listen" | "টিসিপি_শোনো" | "tcp_accept" | "টিসিপি_গ্রহণ" | "tcp_connect" | "টিসিপি_যুক্ত" | "tcp_write" | "টিসিপি_লেখো" | "thread_spawn" | "থ্রেড_চালো" | "thread_join" | "থ্রেড_অপেক্ষা" | "mutex_new" | "মিউটেক্স_নতুন" | "mutex_lock" | "মিউটেক্স_লক" | "mutex_unlock" | "মিউটেক্স_আনলক" | "sqlite_open" | "এসকিউএল_খোলো" | "sqlite_exec" | "এসকিউএল_চালাও" | "ws_send" | "ডব্লিউএস_পাঠাও" | "vec_new" | "ভেক্টর_নতুন" | "vec_push_int" | "ভেক্টর_যোগ_সংখ্যা" | "vec_get_int" | "ভেক্টর_নাও_সংখ্যা" | "vec_push_str" | "ভেক্টর_যোগ_স্ট্রিং" | "vec_len" | "ভেক্টর_দৈর্ঘ্য" | "map_new" | "ম্যাপ_নতুন" | "map_set_int" | "ম্যাপ_রাখো_সংখ্যা" | "map_get_int" | "ম্যাপ_নাও_সংখ্যা" | "map_set_str" | "ম্যাপ_রাখো_স্ট্রিং" | "map_len" | "ম্যাপ_দৈর্ঘ্য" | "json_get_int" | "জেসন_নাও_সংখ্যা" | "json_array_len" | "জেসন_তালিকা_দৈর্ঘ্য") {
                         return Some(CType::Int);
                     }
                     if matches!(mname, "sqrt" | "pow" | "sin" | "cos" | "tan" | "floor" | "ceil" | "round") {

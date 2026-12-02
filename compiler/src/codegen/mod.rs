@@ -1,8 +1,9 @@
-﻿//! Code generation (C, Verilog, LLVM text, PLC ST, AVR/Arduino, WASM).
+//! Code generation (C, Verilog, LLVM text, PLC ST, AVR/Arduino, WASM).
 
 mod avr;
 mod avr_compile;
 mod c;
+pub use c::c_link_flags;
 mod llvm_text;
 mod monomorph;
 pub use monomorph::{specialize_generic_fns, validate_generic_bounds};

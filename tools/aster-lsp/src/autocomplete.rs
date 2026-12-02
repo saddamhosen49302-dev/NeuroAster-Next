@@ -6,7 +6,8 @@
 
 use aster_compiler::parser;
 use aster_compiler::symbols::{symbols, symbols_at_offset, SymbolKind};
-use tower_lsp::lsp_types::{CompletionItem, CompletionItemKind};
+use tower_lsp::lsp_types::{CompletionItem, CompletionItemKind, Documentation};
+use crate::builtins::JSON_BUILTINS;
 
 const KEYWORDS: &[&str] = &[
     "fn", "let", "mut", "if", "else", "while", "for", "in", "return",
@@ -23,6 +24,18 @@ pub fn completions_at(content: &str, offset: usize) -> Vec<CompletionItem> {
             items.push(CompletionItem {
                 label: kw.to_string(),
                 kind: Some(CompletionItemKind::KEYWORD),
+                ..Default::default()
+            });
+        }
+    }
+
+    for b in JSON_BUILTINS {
+        if b.name.starts_with(&prefix) {
+            items.push(CompletionItem {
+                label: b.name.to_string(),
+                kind: Some(CompletionItemKind::FUNCTION),
+                detail: Some(b.signature.to_string()),
+                documentation: Some(Documentation::String(b.doc.to_string())),
                 ..Default::default()
             });
         }
@@ -63,7 +76,7 @@ fn current_prefix(content: &str, offset: usize) -> String {
     let mut start = end;
     while start > 0 {
         let b = bytes[start - 1];
-        if b.is_ascii_alphanumeric() || b == b'_' {
+        if !b.is_ascii() || b.is_ascii_alphanumeric() || b == b'_' {
             start -= 1;
         } else {
             break;

@@ -1797,6 +1797,12 @@ impl Checker {
                             "ডব্লিউএস_আপগ্রেড" => "ws_upgrade",
                             "ডব্লিউএস_পাঠাও" => "ws_send",
                             "ডব্লিউএস_পড়ো" => "ws_recv",
+                            "জেসন_নাও_স্ট্রিং" => "json_get_str",
+                            "জেসন_নাও_সংখ্যা" => "json_get_int",
+                            "জেসন_তালিকা_দৈর্ঘ্য" => "json_array_len",
+                            "জেসন_তালিকা_নাও" => "json_array_get",
+                            "জেসন_গড়ো_স্ট্রিং" => "json_obj_str",
+                            "জেসন_গড়ো_সংখ্যা" => "json_obj_int",
                             other => other,
                         };
                         match canonical_name {
@@ -2500,6 +2506,119 @@ impl Checker {
                                     ));
                                 }
                                 return SemTy::Bool;
+                            }
+                            "json_get_str" | "json_obj_str" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`{}` takes 2 arguments (a: string, b: string), got {}", canonical_name, args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let aty = self.check_expr(&args[0], collector);
+                                let bty = self.check_expr(&args[1], collector);
+                                if aty != SemTy::String && aty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`{}` first argument must be `string`, got {:?}", canonical_name, aty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if bty != SemTy::String && bty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`{}` second argument must be `string`, got {:?}", canonical_name, bty),
+                                        args[1].span,
+                                    ));
+                                }
+                                return SemTy::String;
+                            }
+                            "json_get_int" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`json_get_int` takes 2 arguments (json: string, key: string), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let jty = self.check_expr(&args[0], collector);
+                                let kty = self.check_expr(&args[1], collector);
+                                if jty != SemTy::String && jty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`json_get_int` json must be `string`, got {:?}", jty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if kty != SemTy::String && kty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`json_get_int` key must be `string`, got {:?}", kty),
+                                        args[1].span,
+                                    ));
+                                }
+                                return SemTy::Int;
+                            }
+                            "json_array_len" => {
+                                if args.len() != 1 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`json_array_len` takes 1 argument (json: string), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let jty = self.check_expr(&args[0], collector);
+                                if jty != SemTy::String && jty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`json_array_len` json must be `string`, got {:?}", jty),
+                                        args[0].span,
+                                    ));
+                                }
+                                return SemTy::Int;
+                            }
+                            "json_array_get" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`json_array_get` takes 2 arguments (json: string, index: int), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let jty = self.check_expr(&args[0], collector);
+                                let ity = self.check_expr(&args[1], collector);
+                                if jty != SemTy::String && jty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`json_array_get` json must be `string`, got {:?}", jty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if ity != SemTy::Int && ity != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`json_array_get` index must be `int`, got {:?}", ity),
+                                        args[1].span,
+                                    ));
+                                }
+                                return SemTy::String;
+                            }
+                            "json_obj_int" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`json_obj_int` takes 2 arguments (key: string, val: int), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let kty = self.check_expr(&args[0], collector);
+                                let vty = self.check_expr(&args[1], collector);
+                                if kty != SemTy::String && kty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`json_obj_int` key must be `string`, got {:?}", kty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if vty != SemTy::Int && vty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`json_obj_int` value must be `int`, got {:?}", vty),
+                                        args[1].span,
+                                    ));
+                                }
+                                return SemTy::String;
                             }
                             "sqlite_open" => {
                                 if args.len() != 1 {

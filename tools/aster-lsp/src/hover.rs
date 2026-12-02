@@ -2,6 +2,7 @@
 
 use aster_compiler::ast::File;
 use aster_compiler::symbols::{symbols, SymbolKind, SymbolInfo};
+use crate::builtins::{builtin_hover_markdown, find_builtin};
 
 /// Return the identifier (as byte span) containing or adjacent to `offset`.
 /// Scans forward and backward from offset for [A-Za-z_][A-Za-z0-9_]* runs.
@@ -13,8 +14,8 @@ pub fn ident_at_offset(content: &str, offset: usize) -> Option<(String, usize, u
     }
     let start = offset.min(n);
 
-    let is_ident = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
-    let is_ident_start = |b: u8| b.is_ascii_alphabetic() || b == b'_';
+    let is_ident = |b: u8| !b.is_ascii() || b.is_ascii_alphanumeric() || b == b'_';
+    let is_ident_start = |b: u8| !b.is_ascii() || b.is_ascii_alphabetic() || b == b'_';
 
     // If we're sitting on a non-ident byte, try one byte left (common when
     // cursor is just past the end of an identifier).
@@ -47,6 +48,9 @@ pub fn ident_at_offset(content: &str, offset: usize) -> Option<(String, usize, u
 /// Hover content for `offset` in `content`: returns (markdown, span) or None.
 pub fn hover_at(content: &str, offset: usize) -> Option<(String, usize, usize)> {
     let (word, s, e) = ident_at_offset(content, offset)?;
+    if let Some(b) = find_builtin(&word) {
+        return Some((builtin_hover_markdown(b), s, e));
+    }
     let file = aster_compiler::parser::parse_source(content).ok()?;
     let syms = symbols(&file);
     let info_opt = syms
