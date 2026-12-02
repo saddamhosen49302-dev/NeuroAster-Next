@@ -353,8 +353,9 @@ fn run() -> Result<(), String> {
             println!("wrote {}", c_path.display());
             if emit == Emit::Exe {
                 for auto_lib in aster_compiler::codegen::c_link_flags(&file) {
-                    if !libs.iter().any(|l| l == auto_lib) {
-                        libs.push(auto_lib.to_string());
+                    let clean = auto_lib.strip_prefix("-l").unwrap_or(auto_lib);
+                    if !libs.iter().any(|l| l == clean) {
+                        libs.push(clean.to_string());
                     }
                 }
                 link(&c_path, exe_override.as_deref(), cc.as_deref(), &libs, &lib_dirs, portable)?;

@@ -2578,6 +2578,8 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
         // On-demand runtime helpers: emit only the helper groups actually referenced by emitted code.
         let body_slice = &self.out[runtime_insert_offset..];
         let needs_str = body_slice.contains("aster_str");
+        let needs_json_rt = !self.bare && !self.uses_json && body_slice.contains("aster_json_");
+        let needs_http_resp_rt = !self.bare && !self.uses_net && body_slice.contains("aster_http_response");
         let needs_await = body_slice.contains("aster_await_") || !async_fns_snap.is_empty();
         let needs_enum = body_slice.contains("aster_enum_") || !self.enum_payloads.is_empty();
         if needs_str || needs_await || needs_enum {
@@ -2622,6 +2624,158 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                 rt.push_str(ASTER_AWAIT_RUNTIME_HELPERS);
             }
             self.out.insert_str(runtime_insert_offset, &rt);
+        }
+        if needs_json_rt {
+            self.out.insert_str(runtime_insert_offset, r#"static char* aster_json_empty(void) { char* e = (char*)malloc(1); if (e) e[0] = '\0'; return e; }
+static const char* aster_json_find_val(const char* json, const char* key) {
+    if (!json || !key) return NULL;
+    size_t klen = strlen(key);
+    const char* p = json;
+    while (*p) {
+        if (*p == '"') {
+            p++;
+            const char* ks = p;
+            while (*p && *p != '"') { if (*p == '\\' && *(p + 1)) p++; p++; }
+            if ((size_t)(p - ks) == klen && strncmp(ks, key, klen) == 0 && *p == '"') {
+                p++;
+                while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+                if (*p == ':') {
+                    p++;
+                    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+                    return p;
+                }
+            }
+        }
+        if (*p) p++;
+    }
+    return NULL;
+}
+__attribute__((unused)) static char* aster_json_get_str(const char* json, const char* key) {
+    const char* v = aster_json_find_val(json, key);
+    if (!v) return aster_json_empty();
+    if (*v == '"') {
+        v++;
+        size_t cap = 64, len = 0;
+        char* out = (char*)malloc(cap);
+        if (!out) return NULL;
+        while (*v && *v != '"') {
+            if (*v == '\\' && *(v + 1)) {
+                v++;
+                char c = *v;
+                if (c == 'n') c = '\n'; else if (c == 't') c = '\t'; else if (c == 'r') c = '\r';
+                if (len + 2 >= cap) { cap *= 2; out = (char*)realloc(out, cap); }
+                out[len++] = c;
+            } else {
+                if (len + 2 >= cap) { cap *= 2; out = (char*)realloc(out, cap); }
+                out[len++] = *v;
+            }
+            v++;
+        }
+        out[len] = '\0';
+        return out;
+    }
+    const char* e = v;
+    while (*e && *e != ',' && *e != '}' && *e != ']' && *e != ' ' && *e != '\r' && *e != '\n') e++;
+    size_t n = (size_t)(e - v);
+    char* out = (char*)malloc(n + 1);
+    memcpy(out, v, n); out[n] = '\0';
+    return out;
+}
+__attribute__((unused)) static long long aster_json_get_int(const char* json, const char* key) {
+    const char* v = aster_json_find_val(json, key);
+    if (!v) return 0;
+    if (*v == '"') v++;
+    if (strncmp(v, "true", 4) == 0) return 1;
+    if (strncmp(v, "false", 5) == 0) return 0;
+    return strtoll(v, NULL, 10);
+}
+static int aster_json_array_slice(const char* json, long long target_idx, const char** out_start, const char** out_end, long long* out_count) {
+    if (out_count) *out_count = 0;
+    if (!json) return 0;
+    const char* p = json;
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+    if (*p != '[') return 0;
+    p++;
+    long long idx = 0;
+    int depth = 0, in_str = 0;
+    while (*p) {
+        while (!in_str && depth == 0 && (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n' || *p == ',')) p++;
+        if (!in_str && depth == 0 && *p == ']') break;
+        const char* elem_start = p;
+        while (*p) {
+            if (in_str) {
+                if (*p == '\\' && *(p + 1)) { p += 2; continue; }
+                if (*p == '"') in_str = 0;
+            } else {
+                if (*p == '"') in_str = 1;
+                else if (*p == '[' || *p == '{') depth++;
+                else if (*p == ']' || *p == '}') {
+                    if (depth == 0) break;
+                    depth--;
+                } else if (*p == ',' && depth == 0) break;
+            }
+            p++;
+        }
+        if (idx == target_idx) {
+            if (out_start) *out_start = elem_start;
+            if (out_end) *out_end = p;
+            return 1;
+        }
+        idx++;
+        if (*p == ',') p++;
+    }
+    if (out_count) *out_count = idx;
+    return 1;
+}
+__attribute__((unused)) static long long aster_json_array_len(const char* json) { long long cnt = 0; aster_json_array_slice(json, -1, NULL, NULL, &cnt); return cnt; }
+__attribute__((unused)) static char* aster_json_array_get(const char* json, long long idx) {
+    const char* s = NULL; const char* e = NULL;
+    if (!aster_json_array_slice(json, idx, &s, &e, NULL) || !s || !e || e <= s) return aster_json_empty();
+    while (s < e && (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n')) s++;
+    while (e > s && (*(e - 1) == ' ' || *(e - 1) == '\t' || *(e - 1) == '\r' || *(e - 1) == '\n')) e--;
+    size_t n = (size_t)(e - s);
+    char* out = (char*)malloc(n + 1);
+    if (!out) return NULL;
+    memcpy(out, s, n); out[n] = '\0';
+    return out;
+}
+__attribute__((unused)) static char* aster_json_obj_str(const char* key, const char* val) {
+    const char* k = key ? key : ""; const char* v = val ? val : "";
+    size_t cap = strlen(k) * 2 + strlen(v) * 2 + 16;
+    char* out = (char*)malloc(cap);
+    if (!out) return NULL;
+    size_t j = 0; out[j++] = '{'; out[j++] = '"';
+    for (const char* p = k; *p; p++) { if (*p == '"' || *p == '\\') out[j++] = '\\'; out[j++] = *p; }
+    out[j++] = '"'; out[j++] = ':'; out[j++] = '"';
+    for (const char* p = v; *p; p++) { if (*p == '"' || *p == '\\') out[j++] = '\\'; out[j++] = *p; }
+    out[j++] = '"'; out[j++] = '}'; out[j] = '\0';
+    return out;
+}
+__attribute__((unused)) static char* aster_json_obj_int(const char* key, long long val) {
+    const char* k = key ? key : "";
+    size_t cap = strlen(k) * 2 + 48;
+    char* out = (char*)malloc(cap);
+    if (!out) return NULL;
+    size_t j = 0; out[j++] = '{'; out[j++] = '"';
+    for (const char* p = k; *p; p++) { if (*p == '"' || *p == '\\') out[j++] = '\\'; out[j++] = *p; }
+    j += (size_t)snprintf(out + j, cap - j, "\":%lld}", val);
+    return out;
+}
+"#);
+        }
+        if needs_http_resp_rt {
+            self.out.insert_str(runtime_insert_offset, r#"__attribute__((unused)) static char* aster_http_response(long long status, const char* ctype, const char* body) {
+    const char* ct = (ctype && *ctype) ? ctype : "text/plain; charset=utf-8";
+    const char* bd = body ? body : "";
+    const char* reason = (status == 200) ? "OK" : (status == 201) ? "Created" : (status == 400) ? "Bad Request" : (status == 404) ? "Not Found" : "Internal Server Error";
+    size_t blen = strlen(bd);
+    size_t cap = strlen(ct) + blen + 256;
+    char* out = (char*)malloc(cap);
+    if (!out) return NULL;
+    snprintf(out, cap, "HTTP/1.1 %lld %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nConnection: close\r\n\r\n%s", status, reason, ct, blen, bd);
+    return out;
+}
+"#);
         }
     }
 
