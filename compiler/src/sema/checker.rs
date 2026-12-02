@@ -1775,9 +1775,80 @@ impl Checker {
                             "ফ্লোর" => "floor",
                             "সিল" => "ceil",
                             "রাউন্ড" => "round",
+                            "ফাইল_পড়ো" => "read_file",
+                            "ফাইল_লেখো" => "write_file",
+                            "আর্গুমেন্ট_সংখ্যা" => "args_count",
+                            "আর্গুমেন্ট_নাও" => "arg_at",
                             other => other,
                         };
                         match canonical_name {
+                            "read_file" => {
+                                if args.len() != 1 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`read_file` takes 1 argument (path: string), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let pty = self.check_expr(&args[0], collector);
+                                if pty != SemTy::String && pty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`read_file` path must be `string`, got {:?}", pty),
+                                        args[0].span,
+                                    ));
+                                }
+                                return SemTy::String;
+                            }
+                            "write_file" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`write_file` takes 2 arguments (path, content), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let pty = self.check_expr(&args[0], collector);
+                                let cty = self.check_expr(&args[1], collector);
+                                if pty != SemTy::String && pty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`write_file` path must be `string`, got {:?}", pty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if cty != SemTy::String && cty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`write_file` content must be `string`, got {:?}", cty),
+                                        args[1].span,
+                                    ));
+                                }
+                                return SemTy::Bool;
+                            }
+                            "args_count" => {
+                                if !args.is_empty() {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`args_count` takes 0 arguments, got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                }
+                                return SemTy::Int;
+                            }
+                            "arg_at" => {
+                                if args.len() != 1 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`arg_at` takes 1 argument (index: int), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let ity = self.check_expr(&args[0], collector);
+                                if ity != SemTy::Int && ity != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`arg_at` index must be `int`, got {:?}", ity),
+                                        args[0].span,
+                                    ));
+                                }
+                                return SemTy::String;
+                            }
                             "atomic_load" => {
                                 if args.len() != 1 {
                                     collector.emit(Diagnostic::error("atomic_load expects 1 arg (var)".to_string(), expr.span));

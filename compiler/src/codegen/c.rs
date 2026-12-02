@@ -404,6 +404,8 @@ struct CEmitter {
     /// Bare-metal mode: skip libc includes + stdlib helpers, emit
     /// freestanding C only. Set by emit_c_bare().
     bare: bool,
+    uses_cli_args: bool,
+    uses_file_io: bool,
     /// True when emitting an expression whose target type is 32.
     /// Used to emit 3.5f instead of 3.5 (C float literal vs double).
     in_f32_context: bool,
@@ -438,6 +440,8 @@ impl CEmitter {
             skipped_generics: std::collections::HashSet::new(),
             indent: 0,
             bare: false,
+            uses_cli_args: false,
+            uses_file_io: false,
             in_f32_context: false,
             source_name: None,
             line_starts: Vec::new(),
@@ -955,12 +959,168 @@ impl CEmitter {
 
         writeln!(self.out, "#include <stdint.h>").ok();
         writeln!(self.out, "#include <stdbool.h>").ok();
+        let dbg_ast = format!("{:?}", file);
+        self.uses_cli_args = dbg_ast.contains("\"args_count\"")
+            || dbg_ast.contains("\"arg_at\"")
+            || dbg_ast.contains("\"আর্গুমেন্ট_সংখ্যা\"")
+            || dbg_ast.contains("\"আর্গুমেন্ট_নাও\"");
+        self.uses_file_io = dbg_ast.contains("\"read_file\"")
+            || dbg_ast.contains("\"write_file\"")
+            || dbg_ast.contains("\"ফাইল_পড়ো\"")
+            || dbg_ast.contains("\"ফাইল_লেখো\"");
+        let dbg_ast = format!("{:?}", file);
+        self.uses_cli_args = dbg_ast.contains("\"args_count\"")
+            || dbg_ast.contains("\"arg_at\"")
+            || dbg_ast.contains("\"আর্গুমেন্ট_সংখ্যা\"")
+            || dbg_ast.contains("\"আর্গুমেন্ট_নাও\"");
+        self.uses_file_io = dbg_ast.contains("\"read_file\"")
+            || dbg_ast.contains("\"write_file\"")
+            || dbg_ast.contains("\"ফাইল_পড়ো\"")
+            || dbg_ast.contains("\"ফাইল_লেখো\"");
+        let dbg_ast = format!("{:?}", file);
+        self.uses_cli_args = dbg_ast.contains("\"args_count\"")
+            || dbg_ast.contains("\"arg_at\"")
+            || dbg_ast.contains("\"আর্গুমেন্ট_সংখ্যা\"")
+            || dbg_ast.contains("\"আর্গুমেন্ট_নাও\"");
+        self.uses_file_io = dbg_ast.contains("\"read_file\"")
+            || dbg_ast.contains("\"write_file\"")
+            || dbg_ast.contains("\"ফাইল_পড়ো\"")
+            || dbg_ast.contains("\"ফাইল_লেখো\"");
         if !self.bare {
             writeln!(self.out, "#include <stdio.h>").ok();
         }
         writeln!(self.out, "#include <stddef.h>").ok();
         writeln!(self.out, "#include <string.h>").ok();
         writeln!(self.out, "#include <math.h>").ok();
+        if !self.bare && (self.uses_cli_args || self.uses_file_io) {
+            writeln!(self.out, "#include <stdlib.h>").ok();
+        }
+        if !self.bare && self.uses_cli_args {
+            writeln!(self.out, "static int __aster_argc = 0;").ok();
+            writeln!(self.out, "static char** __aster_argv = NULL;").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_args_count(void) {{ return (long long)__aster_argc; }}").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_arg_at(long long idx) {{").ok();
+            writeln!(self.out, "    if (idx < 0 || (int)idx >= __aster_argc || !__aster_argv || !__aster_argv[idx]) {{").ok();
+            writeln!(self.out, "        char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e;").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    size_t n = strlen(__aster_argv[idx]) + 1;").ok();
+            writeln!(self.out, "    char* p = (char*)malloc(n); if (p) memcpy(p, __aster_argv[idx], n); return p;").ok();
+            writeln!(self.out, "}}").ok();
+        }
+        if !self.bare && self.uses_file_io {
+            writeln!(self.out, "__attribute__((unused)) static char* aster_read_file(const char* path) {{").ok();
+            writeln!(self.out, "    if (!path) {{ char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+            writeln!(self.out, "    FILE* fp = fopen(path, \"rb\");").ok();
+            writeln!(self.out, "    if (!fp) {{ char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+            writeln!(self.out, "    if (fseek(fp, 0, SEEK_END) != 0) {{ fclose(fp); char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+            writeln!(self.out, "    long sz = ftell(fp);").ok();
+            writeln!(self.out, "    if (sz < 0) {{ fclose(fp); char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+            writeln!(self.out, "    rewind(fp);").ok();
+            writeln!(self.out, "    char* buf = (char*)malloc((size_t)sz + 1);").ok();
+            writeln!(self.out, "    if (!buf) {{ fclose(fp); return NULL; }}").ok();
+            writeln!(self.out, "    size_t nr = fread(buf, 1, (size_t)sz, fp);").ok();
+            writeln!(self.out, "    buf[nr] = '\\0'; fclose(fp); return buf;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static int aster_write_file(const char* path, const char* content) {{").ok();
+            writeln!(self.out, "    int ok = 0;").ok();
+            writeln!(self.out, "    if (path) {{").ok();
+            writeln!(self.out, "        FILE* fp = fopen(path, \"wb\");").ok();
+            writeln!(self.out, "        if (fp) {{").ok();
+            writeln!(self.out, "            size_t len = content ? strlen(content) : 0;").ok();
+            writeln!(self.out, "            size_t nw = len > 0 ? fwrite(content, 1, len, fp) : 0;").ok();
+            writeln!(self.out, "            ok = (nw == len) ? 1 : 0;").ok();
+            writeln!(self.out, "            if (fclose(fp) != 0) ok = 0;").ok();
+            writeln!(self.out, "        }}").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    return ok;").ok();
+            writeln!(self.out, "}}").ok();
+        }
+        if !self.bare && (self.uses_cli_args || self.uses_file_io) {
+            writeln!(self.out, "#include <stdlib.h>").ok();
+        }
+        if !self.bare && self.uses_cli_args {
+            writeln!(self.out, "static int __aster_argc = 0;").ok();
+            writeln!(self.out, "static char** __aster_argv = NULL;").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_args_count(void) {{ return (long long)__aster_argc; }}").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_arg_at(long long idx) {{").ok();
+            writeln!(self.out, "    if (idx < 0 || (int)idx >= __aster_argc || !__aster_argv || !__aster_argv[idx]) {{").ok();
+            writeln!(self.out, "        char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e;").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    size_t n = strlen(__aster_argv[idx]) + 1;").ok();
+            writeln!(self.out, "    char* p = (char*)malloc(n); if (p) memcpy(p, __aster_argv[idx], n); return p;").ok();
+            writeln!(self.out, "}}").ok();
+        }
+        if !self.bare && self.uses_file_io {
+            writeln!(self.out, "__attribute__((unused)) static char* aster_read_file(const char* path) {{").ok();
+            writeln!(self.out, "    if (!path) {{ char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+            writeln!(self.out, "    FILE* fp = fopen(path, \"rb\");").ok();
+            writeln!(self.out, "    if (!fp) {{ char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+            writeln!(self.out, "    if (fseek(fp, 0, SEEK_END) != 0) {{ fclose(fp); char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+            writeln!(self.out, "    long sz = ftell(fp);").ok();
+            writeln!(self.out, "    if (sz < 0) {{ fclose(fp); char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+            writeln!(self.out, "    rewind(fp);").ok();
+            writeln!(self.out, "    char* buf = (char*)malloc((size_t)sz + 1);").ok();
+            writeln!(self.out, "    if (!buf) {{ fclose(fp); return NULL; }}").ok();
+            writeln!(self.out, "    size_t nr = fread(buf, 1, (size_t)sz, fp);").ok();
+            writeln!(self.out, "    buf[nr] = '\\0'; fclose(fp); return buf;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static int aster_write_file(const char* path, const char* content) {{").ok();
+            writeln!(self.out, "    int ok = 0;").ok();
+            writeln!(self.out, "    if (path) {{").ok();
+            writeln!(self.out, "        FILE* fp = fopen(path, \"wb\");").ok();
+            writeln!(self.out, "        if (fp) {{").ok();
+            writeln!(self.out, "            size_t len = content ? strlen(content) : 0;").ok();
+            writeln!(self.out, "            size_t nw = len > 0 ? fwrite(content, 1, len, fp) : 0;").ok();
+            writeln!(self.out, "            ok = (nw == len) ? 1 : 0;").ok();
+            writeln!(self.out, "            if (fclose(fp) != 0) ok = 0;").ok();
+            writeln!(self.out, "        }}").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    return ok;").ok();
+            writeln!(self.out, "}}").ok();
+        }
+        if !self.bare && (self.uses_cli_args || self.uses_file_io) {
+            writeln!(self.out, "#include <stdlib.h>").ok();
+        }
+        if !self.bare && self.uses_cli_args {
+            writeln!(self.out, "static int __aster_argc = 0;").ok();
+            writeln!(self.out, "static char** __aster_argv = NULL;").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_args_count(void) {{ return (long long)__aster_argc; }}").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_arg_at(long long idx) {{").ok();
+            writeln!(self.out, "    if (idx < 0 || (int)idx >= __aster_argc || !__aster_argv || !__aster_argv[idx]) {{").ok();
+            writeln!(self.out, "        char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e;").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    size_t n = strlen(__aster_argv[idx]) + 1;").ok();
+            writeln!(self.out, "    char* p = (char*)malloc(n); if (p) memcpy(p, __aster_argv[idx], n); return p;").ok();
+            writeln!(self.out, "}}").ok();
+        }
+        if !self.bare && self.uses_file_io {
+            writeln!(self.out, "__attribute__((unused)) static char* aster_read_file(const char* path) {{").ok();
+            writeln!(self.out, "    if (!path) {{ char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+            writeln!(self.out, "    FILE* fp = fopen(path, \"rb\");").ok();
+            writeln!(self.out, "    if (!fp) {{ char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+            writeln!(self.out, "    if (fseek(fp, 0, SEEK_END) != 0) {{ fclose(fp); char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+            writeln!(self.out, "    long sz = ftell(fp);").ok();
+            writeln!(self.out, "    if (sz < 0) {{ fclose(fp); char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
+            writeln!(self.out, "    rewind(fp);").ok();
+            writeln!(self.out, "    char* buf = (char*)malloc((size_t)sz + 1);").ok();
+            writeln!(self.out, "    if (!buf) {{ fclose(fp); return NULL; }}").ok();
+            writeln!(self.out, "    size_t nr = fread(buf, 1, (size_t)sz, fp);").ok();
+            writeln!(self.out, "    buf[nr] = '\\0'; fclose(fp); return buf;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static int aster_write_file(const char* path, const char* content) {{").ok();
+            writeln!(self.out, "    int ok = 0;").ok();
+            writeln!(self.out, "    if (path) {{").ok();
+            writeln!(self.out, "        FILE* fp = fopen(path, \"wb\");").ok();
+            writeln!(self.out, "        if (fp) {{").ok();
+            writeln!(self.out, "            size_t len = content ? strlen(content) : 0;").ok();
+            writeln!(self.out, "            size_t nw = len > 0 ? fwrite(content, 1, len, fp) : 0;").ok();
+            writeln!(self.out, "            ok = (nw == len) ? 1 : 0;").ok();
+            writeln!(self.out, "            if (fclose(fp) != 0) ok = 0;").ok();
+            writeln!(self.out, "        }}").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    return ok;").ok();
+            writeln!(self.out, "}}").ok();
+        }
         writeln!(self.out).ok();
 
         // Emit enum typedefs (temporarily take self.enums to avoid cloning)
@@ -1392,7 +1552,11 @@ impl CEmitter {
             return;
         }
         if Self::is_main(sig) && sig.params.is_empty() {
-            writeln!(self.out, "int main(void);").ok();
+            if self.uses_cli_args {
+                writeln!(self.out, "int main(int argc, char **argv);").ok();
+            } else {
+                writeln!(self.out, "int main(void);").ok();
+            }
             return;
         }
         let ret = match &sig.ret {
@@ -1909,7 +2073,11 @@ impl CEmitter {
         let is_main = Self::is_main(sig) && sig.params.is_empty();
 
         if is_main {
-            self.out.push_str("int main(void) {\n");
+            if self.uses_cli_args && !self.bare {
+                self.out.push_str("int main(int argc, char **argv) {\n    __aster_argc = argc;\n    __aster_argv = argv;\n");
+            } else {
+                self.out.push_str("int main(void) {\n");
+            }
         } else {
             let ret_str = if ret == CType::Unit { "void".to_string() } else { ret.to_c().to_string() };
             self.out.push_str(&ret_str);
@@ -3789,6 +3957,10 @@ impl CEmitter {
                         "ফ্লোর" => "floor".to_string(),
                         "সিল" => "ceil".to_string(),
                         "রাউন্ড" => "round".to_string(),
+                        "read_file" | "ফাইল_পড়ো" => "aster_read_file".to_string(),
+                        "write_file" | "ফাইল_লেখো" => "aster_write_file".to_string(),
+                        "args_count" | "আর্গুমেন্ট_সংখ্যা" => "aster_args_count".to_string(),
+                        "arg_at" | "আর্গুমেন্ট_নাও" => "aster_arg_at".to_string(),
                         _ => segs[0].clone(),
                     },
                     _ => {
@@ -4813,6 +4985,15 @@ impl CEmitter {
                         "রাউন্ড" => "round",
                         other => other,
                     };
+                    if matches!(mname, "read_file" | "ফাইল_পড়ো" | "arg_at" | "আর্গুমেন্ট_নাও") {
+                        return Some(CType::String);
+                    }
+                    if matches!(mname, "write_file" | "ফাইল_লেখো") {
+                        return Some(CType::Bool);
+                    }
+                    if matches!(mname, "args_count" | "আর্গুমেন্ট_সংখ্যা") {
+                        return Some(CType::Int);
+                    }
                     if matches!(mname, "sqrt" | "pow" | "sin" | "cos" | "tan" | "floor" | "ceil" | "round") {
                         return Some(CType::Float);
                     }

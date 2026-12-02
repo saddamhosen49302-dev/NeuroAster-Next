@@ -2531,3 +2531,35 @@ fn wave_llvm(r: float, k: int) -> float {
     assert!(ir.contains("call double @llvm.minnum.f64"), "expected llvm.minnum.f64 in LLVM IR:\n{}", ir);
     assert!(ir.contains("call double @llvm.maxnum.f64"), "expected llvm.maxnum.f64 in LLVM IR:\n{}", ir);
 }
+
+#[test]
+fn file_io_and_cli_args_c_codegen_and_raii() {
+    let src = r#"
+fn main() -> int {
+    let n = args_count();
+    let bn = আর্গুমেন্ট_সংখ্যা();
+    let p = arg_at(0);
+    let bp = আর্গুমেন্ট_নাও(1);
+    let ok = write_file("out.txt", "hello");
+    let bok = ফাইল_লেখো(bp, "world");
+    let data = read_file("out.txt");
+    let bdata = ফাইল_পড়ো(p);
+    if ok && bok && n >= 0 && bn >= 0 {
+        print(data);
+        print(bdata);
+    }
+    return 0;
+}
+"#;
+    let ast = crate::parse_source(src).expect("parse failed");
+    let c_out = crate::codegen::emit_c(&ast).expect("emit_c failed");
+    assert!(c_out.contains("int main(int argc, char **argv)"), "expected argc/argv main in C:\n{}", c_out);
+    assert!(c_out.contains("aster_args_count()"), "expected aster_args_count in C:\n{}", c_out);
+    assert!(c_out.contains("aster_arg_at("), "expected aster_arg_at in C:\n{}", c_out);
+    assert!(c_out.contains("aster_write_file("), "expected aster_write_file in C:\n{}", c_out);
+    assert!(c_out.contains("aster_read_file("), "expected aster_read_file in C:\n{}", c_out);
+    assert!(c_out.contains("free(data);"), "expected RAII free(data) in C:\n{}", c_out);
+    assert!(c_out.contains("free(bdata);"), "expected RAII free(bdata) in C:\n{}", c_out);
+    assert!(c_out.contains("free(p);"), "expected RAII free(p) in C:\n{}", c_out);
+    assert!(c_out.contains("free(bp);"), "expected RAII free(bp) in C:\n{}", c_out);
+}
