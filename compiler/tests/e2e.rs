@@ -1,4 +1,4 @@
-﻿//! End-to-end integration tests.
+//! End-to-end integration tests.
 //!
 //! These run the FULL pipeline: parse -> sema -> codegen.
 //! Unlike `src/codegen/tests.rs` (parse + emit only), these catch
@@ -561,4 +561,97 @@ fn e2e_wasm_extract_struct_payload() {
     assert!(wat.contains("(local $p i32)"), "p must be i32 pointer:\n{}", wat);
     assert!(wat.contains("local.set $p"), "bind set missing:\n{}", wat);
     assert!(wat.contains("i64.load offset=0"), "p.x load missing:\n{}", wat);
+}
+
+#[test]
+fn e2e_c_real_http_get_and_post_localhost() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::thread;
+
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind localhost");
+    let port = listener.local_addr().unwrap().port();
+
+    // ব্যাকগ্রাউন্ড থ্রেডে ২টি রিকোয়েস্ট (১টি GET ও ১টি POST) হ্যান্ডেল করার জন্য মিনি HTTP সার্ভার
+    let handle = thread::spawn(move || {
+        for i in 0..2 {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let mut buf = [0u8; 2048];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let req_str = String::from_utf8_lossy(&buf[..n]);
+                let body = if i == 0 {
+                    assert!(req_str.starts_with("GET /hello HTTP/1.1"), "unexpected GET: {}", req_str);
+                    "{\"msg\":\"hello_from_aster_server\"}"
+                } else {
+                    assert!(req_str.starts_with("POST /echo HTTP/1.1"), "unexpected POST: {}", req_str);
+                    assert!(req_str.contains("{\"lang\":\"Aster\"}"), "missing POST body: {}", req_str);
+                    "{\"created\":true}"
+                };
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = stream.write_all(resp.as_bytes());
+            }
+        }
+    });
+
+    let src = format!(
+        r#"
+fn main() -> int {{
+    let g = http_get("127.0.0.1", {port}, "/hello");
+    let p = http_post("127.0.0.1", {port}, "/echo", "application/json", "{{\"lang\":\"Aster\"}}");
+    print(g);
+    print(p);
+    return 0;
+}}
+"#,
+        port = port
+    );
+
+    let ast = aster_compiler::parse_source(&src).expect("parse failed");
+
+    let c_code = aster_compiler::codegen::emit_c(&ast).expect("emit_c failed");
+
+    let tmp_dir = std::env::temp_dir().join(format!("aster_e2e_net_{}", port));
+    let _ = std::fs::create_dir_all(&tmp_dir);
+    let c_file = tmp_dir.join("net_test.c");
+    let exe_file = tmp_dir.join(if cfg!(windows) { "net_test.exe" } else { "net_test" });
+    std::fs::write(&c_file, &c_code).expect("write c file");
+
+    let compiler = if std::process::Command::new("gcc").arg("--version").output().is_ok() {
+        "gcc"
+    } else if std::process::Command::new("clang").arg("--version").output().is_ok() {
+        "clang"
+    } else {
+        eprintln!("skipping e2e_c_real_http_get_and_post_localhost: no gcc/clang");
+        return;
+    };
+
+    let mut cmd = std::process::Command::new(compiler);
+    cmd.arg(&c_file).arg("-o").arg(&exe_file);
+    #[cfg(windows)]
+    cmd.arg("-lws2_32");
+
+    let build = cmd.output().expect("run C compiler");
+    assert!(
+        build.status.success(),
+        "C compile failed:\n{}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+
+    let run = std::process::Command::new(&exe_file).output().expect("run compiled binary");
+    handle.join().expect("server thread panicked");
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+
+    let stdout = String::from_utf8_lossy(&run.stdout);
+    assert!(
+        run.status.success(),
+        "binary exited with error:\nstdout: {}\nstderr: {}",
+        stdout,
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(stdout.contains("hello_from_aster_server"));
+    assert!(stdout.contains("created"));
 }
