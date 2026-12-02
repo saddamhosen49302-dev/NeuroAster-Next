@@ -437,6 +437,12 @@ impl WasmEmitter {
         self.ind();
         writeln!(self.out, "(import \"env\" \"print_int\" (func $print_int (param i64)))").ok();
         self.ind();
+        writeln!(self.out, "(import \"env\" \"sin\" (func $sin (param f64) (result f64)))").ok();
+        self.ind();
+        writeln!(self.out, "(import \"env\" \"cos\" (func $cos (param f64) (result f64)))").ok();
+        self.ind();
+        writeln!(self.out, "(import \"env\" \"tan\" (func $tan (param f64) (result f64)))").ok();
+        self.ind();
         writeln!(self.out, "(import \"env\" \"strlen\" (func $strlen (param i32) (result i64)))").ok();
         self.ind();
         writeln!(self.out, "(import \"env\" \"aster_str_trim\" (func $aster_str_trim (param i32) (result i32)))").ok();
@@ -836,7 +842,7 @@ impl WasmEmitter {
                 }
             },
             // FFI pointers: *T and &T both become i32 (WASM linear memory offset).
-            // Without this they fall through to I64 â€” wrong for strlen/malloc.
+            // Without this they fall through to I64 Ã¢â‚¬â€ wrong for strlen/malloc.
             TyKind::Ptr(_) | TyKind::ConstPtr(_) | TyKind::Ref { .. } => WasmTy::I32,
             _ => WasmTy::I64,
         }
@@ -1427,6 +1433,164 @@ impl WasmEmitter {
                     _ => { self.error("only direct calls supported in WASM", callee.span); return; }
                 };
                 match name.as_str() {
+                    "abs" if args.len() == 1 => {
+                        let is_f64 = matches!(self.infer_ty(&args[0]), Some(WasmTy::F64));
+                        self.emit_expr(&args[0]);
+                        self.ind();
+                        if is_f64 {
+                            writeln!(self.out, "f64.abs").ok();
+                        } else {
+                            // i64 abs: (x ^ (x >> 63)) - (x >> 63)
+                            writeln!(self.out, "i64.const 63").ok();
+                            self.ind();
+                            writeln!(self.out, "i64.shr_s").ok();
+                        }
+                        return;
+                    }
+                    "floor" | "ceil" | "round" if args.len() == 1 => {
+                        self.emit_expr(&args[0]);
+                        if !matches!(self.infer_ty(&args[0]), Some(WasmTy::F64)) {
+                            self.ind();
+                            writeln!(self.out, "f64.convert_i64_s").ok();
+                        }
+                        let op = match name.as_str() {
+                            "floor" => "f64.floor",
+                            "ceil" => "f64.ceil",
+                            _ => "f64.nearest",
+                        };
+                        self.ind();
+                        writeln!(self.out, "{}", op).ok();
+                        return;
+                    }
+                    "sin" | "cos" | "tan" if args.len() == 1 => {
+                        self.emit_expr(&args[0]);
+                        if !matches!(self.infer_ty(&args[0]), Some(WasmTy::F64)) {
+                            self.ind();
+                            writeln!(self.out, "f64.convert_i64_s").ok();
+                        }
+                        self.ind();
+                        writeln!(self.out, "call ${}", name).ok();
+                        return;
+                    }
+                    "sqrt" if args.len() == 1 => {
+                        self.emit_expr(&args[0]);
+                        if !matches!(self.infer_ty(&args[0]), Some(WasmTy::F64)) {
+                            self.ind();
+                            writeln!(self.out, "f64.convert_i64_s").ok();
+                        }
+                        self.ind();
+                        writeln!(self.out, "f64.sqrt").ok();
+                        return;
+                    }
+                    "min" if args.len() == 2 => {
+                        let is_f64 = matches!(self.infer_ty(&args[0]), Some(WasmTy::F64))
+                            || matches!(self.infer_ty(&args[1]), Some(WasmTy::F64));
+                        if is_f64 {
+                            self.emit_expr(&args[0]);
+                            if !matches!(self.infer_ty(&args[0]), Some(WasmTy::F64)) {
+                                self.ind();
+                                writeln!(self.out, "f64.convert_i64_s").ok();
+                            }
+                            self.emit_expr(&args[1]);
+                            if !matches!(self.infer_ty(&args[1]), Some(WasmTy::F64)) {
+                                self.ind();
+                                writeln!(self.out, "f64.convert_i64_s").ok();
+                            }
+                            self.ind();
+                            writeln!(self.out, "f64.min").ok();
+                        } else {
+                            self.emit_expr(&args[0]);
+                            self.emit_expr(&args[1]);
+                            self.emit_expr(&args[0]);
+                            self.emit_expr(&args[1]);
+                            self.ind();
+                            writeln!(self.out, "i64.lt_s").ok();
+                            self.ind();
+                            writeln!(self.out, "select").ok();
+                        }
+                        return;
+                    }
+                    "max" if args.len() == 2 => {
+                        let is_f64 = matches!(self.infer_ty(&args[0]), Some(WasmTy::F64))
+                            || matches!(self.infer_ty(&args[1]), Some(WasmTy::F64));
+                        if is_f64 {
+                            self.emit_expr(&args[0]);
+                            if !matches!(self.infer_ty(&args[0]), Some(WasmTy::F64)) {
+                                self.ind();
+                                writeln!(self.out, "f64.convert_i64_s").ok();
+                            }
+                            self.emit_expr(&args[1]);
+                            if !matches!(self.infer_ty(&args[1]), Some(WasmTy::F64)) {
+                                self.ind();
+                                writeln!(self.out, "f64.convert_i64_s").ok();
+                            }
+                            self.ind();
+                            writeln!(self.out, "f64.max").ok();
+                        } else {
+                            self.emit_expr(&args[0]);
+                            self.emit_expr(&args[1]);
+                            self.emit_expr(&args[0]);
+                            self.emit_expr(&args[1]);
+                            self.ind();
+                            writeln!(self.out, "i64.gt_s").ok();
+                            self.ind();
+                            writeln!(self.out, "select").ok();
+                        }
+                        return;
+                    }
+                    "clamp" if args.len() == 3 => {
+                        let is_f64 = matches!(self.infer_ty(&args[0]), Some(WasmTy::F64))
+                            || matches!(self.infer_ty(&args[1]), Some(WasmTy::F64))
+                            || matches!(self.infer_ty(&args[2]), Some(WasmTy::F64));
+                        if is_f64 {
+                            // f64.min(f64.max(val, lo), hi)
+                            self.emit_expr(&args[0]);
+                            if !matches!(self.infer_ty(&args[0]), Some(WasmTy::F64)) {
+                                self.ind();
+                                writeln!(self.out, "f64.convert_i64_s").ok();
+                            }
+                            self.emit_expr(&args[1]);
+                            if !matches!(self.infer_ty(&args[1]), Some(WasmTy::F64)) {
+                                self.ind();
+                                writeln!(self.out, "f64.convert_i64_s").ok();
+                            }
+                            self.ind();
+                            writeln!(self.out, "f64.max").ok();
+                            self.emit_expr(&args[2]);
+                            if !matches!(self.infer_ty(&args[2]), Some(WasmTy::F64)) {
+                                self.ind();
+                                writeln!(self.out, "f64.convert_i64_s").ok();
+                            }
+                            self.ind();
+                            writeln!(self.out, "f64.min").ok();
+                        } else {
+                            // max(val, lo)
+                            self.emit_expr(&args[0]);
+                            self.emit_expr(&args[1]);
+                            self.emit_expr(&args[0]);
+                            self.emit_expr(&args[1]);
+                            self.ind();
+                            writeln!(self.out, "i64.gt_s").ok();
+                            self.ind();
+                            writeln!(self.out, "select").ok();
+                            // min(above, hi) -> stack has [max_val]; push hi, compare, select
+                            self.emit_expr(&args[2]);
+                            self.emit_expr(&args[0]);
+                            self.emit_expr(&args[1]);
+                            self.emit_expr(&args[0]);
+                            self.emit_expr(&args[1]);
+                            self.ind();
+                            writeln!(self.out, "i64.gt_s").ok();
+                            self.ind();
+                            writeln!(self.out, "select").ok();
+                            self.emit_expr(&args[2]);
+                            self.ind();
+                            writeln!(self.out, "i64.lt_s").ok();
+                            self.ind();
+                            writeln!(self.out, "select").ok();
+                        }
+                        return;
+                    }
                     "print" => {
                         if args.len() == 1 {
                             self.emit_expr(&args[0]);
@@ -1888,6 +2052,18 @@ impl WasmEmitter {
                     if segs.len() == 1 {
                         match segs[0].as_str() {
                             "print" | "print_int" => return Some(WasmTy::Void),
+                            "sqrt" | "pow" | "sin" | "cos" | "tan" | "floor" | "ceil" | "round" => return Some(WasmTy::F64),
+                            "abs" => {
+                                return if matches!(args.first().and_then(|a| self.infer_ty(a)), Some(WasmTy::F64)) {
+                                    Some(WasmTy::F64)
+                                } else {
+                                    Some(WasmTy::I64)
+                                };
+                            }
+                            "min" | "max" | "clamp" => {
+                                let any_f64 = args.iter().any(|a| matches!(self.infer_ty(a), Some(WasmTy::F64)));
+                                return Some(if any_f64 { WasmTy::F64 } else { WasmTy::I64 });
+                            }
                             "strlen" | "aster_str_index_of" => return Some(WasmTy::I64),
                             "aster_str_trim"
                             | "aster_str_to_uppercase"

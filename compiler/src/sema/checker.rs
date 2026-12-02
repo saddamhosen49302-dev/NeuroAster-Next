@@ -1785,6 +1785,77 @@ impl Checker {
                                 }
                                 return SemTy::Int;
                             }
+                            "abs" => {
+                                if args.len() != 1 {
+                                    collector.emit(Diagnostic::error("abs expects 1 numeric arg".to_string(), expr.span));
+                                    return SemTy::Error;
+                                }
+                                let t = self.check_expr(&args[0], collector);
+                                return match t {
+                                    SemTy::Int => SemTy::Int,
+                                    SemTy::Float => SemTy::Float,
+                                    SemTy::Error => SemTy::Error,
+                                    _ => {
+                                        collector.emit(Diagnostic::error(format!("abs expects int or float, got {:?}", t), args[0].span));
+                                        SemTy::Error
+                                    }
+                                };
+                            }
+                            "sqrt" | "sin" | "cos" | "tan" | "floor" | "ceil" | "round" => {
+                                if args.len() != 1 {
+                                    collector.emit(Diagnostic::error("sqrt expects 1 numeric arg".to_string(), expr.span));
+                                    return SemTy::Error;
+                                }
+                                let t = self.check_expr(&args[0], collector);
+                                if !matches!(t, SemTy::Int | SemTy::Float | SemTy::Error) {
+                                    collector.emit(Diagnostic::error(format!("sqrt expects int or float, got {:?}", t), args[0].span));
+                                    return SemTy::Error;
+                                }
+                                return SemTy::Float;
+                            }
+                            "pow" => {
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error("pow expects 2 numeric args (base, exp)".to_string(), expr.span));
+                                    return SemTy::Error;
+                                }
+                                let t0 = self.check_expr(&args[0], collector);
+                                let t1 = self.check_expr(&args[1], collector);
+                                if !matches!(t0, SemTy::Int | SemTy::Float | SemTy::Error) || !matches!(t1, SemTy::Int | SemTy::Float | SemTy::Error) {
+                                    collector.emit(Diagnostic::error("pow expects numeric args".to_string(), expr.span));
+                                    return SemTy::Error;
+                                }
+                                return SemTy::Float;
+                            }
+                            "min" | "max" => {
+                                let fn_n = asegs[0].as_str();
+                                if args.len() != 2 {
+                                    collector.emit(Diagnostic::error(format!("{} expects 2 numeric args", fn_n), expr.span));
+                                    return SemTy::Error;
+                                }
+                                let t0 = self.check_expr(&args[0], collector);
+                                let t1 = self.check_expr(&args[1], collector);
+                                if !matches!(t0, SemTy::Int | SemTy::Float | SemTy::Error) || !matches!(t1, SemTy::Int | SemTy::Float | SemTy::Error) {
+                                    collector.emit(Diagnostic::error(format!("{} expects numeric args", fn_n), expr.span));
+                                    return SemTy::Error;
+                                }
+                                return if t0 == SemTy::Int && t1 == SemTy::Int { SemTy::Int } else { SemTy::Float };
+                            }
+                            "clamp" => {
+                                if args.len() != 3 {
+                                    collector.emit(Diagnostic::error("clamp expects 3 numeric args (val, lo, hi)".to_string(), expr.span));
+                                    return SemTy::Error;
+                                }
+                                let t0 = self.check_expr(&args[0], collector);
+                                let t1 = self.check_expr(&args[1], collector);
+                                let t2 = self.check_expr(&args[2], collector);
+                                if !matches!(t0, SemTy::Int | SemTy::Float | SemTy::Error)
+                                    || !matches!(t1, SemTy::Int | SemTy::Float | SemTy::Error)
+                                    || !matches!(t2, SemTy::Int | SemTy::Float | SemTy::Error) {
+                                    collector.emit(Diagnostic::error("clamp expects numeric args".to_string(), expr.span));
+                                    return SemTy::Error;
+                                }
+                                return if t0 == SemTy::Int && t1 == SemTy::Int && t2 == SemTy::Int { SemTy::Int } else { SemTy::Float };
+                            }
                             _ => {}
                         }
                     }

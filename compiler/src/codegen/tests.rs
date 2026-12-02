@@ -2394,3 +2394,78 @@ fn main() -> int {
     let ir = crate::codegen::emit_llvm(&ast).expect("emit_llvm failed");
     assert!(ir.contains("fadd double "), "expected fadd double for inferred x in IR:\n{}", ir);
 }
+
+#[test]
+fn math_builtins_c_and_wasm_codegen() {
+    let src = r#"
+fn compute(x: float, y: float) -> float {
+    let a = abs(x);
+    let s = sqrt(a);
+    let p = pow(s, 2.0);
+    let m = min(p, y);
+    let mx = max(m, 1.0);
+    return clamp(mx, 0.0, 100.0);
+}
+
+fn int_math(n: int) -> int {
+    let a = abs(n);
+    let b = min(a, 50);
+    return clamp(max(b, 5), 0, 40);
+}
+"#;
+    let ast = crate::parse_source(src).expect("parse failed");
+    let c_out = crate::codegen::emit_c(&ast).expect("emit_c failed");
+    assert!(c_out.contains("#include <math.h>"), "expected math.h include:\n{}", c_out);
+    assert!(c_out.contains("fabs((double)("), "expected fabs in C:\n{}", c_out);
+    assert!(c_out.contains("llabs((long long)("), "expected llabs in C:\n{}", c_out);
+    assert!(c_out.contains("sqrt((double)("), "expected sqrt in C:\n{}", c_out);
+    assert!(c_out.contains("pow((double)("), "expected pow in C:\n{}", c_out);
+    assert!(c_out.contains("fmin((double)("), "expected fmin in C:\n{}", c_out);
+    assert!(c_out.contains("fmax((double)("), "expected fmax in C:\n{}", c_out);
+
+    let wasm_src = r#"
+fn wasm_math(x: float, y: float) -> float {
+    let a = abs(x);
+    let s = sqrt(a);
+    let m = min(s, y);
+    let mx = max(m, 1.0);
+    return clamp(mx, 0.0, 10.0);
+}
+"#;
+    let wast = crate::parse_source(wasm_src).expect("wasm parse failed");
+    let wat = crate::codegen::emit_wasm(&wast).expect("emit_wasm failed");
+    assert!(wat.contains("f64.abs"), "expected f64.abs in WAT:\n{}", wat);
+    assert!(wat.contains("f64.sqrt"), "expected f64.sqrt in WAT:\n{}", wat);
+    assert!(wat.contains("f64.min"), "expected f64.min in WAT:\n{}", wat);
+    assert!(wat.contains("f64.max"), "expected f64.max in WAT:\n{}", wat);
+}
+
+#[test]
+fn trig_and_rounding_builtins_c_and_wasm() {
+    let src = r#"
+fn trig_round(theta: float) -> float {
+    let s = sin(theta);
+    let c = cos(theta);
+    let t = tan(theta);
+    let f = floor(s + c);
+    let cl = ceil(t);
+    return round(f + cl);
+}
+"#;
+    let ast = crate::parse_source(src).expect("parse failed");
+    let c_out = crate::codegen::emit_c(&ast).expect("emit_c failed");
+    assert!(c_out.contains("sin("), "expected sin in C:\n{}", c_out);
+    assert!(c_out.contains("cos("), "expected cos in C:\n{}", c_out);
+    assert!(c_out.contains("tan("), "expected tan in C:\n{}", c_out);
+    assert!(c_out.contains("floor("), "expected floor in C:\n{}", c_out);
+    assert!(c_out.contains("ceil("), "expected ceil in C:\n{}", c_out);
+    assert!(c_out.contains("round("), "expected round in C:\n{}", c_out);
+
+    let wat_out = crate::codegen::emit_wasm(&ast).expect("emit_wasm failed");
+    assert!(wat_out.contains("call $sin"), "expected call $sin in WAT:\n{}", wat_out);
+    assert!(wat_out.contains("call $cos"), "expected call $cos in WAT:\n{}", wat_out);
+    assert!(wat_out.contains("call $tan"), "expected call $tan in WAT:\n{}", wat_out);
+    assert!(wat_out.contains("f64.floor"), "expected f64.floor in WAT:\n{}", wat_out);
+    assert!(wat_out.contains("f64.ceil"), "expected f64.ceil in WAT:\n{}", wat_out);
+    assert!(wat_out.contains("f64.nearest"), "expected f64.nearest in WAT:\n{}", wat_out);
+}

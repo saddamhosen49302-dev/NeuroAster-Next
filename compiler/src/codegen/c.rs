@@ -543,7 +543,7 @@ impl CEmitter {
                 // Phase 3b-2-i: capture detection + store in closure_defs
                 let mut bound: std::collections::HashSet<String> = std::collections::HashSet::new();
                 for (pn, _) in params { bound.insert(pn.clone()); }
-                let builtins: [&str; 26] = ["print", "println", "print_int", "print_str", "print_bool", "print_float", "print_char", "drop", "len", "strlen", "aster_str_trim", "aster_str_trim_start", "aster_str_trim_end", "aster_str_to_uppercase", "aster_str_to_lowercase", "aster_str_replace", "aster_str_substring", "aster_str_char_at", "aster_str_repeat", "aster_str_pad_left", "aster_str_pad_right", "aster_str_index_of", "aster_str_is_empty", "aster_str_contains", "aster_str_starts_with", "aster_str_ends_with"];
+                let builtins: [&str; 32] = ["print", "println", "print_int", "print_str", "print_bool", "print_float", "print_char", "drop", "len", "strlen", "abs", "min", "max", "sqrt", "pow", "clamp", "aster_str_trim", "aster_str_trim_start", "aster_str_trim_end", "aster_str_to_uppercase", "aster_str_to_lowercase", "aster_str_replace", "aster_str_substring", "aster_str_char_at", "aster_str_repeat", "aster_str_pad_left", "aster_str_pad_right", "aster_str_index_of", "aster_str_is_empty", "aster_str_contains", "aster_str_starts_with", "aster_str_ends_with"];
                 let mut known_fns: std::collections::HashSet<String> = self.fn_sigs.keys().cloned().collect();
                 for b in builtins.iter() { known_fns.insert(b.to_string()); }
                 let known_types: std::collections::HashSet<String> = self.struct_defs.keys().cloned()
@@ -960,6 +960,7 @@ impl CEmitter {
         }
         writeln!(self.out, "#include <stddef.h>").ok();
         writeln!(self.out, "#include <string.h>").ok();
+        writeln!(self.out, "#include <math.h>").ok();
         writeln!(self.out).ok();
 
         // Emit enum typedefs (temporarily take self.enums to avoid cloning)
@@ -3787,6 +3788,92 @@ impl CEmitter {
                     // original with generics, codegen will hit "unknown type" later.
                     // For D-4b: just let normal path continue; sema already passed.
                 }
+                match name.as_str() {
+                        "pow" if args.len() == 2 => {
+                            self.out.push_str("pow((double)(");
+                            self.emit_expr(&args[0]);
+                            self.out.push_str("), (double)(");
+                            self.emit_expr(&args[1]);
+                            self.out.push_str("))");
+                            return;
+                        }
+                        "min" if args.len() == 2 => {
+                            let is_float = matches!(self.infer_ty(&args[0]), Some(CType::Float | CType::F32))
+                                || matches!(self.infer_ty(&args[1]), Some(CType::Float | CType::F32));
+                            if is_float {
+                                self.out.push_str("fmin((double)(");
+                                self.emit_expr(&args[0]);
+                                self.out.push_str("), (double)(");
+                                self.emit_expr(&args[1]);
+                                self.out.push_str("))");
+                            } else {
+                                self.out.push_str("((");
+                                self.emit_expr(&args[0]);
+                                self.out.push_str(") < (");
+                                self.emit_expr(&args[1]);
+                                self.out.push_str(") ? (");
+                                self.emit_expr(&args[0]);
+                                self.out.push_str(") : (");
+                                self.emit_expr(&args[1]);
+                                self.out.push_str("))");
+                            }
+                            return;
+                        }
+                        "max" if args.len() == 2 => {
+                            let is_float = matches!(self.infer_ty(&args[0]), Some(CType::Float | CType::F32))
+                                || matches!(self.infer_ty(&args[1]), Some(CType::Float | CType::F32));
+                            if is_float {
+                                self.out.push_str("fmax((double)(");
+                                self.emit_expr(&args[0]);
+                                self.out.push_str("), (double)(");
+                                self.emit_expr(&args[1]);
+                                self.out.push_str("))");
+                            } else {
+                                self.out.push_str("((");
+                                self.emit_expr(&args[0]);
+                                self.out.push_str(") > (");
+                                self.emit_expr(&args[1]);
+                                self.out.push_str(") ? (");
+                                self.emit_expr(&args[0]);
+                                self.out.push_str(") : (");
+                                self.emit_expr(&args[1]);
+                                self.out.push_str("))");
+                            }
+                            return;
+                        }
+                        "clamp" if args.len() == 3 => {
+                            let is_float = matches!(self.infer_ty(&args[0]), Some(CType::Float | CType::F32))
+                                || matches!(self.infer_ty(&args[1]), Some(CType::Float | CType::F32))
+                                || matches!(self.infer_ty(&args[2]), Some(CType::Float | CType::F32));
+                            if is_float {
+                                self.out.push_str("fmin(fmax((double)(");
+                                self.emit_expr(&args[0]);
+                                self.out.push_str("), (double)(");
+                                self.emit_expr(&args[1]);
+                                self.out.push_str(")), (double)(");
+                                self.emit_expr(&args[2]);
+                                self.out.push_str("))");
+                            } else {
+                                self.out.push_str("((");
+                                self.emit_expr(&args[0]);
+                                self.out.push_str(") < (");
+                                self.emit_expr(&args[1]);
+                                self.out.push_str(") ? (");
+                                self.emit_expr(&args[1]);
+                                self.out.push_str(") : ((");
+                                self.emit_expr(&args[0]);
+                                self.out.push_str(") > (");
+                                self.emit_expr(&args[2]);
+                                self.out.push_str(") ? (");
+                                self.emit_expr(&args[2]);
+                                self.out.push_str(") : (");
+                                self.emit_expr(&args[0]);
+                                self.out.push_str(")))");
+                            }
+                            return;
+                        }
+                    _ => {}
+                }
                 if args.len() == 1 {
                     if name == "drop" {
                         if let ExprKind::Path(segs) = &args[0].kind {
@@ -3832,6 +3919,9 @@ impl CEmitter {
                         }
                     }
                     match name.as_str() {
+                        _ => {}
+                    }
+                    match name.as_str() {
                         "print" => {
                             self.out.push_str("printf(\"%s\\n\", (const char*)(");
                             self.emit_expr(&args[0]);
@@ -3858,6 +3948,22 @@ impl CEmitter {
                         }
                         "print_char" => {
                             self.out.push_str("printf(\"%c\\n\", (char)(");
+                            self.emit_expr(&args[0]);
+                            self.out.push_str("))");
+                            return;
+                        }
+                        "abs" if args.len() == 1 => {
+                            if matches!(self.infer_ty(&args[0]), Some(CType::Float | CType::F32)) {
+                                self.out.push_str("fabs((double)(");
+                            } else {
+                                self.out.push_str("(int64_t)llabs((long long)(");
+                            }
+                            self.emit_expr(&args[0]);
+                            self.out.push_str("))");
+                            return;
+                        }
+                        "sqrt" if args.len() == 1 => {
+                            self.out.push_str("sqrt((double)(");
                             self.emit_expr(&args[0]);
                             self.out.push_str("))");
                             return;
@@ -4604,7 +4710,7 @@ impl CEmitter {
                 | BinOp::And | BinOp::Or => Some(CType::Bool),
                 BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor | BinOp::Shl | BinOp::Shr => Some(CType::Int),
             },
-            ExprKind::Call { callee, .. } => {
+            ExprKind::Call { callee, args } => {
                 if let ExprKind::Path(segs) = &callee.kind {
                     if segs.len() == 2 {
                         // Enum payload construction: Option::Some(5)
@@ -4657,6 +4763,20 @@ impl CEmitter {
                         if segs[0] == "aster_str_index_of" {
                             return Some(CType::Int);
                         }
+                    if matches!(segs[0].as_str(), "sqrt" | "pow" | "sin" | "cos" | "tan" | "floor" | "ceil" | "round") {
+                        return Some(CType::Float);
+                    }
+                    if segs[0] == "abs" {
+                        return if matches!(args.first().and_then(|a| self.infer_ty(a)), Some(CType::Float | CType::F32)) {
+                            Some(CType::Float)
+                        } else {
+                            Some(CType::Int)
+                        };
+                    }
+                    if matches!(segs[0].as_str(), "min" | "max" | "clamp") {
+                        let any_float = args.iter().any(|a| matches!(self.infer_ty(a), Some(CType::Float | CType::F32)));
+                        return Some(if any_float { CType::Float } else { CType::Int });
+                    }
                         if segs[0] == "aster_str_is_empty"
                             || segs[0] == "aster_str_contains"
                             || segs[0] == "aster_str_starts_with"
