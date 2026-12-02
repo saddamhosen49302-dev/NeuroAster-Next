@@ -2700,3 +2700,24 @@ fn main() -> int {
     assert!(c_out.contains("free(msg);"), "expected RAII free(msg)");
     assert!(c_out.contains("free(bmsg);"), "expected RAII free(bmsg)");
 }
+
+#[test]
+fn https_client_winhttp_and_openssl_c_codegen_and_raii() {
+    let src = r#"
+fn main() -> int {
+    let g = https_get("https://example.com/data");
+    let p = এইচটিটিপিএস_পোস্ট("https://example.com/api", "application/json", "{\"ok\":true}");
+    print(g);
+    print(p);
+    return 0;
+}
+"#;
+    let ast = crate::parse_source(src).expect("parse failed");
+    let c_out = crate::codegen::emit_c(&ast).expect("emit_c failed");
+    assert!(c_out.contains("<winhttp.h>"), "expected WinHTTP include for Windows");
+    assert!(c_out.contains("<openssl/ssl.h>"), "expected OpenSSL include for POSIX");
+    assert!(c_out.contains("aster_https_get("), "expected aster_https_get in C");
+    assert!(c_out.contains("aster_https_post("), "expected aster_https_post in C");
+    assert!(c_out.contains("free(g);"), "expected RAII free(g)");
+    assert!(c_out.contains("free(p);"), "expected RAII free(p)");
+}

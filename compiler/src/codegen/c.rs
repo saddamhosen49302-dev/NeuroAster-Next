@@ -408,6 +408,7 @@ struct CEmitter {
     uses_file_io: bool,
     uses_net: bool,
     uses_ws: bool,
+    uses_https: bool,
     uses_sqlite: bool,
     /// True when emitting an expression whose target type is 32.
     /// Used to emit 3.5f instead of 3.5 (C float literal vs double).
@@ -447,6 +448,7 @@ impl CEmitter {
             uses_file_io: false,
             uses_net: false,
             uses_ws: false,
+            uses_https: false,
             uses_sqlite: false,
             in_f32_context: false,
             source_name: None,
@@ -974,6 +976,10 @@ impl CEmitter {
             || dbg_ast.contains("\"write_file\"")
             || dbg_ast.contains("\"ফাইল_পড়ো\"")
             || dbg_ast.contains("\"ফাইল_লেখো\"");
+        self.uses_https = dbg_ast.contains("\"https_get\"")
+            || dbg_ast.contains("\"https_post\"")
+            || dbg_ast.contains("\"এইচটিটিপিএস_গেট\"")
+            || dbg_ast.contains("\"এইচটিটিপিএস_পোস্ট\"");
         self.uses_ws = dbg_ast.contains("\"ws_upgrade\"")
             || dbg_ast.contains("\"ws_send\"")
             || dbg_ast.contains("\"ws_recv\"")
@@ -1009,6 +1015,10 @@ impl CEmitter {
             || dbg_ast.contains("\"write_file\"")
             || dbg_ast.contains("\"ফাইল_পড়ো\"")
             || dbg_ast.contains("\"ফাইল_লেখো\"");
+        self.uses_https = dbg_ast.contains("\"https_get\"")
+            || dbg_ast.contains("\"https_post\"")
+            || dbg_ast.contains("\"এইচটিটিপিএস_গেট\"")
+            || dbg_ast.contains("\"এইচটিটিপিএস_পোস্ট\"");
         self.uses_ws = dbg_ast.contains("\"ws_upgrade\"")
             || dbg_ast.contains("\"ws_send\"")
             || dbg_ast.contains("\"ws_recv\"")
@@ -1044,6 +1054,10 @@ impl CEmitter {
             || dbg_ast.contains("\"write_file\"")
             || dbg_ast.contains("\"ফাইল_পড়ো\"")
             || dbg_ast.contains("\"ফাইল_লেখো\"");
+        self.uses_https = dbg_ast.contains("\"https_get\"")
+            || dbg_ast.contains("\"https_post\"")
+            || dbg_ast.contains("\"এইচটিটিপিএস_গেট\"")
+            || dbg_ast.contains("\"এইচটিটিপিএস_পোস্ট\"");
         self.uses_ws = dbg_ast.contains("\"ws_upgrade\"")
             || dbg_ast.contains("\"ws_send\"")
             || dbg_ast.contains("\"ws_recv\"")
@@ -1076,7 +1090,7 @@ impl CEmitter {
         writeln!(self.out, "#include <stddef.h>").ok();
         writeln!(self.out, "#include <string.h>").ok();
         writeln!(self.out, "#include <math.h>").ok();
-        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_sqlite) {
+        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sqlite) {
             writeln!(self.out, "#include <stdlib.h>").ok();
         }
         if !self.bare && self.uses_net {
@@ -1414,6 +1428,105 @@ impl CEmitter {
                 writeln!(self.out, "}}").ok();
             }
         }
+        if !self.bare && self.uses_https {
+            writeln!(self.out, "static char* aster_https_empty_str(void) {{").ok();
+            writeln!(self.out, "    char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "static void aster_parse_https_url(const char* url, char* host, size_t hcap, int* port, char* path, size_t pcap) {{").ok();
+            writeln!(self.out, "    host[0] = '\\0'; *port = 443; snprintf(path, pcap, \"/\");").ok();
+            writeln!(self.out, "    if (!url) return;").ok();
+            writeln!(self.out, "    const char* p = url;").ok();
+            writeln!(self.out, "    if (strncmp(p, \"https://\", 8) == 0) p += 8;").ok();
+            writeln!(self.out, "    else if (strncmp(p, \"http://\", 7) == 0) p += 7;").ok();
+            writeln!(self.out, "    const char* slash = strchr(p, '/');").ok();
+            writeln!(self.out, "    const char* h_end = slash ? slash : (p + strlen(p));").ok();
+            writeln!(self.out, "    const char* colon = NULL;").ok();
+            writeln!(self.out, "    for (const char* c = p; c < h_end; c++) {{ if (*c == ':') {{ colon = c; break; }} }}").ok();
+            writeln!(self.out, "    size_t hlen = (size_t)((colon ? colon : h_end) - p);").ok();
+            writeln!(self.out, "    if (hlen >= hcap) hlen = hcap - 1;").ok();
+            writeln!(self.out, "    memcpy(host, p, hlen); host[hlen] = '\\0';").ok();
+            writeln!(self.out, "    if (colon) {{ int prt = atoi(colon + 1); if (prt > 0 && prt <= 65535) *port = prt; }}").ok();
+            writeln!(self.out, "    if (slash && *slash) {{ snprintf(path, pcap, \"%s\", slash); }}").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "#ifdef _WIN32").ok();
+            writeln!(self.out, "#include <windows.h>").ok();
+            writeln!(self.out, "#include <winhttp.h>").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_https_request_win(const char* method_a, const char* url, const char* ctype, const char* body) {{").ok();
+            writeln!(self.out, "    char host_a[256]; int port = 443; char path_a[1024];").ok();
+            writeln!(self.out, "    aster_parse_https_url(url, host_a, sizeof(host_a), &port, path_a, sizeof(path_a));").ok();
+            writeln!(self.out, "    if (!host_a[0]) return aster_https_empty_str();").ok();
+            writeln!(self.out, "    wchar_t wmethod[16]; wchar_t whost[256]; wchar_t wpath[1024];").ok();
+            writeln!(self.out, "    MultiByteToWideChar(CP_UTF8, 0, method_a, -1, wmethod, 16);").ok();
+            writeln!(self.out, "    MultiByteToWideChar(CP_UTF8, 0, host_a, -1, whost, 256);").ok();
+            writeln!(self.out, "    MultiByteToWideChar(CP_UTF8, 0, path_a, -1, wpath, 1024);").ok();
+            writeln!(self.out, "    HINTERNET hSession = WinHttpOpen(L\"AsterHttps/1.0\", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);").ok();
+            writeln!(self.out, "    if (!hSession) return aster_https_empty_str();").ok();
+            writeln!(self.out, "    HINTERNET hConnect = WinHttpConnect(hSession, whost, (INTERNET_PORT)port, 0);").ok();
+            writeln!(self.out, "    if (!hConnect) {{ WinHttpCloseHandle(hSession); return aster_https_empty_str(); }}").ok();
+            writeln!(self.out, "    HINTERNET hReq = WinHttpOpenRequest(hConnect, wmethod, wpath, NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);").ok();
+            writeln!(self.out, "    if (!hReq) {{ WinHttpCloseHandle(hConnect); WinHttpCloseHandle(hSession); return aster_https_empty_str(); }}").ok();
+            writeln!(self.out, "    if (ctype && ctype[0]) {{").ok();
+            writeln!(self.out, "        char hdr_a[320]; wchar_t whdr[320];").ok();
+            writeln!(self.out, "        snprintf(hdr_a, sizeof(hdr_a), \"Content-Type: %s\\r\\n\", ctype);").ok();
+            writeln!(self.out, "        MultiByteToWideChar(CP_UTF8, 0, hdr_a, -1, whdr, 320);").ok();
+            writeln!(self.out, "        WinHttpAddRequestHeaders(hReq, whdr, (DWORD)-1L, WINHTTP_ADDREQ_FLAG_ADD);").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    const char* bptr = body ? body : \"\";").ok();
+            writeln!(self.out, "    DWORD blen = (DWORD)strlen(bptr);").ok();
+            writeln!(self.out, "    BOOL sent = WinHttpSendRequest(hReq, WINHTTP_NO_ADDITIONAL_HEADERS, 0, (LPVOID)bptr, blen, blen, 0);").ok();
+            writeln!(self.out, "    if (!sent || !WinHttpReceiveResponse(hReq, NULL)) {{ WinHttpCloseHandle(hReq); WinHttpCloseHandle(hConnect); WinHttpCloseHandle(hSession); return aster_https_empty_str(); }}").ok();
+            writeln!(self.out, "    size_t cap = 2048, len = 0;").ok();
+            writeln!(self.out, "    char* out = (char*)malloc(cap);").ok();
+            writeln!(self.out, "    if (!out) {{ WinHttpCloseHandle(hReq); WinHttpCloseHandle(hConnect); WinHttpCloseHandle(hSession); return aster_https_empty_str(); }}").ok();
+            writeln!(self.out, "    for (;;) {{").ok();
+            writeln!(self.out, "        DWORD avail = 0;").ok();
+            writeln!(self.out, "        if (!WinHttpQueryDataAvailable(hReq, &avail) || avail == 0) break;").ok();
+            writeln!(self.out, "        if (len + (size_t)avail + 1 > cap) {{ while (len + (size_t)avail + 1 > cap) cap *= 2; char* nb = (char*)realloc(out, cap); if (!nb) break; out = nb; }}").ok();
+            writeln!(self.out, "        DWORD read_bytes = 0;").ok();
+            writeln!(self.out, "        if (!WinHttpReadData(hReq, out + len, avail, &read_bytes) || read_bytes == 0) break;").ok();
+            writeln!(self.out, "        len += (size_t)read_bytes;").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    out[len] = '\\0';").ok();
+            writeln!(self.out, "    WinHttpCloseHandle(hReq); WinHttpCloseHandle(hConnect); WinHttpCloseHandle(hSession);").ok();
+            writeln!(self.out, "    return out;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_https_get(const char* url) {{ return aster_https_request_win(\"GET\", url, NULL, \"\"); }}").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_https_post(const char* url, const char* ctype, const char* body) {{ return aster_https_request_win(\"POST\", url, ctype, body); }}").ok();
+            writeln!(self.out, "#else").ok();
+            writeln!(self.out, "#include <sys/types.h>").ok();
+            writeln!(self.out, "#include <sys/socket.h>").ok();
+            writeln!(self.out, "#include <netdb.h>").ok();
+            writeln!(self.out, "#include <unistd.h>").ok();
+            writeln!(self.out, "#include <openssl/ssl.h>").ok();
+            writeln!(self.out, "#include <openssl/err.h>").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_https_request_posix(const char* method, const char* url, const char* ctype, const char* body) {{").ok();
+            writeln!(self.out, "    char host[256]; int port = 443; char path[1024];").ok();
+            writeln!(self.out, "    aster_parse_https_url(url, host, sizeof(host), &port, path, sizeof(path));").ok();
+            writeln!(self.out, "    if (!host[0]) return aster_https_empty_str();").ok();
+            writeln!(self.out, "    char pstr[16]; snprintf(pstr, sizeof(pstr), \"%d\", port);").ok();
+            writeln!(self.out, "    struct addrinfo hints; memset(&hints, 0, sizeof(hints)); hints.ai_family = AF_UNSPEC; hints.ai_socktype = SOCK_STREAM;").ok();
+            writeln!(self.out, "    struct addrinfo* res = NULL; if (getaddrinfo(host, pstr, &hints, &res) != 0 || !res) return aster_https_empty_str();").ok();
+            writeln!(self.out, "    int sock = -1;").ok();
+            writeln!(self.out, "    for (struct addrinfo* rp = res; rp != NULL; rp = rp->ai_next) {{ sock = socket(rp->ai_family, rp->ai_socktype, rp->ai_protocol); if (sock >= 0 && connect(sock, rp->ai_addr, rp->ai_addrlen) == 0) break; if (sock >= 0) {{ close(sock); sock = -1; }} }}").ok();
+            writeln!(self.out, "    freeaddrinfo(res); if (sock < 0) return aster_https_empty_str();").ok();
+            writeln!(self.out, "    SSL_CTX* ctx = SSL_CTX_new(TLS_client_method());").ok();
+            writeln!(self.out, "    if (!ctx) {{ close(sock); return aster_https_empty_str(); }}").ok();
+            writeln!(self.out, "    SSL* ssl = SSL_new(ctx); SSL_set_fd(ssl, sock); SSL_set_tlsext_host_name(ssl, host);").ok();
+            writeln!(self.out, "    if (SSL_connect(ssl) <= 0) {{ SSL_free(ssl); SSL_CTX_free(ctx); close(sock); return aster_https_empty_str(); }}").ok();
+            writeln!(self.out, "    const char* bptr = body ? body : \"\"; size_t blen = strlen(bptr);").ok();
+            writeln!(self.out, "    char req[4096]; int rlen = 0;").ok();
+            writeln!(self.out, "    if (strcmp(method, \"POST\") == 0) rlen = snprintf(req, sizeof(req), \"POST %s HTTP/1.1\\r\\nHost: %s\\r\\nContent-Type: %s\\r\\nContent-Length: %zu\\r\\nConnection: close\\r\\n\\r\\n%s\", path, host, ctype ? ctype : \"application/octet-stream\", blen, bptr);").ok();
+            writeln!(self.out, "    else rlen = snprintf(req, sizeof(req), \"GET %s HTTP/1.1\\r\\nHost: %s\\r\\nConnection: close\\r\\n\\r\\n\", path, host);").ok();
+            writeln!(self.out, "    SSL_write(ssl, req, rlen);").ok();
+            writeln!(self.out, "    size_t cap = 2048, len = 0; char* out = (char*)malloc(cap);").ok();
+            writeln!(self.out, "    if (out) {{ char tmp[1024]; int n; while ((n = SSL_read(ssl, tmp, sizeof(tmp))) > 0) {{ if (len + (size_t)n + 1 > cap) {{ while (len + (size_t)n + 1 > cap) cap *= 2; char* nb = (char*)realloc(out, cap); if (!nb) break; out = nb; }} memcpy(out + len, tmp, (size_t)n); len += (size_t)n; }} out[len] = '\\0'; }}").ok();
+            writeln!(self.out, "    SSL_shutdown(ssl); SSL_free(ssl); SSL_CTX_free(ctx); close(sock);").ok();
+            writeln!(self.out, "    return out ? out : aster_https_empty_str();").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_https_get(const char* url) {{ return aster_https_request_posix(\"GET\", url, NULL, \"\"); }}").ok();
+            writeln!(self.out, "__attribute__((unused)) static char* aster_https_post(const char* url, const char* ctype, const char* body) {{ return aster_https_request_posix(\"POST\", url, ctype, body); }}").ok();
+            writeln!(self.out, "#endif").ok();
+        }
         if !self.bare && self.uses_sqlite {
             writeln!(self.out, "#include <sqlite3.h>").ok();
             writeln!(self.out, "static sqlite3* aster_sqlite_handles[64];").ok();
@@ -1537,7 +1650,7 @@ impl CEmitter {
             writeln!(self.out, "    return ok;").ok();
             writeln!(self.out, "}}").ok();
         }
-        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_sqlite) {
+        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sqlite) {
             writeln!(self.out, "#include <stdlib.h>").ok();
         }
         if !self.bare && self.uses_cli_args {
@@ -1580,7 +1693,7 @@ impl CEmitter {
             writeln!(self.out, "    return ok;").ok();
             writeln!(self.out, "}}").ok();
         }
-        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_sqlite) {
+        if !self.bare && (self.uses_cli_args || self.uses_file_io || self.uses_net || self.uses_https || self.uses_sqlite) {
             writeln!(self.out, "#include <stdlib.h>").ok();
         }
         if !self.bare && self.uses_cli_args {
@@ -4472,6 +4585,8 @@ impl CEmitter {
                         "http_response" | "এইচটিটিপি_উত্তর" => "aster_http_response".to_string(),
                         "http_get" | "এইচটিটিপি_গেট" => "aster_http_get".to_string(),
                         "http_post" | "এইচটিটিপি_পোস্ট" => "aster_http_post".to_string(),
+                        "https_get" | "এইচটিটিপিএস_গেট" => "aster_https_get".to_string(),
+                        "https_post" | "এইচটিটিপিএস_পোস্ট" => "aster_https_post".to_string(),
                         "sqlite_open" | "এসকিউএল_খোলো" => "aster_sqlite_open".to_string(),
                         "sqlite_exec" | "এসকিউএল_চালাও" => "aster_sqlite_exec".to_string(),
                         "sqlite_query" | "এসকিউএল_খোঁজো" => "aster_sqlite_query".to_string(),
@@ -5503,7 +5618,7 @@ impl CEmitter {
                         "রাউন্ড" => "round",
                         other => other,
                     };
-                    if matches!(mname, "read_file" | "ফাইল_পড়ো" | "arg_at" | "আর্গুমেন্ট_নাও" | "tcp_read" | "টিসিপি_পড়ো" | "http_response" | "এইচটিটিপি_উত্তর" | "http_get" | "এইচটিটিপি_গেট" | "http_post" | "এইচটিটিপি_পোস্ট" | "sqlite_query" | "এসকিউএল_খোঁজো" | "ws_recv" | "ডব্লিউএস_পড়ো") {
+                    if matches!(mname, "read_file" | "ফাইল_পড়ো" | "arg_at" | "আর্গুমেন্ট_নাও" | "tcp_read" | "টিসিপি_পড়ো" | "http_response" | "এইচটিটিপি_উত্তর" | "http_get" | "এইচটিটিপি_গেট" | "http_post" | "এইচটিটিপি_পোস্ট" | "https_get" | "এইচটিটিপিএস_গেট" | "https_post" | "এইচটিটিপিএস_পোস্ট" | "sqlite_query" | "এসকিউএল_খোঁজো" | "ws_recv" | "ডব্লিউএস_পড়ো") {
                         return Some(CType::String);
                     }
                     if matches!(mname, "write_file" | "ফাইল_লেখো" | "ws_upgrade" | "ডব্লিউএস_আপগ্রেড") {

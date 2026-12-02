@@ -1788,6 +1788,8 @@ impl Checker {
                             "এইচটিটিপি_উত্তর" => "http_response",
                             "এইচটিটিপি_গেট" => "http_get",
                             "এইচটিটিপি_পোস্ট" => "http_post",
+                            "এইচটিটিপিএস_গেট" => "https_get",
+                            "এইচটিটিপিএস_পোস্ট" => "https_post",
                             "এসকিউএল_খোলো" => "sqlite_open",
                             "এসকিউএল_চালাও" => "sqlite_exec",
                             "এসকিউএল_খোঁজো" => "sqlite_query",
@@ -2091,6 +2093,54 @@ impl Checker {
                                     collector.emit(Diagnostic::error(
                                         format!("`http_post` body must be `string`, got {:?}", bty),
                                         args[4].span,
+                                    ));
+                                }
+                                return SemTy::String;
+                            }
+                            "https_get" => {
+                                if args.len() != 1 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`https_get` takes 1 argument (url: string), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let uty = self.check_expr(&args[0], collector);
+                                if uty != SemTy::String && uty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`https_get` url must be `string`, got {:?}", uty),
+                                        args[0].span,
+                                    ));
+                                }
+                                return SemTy::String;
+                            }
+                            "https_post" => {
+                                if args.len() != 3 {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`https_post` takes 3 arguments (url: string, content_type: string, body: string), got {}", args.len()),
+                                        expr.span,
+                                    ));
+                                    return SemTy::Error;
+                                }
+                                let uty = self.check_expr(&args[0], collector);
+                                let cty = self.check_expr(&args[1], collector);
+                                let bty = self.check_expr(&args[2], collector);
+                                if uty != SemTy::String && uty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`https_post` url must be `string`, got {:?}", uty),
+                                        args[0].span,
+                                    ));
+                                }
+                                if cty != SemTy::String && cty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`https_post` content_type must be `string`, got {:?}", cty),
+                                        args[1].span,
+                                    ));
+                                }
+                                if bty != SemTy::String && bty != SemTy::Error {
+                                    collector.emit(Diagnostic::error(
+                                        format!("`https_post` body must be `string`, got {:?}", bty),
+                                        args[2].span,
                                     ));
                                 }
                                 return SemTy::String;
