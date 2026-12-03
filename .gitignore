@@ -174,3 +174,15 @@ dist_targets/
 *.obj
 
 bench_work/
+
+# Parallel/build artifacts
+AsterAndroidVision10MB/
+android_app/
+android_build/
+build_apk/
+pc_vision/
+src/*.so
+src/*.c
+src/*.ast
+track4_demo.aster
+RELEASE_BENCHMARK_REPORT.md
