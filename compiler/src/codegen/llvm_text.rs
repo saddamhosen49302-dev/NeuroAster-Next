@@ -383,6 +383,7 @@ impl LlvmEmitter {
         writeln!(self.out, "declare i64 @aster_str_trim(i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_trim_start(i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_trim_end(i64)").ok();
+        writeln!(self.out, "declare i64 @aster_str_split(i64, i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_to_uppercase(i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_to_lowercase(i64)").ok();
         writeln!(self.out, "declare i64 @aster_str_replace(i64, i64, i64)").ok();

@@ -193,6 +193,7 @@ impl Checker {
                 Box::new(SemTy::String),
             ),
         );
+        globals.insert("aster_str_split".into(), SemTy::Fn(vec![SemTy::String, SemTy::String], Box::new(SemTy::Int)));
         globals.insert(
             "aster_str_index_of".into(),
             SemTy::Fn(vec![SemTy::String, SemTy::String], Box::new(SemTy::Int)),

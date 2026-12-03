@@ -32,6 +32,7 @@ impl Parser {
         }
     }
 
+
     pub(crate) fn parse_expr(&mut self, min_bp: u8) -> Expr {
         self.parse_expr_ctx(min_bp, true)
     }
@@ -409,6 +410,24 @@ impl Parser {
                         );
                         continue;
                     }
+                    // Track #4: .split(sep) on string expr -> aster_str_split(s, sep)
+                    if name == "split" && self.at(TokenKind::LParen) && self.is_string_expr(&expr) {
+                        self.bump();
+                        let sep_expr = self.parse_expr(0);
+                        self.expect(TokenKind::RParen, ")");
+                        let span = expr.span.merge(self.prev_span());
+                        expr = Expr::new(
+                            ExprKind::Call {
+                                callee: Box::new(Expr::new(
+                                    ExprKind::Path(vec!["aster_str_split".into()]),
+                                    span,
+                                )),
+                                args: vec![expr, sep_expr],
+                            },
+                            span,
+                        );
+                        continue;
+                    }
                     // Track #4: `.len()` on string expr -> strlen(s)
                     if name == "len" && self.at(TokenKind::LParen) && self.is_string_expr(&expr) {
                         self.bump();
@@ -592,6 +611,37 @@ impl Parser {
                 }
             }
             _ if self.at_ident() => {
+                if let TokenKind::Ident(ident_name) = self.current().clone() {
+                    if ident_name == "format" {
+                        self.bump();
+                        if self.at(TokenKind::Not) {
+                            self.bump();
+                            if self.at(TokenKind::LParen) {
+                                self.expect(TokenKind::LParen, "`(`");
+                                let fmt_expr = self.parse_expr(0);
+                                let mut fmt_args = Vec::new();
+                                while self.eat(TokenKind::Comma) {
+                                    if self.at(TokenKind::RParen) { break; }
+                                    fmt_args.push(self.parse_expr(0));
+                                }
+                                self.expect(TokenKind::RParen, "`)`");
+                                let span = start.merge(self.prev_span());
+                                if let ExprKind::Lit(Lit::Str(ref tmpl)) = fmt_expr.kind {
+                                    return parse_format_macro(tmpl, fmt_args, span);
+                                }
+                                let mut all = vec![fmt_expr];
+                                all.extend(fmt_args);
+                                return parse_format_macro("{}", all, span);
+                            }
+                        }
+                        let span = start.merge(self.prev_span());
+                        if allow_struct_lit && self.at(TokenKind::LBrace) {
+                            return self.parse_struct_lit_body(ident_name.clone(), span);
+                        } else {
+                            return Expr::new(ExprKind::Path(vec![ident_name]), span);
+                        }
+                    }
+                }
                 let (path, span) = self.parse_path();
                 if allow_struct_lit && path.len() == 1 && self.at(TokenKind::LBrace) {
                     self.parse_struct_lit_body(path[0].clone(), span)
@@ -831,4 +881,57 @@ impl Parser {
             start.merge(self.prev_span()),
         )
     }
+}
+
+pub(crate) fn parse_format_macro(template: &str, args: Vec<Expr>, span: Span) -> Expr {
+    let mut parts: Vec<Expr> = Vec::new();
+    let mut arg_idx = 0usize;
+    let mut literal_buf = String::new();
+    let mut chars = template.chars().peekable();
+
+    while let Some(ch) = chars.next() {
+        if ch == '{' && chars.peek() == Some(&'}') {
+            chars.next();
+            if !literal_buf.is_empty() {
+                parts.push(Expr::new(
+                    ExprKind::Lit(Lit::Str(std::mem::take(&mut literal_buf))),
+                    span,
+                ));
+            }
+            if arg_idx < args.len() {
+                parts.push(args[arg_idx].clone());
+                arg_idx += 1;
+            } else {
+                parts.push(Expr::new(ExprKind::Lit(Lit::Str("{}".into())), span));
+            }
+        } else {
+            literal_buf.push(ch);
+        }
+    }
+
+    while arg_idx < args.len() {
+        parts.push(args[arg_idx].clone());
+        arg_idx += 1;
+    }
+
+    if !literal_buf.is_empty() {
+        parts.push(Expr::new(ExprKind::Lit(Lit::Str(literal_buf)), span));
+    }
+
+    if parts.is_empty() {
+        return Expr::new(ExprKind::Lit(Lit::Str(String::new())), span);
+    }
+
+    let mut acc = parts.remove(0);
+    for p in parts {
+        acc = Expr::new(
+            ExprKind::Binary {
+                op: BinOp::Add,
+                left: Box::new(acc),
+                right: Box::new(p),
+            },
+            span,
+        );
+    }
+    acc
 }

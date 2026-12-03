@@ -639,7 +639,7 @@ impl CEmitter {
                 // Phase 3b-2-i: capture detection + store in closure_defs
                 let mut bound: std::collections::HashSet<String> = std::collections::HashSet::new();
                 for (pn, _) in params { bound.insert(pn.clone()); }
-                let builtins: [&str; 32] = ["print", "println", "print_int", "print_str", "print_bool", "print_float", "print_char", "drop", "len", "strlen", "abs", "min", "max", "sqrt", "pow", "clamp", "aster_str_trim", "aster_str_trim_start", "aster_str_trim_end", "aster_str_to_uppercase", "aster_str_to_lowercase", "aster_str_replace", "aster_str_substring", "aster_str_char_at", "aster_str_repeat", "aster_str_pad_left", "aster_str_pad_right", "aster_str_index_of", "aster_str_is_empty", "aster_str_contains", "aster_str_starts_with", "aster_str_ends_with"];
+                let builtins: [&str; 33] = ["aster_str_split", "print", "println", "print_int", "print_str", "print_bool", "print_float", "print_char", "drop", "len", "strlen", "abs", "min", "max", "sqrt", "pow", "clamp", "aster_str_trim", "aster_str_trim_start", "aster_str_trim_end", "aster_str_to_uppercase", "aster_str_to_lowercase", "aster_str_replace", "aster_str_substring", "aster_str_char_at", "aster_str_repeat", "aster_str_pad_left", "aster_str_pad_right", "aster_str_index_of", "aster_str_is_empty", "aster_str_contains", "aster_str_starts_with", "aster_str_ends_with"];
                 let mut known_fns: std::collections::HashSet<String> = self.fn_sigs.keys().cloned().collect();
                 for b in builtins.iter() { known_fns.insert(b.to_string()); }
                 let known_types: std::collections::HashSet<String> = self.struct_defs.keys().cloned()
@@ -1888,6 +1888,22 @@ impl CEmitter {
             writeln!(self.out, "    if (!v) return;").ok();
             writeln!(self.out, "    for (size_t i = 0; i < v->len; i++) {{ if (v->is_str[i]) free((void*)(intptr_t)v->items[i]); }}").ok();
             writeln!(self.out, "    free(v->items); free(v->is_str); free(v);").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_str_split(const char* s, const char* sep) {{").ok();
+            writeln!(self.out, "    long long h = aster_vec_new();").ok();
+            writeln!(self.out, "    if (!s) return h;").ok();
+            writeln!(self.out, "    if (!sep || sep[0] == '\\0') {{ aster_vec_push_str(h, s); return h; }}").ok();
+            writeln!(self.out, "    size_t sep_len = strlen(sep);").ok();
+            writeln!(self.out, "    const char* cur = s;").ok();
+            writeln!(self.out, "    while (1) {{").ok();
+            writeln!(self.out, "        const char* found = strstr(cur, sep);").ok();
+            writeln!(self.out, "        if (!found) {{ aster_vec_push_str(h, cur); break; }}").ok();
+            writeln!(self.out, "        size_t part_len = (size_t)(found - cur);").ok();
+            writeln!(self.out, "        char* part = (char*)malloc(part_len + 1);").ok();
+            writeln!(self.out, "        if (part) {{ memcpy(part, cur, part_len); part[part_len] = '\\0'; aster_vec_push_str(h, part); free(part); }}").ok();
+            writeln!(self.out, "        cur = found + sep_len;").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    return h;").ok();
             writeln!(self.out, "}}").ok();
             writeln!(self.out, "typedef struct {{ char* key; long long val; int is_str; int used; }} aster_map_entry_t;").ok();
             writeln!(self.out, "typedef struct {{ aster_map_entry_t* entries; size_t cap; size_t len; }} aster_map_t;").ok();

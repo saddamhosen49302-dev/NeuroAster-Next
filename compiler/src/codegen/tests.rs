@@ -2850,3 +2850,16 @@ fn main() -> int {
     assert!(c_out.contains("InitializeCriticalSection"), "expected Windows CRITICAL_SECTION");
     assert!(c_out.contains("pthread_mutex_init"), "expected POSIX pthread_mutex_init");
 }
+
+#[test]
+fn track4_string_split_c_codegen() {
+    let c = emit_ok(r#"fn f() -> int { let s = "a,b,c"; let parts: int = s.split(","); vec_len(parts) }"#);
+    assert!(c.contains(r#"aster_str_split(s, ",")"#), "expected aster_str_split call, got:\n{}", c);
+}
+
+#[test]
+fn track4_format_macro_codegen() {
+    let c = emit_ok(r#"fn f() -> int { let name = "aster"; let _msg = format!("hello {}", name); 0 }"#);
+    assert!(c.contains("hello "), "expected template literal in generated C, got:\n{}", c);
+    assert!(c.contains("name"), "expected formatted argument in generated C, got:\n{}", c);
+}
