@@ -5041,9 +5041,9 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                     } else {
                         "aster_strcat("
                     });
-                    self.emit_expr(left);
+                    self.emit_as_c_str(left);
                     self.out.push_str(", ");
-                    self.emit_expr(right);
+                    self.emit_as_c_str(right);
                     self.out.push(')');
                 } else if {
                     let mut r_unwrapped = right.as_ref();
@@ -6582,6 +6582,28 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                 None => Some(CType::Unit),
             },
             _ => None,
+        }
+    }
+    fn emit_as_c_str(&mut self, expr: &Expr) {
+        match self.infer_ty(expr) {
+            Some(CType::String) => {
+                self.emit_expr(expr);
+            }
+            Some(CType::Bool) => {
+                self.out.push_str("aster_bool_to_string(");
+                self.emit_expr(expr);
+                self.out.push(')');
+            }
+            Some(CType::Float) => {
+                self.out.push_str("aster_float_to_string(");
+                self.emit_expr(expr);
+                self.out.push(')');
+            }
+            _ => {
+                self.out.push_str("aster_int_to_string(");
+                self.emit_expr(expr);
+                self.out.push(')');
+            }
         }
     }
 }

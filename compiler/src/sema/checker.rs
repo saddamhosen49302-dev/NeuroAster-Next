@@ -3928,8 +3928,11 @@ impl Checker {
         }
         match op {
             BinOp::Add => {
-                // Phase T1-5: String + String -> String (concatenation)
-                if l == &SemTy::String && r == &SemTy::String {
+                // Phase T1-5: String + String (and String + primitive for format!/concat) -> String
+                let is_str_or_prim = |t: &SemTy| {
+                    matches!(t, SemTy::String | SemTy::Int | SemTy::Float | SemTy::F32 | SemTy::Bool)
+                };
+                if (l == &SemTy::String || r == &SemTy::String) && is_str_or_prim(l) && is_str_or_prim(r) {
                     SemTy::String
                 } else if l.is_numeric() && r.is_numeric() && (l == r || Self::is_float_compat(l, r)) {
                     // f32 and float literals mix: prefer f32 for MCU hardware FPU
