@@ -126,6 +126,18 @@ impl Checker {
             SemTy::Fn(vec![SemTy::String], Box::new(SemTy::Int)),
         );
         globals.insert(
+            "int_to_string".into(),
+            SemTy::Fn(vec![SemTy::Int], Box::new(SemTy::String)),
+        );
+        globals.insert(
+            "float_to_string".into(),
+            SemTy::Fn(vec![SemTy::Float], Box::new(SemTy::String)),
+        );
+        globals.insert(
+            "bool_to_string".into(),
+            SemTy::Fn(vec![SemTy::Bool], Box::new(SemTy::String)),
+        );
+        globals.insert(
             "aster_str_trim".into(),
             SemTy::Fn(vec![SemTy::String], Box::new(SemTy::String)),
         );

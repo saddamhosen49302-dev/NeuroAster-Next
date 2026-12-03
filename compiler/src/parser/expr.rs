@@ -899,7 +899,34 @@ pub(crate) fn parse_format_macro(template: &str, args: Vec<Expr>, span: Span) ->
                 ));
             }
             if arg_idx < args.len() {
-                parts.push(args[arg_idx].clone());
+                let raw_arg = args[arg_idx].clone();
+                // Wrap non-string literals in int_to_string / float_to_string / bool_to_string
+                let wrapped = match &raw_arg.kind {
+                    ExprKind::Lit(Lit::Str(_)) => raw_arg,
+                    ExprKind::Lit(Lit::Int(_)) => Expr::new(
+                        ExprKind::Call {
+                            callee: Box::new(Expr::new(ExprKind::Path(vec!["int_to_string".into()]), span)),
+                            args: vec![raw_arg],
+                        },
+                        span,
+                    ),
+                    ExprKind::Lit(Lit::Float(_)) => Expr::new(
+                        ExprKind::Call {
+                            callee: Box::new(Expr::new(ExprKind::Path(vec!["float_to_string".into()]), span)),
+                            args: vec![raw_arg],
+                        },
+                        span,
+                    ),
+                    ExprKind::Lit(Lit::Bool(_)) => Expr::new(
+                        ExprKind::Call {
+                            callee: Box::new(Expr::new(ExprKind::Path(vec!["bool_to_string".into()]), span)),
+                            args: vec![raw_arg],
+                        },
+                        span,
+                    ),
+                    _ => raw_arg,  // Path/Call/Binary — assume string-typed, sema will error if not
+                };
+                parts.push(wrapped);
                 arg_idx += 1;
             } else {
                 parts.push(Expr::new(ExprKind::Lit(Lit::Str("{}".into())), span));

@@ -106,12 +106,30 @@ impl CType {
 
 const ASTER_STR_RUNTIME_HELPERS: &str = r#"#include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
+#include <stdint.h>
 
 __attribute__((unused)) static char* aster_strdup(const char* s) {
     size_t n = strlen(s) + 1;
     char* p = (char*)malloc(n);
     if (p) memcpy(p, s, n);
     return p;
+}
+
+__attribute__((unused)) static char* aster_int_to_string(int64_t n) {
+    char* buf = (char*)malloc(32);
+    if (buf) snprintf(buf, 32, "%ld", (long)n);
+    return buf;
+}
+
+__attribute__((unused)) static char* aster_float_to_string(double f) {
+    char* buf = (char*)malloc(64);
+    if (buf) snprintf(buf, 64, "%g", f);
+    return buf;
+}
+
+__attribute__((unused)) static char* aster_bool_to_string(int b) {
+    return aster_strdup(b ? "true" : "false");
 }
 
 __attribute__((unused)) static char* aster_strcat(const char* a, const char* b) {
@@ -2627,7 +2645,7 @@ __attribute__((unused)) static void aster_sqlite_finalize(long long sh) {
 
         // On-demand runtime helpers: emit only the helper groups actually referenced by emitted code.
         let body_slice = &self.out[runtime_insert_offset..];
-        let needs_str = body_slice.contains("aster_str");
+        let needs_str = body_slice.contains("aster_str") || body_slice.contains("aster_int_to_string") || body_slice.contains("aster_float_to_string") || body_slice.contains("aster_bool_to_string");
         let needs_json_rt = !self.bare && !self.uses_json && body_slice.contains("aster_json_");
         let needs_http_resp_rt = !self.bare && !self.uses_net && body_slice.contains("aster_http_response");
         let needs_await = body_slice.contains("aster_await_") || !async_fns_snap.is_empty();
@@ -5012,8 +5030,8 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                 }
                 // Phase T1-5: string concatenation special case
                 let is_string_concat = *op == BinOp::Add
-                    && self.infer_ty(left) == Some(CType::String)
-                    && self.infer_ty(right) == Some(CType::String);
+                    && (self.infer_ty(left) == Some(CType::String)
+                        || self.infer_ty(right) == Some(CType::String));
                 if is_string_concat {
                     // M12: use in-place realloc when left is a plain variable
                     // (safe: caller reassigns ownership). Literals/complex -> fresh malloc.
@@ -5576,7 +5594,25 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                             self.out.push_str("))");
                             return;
                         }
-                        "print_int" => {
+                        "int_to_string" => {
+                        self.out.push_str("aster_int_to_string(");
+                        if let Some(a) = args.first() { self.emit_expr(a); }
+                        self.out.push(')');
+                        return;
+                    }
+                    "float_to_string" => {
+                        self.out.push_str("aster_float_to_string(");
+                        if let Some(a) = args.first() { self.emit_expr(a); }
+                        self.out.push(')');
+                        return;
+                    }
+                    "bool_to_string" => {
+                        self.out.push_str("aster_bool_to_string(");
+                        if let Some(a) = args.first() { self.emit_expr(a); }
+                        self.out.push(')');
+                        return;
+                    }
+                    "print_int" => {
                             self.out.push_str("printf(\"%ld\\n\", (long)(int64_t)(");
                             self.emit_expr(&args[0]);
                             self.out.push_str("))");
