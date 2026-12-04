@@ -1,4 +1,4 @@
-//! Semantic analysis tests.
+﻿//! Semantic analysis tests.
 
 use super::{check, CheckResult};
 use crate::diagnostics::Diagnostic;
@@ -3764,7 +3764,7 @@ fn main() -> int {
     let file = crate::parser::parse_source(src).expect("parse_source failed");
     let diag = crate::sema::check(&file).expect_err("expected use-after-move error inside typed closure");
     assert!(
-        !diag.diagnostics.is_empty(),
+        !diag.is_empty(),
         "expected diagnostic for move inside typed closure"
     );
 }
@@ -3782,7 +3782,29 @@ fn main() -> int {
     let file = crate::parser::parse_source(src).expect("parse_source failed");
     let diag = crate::sema::check(&file).expect_err("expected return type mismatch error in typed closure");
     assert!(
-        !diag.diagnostics.is_empty(),
+        !diag.is_empty(),
         "expected diagnostic for closure return type mismatch"
     );
 }
+
+#[test]
+fn closure_capture_registers_borrow_info() {
+    let src = r#"
+fn main() -> int {
+    let mut x = 10;
+    let f = |y: int| -> int {
+        x = x + y;
+        return x;
+    };
+    return f(5);
+}
+"#;
+    let file = crate::parser::parse_source(src).expect("parse_source failed");
+    let res = crate::sema::check(&file);
+    assert!(
+        res.is_ok(),
+        "expected closure capturing mutable outer variable to pass sema check, got: {:?}",
+        res.err()
+    );
+}
+

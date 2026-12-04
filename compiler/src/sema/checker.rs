@@ -1314,6 +1314,11 @@ impl Checker {
                                     vinfo.is_ref = true;
                                     vinfo.ref_target = Some(target_name.into());
                                 }
+                if let Some(init_expr) = init.as_ref() {
+                    if let ExprKind::Closure { params, body, .. } = &init_expr.kind {
+                        self.register_closure_capture_borrows(name, params, body, stmt.span, collector);
+                    }
+                }
                             }
                         }
                     }
@@ -4195,3 +4200,180 @@ fn expr_diverges(e: &Expr) -> bool {
     }
 }
 
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ClosureCaptureAccess {
+    Read,
+    Mutate,
+}
+
+impl Checker {
+    fn collect_closure_captures_block(
+        &self,
+        block: &Block,
+        locals: &mut HashSet<String>,
+        captures: &mut HashMap<String, ClosureCaptureAccess>,
+    ) {
+        let mut block_locals = locals.clone();
+        for stmt in &block.stmts {
+            self.collect_closure_captures_stmt(stmt, &mut block_locals, captures);
+        }
+        if let Some(tail) = &block.tail {
+            self.collect_closure_captures_expr(tail, &mut block_locals, captures);
+        }
+    }
+
+    fn collect_closure_captures_expr(
+        &self,
+        expr: &Expr,
+        locals: &mut HashSet<String>,
+        captures: &mut HashMap<String, ClosureCaptureAccess>,
+    ) {
+        match &expr.kind {
+            ExprKind::Path(segs) => {
+                if segs.len() == 1 {
+                    let name = &segs[0];
+                    if !locals.contains(name) && self.scopes.lookup(name).is_some() {
+                        captures
+                            .entry(name.clone())
+                            .or_insert(ClosureCaptureAccess::Read);
+                    }
+                }
+            }
+            ExprKind::Unary { op, expr: inner } => {
+                if matches!(op, UnOp::RefMut) {
+                    if let Some((target, _)) = Self::extract_field_path(inner) {
+                        if !locals.contains(&target) && self.scopes.lookup(&target).is_some() {
+                            captures.insert(target, ClosureCaptureAccess::Mutate);
+                            return;
+                        }
+                    }
+                }
+                self.collect_closure_captures_expr(inner, locals, captures);
+            }
+            ExprKind::Binary { left, right, .. } => {
+                self.collect_closure_captures_expr(left, locals, captures);
+                self.collect_closure_captures_expr(right, locals, captures);
+            }
+            ExprKind::Call { callee, args } => {
+                self.collect_closure_captures_expr(callee, locals, captures);
+                for a in args {
+                    self.collect_closure_captures_expr(a, locals, captures);
+                }
+            }
+            ExprKind::Field { object, .. } => {
+                self.collect_closure_captures_expr(object, locals, captures);
+            }
+            ExprKind::Index { object, index } => {
+                self.collect_closure_captures_expr(object, locals, captures);
+                self.collect_closure_captures_expr(index, locals, captures);
+            }
+            ExprKind::Block(block) => {
+                self.collect_closure_captures_block(block, locals, captures);
+            }
+            ExprKind::If { cond, then_block, .. } => {
+                self.collect_closure_captures_expr(cond, locals, captures);
+                self.collect_closure_captures_block(then_block, locals, captures);
+            }
+            ExprKind::Closure { params, body, .. } => {
+                let mut inner_locals = locals.clone();
+                for (pname, _) in params {
+                    inner_locals.insert(pname.clone());
+                }
+                self.collect_closure_captures_expr(body, &mut inner_locals, captures);
+            }
+            _ => {}
+        }
+    }
+
+    fn collect_closure_captures_stmt(
+        &self,
+        stmt: &Stmt,
+        locals: &mut HashSet<String>,
+        captures: &mut HashMap<String, ClosureCaptureAccess>,
+    ) {
+        match &stmt.kind {
+            StmtKind::Let { name, init, .. } => {
+                if let Some(e) = init {
+                    self.collect_closure_captures_expr(e, locals, captures);
+                }
+                locals.insert(name.clone());
+            }
+            StmtKind::Assign { target, value } => {
+                if let Some((target_name, _)) = Self::extract_field_path(target) {
+                    if !locals.contains(&target_name) && self.scopes.lookup(&target_name).is_some() {
+                        captures.insert(target_name, ClosureCaptureAccess::Mutate);
+                    }
+                }
+                self.collect_closure_captures_expr(target, locals, captures);
+                self.collect_closure_captures_expr(value, locals, captures);
+            }
+            StmtKind::Expr(e) | StmtKind::Return(Some(e)) => {
+                self.collect_closure_captures_expr(e, locals, captures);
+            }
+            StmtKind::While { cond, body } => {
+                self.collect_closure_captures_expr(cond, locals, captures);
+                self.collect_closure_captures_block(body, locals, captures);
+            }
+            StmtKind::Return(None) => {}
+            _ => {}
+        }
+    }
+
+    fn register_closure_capture_borrows(
+        &mut self,
+        borrower_name: &str,
+        params: &[(String, Ty)],
+        body: &Expr,
+        span: Span,
+        collector: &mut Collector,
+    ) {
+        let mut locals = HashSet::new();
+        for (pname, _) in params {
+            locals.insert(pname.clone());
+        }
+        let mut captures = HashMap::new();
+        self.collect_closure_captures_expr(body, &mut locals, &mut captures);
+
+        for (target, access) in captures {
+            let bkind = match access {
+                ClosureCaptureAccess::Mutate => BorrowKind::Mutable,
+                ClosureCaptureAccess::Read => BorrowKind::Shared,
+            };
+            let Some(tinfo) = self.scopes.lookup(&target).cloned() else {
+                continue;
+            };
+            match bkind {
+                BorrowKind::Mutable => {
+                    if !tinfo.borrows.is_empty() {
+                        collector.emit(Diagnostic::error(
+                            format!("closure cannot capture `{}` as mutable: already borrowed", target),
+                            span,
+                        ));
+                    }
+                    if !tinfo.mutable {
+                        collector.emit(Diagnostic::error(
+                            format!("closure cannot capture `{}` as mutable: not declared `mut`", target),
+                            span,
+                        ));
+                    }
+                }
+                BorrowKind::Shared => {
+                    if tinfo.borrows.iter().any(|b| b.kind == BorrowKind::Mutable) {
+                        collector.emit(Diagnostic::error(
+                            format!("closure cannot capture `{}`: already mutably borrowed", target),
+                            span,
+                        ));
+                    }
+                }
+            }
+            if let Some(tinfo_mut) = self.scopes.lookup_mut(&target) {
+                tinfo_mut.borrows.push(BorrowInfo {
+                    kind: bkind,
+                    borrower: std::sync::Arc::from(borrower_name),
+                    field: None,
+                });
+            }
+        }
+    }
+}
