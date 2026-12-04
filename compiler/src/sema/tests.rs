@@ -3840,3 +3840,18 @@ fn closure_inline_mut_capture_blocks_conflicting_borrow_err() {
     );
     assert!(contains(&diags, "already"), "got: {:#?}", diags);
 }
+
+#[test]
+fn return_closure_capturing_local_var_err() {
+    let diags = check_err(
+        "fn make_adder() -> fn(int) -> int { let local_base = 10; return |x: int| -> int { return x + local_base; }; }"
+    );
+    assert!(contains(&diags, "local variable"), "got: {:#?}", diags);
+}
+
+#[test]
+fn return_closure_without_local_capture_ok() {
+    check_ok(
+        "fn main() -> int { let f = |x: int| -> int { return x + 1; }; let y = f(4); return y; }"
+    );
+}

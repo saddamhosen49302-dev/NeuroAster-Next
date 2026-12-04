@@ -56,6 +56,7 @@ pub(crate) struct Checker {
     ///   false = fn returns `&'a T` (non-static ref)
     ///   None  = fn does not return a ref (or unknown fn)
     fn_returns_ref: HashMap<String, bool>,
+    closure_local_captures: HashMap<String, Vec<String>>,
 }
 
 fn collect_ty_lifetimes(ty: &Ty, out: &mut std::collections::HashSet<String>) {
@@ -325,6 +326,7 @@ impl Checker {
             struct_field_static: HashMap::new(),
             mutable_refs: std::collections::HashSet::new(),
             fn_returns_ref: HashMap::new(),
+            closure_local_captures: HashMap::new(),
         }
     }
 
@@ -1054,6 +1056,41 @@ impl Checker {
     }
 
     fn check_return_ref(&self, expr: &Expr, collector: &mut Collector) {
+        // P2: returning a closure that captures a local variable risks dangling capture on return.
+        if let ExprKind::Closure { params, body, .. } = &expr.kind {
+            let mut cap_locals = HashSet::new();
+            for (pname, _) in params {
+                cap_locals.insert(pname.clone());
+            }
+            let mut cap_map = HashMap::new();
+            self.collect_closure_captures_expr(body, &mut cap_locals, &mut cap_map);
+            for cap_name in cap_map.keys() {
+                if let Some(depth) = self.scopes.depth_of(cap_name) {
+                    if depth > self.current_fn_param_depth {
+                        collector.emit(Diagnostic::error(
+                            format!("cannot return closure capturing local variable {}", cap_name),
+                            expr.span,
+                        ));
+                    }
+                }
+            }
+        }
+        if let ExprKind::Path(segs) = &expr.kind {
+            if segs.len() == 1 {
+                if let Some(cap_list) = self.closure_local_captures.get(&segs[0]) {
+                    for cap_name in cap_list {
+                        if let Some(depth) = self.scopes.depth_of(cap_name) {
+                            if depth > self.current_fn_param_depth {
+                                collector.emit(Diagnostic::error(
+                                    format!("cannot return closure {} capturing local variable {}", segs[0], cap_name),
+                                    expr.span,
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+        }
         // P3c-p3 probe C: `return Wrap { r: &local }` Ã¢â‚¬â€ struct containing ref to
         // local would dangle on return. Same bug class as `return &local`,
         // wrapped in a struct. Catch before the direct-case check.
@@ -1317,6 +1354,27 @@ impl Checker {
                 if let Some(init_expr) = init.as_ref() {
                     if let ExprKind::Closure { params, body, .. } = &init_expr.kind {
                         self.register_closure_capture_borrows(name, params, body, stmt.span, collector);
+                        {
+                                            let mut cap_locals = HashSet::new();
+                                            for (pname, _) in params {
+                                                cap_locals.insert(pname.clone());
+                                            }
+                                            let mut cap_map = HashMap::new();
+                                            self.collect_closure_captures_expr(body, &mut cap_locals, &mut cap_map);
+                                            let escaped_locals: Vec<String> = cap_map
+                                                .keys()
+                                                .filter(|cap_name| {
+                                                    self.scopes
+                                                        .depth_of(cap_name)
+                                                        .map(|d| d > self.current_fn_param_depth)
+                                                        .unwrap_or(false)
+                                                })
+                                                .cloned()
+                                                .collect();
+                                            if !escaped_locals.is_empty() {
+                                                self.closure_local_captures.insert(name.clone(), escaped_locals);
+                                            }
+                                        }
                     }
                 }
                             }
