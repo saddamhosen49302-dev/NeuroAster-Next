@@ -3739,3 +3739,50 @@ fn avr_unit_enum_still_emits_typedef_enum() {
     assert!(!ino.contains("typedef struct { long tag"), "unit enum should NOT emit struct; got:\n{}", ino);
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn typed_closure_body_checks_move_and_ownership() {
+    let src = r#"
+struct Holder {
+    val: int,
+}
+
+fn consume(h: Holder) -> int {
+    return h.val;
+}
+
+fn main() -> int {
+    let h = Holder { val: 10 };
+    let f = |x: int| -> int {
+        let a = consume(h);
+        let b = consume(h);
+        return a + b;
+    };
+    return f(1);
+}
+"#;
+    let file = crate::parser::parse_source(src).expect("parse_source failed");
+    let diag = crate::sema::check(&file).expect_err("expected use-after-move error inside typed closure");
+    assert!(
+        !diag.diagnostics.is_empty(),
+        "expected diagnostic for move inside typed closure"
+    );
+}
+
+#[test]
+fn typed_closure_return_type_mismatch_err() {
+    let src = r#"
+fn main() -> int {
+    let f = |x: int| -> int {
+        return "not_an_int";
+    };
+    return f(1);
+}
+"#;
+    let file = crate::parser::parse_source(src).expect("parse_source failed");
+    let diag = crate::sema::check(&file).expect_err("expected return type mismatch error in typed closure");
+    assert!(
+        !diag.diagnostics.is_empty(),
+        "expected diagnostic for closure return type mismatch"
+    );
+}

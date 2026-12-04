@@ -1,4 +1,4 @@
-//! The actual semantic checker implementation.
+﻿//! The actual semantic checker implementation.
 
 use super::context::{BorrowInfo, BorrowKind, OwnershipState, ScopeStack, VarInfo};
 use super::helpers::block_has_return;
@@ -3480,52 +3480,70 @@ impl Checker {
             }
             ExprKind::Block(b) => self.check_block(b, collector),
             ExprKind::Closure { params, ret, body } => {
-                // Phase 2c (closures MVP): infer body type when ret omitted
                 let param_tys: Vec<SemTy> = params
                     .iter()
                     .map(|(_, ty)| self.ty_to_semty(ty, collector))
                     .collect();
-                let ret_ty: Box<SemTy> = match ret {
-                    Some(t) => Box::new(self.ty_to_semty(t, collector)),
-                    None => {
-                        self.scopes.push();
-                        for ((pname, _), pty) in params.iter().zip(param_tys.iter()) {
-                            self.scopes.insert(
-                                pname.clone(),
-                                VarInfo {
-                                    ty: pty.clone(),
-                                    mutable: false,
-                                    state: OwnershipState::Owned,
-                                    borrows: Vec::new(),
-                                    is_ref: false,
-                                    ref_target: None,
-                                },
-                            );
+                let declared_ret: Option<SemTy> = ret
+                    .as_ref()
+                    .map(|t| self.ty_to_semty(t, collector));
+
+                self.scopes.push();
+                for ((pname, _), pty) in params.iter().zip(param_tys.iter()) {
+                    self.scopes.insert(
+                        pname.clone(),
+                        VarInfo {
+                            ty: pty.clone(),
+                            mutable: false,
+                            state: OwnershipState::Owned,
+                            borrows: Vec::new(),
+                            is_ref: false,
+                            ref_target: None,
+                        },
+                    );
+                }
+
+                let body_ty = self.check_expr(body, collector);
+                // P5-polish-4 (sema): body `{ return e; }` has block-type
+                // Unit (no tail expr) — recover ret from last `return` stmt's
+                // expr while closure params are still in scope. Mirrors the
+                // codegen fix in c.rs::collect_closures_in_expr.
+                let inferred_or_actual_ret = match &body.kind {
+                    ExprKind::Block(b) if b.tail.is_none() => {
+                        let recovered = b.stmts.last().and_then(|s| match &s.kind {
+                            StmtKind::Return(Some(e)) => Some(e),
+                            _ => None,
+                        });
+                        if let Some(e) = recovered {
+                            self.check_expr(e, collector)
+                        } else {
+                            body_ty
                         }
-                        let body_ty = self.check_expr(body, collector);
-                        // P5-polish-4 (sema): body `{ return e; }` has block-type
-                        // Unit (no tail expr) Ã¢â‚¬â€ recover ret from last `return` stmt's
-                        // expr while closure params are still in scope. Mirrors the
-                        // codegen fix in c.rs::collect_closures_in_expr.
-                        let ret_ty = match &body.kind {
-                            ExprKind::Block(b) if b.tail.is_none() => {
-                                let recovered = b.stmts.last().and_then(|s| match &s.kind {
-                                    StmtKind::Return(Some(e)) => Some(e),
-                                    _ => None,
-                                });
-                                if let Some(e) = recovered {
-                                    self.check_expr(e, collector)
-                                } else {
-                                    body_ty
-                                }
-                            }
-                            _ => body_ty,
-                        };
-                        self.scopes.pop();
-                        Box::new(ret_ty)
                     }
+                    _ => body_ty,
                 };
-                SemTy::Fn(param_tys, ret_ty)
+                self.scopes.pop();
+
+                let final_ret = match declared_ret {
+                    Some(expected) => {
+                        if expected != SemTy::Error
+                            && inferred_or_actual_ret != SemTy::Error
+                            && expected != inferred_or_actual_ret
+                        {
+                            collector.emit(Diagnostic::error(
+                                format!(
+                                    "closure return type {} does not match expected type {}",
+                                    inferred_or_actual_ret, expected
+                                ),
+                                body.span,
+                            ));
+                        }
+                        expected
+                    }
+                    None => inferred_or_actual_ret,
+                };
+
+                SemTy::Fn(param_tys, Box::new(final_ret))
             }
             ExprKind::Match { scrutinee, arms } => {
                 let s_ty = self.check_expr(scrutinee, collector);
