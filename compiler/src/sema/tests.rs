@@ -3832,3 +3832,11 @@ fn closure_match_arm_mut_capture_blocks_conflicting_borrow_err() {
     );
     assert!(contains(&diags, "already"), "got: {:#?}", diags);
 }
+
+#[test]
+fn closure_inline_mut_capture_blocks_conflicting_borrow_err() {
+    let diags = check_err(
+        "fn apply(f: fn(int) -> int, v: int) -> int { return f(v); } fn main() -> int { let mut x = 10; let r = &mut x; let _u = r; let res = apply(|v: int| -> int { x = x + v; return x; }, 3); return res; }"
+    );
+    assert!(contains(&diags, "already"), "got: {:#?}", diags);
+}

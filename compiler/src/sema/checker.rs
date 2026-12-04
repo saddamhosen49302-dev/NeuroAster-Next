@@ -3528,6 +3528,7 @@ impl Checker {
                     _ => body_ty,
                 };
                 self.scopes.pop();
+                self.register_closure_capture_borrows("<inline_closure>", params, body, expr.span, collector);
 
                 let final_ret = match declared_ret {
                     Some(expected) => {
@@ -3712,7 +3713,7 @@ impl Checker {
                         has_wildcard = true;
                         wildcard_idx = Some(i);
                     }
-                    self.scopes.pop();
+                self.scopes.pop();
                 }
                 if !has_wildcard {
                     if let SemTy::Enum(en) = &s_ty {
@@ -4389,4 +4390,5 @@ impl Checker {
         }
     }
 }
+
 
