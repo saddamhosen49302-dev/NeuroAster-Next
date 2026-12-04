@@ -3816,3 +3816,19 @@ fn closure_mut_capture_blocks_conflicting_outer_borrow_err() {
     );
     assert!(contains(&diags, "already"), "got: {:#?}", diags);
 }
+
+#[test]
+fn closure_else_branch_mut_capture_blocks_conflicting_borrow_err() {
+    let diags = check_err(
+        "fn main() -> int { let mut x = 10; let r = &mut x; let f = |cond: bool| -> int { if cond { return 1; } else { x = x + 2; return x; } }; let _u = r; let res = f(false); return res; }"
+    );
+    assert!(contains(&diags, "already"), "got: {:#?}", diags);
+}
+
+#[test]
+fn closure_match_arm_mut_capture_blocks_conflicting_borrow_err() {
+    let diags = check_err(
+        "fn main() -> int { let mut x = 10; let r = &mut x; let f = |v: int| -> int { match v { 0 => 1, _ => { x = x + v; x } } }; let _u = r; let res = f(2); return res; }"
+    );
+    assert!(contains(&diags, "already"), "got: {:#?}", diags);
+}

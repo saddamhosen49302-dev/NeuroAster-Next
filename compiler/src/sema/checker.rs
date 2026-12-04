@@ -4271,9 +4271,21 @@ impl Checker {
             ExprKind::Block(block) => {
                 self.collect_closure_captures_block(block, locals, captures);
             }
-            ExprKind::If { cond, then_block, .. } => {
+            ExprKind::If { cond, then_block, else_branch } => {
                 self.collect_closure_captures_expr(cond, locals, captures);
                 self.collect_closure_captures_block(then_block, locals, captures);
+                if let Some(else_expr) = else_branch {
+                    self.collect_closure_captures_expr(else_expr, locals, captures);
+                }
+            }
+            ExprKind::Match { scrutinee, arms } => {
+                self.collect_closure_captures_expr(scrutinee, locals, captures);
+                for arm in arms {
+                    if let Some(guard) = &arm.guard {
+                        self.collect_closure_captures_expr(guard, locals, captures);
+                    }
+                    self.collect_closure_captures_expr(&arm.body, locals, captures);
+                }
             }
             ExprKind::Closure { params, body, .. } => {
                 let mut inner_locals = locals.clone();
@@ -4377,3 +4389,4 @@ impl Checker {
         }
     }
 }
+
