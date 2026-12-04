@@ -1463,15 +1463,14 @@ impl Checker {
                         }
                     }
                 }
-                // Step 4D: field assignment -- s.field = value
-                if let ExprKind::Field { object, name: fname } = &target.kind {
-                    if let ExprKind::Path(objsegs) = &object.kind {
-                        if objsegs.len() == 1 {
-                            let oname = &objsegs[0];
-                            if let Some(info) = self.scopes.lookup(oname) {
-                                if info.borrows.iter().any(|b| b.conflicts_with_field(&Some(vec![fname.clone()]))) {
+                // Step 4D: field & nested/index assignment -- s.field = value, s.a.b = value, arr[i] = value
+                if !matches!(target.kind, ExprKind::Path(ref segs) if segs.len() == 1) {
+                    if let Some((oname, fpath)) = Self::extract_field_path(&target) {
+                        if !fpath.is_empty() {
+                            if let Some(info) = self.scopes.lookup(&oname) {
+                                if info.borrows.iter().any(|b| b.conflicts_with_field(&Some(fpath.clone()))) {
                                     collector.emit(Diagnostic::error(
-                                        format!("cannot assign to `{}.{}`: already borrowed", oname, fname),
+                                        format!("cannot assign to `{}.{}`: already borrowed", oname, fpath.join(".")),
                                         stmt.span,
                                     ));
                                 }
@@ -3844,6 +3843,15 @@ impl Checker {
             ExprKind::Field { object, name } => {
                 let (base, mut path) = Self::extract_field_path(object)?;
                 path.push(name.clone());
+                Some((base, path))
+            }
+            ExprKind::Index { object, index } => {
+                let (base, mut path) = Self::extract_field_path(object)?;
+                let idx_seg = match &index.kind {
+                    ExprKind::Lit(Lit::Int(n)) => format!("[{}]", n),
+                    _ => "[idx]".to_string(),
+                };
+                path.push(idx_seg);
                 Some((base, path))
             }
             _ => None,

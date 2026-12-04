@@ -3855,3 +3855,11 @@ fn return_closure_without_local_capture_ok() {
         "fn main() -> int { let f = |x: int| -> int { return x + 1; }; let y = f(4); return y; }"
     );
 }
+
+#[test]
+fn nested_field_assign_while_borrowed_err() {
+    let diags = check_err(
+        "struct Inner { val: int } struct Outer { inner: Inner } fn main() -> int { let mut o = Outer { inner: Inner { val: 1 } }; let r = &o.inner.val; o.inner.val = 2; let _u = r; return 0; }"
+    );
+    assert!(contains(&diags, "already borrowed"), "got: {:#?}", diags);
+}
