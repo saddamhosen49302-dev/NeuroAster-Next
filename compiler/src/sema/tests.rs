@@ -3863,3 +3863,94 @@ fn nested_field_assign_while_borrowed_err() {
     );
     assert!(contains(&diags, "already borrowed"), "got: {:#?}", diags);
 }
+
+#[test]
+fn cfg_if_else_partial_move_use_err() {
+    let diags = check_err(
+        "struct Boxed { v: int } fn consume(b: Boxed) -> int { return b.v; } fn main(flag: bool) -> int { let b = Boxed { v: 10 }; if flag { let _x = consume(b); } else { let _y = 1; } return b.v; }"
+    );
+    assert!(contains(&diags, "moved"), "got: {:#?}", diags);
+}
+
+#[test]
+fn cfg_if_diverging_move_then_use_ok() {
+    check_ok(
+        "struct Boxed { v: int } fn consume(b: Boxed) -> int { return b.v; } fn main(flag: bool) -> int { let b = Boxed { v: 10 }; if flag { let _x = consume(b); return _x; } return b.v; }"
+    );
+}
+
+#[test]
+fn cfg_maybe_moved_reassign_then_use_ok() {
+    check_ok(
+        "struct Boxed { v: int } fn consume(b: Boxed) -> int { return b.v; } fn main(flag: bool) -> int { let mut b = Boxed { v: 10 }; if flag { let _x = consume(b); } b = Boxed { v: 20 }; return b.v; }"
+    );
+}
+
+#[test]
+fn cfg_loop_break_partial_move_err() {
+    let src = r#"
+struct Boxed { v: int }
+fn consume(x: Boxed) -> int { return x.v; }
+fn main() -> int {
+    let b = Boxed { v: 10 };
+    while true {
+        let _x = consume(b);
+        break;
+    }
+    return b.v;
+}
+"#;
+    check_err(src);
+}
+
+#[test]
+fn cfg_match_partial_move_use_err() {
+    let src = r#"
+enum Mode { A, B }
+struct Boxed { v: int }
+fn consume(x: Boxed) -> int { return x.v; }
+fn main() -> int {
+    let m = Mode::A;
+    let b = Boxed { v: 7 };
+    let _r = match m {
+        Mode::A => consume(b),
+        Mode::B => 1,
+    };
+    return b.v;
+}
+"#;
+    check_err(src);
+}
+#[test]
+fn cfg_for_range_break_partial_move_err() {
+    let src = r#"
+struct Boxed { v: int }
+fn consume(x: Boxed) -> int { return x.v; }
+fn main() -> int {
+    let b = Boxed { v: 10 };
+    for i in 0..3 {
+        let _x = consume(b);
+        break;
+    }
+    return b.v;
+}
+"#;
+    check_err(src);
+}
+
+#[test]
+fn cfg_for_range_break_no_move_ok() {
+    let src = r#"
+struct Boxed { v: int }
+fn main() -> int {
+    let b = Boxed { v: 10 };
+    for i in 0..3 {
+        if i == 1 {
+            break;
+        }
+    }
+    return b.v;
+}
+"#;
+    check_ok(src);
+}

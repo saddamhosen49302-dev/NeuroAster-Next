@@ -1,5 +1,6 @@
 ﻿//! The actual semantic checker implementation.
 
+use std::sync::Arc;
 use super::context::{BorrowInfo, BorrowKind, OwnershipState, ScopeStack, VarInfo};
 use super::helpers::block_has_return;
 use super::types::SemTy;
@@ -24,6 +25,8 @@ pub(crate) struct Checker {
     field_read_ctx: Option<(String, Vec<String>)>,
     expected_ret: SemTy,
     in_loop: usize,
+    loop_break_states: Vec<Vec<HashMap<Arc<str>, OwnershipState>>>,
+    loop_continue_states: Vec<Vec<HashMap<Arc<str>, OwnershipState>>>,
     current_fn_param_depth: usize,
     /// Phase T1-3: when checking Assign RHS, store the target var name
     /// so Call handler can skip loop-move check for `s = f(s)` pattern.
@@ -316,6 +319,8 @@ impl Checker {
             scopes: ScopeStack::new(),
             expected_ret: SemTy::Unit,
             in_loop: 0,
+            loop_break_states: Vec::new(),
+            loop_continue_states: Vec::new(),
             current_fn_param_depth: 0,
             reassign_target: None,
             current_module: None,
@@ -1314,7 +1319,7 @@ impl Checker {
                             }
                         }
                         if let Some(info) = self.scopes.lookup_mut(&src) {
-                            if info.state == OwnershipState::Moved {
+                            if info.state.is_moved_or_maybe() {
                                 collector.emit(Diagnostic::error(
                                     format!("use of moved value `{}`", src),
                                     stmt.span,
@@ -1523,6 +1528,11 @@ impl Checker {
                                         stmt.span,
                                     ));
                                 }
+                                if self.scopes.lookup(name).is_some_and(|cur| cur.mutable && cur.borrows.is_empty()) {
+                                    if let Some(m_info) = self.scopes.lookup_mut(name) {
+                                        m_info.state = OwnershipState::Owned;
+                                    }
+                                }
                             }
                             None => {
                                 // static mut globals Ã¢â‚¬â€ assignment always allowed (volatile in C)
@@ -1714,11 +1724,13 @@ impl Checker {
             StmtKind::Break(_) => {
                 if self.in_loop == 0 {
                     collector.emit(Diagnostic::error("`break` outside of loop", stmt.span));
+                    if let Some(breaks) = self.loop_break_states.last_mut() { breaks.push(self.scopes.snapshot_ownership_states()); }
                 }
             }
             StmtKind::Continue => {
                 if self.in_loop == 0 {
                     collector.emit(Diagnostic::error("`continue` outside of loop", stmt.span));
+                    if let Some(conts) = self.loop_continue_states.last_mut() { conts.push(self.scopes.snapshot_ownership_states()); }
                 }
             }
             StmtKind::While { cond, body } => {
@@ -1729,9 +1741,15 @@ impl Checker {
                         cond.span,
                     ));
                 }
+                let pre_loop = self.scopes.snapshot_ownership_states();
+                self.loop_break_states.push(Vec::new());
+                self.loop_continue_states.push(Vec::new());
                 self.in_loop += 1;
                 self.check_block(body, collector);
                 self.in_loop -= 1;
+                let _ = self.loop_continue_states.pop();
+                let break_snaps = self.loop_break_states.pop().unwrap_or_default();
+                self.scopes.apply_loop_ownership_states(&pre_loop, &break_snaps);
             }
             StmtKind::ForRange {
                 name,
@@ -1765,6 +1783,12 @@ impl Checker {
                         ref_target: None,
                     },
                 );
+                let pre_loop = self.scopes.snapshot_ownership_states();
+                self.loop_break_states.push(Vec::new());
+                self.loop_continue_states.push(Vec::new());
+                let pre_loop = self.scopes.snapshot_ownership_states();
+                self.loop_break_states.push(Vec::new());
+                self.loop_continue_states.push(Vec::new());
                 self.in_loop += 1;
                 for stmt in &body.stmts {
                     self.check_stmt(stmt, collector);
@@ -1774,6 +1798,9 @@ impl Checker {
                 }
                 self.in_loop -= 1;
                 self.scopes.pop();
+                let _ = self.loop_continue_states.pop();
+                let break_snaps = self.loop_break_states.pop().unwrap_or_default();
+                self.scopes.apply_loop_ownership_states(&pre_loop, &break_snaps);
             }
         }
     }
@@ -3341,7 +3368,7 @@ impl Checker {
                                 }
                             }
                             if let Some(info) = self.scopes.lookup_mut(&name) {
-                                if info.state == OwnershipState::Moved {
+                                if info.state.is_moved_or_maybe() {
                                     collector.emit(Diagnostic::error(
                                         format!("use of moved value `{}`", name),
                                         arg.span,
@@ -3614,8 +3641,11 @@ impl Checker {
                 let mut has_wildcard = false;
                 let mut wildcard_idx: Option<usize> = None;
                 let mut covered_variants: std::collections::HashSet<String> = std::collections::HashSet::new();
+                let pre_match = self.scopes.snapshot_ownership_states();
+                let mut non_diverging_arm_snaps: Vec<HashMap<Arc<str>, OwnershipState>> = Vec::new();
                 for (i, arm) in arms.iter().enumerate() {
                     self.scopes.push();
+                    self.scopes.apply_merged_ownership_states(&pre_match, None, None, false);
                     match &arm.pattern {
                         Pattern::Lit(lit) => {
                             let p_ty = self.lit_ty(lit);
@@ -3753,6 +3783,9 @@ impl Checker {
                         }
                     }
                     let body_ty = self.check_expr(&arm.body, collector);
+                    if !expr_diverges(&arm.body) {
+                        non_diverging_arm_snaps.push(self.scopes.snapshot_ownership_states());
+                    }
                     match &result_ty {
                         None => result_ty = Some(body_ty),
                         Some(t) => {
@@ -3771,6 +3804,17 @@ impl Checker {
                         wildcard_idx = Some(i);
                     }
                 self.scopes.pop();
+                }
+                if let Some(first_snap) = non_diverging_arm_snaps.first() {
+                    let mut merged_match = first_snap.clone();
+                    for other_snap in non_diverging_arm_snaps.iter().skip(1) {
+                        for (k, v) in merged_match.iter_mut() {
+                            if let Some(&ost) = other_snap.get(k) {
+                                *v = v.merge(ost);
+                            }
+                        }
+                    }
+                    self.scopes.apply_merged_ownership_states(&pre_match, Some(&merged_match), None, true);
                 }
                 if !has_wildcard {
                     if let SemTy::Enum(en) = &s_ty {
@@ -3811,24 +3855,7 @@ impl Checker {
                         cond.span,
                     ));
                 }
-                let then_ty = self.check_block(then_block, collector);
-                match else_branch {
-                    Some(e) => {
-                        let else_ty = self.check_expr(e, collector);
-                        if then_ty != SemTy::Error && else_ty != SemTy::Error && then_ty != else_ty
-                        {
-                            collector.emit(Diagnostic::error(
-                                format!(
-                                    "`if` branch type mismatch: then {}, else {}",
-                                    then_ty, else_ty
-                                ),
-                                expr.span,
-                            ));
-                        }
-                        then_ty
-                    }
-                    None => SemTy::Unit,
-                }
+                let pre_states = self.scopes.snapshot_ownership_states();                 let then_diverges = block_diverges(then_block);                 let then_ty = self.check_block(then_block, collector);                 let then_states = if then_diverges {                     None                 } else {                     Some(self.scopes.snapshot_ownership_states())                 };                 match else_branch {                     Some(e) => {                         self.scopes.apply_merged_ownership_states(&pre_states, None, None, false);                         let else_diverges = expr_diverges(e);                         let else_ty = self.check_expr(e, collector);                         let else_states = if else_diverges {                             None                         } else {                             Some(self.scopes.snapshot_ownership_states())                         };                         self.scopes.apply_merged_ownership_states(&pre_states, then_states.as_ref(), else_states.as_ref(), true);                         if then_ty != SemTy::Error && else_ty != SemTy::Error && then_ty != else_ty                         {                             collector.emit(Diagnostic::error(                                 format!(                                     "`if` branch type mismatch: then {}, else {}",                                     then_ty, else_ty                                 ),                                 expr.span,                             ));                         }                         then_ty                     }                     None => {                         self.scopes.apply_merged_ownership_states(&pre_states, then_states.as_ref(), None, false);                         SemTy::Unit                     }                 }
             }
         }
     }
@@ -3878,7 +3905,7 @@ impl Checker {
                 return SemTy::Float;
             }
             if let Some(info) = self.scopes.lookup(name) {
-                if info.state == OwnershipState::Moved {
+                if info.state.is_moved_or_maybe() {
                     collector.emit(Diagnostic::error(
                         format!("use of moved value `{}`", name),
                         span,
@@ -4235,11 +4262,11 @@ fn expr_uses_var(e: &Expr, name: &str) -> bool {
 /// True if a block is guaranteed to terminate via return/break, so its
 /// tail-type need not match the declared return type.
 fn block_diverges(block: &Block) -> bool {
+    if block.stmts.iter().any(stmt_diverges) {
+        return true;
+    }
     if let Some(tail) = &block.tail {
         return expr_diverges(tail);
-    }
-    if let Some(last) = block.stmts.last() {
-        return stmt_diverges(last);
     }
     false
 }
@@ -4456,5 +4483,7 @@ impl Checker {
         }
     }
 }
+
+
 
 

@@ -7,7 +7,22 @@ use std::sync::Arc;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OwnershipState {
     Owned,
+    MaybeMoved,
     Moved,
+}
+
+impl OwnershipState {
+    pub fn merge(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Owned, Self::Owned) => Self::Owned,
+            (Self::Moved, Self::Moved) => Self::Moved,
+            _ => Self::MaybeMoved,
+        }
+    }
+
+    pub fn is_moved_or_maybe(self) -> bool {
+        matches!(self, Self::Moved | Self::MaybeMoved)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -148,6 +163,62 @@ impl ScopeStack {
             i.borrows.iter().any(|b| b.kind == BorrowKind::Mutable)
         })
     }
+
+    pub fn snapshot_ownership_states(&self) -> HashMap<Arc<str>, OwnershipState> {
+        let mut snap = HashMap::new();
+        for scope in &self.scopes {
+            for (k, v) in scope {
+                snap.insert(Arc::clone(k), v.state);
+            }
+        }
+        snap
+    }
+
+    pub fn apply_merged_ownership_states(
+        &mut self,
+        pre: &HashMap<Arc<str>, OwnershipState>,
+        then_state: Option<&HashMap<Arc<str>, OwnershipState>>,
+        else_state: Option<&HashMap<Arc<str>, OwnershipState>>,
+        has_else: bool,
+    ) {
+        for scope in self.scopes.iter_mut() {
+            for (k, v) in scope.iter_mut() {
+                let base = pre.get(k).copied().unwrap_or(v.state);
+                let merged = match (then_state, else_state) {
+                    (Some(t), Some(e)) => {
+                        let ts = t.get(k).copied().unwrap_or(base);
+                        let es = e.get(k).copied().unwrap_or(base);
+                        ts.merge(es)
+                    }
+                    (Some(t), None) => {
+                        let ts = t.get(k).copied().unwrap_or(base);
+                        if has_else { ts } else { ts.merge(base) }
+                    }
+                    (None, Some(e)) => e.get(k).copied().unwrap_or(base),
+                    (None, None) => base,
+                };
+                v.state = merged;
+            }
+        }
+    }
+    pub fn apply_loop_ownership_states(
+        &mut self,
+        pre: &HashMap<Arc<str>, OwnershipState>,
+        break_snaps: &[HashMap<Arc<str>, OwnershipState>],
+    ) {
+        let fallthrough_snap = self.snapshot_ownership_states();
+        for scope in self.scopes.iter_mut() {
+            for (k, v) in scope.iter_mut() {
+                let base = pre.get(k).copied().unwrap_or(v.state);
+                let mut combined = fallthrough_snap.get(k).copied().unwrap_or(base);
+                for bsnap in break_snaps {
+                    let bstate = bsnap.get(k).copied().unwrap_or(combined);
+                    combined = combined.merge(bstate);
+                }
+                v.state = base.merge(combined);
+            }
+        }
+    }
 }
 
 impl Default for ScopeStack {
@@ -155,3 +226,5 @@ impl Default for ScopeStack {
         Self::new()
     }
 }
+
+
