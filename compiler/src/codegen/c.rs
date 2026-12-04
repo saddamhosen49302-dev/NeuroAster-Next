@@ -1,4 +1,4 @@
-//! The C emitter.
+﻿//! The C emitter.
 
 use crate::ast::{Pattern,
     BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, StructDef, Ty, TyKind, UnOp,
@@ -3852,7 +3852,8 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                         self.out.push_str(name);
                         self.out.push_str(" = ");
                         self.out.push_str(&tmp);
-                        self.out.push_str(".payload;\n");
+                        let payload_field = if self.max_payloads_for(&enum_name) > 1 { ".payload0;\n" } else { ".payload;\n" };
+                        self.out.push_str(payload_field);
                         self.locals.last_mut().expect("locals stack non-empty after push").insert(name.clone(), bind_ct);
                         return;
                     }
