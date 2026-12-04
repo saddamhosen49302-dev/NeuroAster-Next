@@ -6692,3 +6692,49 @@ fn c_block_diverges(b: &Block) -> bool {
         _ => false,
     }
 }
+
+#[cfg(test)]
+mod format_and_concat_tests {
+    use super::*;
+
+    #[test]
+    fn format_macro_with_int_float_bool_vars_c_codegen() {
+        let src = r#"
+fn main() -> int {
+    let x = 42;
+    let pi = 3.14;
+    let ok = true;
+    let s = format!("x={}, pi={}, ok={}", x, pi, ok);
+    print(s);
+    return 0;
+}
+"#;
+        let file = crate::parser::parse_source(src).expect("parse_source failed");
+        let _ = crate::sema::check(&file).expect("sema::check failed");
+        let c_code = emit_c(&file).expect("emit_c failed");
+        assert!(c_code.contains("aster_int_to_string("), "expected int helper call in C output");
+        assert!(c_code.contains("aster_float_to_string("), "expected float helper call in C output");
+        assert!(c_code.contains("aster_bool_to_string("), "expected bool helper call in C output");
+        assert!(c_code.contains("aster_strcat"), "expected aster_strcat in C output");
+    }
+
+    #[test]
+    fn str_concat_with_primitive_vars_c_codegen() {
+        let src = r#"
+fn main() -> int {
+    let count = 7;
+    let ratio = 1.5;
+    let flag = false;
+    let msg = "n=" + count + " r=" + ratio + " f=" + flag;
+    print(msg);
+    return 0;
+}
+"#;
+        let file = crate::parser::parse_source(src).expect("parse_source failed");
+        let _ = crate::sema::check(&file).expect("sema::check failed");
+        let c_code = emit_c(&file).expect("emit_c failed");
+        assert!(c_code.contains("aster_int_to_string("), "expected int conversion for str concat");
+        assert!(c_code.contains("aster_float_to_string("), "expected float conversion for str concat");
+        assert!(c_code.contains("aster_bool_to_string("), "expected bool conversion for str concat");
+    }
+}
