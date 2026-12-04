@@ -3808,3 +3808,11 @@ fn main() -> int {
     );
 }
 
+
+#[test]
+fn closure_mut_capture_blocks_conflicting_outer_borrow_err() {
+    let diags = check_err(
+        "fn main() -> int { let mut x = 10; let r = &mut x; let f = |y: int| -> int { x = x + y; return x; }; let _u = r; let res = f(5); return res; }"
+    );
+    assert!(contains(&diags, "already"), "got: {:#?}", diags);
+}
