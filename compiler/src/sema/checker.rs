@@ -1783,7 +1783,7 @@ impl Checker {
                         ref_target: None,
                     },
                 );
-                let pre_loop = self.scopes.snapshot_ownership_states();
+                let _pre_loop = self.scopes.snapshot_ownership_states();
                 self.loop_break_states.push(Vec::new());
                 self.loop_continue_states.push(Vec::new());
                 let pre_loop = self.scopes.snapshot_ownership_states();
