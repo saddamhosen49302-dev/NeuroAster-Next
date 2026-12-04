@@ -6737,5 +6737,29 @@ fn main() -> int {
         assert!(c_code.contains("aster_int_to_string("), "expected int conversion for str concat");
         assert!(c_code.contains("aster_float_to_string("), "expected float conversion for str concat");
         assert!(c_code.contains("aster_bool_to_string("), "expected bool conversion for str concat");
+
+    }
+
+    #[test]
+    fn try_let_multi_payload_enum_emits_payload0() {
+        let src = r#"
+enum PairResult {
+    Ok(int, int),
+    Err(int),
+}
+
+fn step() -> PairResult {
+    return PairResult::Ok(10, 20);
+}
+
+fn main() -> int {
+    let v = step()?;
+    return v;
+}
+"#;
+        let file = crate::parser::parse_source(src).expect("parse_source failed");
+        let _ = crate::sema::check(&file).expect("sema::check failed");
+        let c_code = emit_c(&file).expect("emit_c failed");
+        assert!(c_code.contains(".payload0;"), "expected .payload0 access for multi-payload enum in try let");
     }
 }
