@@ -4293,7 +4293,13 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                 self.write_indent();
                 self.emit_expr(target);
                 self.out.push_str(" = ");
-                self.emit_expr(value);
+                if matches!(value.kind, ExprKind::Lit(Lit::Str(_))) {
+                    self.out.push_str("aster_strdup(");
+                    self.emit_expr(value);
+                    self.out.push_str(")");
+                } else {
+                    self.emit_expr(value);
+                }
                 self.out.push_str(";\n");
             }
             StmtKind::Expr(e) => match &e.kind {
@@ -4736,12 +4742,14 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
         self.out.push_str(") {\n");
         self.indent += 1;
         self.locals.push(HashMap::new());
+        self.push_string_scope();
         for st in &then_b.stmts { self.emit_stmt(st); }
         if let Some(tail) = &then_b.tail {
             self.write_indent();
             self.emit_expr(tail);
             self.out.push_str(";\n");
         }
+        self.pop_string_scope_and_emit_frees();
         self.locals.pop();
         self.indent -= 1;
         self.write_indent();
