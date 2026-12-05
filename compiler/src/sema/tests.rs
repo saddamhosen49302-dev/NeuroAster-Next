@@ -4061,3 +4061,45 @@ fn nested_field_disjoint_siblings_ok() {
     "#;
     check_ok(src);
 }
+
+#[test]
+fn enum_payload_partial_move_use_after_match_err() {
+    let src = r#"
+        struct Holder { val: int }
+        enum OptHolder { Some(Holder), None }
+        fn consume(h: Holder) {}
+        fn main() {
+            let h_init = Holder { val: 42 };
+            let opt = OptHolder::Some(h_init);
+            match opt {
+                OptHolder::Some(h) => { consume(h); },
+                OptHolder::None => {},
+            };
+            match opt {
+                OptHolder::Some(h2) => { consume(h2); },
+                OptHolder::None => {},
+            };
+        }
+    "#;
+    check_err(src);
+}
+
+#[test]
+fn enum_payload_copy_match_keeps_owner_ok() {
+    let src = r#"
+        enum OptInt { Some(int), None }
+        fn use_int(x: int) {}
+        fn main() {
+            let opt = OptInt::Some(10);
+            match opt {
+                OptInt::Some(v) => { use_int(v); },
+                OptInt::None => {},
+            };
+            match opt {
+                OptInt::Some(v2) => { use_int(v2); },
+                OptInt::None => {},
+            };
+        }
+    "#;
+    check_ok(src);
+}

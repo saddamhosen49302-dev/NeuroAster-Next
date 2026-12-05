@@ -3721,6 +3721,10 @@ impl Checker {
             }
             ExprKind::Match { scrutinee, arms } => {
                 let s_ty = self.check_expr(scrutinee, collector);
+                let scrut_var_name: Option<String> = match &scrutinee.kind {
+                    ExprKind::Path(p) => p.last().cloned(),
+                    _ => None,
+                };
                 let mut result_ty: Option<SemTy> = None;
                 let mut has_wildcard = false;
                 let mut wildcard_idx: Option<usize> = None;
@@ -3818,9 +3822,13 @@ impl Checker {
                                     .cloned();
                                 match ptys_opt {
                                     Some(ptys) if ptys.len() == payload_binds.len() => {
+                                        let mut moved_any_payload = false;
                                         for (bind_name, pty) in
                                             payload_binds.iter().zip(ptys.iter())
                                         {
+                                            if !(pty.is_copy_type()) {
+                                                moved_any_payload = true;
+                                            }
                                             self.scopes.insert(
                                                 bind_name.clone(),
                                                 VarInfo {
@@ -3833,6 +3841,21 @@ impl Checker {
                                                     ref_target: None,
                                                 },
                                             );
+                                        }
+                                        if moved_any_payload {
+                                            if let Some(sname_var) = &scrut_var_name {
+                                                let is_ref_scrut = self
+                                                    .scopes
+                                                    .lookup(sname_var)
+                                                    .map(|v| v.is_ref)
+                                                    .unwrap_or(false)
+                                                    || matches!(s_ty, SemTy::Ref(_));
+                                                if !is_ref_scrut {
+                                                    if let Some(vinfo) = self.scopes.lookup_mut(sname_var) {
+                                                        vinfo.state = OwnershipState::Moved;
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                     Some(ptys) if ptys.is_empty() => {
