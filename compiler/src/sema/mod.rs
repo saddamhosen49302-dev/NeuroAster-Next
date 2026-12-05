@@ -24,6 +24,8 @@ pub struct CheckResult {
     pub globals: HashMap<String, SemTy>,
     /// Non-fatal diagnostics (warnings).
     pub diagnostics: Vec<Diagnostic>,
+    /// Per-function variables/field paths (`x` or `s.field`) that reach `MaybeMoved`.
+    pub drop_flags: HashMap<String, Vec<String>>,
 }
 
 /// Check a parsed file.
@@ -37,6 +39,7 @@ pub fn check(file: &File) -> Result<CheckResult, Vec<Diagnostic>> {
     checker.validate_uses(file, &mut collector);
     checker.check_fns(file, &mut collector);
 
+    let drop_flags = checker.take_drop_flags();
     let globals = checker.into_globals();
     if collector.has_errors() {
         Err(collector.into_diagnostics())
@@ -44,6 +47,7 @@ pub fn check(file: &File) -> Result<CheckResult, Vec<Diagnostic>> {
         Ok(CheckResult {
             globals,
             diagnostics: collector.into_diagnostics(),
+            drop_flags,
         })
     }
 }

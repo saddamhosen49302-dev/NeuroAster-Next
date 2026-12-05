@@ -1,5 +1,6 @@
 //! Code generation (C, Verilog, LLVM text, PLC ST, AVR/Arduino, WASM).
 
+pub mod drop_flags;
 mod avr;
 mod avr_compile;
 mod c;

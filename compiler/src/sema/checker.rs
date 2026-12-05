@@ -27,6 +27,8 @@ pub(crate) struct Checker {
     in_loop: usize,
     loop_break_states: Vec<Vec<HashMap<Arc<str>, OwnershipState>>>,
     loop_continue_states: Vec<Vec<HashMap<Arc<str>, OwnershipState>>>,
+    current_fn_name: Option<String>,
+    fn_drop_flags: HashMap<String, std::collections::BTreeSet<String>>,
     current_fn_param_depth: usize,
     /// Phase T1-3: when checking Assign RHS, store the target var name
     /// so Call handler can skip loop-move check for `s = f(s)` pattern.
@@ -321,6 +323,8 @@ impl Checker {
             in_loop: 0,
             loop_break_states: Vec::new(),
             loop_continue_states: Vec::new(),
+            current_fn_name: None,
+            fn_drop_flags: HashMap::new(),
             current_fn_param_depth: 0,
             reassign_target: None,
             current_module: None,
@@ -332,6 +336,33 @@ impl Checker {
             mutable_refs: std::collections::HashSet::new(),
             fn_returns_ref: HashMap::new(),
             closure_local_captures: HashMap::new(),
+        }
+    }
+
+
+    pub(crate) fn take_drop_flags(&mut self) -> HashMap<String, Vec<String>> {
+        std::mem::take(&mut self.fn_drop_flags)
+            .into_iter()
+            .map(|(k, v)| (k, v.into_iter().collect()))
+            .collect()
+    }
+
+    fn record_current_maybe_moved(&mut self) {
+        let Some(fn_name) = self.current_fn_name.clone() else {
+            return;
+        };
+        let entry = self.fn_drop_flags.entry(fn_name).or_default();
+        for (vname, ost) in self.scopes.snapshot_ownership_states() {
+            if ost == OwnershipState::MaybeMoved {
+                entry.insert(vname.to_string());
+            }
+        }
+        for (vname, fmap) in self.scopes.snapshot_field_states() {
+            for (fpath, fst) in fmap {
+                if fst == OwnershipState::MaybeMoved {
+                    entry.insert(format!("{}.{}", vname, fpath));
+                }
+            }
         }
     }
 
@@ -846,6 +877,7 @@ impl Checker {
     }
 
     fn check_fn(&mut self, sig: &FnSig, collector: &mut Collector) {
+        let prev_fn = self.current_fn_name.replace(sig.name.clone());
         // P3b-p8a: reset mutable_refs at fn start (per-fn scope)
         self.mutable_refs.clear();
         // RL-1b: explicit lifetime validation
@@ -1027,6 +1059,8 @@ impl Checker {
 
         self.generic_scopes.pop();
         self.expected_ret = saved;
+        self.record_current_maybe_moved();
+        self.current_fn_name = prev_fn;
     }
 
     fn check_block(&mut self, block: &Block, collector: &mut Collector) -> SemTy {
@@ -3736,7 +3770,9 @@ impl Checker {
                 for (i, arm) in arms.iter().enumerate() {
                     self.scopes.push();
                     self.scopes.apply_merged_ownership_states(&pre_match, None, None, false);
+        self.record_current_maybe_moved();
                     self.scopes.apply_merged_field_states(&pre_match_fields, None, None, false);
+        self.record_current_maybe_moved();
                     match &arm.pattern {
                         Pattern::Lit(lit) => {
                             let p_ty = self.lit_ty(lit);
@@ -3928,6 +3964,7 @@ impl Checker {
                         }
                     }
                     self.scopes.apply_merged_ownership_states(&pre_match, Some(&merged_match), None, true);
+        self.record_current_maybe_moved();
                     let mut merged_match_fields = pre_match_fields.clone();
                     for af in &non_diverging_arm_field_snaps {
                         for (vk, fmap) in af {
@@ -3939,6 +3976,8 @@ impl Checker {
                         }
                     }
                     self.scopes.apply_merged_field_states(&pre_match_fields, Some(&merged_match_fields), None, true);
+        self.record_current_maybe_moved();
+                    self.record_current_maybe_moved();
                 }
                 if !has_wildcard {
                     if let SemTy::Enum(en) = &s_ty {
@@ -3996,7 +4035,9 @@ impl Checker {
                 match else_branch {
                     Some(e) => {
                         self.scopes.apply_merged_ownership_states(&pre_states, None, None, false);
+        self.record_current_maybe_moved();
                         self.scopes.apply_merged_field_states(&pre_fields, None, None, false);
+        self.record_current_maybe_moved();
                         let else_diverges = expr_diverges(e);
                         let else_ty = self.check_expr(e, collector);
                         let else_states = if else_diverges {
@@ -4010,7 +4051,9 @@ impl Checker {
                             Some(self.scopes.snapshot_field_states())
                         };
                         self.scopes.apply_merged_ownership_states(&pre_states, then_states.as_ref(), else_states.as_ref(), true);
+        self.record_current_maybe_moved();
                         self.scopes.apply_merged_field_states(&pre_fields, then_fields.as_ref(), else_fields.as_ref(), true);
+        self.record_current_maybe_moved();
                         if then_ty != SemTy::Error && else_ty != SemTy::Error && then_ty != else_ty {
                             collector.emit(Diagnostic::error(format!("`if` branch type mismatch: then {}, else {}", then_ty, else_ty), expr.span));
                         }
@@ -4018,7 +4061,9 @@ impl Checker {
                     }
                     None => {
                         self.scopes.apply_merged_ownership_states(&pre_states, then_states.as_ref(), None, false);
+        self.record_current_maybe_moved();
                         self.scopes.apply_merged_field_states(&pre_fields, then_fields.as_ref(), None, false);
+        self.record_current_maybe_moved();
                         SemTy::Unit
                     }                 }
             }

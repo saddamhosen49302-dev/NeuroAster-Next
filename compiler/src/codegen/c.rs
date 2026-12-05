@@ -428,6 +428,9 @@ pub fn c_link_flags(file: &File) -> Vec<&'static str> {
 
 pub fn emit_c(file: &File) -> Result<String, Vec<Diagnostic>> {
     let mut e = CEmitter::new();
+    if let Ok(sema_res) = crate::sema::check(file) {
+        e.fn_drop_flags = sema_res.drop_flags;
+    }
     e.emit_file(file);
     if e.errors.is_empty() {
         Ok(e.out)
@@ -438,6 +441,9 @@ pub fn emit_c(file: &File) -> Result<String, Vec<Diagnostic>> {
 
 pub fn emit_c_with_source(file: &File, source_name: &str, source_text: &str) -> Result<String, Vec<Diagnostic>> {
     let mut e = CEmitter::new();
+    if let Ok(sema_res) = crate::sema::check(file) {
+        e.fn_drop_flags = sema_res.drop_flags;
+    }
     e.set_source_map(source_name, source_text);
     e.emit_file(file);
     if e.errors.is_empty() {
@@ -453,6 +459,9 @@ pub fn emit_c_with_source(file: &File, source_name: &str, source_text: &str) -> 
 /// User provides runtime via extern "C" declarations wired to MCU HAL.
 pub fn emit_c_bare(file: &File) -> Result<String, Vec<Diagnostic>> {
     let mut e = CEmitter::new();
+    if let Ok(sema_res) = crate::sema::check(file) {
+        e.fn_drop_flags = sema_res.drop_flags;
+    }
     e.bare = true;
     e.emit_file(file);
     if e.errors.is_empty() {
@@ -491,7 +500,10 @@ struct CEmitter {
     /// impl processing; used by infer_ty to resolve method call return types.
     impl_method_returns: HashMap<(String, String), CType>,
     locals: Vec<HashMap<String, CType>>,
-    string_scopes: Vec<Vec<String>>,    struct_scopes: Vec<Vec<String>>,
+    string_scopes: Vec<Vec<String>>,
+    struct_scopes: Vec<Vec<String>>,
+    fn_drop_flags: HashMap<String, Vec<String>>,
+    drop_elaborator: crate::codegen::drop_flags::DropFlagElaborator,
     enum_string_scopes: Vec<Vec<(String, String)>>,
     indent: usize,
     /// D-4b-v3c: generic fn/method names skipped during emit (they need
@@ -538,7 +550,10 @@ impl CEmitter {
             impl_self_ref: HashMap::new(),
             impl_method_returns: HashMap::new(),
             locals: Vec::new(),
-            string_scopes: Vec::new(),            struct_scopes: Vec::new(),
+            string_scopes: Vec::new(),
+            struct_scopes: Vec::new(),
+            fn_drop_flags: HashMap::new(),
+            drop_elaborator: crate::codegen::drop_flags::DropFlagElaborator::new(),
             enum_string_scopes: Vec::new(),
             skipped_generics: std::collections::HashSet::new(),
             indent: 0,
@@ -3026,7 +3041,8 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                     for path in paths {
                         let accessor = format!("{}.{}", vname, path.join("."));
                         self.write_indent();
-                        writeln!(self.out, "free({}); {} = NULL;", accessor, accessor).ok();
+                        let stmt = format!("free({}); {} = NULL;", accessor, accessor);
+                        writeln!(self.out, "{}", self.drop_elaborator.guard_cleanup_stmt(&accessor, &stmt)).ok();
                     }
                 }
             }
@@ -3041,7 +3057,8 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
         for scope in string_scopes.iter().rev() {
             for name in scope.iter().rev() {
                 self.write_indent();
-                writeln!(self.out, "free({}); {} = NULL;", name, name).ok();
+                let stmt = format!("free({}); {} = NULL;", name, name);
+                writeln!(self.out, "{}", self.drop_elaborator.guard_cleanup_stmt(name, &stmt)).ok();
             }
         }
     }
@@ -3064,7 +3081,8 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                     for path in paths {
                         let accessor = format!("{}.{}", vname, path.join("."));
                         self.write_indent();
-                        writeln!(self.out, "free({}); {} = NULL;", accessor, accessor).ok();
+                        let stmt = format!("free({}); {} = NULL;", accessor, accessor);
+                        writeln!(self.out, "{}", self.drop_elaborator.guard_cleanup_stmt(&accessor, &stmt)).ok();
                     }
                 }
             }
@@ -3079,7 +3097,8 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
         if let Some(scope) = self.string_scopes.pop() {
             for name in scope.iter().rev() {
                 self.write_indent();
-                writeln!(self.out, "free({}); {} = NULL;", name, name).ok();
+                let stmt = format!("free({}); {} = NULL;", name, name);
+                writeln!(self.out, "{}", self.drop_elaborator.guard_cleanup_stmt(name, &stmt)).ok();
             }
         }
     }
@@ -3088,9 +3107,22 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
         if let Some(scope) = self.string_scopes.last_mut() {
             scope.push(name.to_string());
         }
+        let target = crate::codegen::drop_flags::DropTarget::Var(name.to_string());
+        let indent = "    ".repeat(self.indent);
+        let init_line = self.drop_elaborator.emit_init(&target, &indent);
+        if !init_line.is_empty() {
+            self.out.push_str(&init_line);
+        }
     }
 
     fn remove_string_from_scope(&mut self, name: &str) -> bool {
+        let target = crate::codegen::drop_flags::DropTarget::Var(name.to_string());
+        let indent = "    ".repeat(self.indent);
+        let move_line = self.drop_elaborator.emit_move(&target, &indent);
+        if !move_line.is_empty() {
+            self.out.push_str(&move_line);
+            return true;
+        }
         for scope in self.string_scopes.iter_mut().rev() {
             if let Some(pos) = scope.iter().position(|n| n == name) {
                 scope.remove(pos);
@@ -3253,9 +3285,34 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
         if let Some(scope) = self.struct_scopes.last_mut() {
             scope.push(name.to_string());
         }
+        let indent = "    ".repeat(self.indent);
+        let root_target = crate::codegen::drop_flags::DropTarget::Var(name.to_string());
+        let root_init = self.drop_elaborator.emit_init(&root_target, &indent);
+        if !root_init.is_empty() {
+            self.out.push_str(&root_init);
+        }
+        if let Some(CType::Struct(sname)) = self.locals.iter().rev().find_map(|m| m.get(name).cloned()) {
+            for path in self.string_field_paths_of(&sname) {
+                let ftarget = crate::codegen::drop_flags::DropTarget::Field {
+                    root: name.to_string(),
+                    path,
+                };
+                let finit = self.drop_elaborator.emit_init(&ftarget, &indent);
+                if !finit.is_empty() {
+                    self.out.push_str(&finit);
+                }
+            }
+        }
     }
 
     fn remove_struct_from_scope(&mut self, name: &str) -> bool {
+        let target = crate::codegen::drop_flags::DropTarget::Var(name.to_string());
+        let indent = "    ".repeat(self.indent);
+        let move_line = self.drop_elaborator.emit_move(&target, &indent);
+        if !move_line.is_empty() {
+            self.out.push_str(&move_line);
+            return true;
+        }
         for scope in self.struct_scopes.iter_mut().rev() {
             if let Some(pos) = scope.iter().position(|n| n == name) {
                 scope.remove(pos);
@@ -3513,6 +3570,20 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
         for (pname, pty) in &params {
             let ct = self.ty_to_ctype(pty, sig.body.span);
             self.locals.last_mut().expect("locals stack non-empty after push").insert(pname.clone(), ct);
+        }
+        self.drop_elaborator = crate::codegen::drop_flags::DropFlagElaborator::new();
+        if let Some(targets) = self.fn_drop_flags.get(&sig.name).cloned() {
+            for t in targets {
+                let target = if let Some((root, rest)) = t.split_once('.') {
+                    crate::codegen::drop_flags::DropTarget::Field {
+                        root: root.to_string(),
+                        path: rest.split('.').map(|s| s.to_string()).collect(),
+                    }
+                } else {
+                    crate::codegen::drop_flags::DropTarget::Var(t)
+                };
+                self.drop_elaborator.track_maybe_moved(target, "free", false, true);
+            }
         }
         self.push_string_scope();
 
@@ -4128,6 +4199,17 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                         if ct == CType::String {
                             if let ExprKind::Field { .. } = &e.kind {
                                 if let Some(accessor) = self.field_accessor_string(e) {
+                                    if let Some((root, rest)) = accessor.split_once('.') {
+                                        let ftarget = crate::codegen::drop_flags::DropTarget::Field {
+                                            root: root.to_string(),
+                                            path: rest.split('.').map(|s| s.to_string()).collect(),
+                                        };
+                                        let indent = "    ".repeat(self.indent);
+                                        let mline = self.drop_elaborator.emit_move(&ftarget, &indent);
+                                        if !mline.is_empty() {
+                                            self.out.push_str(&mline);
+                                        }
+                                    }
                                     self.write_indent();
                                     writeln!(self.out, "{} = NULL;", accessor).ok();
                                 }
@@ -6762,4 +6844,39 @@ fn main() -> int {
         let c_code = emit_c(&file).expect("emit_c failed");
         assert!(c_code.contains(".payload0;"), "expected .payload0 access for multi-payload enum in try let");
     }
+
+    #[test]
+    fn drop_flag_elaboration_guards_conditional_and_partial_field_moves() {
+        let src = r#"
+struct Packet {
+    header: string,
+    payload: string,
+}
+
+fn consume(s: string) {}
+
+fn test_partial(cond: bool) {
+    let p = Packet { header: "hdr", payload: "body" };
+    if cond {
+        let h = p.header;
+        consume(h);
+    }
+}
+"#;
+        let file = crate::parser::parse_source(src).expect("parse_source failed");
+        let c_out = emit_c(&file).expect("emit_c failed");
+        assert!(
+            c_out.contains("__aster_drop_p_header"),
+            "expected drop flag for partially moved field p.header, got:
+{}",
+            c_out
+        );
+        assert!(
+            c_out.contains("__aster_drop_p_header = false;"),
+            "expected drop flag cleared on conditional field move, got:
+{}",
+            c_out
+        );
+    }
+
 }
