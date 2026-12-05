@@ -987,6 +987,7 @@ impl Checker {
                     ty: sty,
                     mutable: false,
                     state: OwnershipState::Owned,
+                    field_states: HashMap::new(),
                     borrows: Vec::new(),
                         is_ref: false,
                         ref_target: None,
@@ -1301,6 +1302,7 @@ impl Checker {
                     }
                 }
                 if !is_borrow {
+                    if let Some(ie) = init.as_ref() { if !final_ty.is_copy_type() { if let Some((fb, fp)) = Self::extract_field_path(ie) { if !fp.is_empty() { let fk = fp.join("."); if let Some(inf) = self.scopes.lookup_mut(&fb) { if inf.field_state(&fk).is_moved_or_maybe() { collector.emit(Diagnostic::error(format!("use of moved field `{}.{}`", fb, fk), stmt.span)); } else { inf.mark_field_moved(&fk); } } } } } }
                     let move_src = init.as_ref().and_then(|e| match &e.kind {
                         ExprKind::Path(segs) if segs.len() == 1 && !final_ty.is_copy_type() => {
                             Some(segs[0].clone())
@@ -1341,6 +1343,7 @@ impl Checker {
                         ty: final_ty,
                         mutable: *mutable,
                         state: OwnershipState::Owned,
+                        field_states: HashMap::new(),
                         borrows: Vec::new(),
                         is_ref: false,
                         ref_target: None,
@@ -1778,6 +1781,7 @@ impl Checker {
                         ty: SemTy::Int,
                         mutable: false,
                         state: OwnershipState::Owned,
+                        field_states: HashMap::new(),
                         borrows: Vec::new(),
                         is_ref: false,
                         ref_target: None,
@@ -3396,6 +3400,7 @@ impl Checker {
                     false
                 };
                 let obj_ty = self.check_expr(object, collector);
+                if let Some((ref fb, ref fp)) = self.field_read_ctx.clone() { if !fp.is_empty() { let fk = fp.join("."); if let Some(inf) = self.scopes.lookup(fb) { if inf.field_state(&fk).is_moved_or_maybe() { collector.emit(Diagnostic::error(format!("use of moved field `{}.{}`", fb, fk), expr.span)); } } } }
                 if pushed_ctx {
                     self.field_read_ctx = None;
                 }
@@ -3585,6 +3590,7 @@ impl Checker {
                             ty: pty.clone(),
                             mutable: false,
                             state: OwnershipState::Owned,
+                            field_states: HashMap::new(),
                             borrows: Vec::new(),
                             is_ref: false,
                             ref_target: None,
@@ -3643,9 +3649,12 @@ impl Checker {
                 let mut covered_variants: std::collections::HashSet<String> = std::collections::HashSet::new();
                 let pre_match = self.scopes.snapshot_ownership_states();
                 let mut non_diverging_arm_snaps: Vec<HashMap<Arc<str>, OwnershipState>> = Vec::new();
+                let pre_match_fields = self.scopes.snapshot_field_states();
+                let mut non_diverging_arm_field_snaps: Vec<HashMap<Arc<str>, HashMap<Arc<str>, OwnershipState>>> = Vec::new();
                 for (i, arm) in arms.iter().enumerate() {
                     self.scopes.push();
                     self.scopes.apply_merged_ownership_states(&pre_match, None, None, false);
+                    self.scopes.apply_merged_field_states(&pre_match_fields, None, None, false);
                     match &arm.pattern {
                         Pattern::Lit(lit) => {
                             let p_ty = self.lit_ty(lit);
@@ -3667,6 +3676,7 @@ impl Checker {
                                     ty: s_ty.clone(),
                                     mutable: false,
                                     state: OwnershipState::Owned,
+                                    field_states: HashMap::new(),
                                     borrows: Vec::new(),
                                     is_ref: false,
                                     ref_target: None,
@@ -3739,6 +3749,7 @@ impl Checker {
                                                     ty: pty.clone(),
                                                     mutable: false,
                                                     state: OwnershipState::Owned,
+                                                    field_states: HashMap::new(),
                                                     borrows: Vec::new(),
                                                     is_ref: false,
                                                     ref_target: None,
@@ -3785,6 +3796,7 @@ impl Checker {
                     let body_ty = self.check_expr(&arm.body, collector);
                     if !expr_diverges(&arm.body) {
                         non_diverging_arm_snaps.push(self.scopes.snapshot_ownership_states());
+                        non_diverging_arm_field_snaps.push(self.scopes.snapshot_field_states());
                     }
                     match &result_ty {
                         None => result_ty = Some(body_ty),
@@ -3815,6 +3827,17 @@ impl Checker {
                         }
                     }
                     self.scopes.apply_merged_ownership_states(&pre_match, Some(&merged_match), None, true);
+                    let mut merged_match_fields = pre_match_fields.clone();
+                    for af in &non_diverging_arm_field_snaps {
+                        for (vk, fmap) in af {
+                            let entry = merged_match_fields.entry(vk.clone()).or_default();
+                            for (fk, &fst) in fmap {
+                                let prev = entry.get(fk).copied().unwrap_or(OwnershipState::Owned);
+                                entry.insert(fk.clone(), prev.merge(fst));
+                            }
+                        }
+                    }
+                    self.scopes.apply_merged_field_states(&pre_match_fields, Some(&merged_match_fields), None, true);
                 }
                 if !has_wildcard {
                     if let SemTy::Enum(en) = &s_ty {
@@ -3855,7 +3878,48 @@ impl Checker {
                         cond.span,
                     ));
                 }
-                let pre_states = self.scopes.snapshot_ownership_states();                 let then_diverges = block_diverges(then_block);                 let then_ty = self.check_block(then_block, collector);                 let then_states = if then_diverges {                     None                 } else {                     Some(self.scopes.snapshot_ownership_states())                 };                 match else_branch {                     Some(e) => {                         self.scopes.apply_merged_ownership_states(&pre_states, None, None, false);                         let else_diverges = expr_diverges(e);                         let else_ty = self.check_expr(e, collector);                         let else_states = if else_diverges {                             None                         } else {                             Some(self.scopes.snapshot_ownership_states())                         };                         self.scopes.apply_merged_ownership_states(&pre_states, then_states.as_ref(), else_states.as_ref(), true);                         if then_ty != SemTy::Error && else_ty != SemTy::Error && then_ty != else_ty                         {                             collector.emit(Diagnostic::error(                                 format!(                                     "`if` branch type mismatch: then {}, else {}",                                     then_ty, else_ty                                 ),                                 expr.span,                             ));                         }                         then_ty                     }                     None => {                         self.scopes.apply_merged_ownership_states(&pre_states, then_states.as_ref(), None, false);                         SemTy::Unit                     }                 }
+                                let pre_states = self.scopes.snapshot_ownership_states();
+                let pre_fields = self.scopes.snapshot_field_states();
+                let then_diverges = block_diverges(then_block);
+                let then_ty = self.check_block(then_block, collector);
+                let then_states = if then_diverges {
+                    None
+                } else {
+                    Some(self.scopes.snapshot_ownership_states())
+                };
+                let then_fields = if then_diverges {
+                    None
+                } else {
+                    Some(self.scopes.snapshot_field_states())
+                };
+                match else_branch {
+                    Some(e) => {
+                        self.scopes.apply_merged_ownership_states(&pre_states, None, None, false);
+                        self.scopes.apply_merged_field_states(&pre_fields, None, None, false);
+                        let else_diverges = expr_diverges(e);
+                        let else_ty = self.check_expr(e, collector);
+                        let else_states = if else_diverges {
+                            None
+                        } else {
+                            Some(self.scopes.snapshot_ownership_states())
+                        };
+                        let else_fields = if else_diverges {
+                            None
+                        } else {
+                            Some(self.scopes.snapshot_field_states())
+                        };
+                        self.scopes.apply_merged_ownership_states(&pre_states, then_states.as_ref(), else_states.as_ref(), true);
+                        self.scopes.apply_merged_field_states(&pre_fields, then_fields.as_ref(), else_fields.as_ref(), true);
+                        if then_ty != SemTy::Error && else_ty != SemTy::Error && then_ty != else_ty {
+                            collector.emit(Diagnostic::error(format!("`if` branch type mismatch: then {}, else {}", then_ty, else_ty), expr.span));
+                        }
+                        then_ty
+                    }
+                    None => {
+                        self.scopes.apply_merged_ownership_states(&pre_states, then_states.as_ref(), None, false);
+                        self.scopes.apply_merged_field_states(&pre_fields, then_fields.as_ref(), None, false);
+                        SemTy::Unit
+                    }                 }
             }
         }
     }

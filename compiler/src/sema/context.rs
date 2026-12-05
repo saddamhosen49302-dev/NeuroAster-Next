@@ -59,9 +59,31 @@ pub struct VarInfo {
     pub ty: SemTy,
     pub mutable: bool,
     pub state: OwnershipState,
+    pub field_states: HashMap<Arc<str>, OwnershipState>,
     pub borrows: Vec<BorrowInfo>,
     pub is_ref: bool,
     pub ref_target: Option<Arc<str>>,
+}
+
+impl VarInfo {
+    pub fn field_state(&self, field: &str) -> OwnershipState {
+        self.field_states.get(field).copied().unwrap_or(self.state)
+    }
+
+    pub fn mark_field_moved(&mut self, field: &str) {
+        self.field_states.insert(Arc::from(field), OwnershipState::Moved);
+        if self.state == OwnershipState::Owned {
+            self.state = OwnershipState::MaybeMoved;
+        }
+    }
+
+    pub fn mark_field_owned(&mut self, field: &str) {
+        self.field_states.insert(Arc::from(field), OwnershipState::Owned);
+        let any_moved = self.field_states.values().any(|s| s.is_moved_or_maybe());
+        if !any_moved && self.state == OwnershipState::MaybeMoved {
+            self.state = OwnershipState::Owned;
+        }
+    }
 }
 
 pub struct ScopeStack {
@@ -198,6 +220,63 @@ impl ScopeStack {
                     (None, None) => base,
                 };
                 v.state = merged;
+            }
+        }
+    }
+
+    pub fn snapshot_field_states(&self) -> HashMap<Arc<str>, HashMap<Arc<str>, OwnershipState>> {
+        let mut snap = HashMap::new();
+        for scope in &self.scopes {
+            for (k, v) in scope {
+                if !v.field_states.is_empty() {
+                    snap.insert(Arc::clone(k), v.field_states.clone());
+                }
+            }
+        }
+        snap
+    }
+
+    pub fn apply_merged_field_states(
+        &mut self,
+        pre: &HashMap<Arc<str>, HashMap<Arc<str>, OwnershipState>>,
+        then_state: Option<&HashMap<Arc<str>, HashMap<Arc<str>, OwnershipState>>>,
+        else_state: Option<&HashMap<Arc<str>, HashMap<Arc<str>, OwnershipState>>>,
+        has_else: bool,
+    ) {
+        for scope in self.scopes.iter_mut() {
+            for (k, v) in scope.iter_mut() {
+                let empty_map: HashMap<Arc<str>, OwnershipState> = HashMap::new();
+                let base_fields = pre.get(k).unwrap_or(&empty_map);
+                let mut field_keys: std::collections::HashSet<Arc<str>> = std::collections::HashSet::new();
+                for fk in base_fields.keys() { field_keys.insert(Arc::clone(fk)); }
+                for fk in v.field_states.keys() { field_keys.insert(Arc::clone(fk)); }
+                if let Some(t) = then_state { if let Some(tm) = t.get(k) { for fk in tm.keys() { field_keys.insert(Arc::clone(fk)); } } }
+                if let Some(e) = else_state { if let Some(em) = e.get(k) { for fk in em.keys() { field_keys.insert(Arc::clone(fk)); } } }
+                if field_keys.is_empty() { continue; }
+                for fk in field_keys {
+                    let base_fs = base_fields.get(&fk).copied().unwrap_or(OwnershipState::Owned);
+                    let merged_fs = match (then_state, else_state) {
+                        (Some(t), Some(e)) => {
+                            let ts = t.get(k).and_then(|m| m.get(&fk)).copied().unwrap_or(base_fs);
+                            let es = e.get(k).and_then(|m| m.get(&fk)).copied().unwrap_or(base_fs);
+                            ts.merge(es)
+                        },
+                        (Some(t), None) => {
+                            let ts = t.get(k).and_then(|m| m.get(&fk)).copied().unwrap_or(base_fs);
+                            if has_else { ts } else { ts.merge(base_fs) }
+                        },
+                        (None, Some(e)) => {
+                            let es = e.get(k).and_then(|m| m.get(&fk)).copied().unwrap_or(base_fs);
+                            if has_else { es } else { es.merge(base_fs) }
+                        },
+                        (None, None) => base_fs,
+                    };
+                    v.field_states.insert(fk, merged_fs);
+                }
+                let any_moved = v.field_states.values().any(|s| s.is_moved_or_maybe());
+                if any_moved && v.state == OwnershipState::Owned {
+                    v.state = OwnershipState::MaybeMoved;
+                }
             }
         }
     }
