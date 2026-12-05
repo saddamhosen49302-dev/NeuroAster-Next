@@ -4269,6 +4269,27 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                         return;
                     }
                 }
+                let drop_target = match &target.kind {
+                    ExprKind::Path(ts) if ts.len() == 1 => {
+                        Some(crate::codegen::drop_flags::DropTarget::Var(ts[0].clone()))
+                    }
+                    ExprKind::Field { .. } => self.field_accessor_string(target).and_then(|acc| {
+                        acc.split_once('.').map(|(root, rest)| {
+                            crate::codegen::drop_flags::DropTarget::Field {
+                                root: root.to_string(),
+                                path: rest.split('.').map(|s| s.to_string()).collect(),
+                            }
+                        })
+                    }),
+                    _ => None,
+                };
+                if let Some(dt) = drop_target {
+                    let indent = "    ".repeat(self.indent);
+                    let reinit = self.drop_elaborator.emit_reassign(&dt, &indent);
+                    if !reinit.is_empty() {
+                        self.out.push_str(&reinit);
+                    }
+                }
                 self.write_indent();
                 self.emit_expr(target);
                 self.out.push_str(" = ");
@@ -6874,6 +6895,50 @@ fn test_partial(cond: bool) {
         assert!(
             c_out.contains("__aster_drop_p_header = false;"),
             "expected drop flag cleared on conditional field move, got:
+{}",
+            c_out
+        );
+    }
+
+
+    #[test]
+    fn drop_flag_elaboration_resets_flag_on_reassign_after_conditional_move() {
+        let src = r#"
+struct Packet {
+    header: string,
+    payload: string,
+}
+
+fn consume(s: string) {}
+
+fn test_reinit(cond: bool) {
+    let mut s = "initial";
+    if cond {
+        consume(s);
+    }
+    s = "reassigned";
+
+    let mut p = Packet { header: "h1", payload: "b1" };
+    if cond {
+        let h = p.header;
+        consume(h);
+    }
+    p.header = "h2";
+}
+"#;
+        let file = crate::parser::parse_source(src).expect("parse_source failed");
+        let c_out = emit_c(&file).expect("emit_c failed");
+        assert!(
+            c_out.contains("if (__aster_drop_s) { free(s); s = NULL; }
+    __aster_drop_s = true;"),
+            "expected drop flag cleanup & reset on var reassign, got:
+{}",
+            c_out
+        );
+        assert!(
+            c_out.contains("if (__aster_drop_p_header) { free(p.header); p.header = NULL; }
+    __aster_drop_p_header = true;"),
+            "expected drop flag cleanup & reset on field reassign, got:
 {}",
             c_out
         );
