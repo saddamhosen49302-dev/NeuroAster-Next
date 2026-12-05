@@ -3975,3 +3975,9 @@ fn cfg_for_range_field_level_partial_move_merge_err() {
     let src = "struct Pair { a: String, b: String } fn main() -> int { let p = Pair { a: \"hi\", b: \"ok\" }; for i in 0..2 { let _m = p.a; break; } let _x = p.a; return 0; }";
     check_err(src);
 }
+
+#[test]
+fn cfg_moved_field_reassign_then_use_ok() {
+    let src = "struct BoxVal { v: int } struct Pair { a: BoxVal, b: int } fn main() -> int { let mut p = Pair { a: BoxVal { v: 1 }, b: 2 }; let _m = p.a; p.a = BoxVal { v: 3 }; let _x = p.a; return 0; }";
+    check_ok(src);
+}

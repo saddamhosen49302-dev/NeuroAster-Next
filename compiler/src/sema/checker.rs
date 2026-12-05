@@ -1647,6 +1647,20 @@ impl Checker {
                                             stmt.span,
                                         ));
                                     }
+                                    if let Some(mut_info) = self.scopes.lookup_mut(oname) {
+                                        mut_info.field_states.insert(
+                                            Arc::<str>::from(fname.as_str()),
+                                            OwnershipState::Owned,
+                                        );
+                                        if mut_info.field_states.is_empty()
+                                            || mut_info
+                                                .field_states
+                                                .values()
+                                                .all(|s| *s == OwnershipState::Owned)
+                                        {
+                                            mut_info.state = OwnershipState::Owned;
+                                        }
+                                    }
                                 }
                             }
                         }
