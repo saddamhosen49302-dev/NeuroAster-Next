@@ -3286,11 +3286,6 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
             scope.push(name.to_string());
         }
         let indent = "    ".repeat(self.indent);
-        let root_target = crate::codegen::drop_flags::DropTarget::Var(name.to_string());
-        let root_init = self.drop_elaborator.emit_init(&root_target, &indent);
-        if !root_init.is_empty() {
-            self.out.push_str(&root_init);
-        }
         if let Some(CType::Struct(sname)) = self.locals.iter().rev().find_map(|m| m.get(name).cloned()) {
             for path in self.string_field_paths_of(&sname) {
                 let ftarget = crate::codegen::drop_flags::DropTarget::Field {
