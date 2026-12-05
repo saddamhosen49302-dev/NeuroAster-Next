@@ -4103,3 +4103,35 @@ fn enum_payload_copy_match_keeps_owner_ok() {
     "#;
     check_ok(src);
 }
+
+#[test]
+fn closure_infers_move_capture_and_blocks_outer_reuse_err() {
+    let src = r#"
+        struct Payload { val: int }
+        fn consume(p: Payload) -> int { return p.val; }
+        fn main() -> int {
+            let p = Payload { val: 7 };
+            let f = |x: int| -> int {
+                return consume(p);
+            };
+            return consume(p);
+        }
+    "#;
+    check_err(src);
+}
+
+#[test]
+fn closure_infers_shared_capture_ok() {
+    let src = r#"
+        struct Payload { val: int }
+        fn main() -> int {
+            let p = Payload { val: 7 };
+            let f = |x: int| -> int {
+                return p.val;
+            };
+            let val_out = p.val;
+            return val_out;
+        }
+    "#;
+    check_ok(src);
+}

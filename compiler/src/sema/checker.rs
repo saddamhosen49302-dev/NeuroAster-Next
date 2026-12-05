@@ -4460,13 +4460,38 @@ fn expr_diverges(e: &Expr) -> bool {
 }
 
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum ClosureCaptureAccess {
     Read,
     Mutate,
+    Move,
 }
 
+
 impl Checker {
+    fn mark_closure_capture_move_if_non_copy(
+        &self,
+        expr: &Expr,
+        locals: &HashSet<String>,
+        captures: &mut HashMap<String, ClosureCaptureAccess>,
+    ) {
+        if let ExprKind::Path(segs) = &expr.kind {
+            if segs.len() == 1 {
+                let name = &segs[0];
+                if !locals.contains(name) {
+                    if let Some(info) = self.scopes.lookup(name) {
+                        if !info.is_ref && !info.ty.is_copy_type() {
+                            let entry = captures.entry(name.clone()).or_insert(ClosureCaptureAccess::Read);
+                            if *entry < ClosureCaptureAccess::Move {
+                                *entry = ClosureCaptureAccess::Move;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     fn collect_closure_captures_block(
         &self,
         block: &Block,
@@ -4517,6 +4542,7 @@ impl Checker {
             ExprKind::Call { callee, args } => {
                 self.collect_closure_captures_expr(callee, locals, captures);
                 for a in args {
+                    self.mark_closure_capture_move_if_non_copy(a, locals, captures);
                     self.collect_closure_captures_expr(a, locals, captures);
                 }
             }
@@ -4566,6 +4592,7 @@ impl Checker {
         match &stmt.kind {
             StmtKind::Let { name, init, .. } => {
                 if let Some(e) = init {
+                    self.mark_closure_capture_move_if_non_copy(e, locals, captures);
                     self.collect_closure_captures_expr(e, locals, captures);
                 }
                 locals.insert(name.clone());
@@ -4610,6 +4637,12 @@ impl Checker {
             let bkind = match access {
                 ClosureCaptureAccess::Mutate => BorrowKind::Mutable,
                 ClosureCaptureAccess::Read => BorrowKind::Shared,
+                ClosureCaptureAccess::Move => {
+                    if let Some(vinfo) = self.scopes.lookup_mut(&target) {
+                        vinfo.state = OwnershipState::Moved;
+                    }
+                    continue;
+                }
             };
             let Some(tinfo) = self.scopes.lookup(&target).cloned() else {
                 continue;
