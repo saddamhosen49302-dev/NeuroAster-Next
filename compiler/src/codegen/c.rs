@@ -3018,13 +3018,19 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
     /// keeping scope intact so subsequent statements still track vars.
     /// Multiple free sites are safe: `free(x); x = NULL;` is idempotent.
     fn emit_frees_for_scope_no_pop(&mut self) {
+        self.emit_frees_for_scope_no_pop_excluding(None);
+    }
+
+    fn emit_frees_for_scope_no_pop_excluding(&mut self, excluded_root: Option<&str>) {
         // P3b-p9b-v2: iterate ALL scopes (innermost first). A return unwinds
-        // everything, so all in-scope cleanup vars need freeing (the returned
-        // var is skipped at call-site via expr_refs_cleanup). Fixes nested
-        // returns inside while/for bodies that push their own scopes.
+        // everything, so all in-scope cleanup vars need freeing except a direct
+        // returned binding (`return a;` keeps `a` alive while freeing `b`).
         let struct_scopes: Vec<Vec<String>> = self.struct_scopes.clone();
         for scope in struct_scopes.iter().rev() {
             for vname in scope.iter().rev() {
+                if excluded_root == Some(vname.as_str()) {
+                    continue;
+                }
                 if let Some(CType::Struct(sname)) =
                     self.locals.iter().rev().find_map(|m| m.get(vname).cloned())
                 {
@@ -3050,12 +3056,18 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
         let enum_scopes: Vec<Vec<(String, String)>> = self.enum_string_scopes.clone();
         for scope in enum_scopes.iter().rev() {
             for (vname, ename) in scope.iter().rev() {
+                if excluded_root == Some(vname.as_str()) {
+                    continue;
+                }
                 self.emit_enum_string_frees(vname, ename);
             }
         }
         let string_scopes: Vec<Vec<String>> = self.string_scopes.clone();
         for scope in string_scopes.iter().rev() {
             for name in scope.iter().rev() {
+                if excluded_root == Some(name.as_str()) {
+                    continue;
+                }
                 self.write_indent();
                 let stmt = format!("free({}); {} = NULL;", name, name);
                 writeln!(self.out, "{}", self.drop_elaborator.guard_cleanup_stmt(name, &stmt)).ok();
@@ -3861,12 +3873,19 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
             s
         };
         if let StmtKind::Return(ret_expr_opt) = &s.kind {
+            let returned_ident: Option<&str> = match ret_expr_opt {
+                Some(e) => match &e.kind {
+                    ExprKind::Path(segs) if segs.len() == 1 => Some(segs[0].as_str()),
+                    _ => None,
+                },
+                None => None,
+            };
             let safe = match ret_expr_opt {
                 None => true,
-                Some(e) => !self.expr_refs_cleanup(e),
+                Some(e) => returned_ident.is_some() || !self.expr_refs_cleanup(e),
             };
             if safe {
-                self.emit_frees_for_scope_no_pop();
+                self.emit_frees_for_scope_no_pop_excluding(returned_ident);
             }
         }
         match &s.kind {
