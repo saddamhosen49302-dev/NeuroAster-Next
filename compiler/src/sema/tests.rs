@@ -3963,3 +3963,15 @@ fn cfg_match_field_level_partial_move_merge_err() {
     let src = "struct Pair { a: String, b: String } fn main() -> int { let p = Pair { a: \"hi\", b: \"ok\" }; let flag = 1; let _r = match flag { 1 => p.a, _ => p.b }; let _x = p.a; return 0; }";
     check_err(src);
 }
+
+#[test]
+fn cfg_while_field_level_partial_move_merge_err() {
+    let src = "struct Pair { a: String, b: String } fn main() -> int { let p = Pair { a: \"hi\", b: \"ok\" }; let cond = false; while cond { let _m = p.a; break; } let _x = p.a; return 0; }";
+    check_err(src);
+}
+
+#[test]
+fn cfg_for_range_field_level_partial_move_merge_err() {
+    let src = "struct Pair { a: String, b: String } fn main() -> int { let p = Pair { a: \"hi\", b: \"ok\" }; for i in 0..2 { let _m = p.a; break; } let _x = p.a; return 0; }";
+    check_err(src);
+}

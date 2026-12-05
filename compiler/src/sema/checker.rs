@@ -1745,6 +1745,7 @@ impl Checker {
                     ));
                 }
                 let pre_loop = self.scopes.snapshot_ownership_states();
+                let _pre_loop_fields = self.scopes.snapshot_field_states();
                 self.loop_break_states.push(Vec::new());
                 self.loop_continue_states.push(Vec::new());
                 self.in_loop += 1;
