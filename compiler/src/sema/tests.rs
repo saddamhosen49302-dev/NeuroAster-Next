@@ -4005,3 +4005,59 @@ fn cfg_if_nested_field_partial_move_merge_err() {
     let src = "struct Leaf { v: int } struct Inner { a: Leaf, b: int } struct Outer { inner: Inner, extra: int } fn main() -> int { let o = Outer { inner: Inner { a: Leaf { v: 1 }, b: 2 }, extra: 3 }; if true { let _x = o.inner.a; } let _y = o.inner.a; return 0; }";
     check_err(src);
 }
+
+#[test]
+fn nested_field_parent_mut_blocks_child_shared_err() {
+    let src = r#"
+        struct Leaf { v: int }
+        struct Inner { a: Leaf, b: Leaf }
+        struct Outer { inner: Inner }
+        fn use_ref(r: &mut Inner) {}
+        fn use_leaf(l: &Leaf) {}
+        fn main() {
+            let mut o = Outer { inner: Inner { a: Leaf { v: 1 }, b: Leaf { v: 2 } } };
+            let r = &mut o.inner;
+            let s = &o.inner.a;
+            use_ref(r);
+            use_leaf(s);
+        }
+    "#;
+    check_err(src);
+}
+
+#[test]
+fn nested_field_child_mut_blocks_parent_shared_err() {
+    let src = r#"
+        struct Leaf { v: int }
+        struct Inner { a: Leaf, b: Leaf }
+        struct Outer { inner: Inner }
+        fn use_leaf_mut(l: &mut Leaf) {}
+        fn use_inner(r: &Inner) {}
+        fn main() {
+            let mut o = Outer { inner: Inner { a: Leaf { v: 1 }, b: Leaf { v: 2 } } };
+            let r = &mut o.inner.a;
+            let s = &o.inner;
+            use_leaf_mut(r);
+            use_inner(s);
+        }
+    "#;
+    check_err(src);
+}
+
+#[test]
+fn nested_field_disjoint_siblings_ok() {
+    let src = r#"
+        struct Leaf { v: int }
+        struct Inner { a: Leaf, b: Leaf }
+        struct Outer { inner: Inner }
+        fn use_leaf_mut(l: &mut Leaf) {}
+        fn main() {
+            let mut o = Outer { inner: Inner { a: Leaf { v: 1 }, b: Leaf { v: 2 } } };
+            let r = &mut o.inner.a;
+            let s = &mut o.inner.b;
+            use_leaf_mut(r);
+            use_leaf_mut(s);
+        }
+    "#;
+    check_ok(src);
+}

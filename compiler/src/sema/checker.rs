@@ -1259,6 +1259,20 @@ impl Checker {
                                 is_borrow = true;
                                 let info_opt = self.scopes.lookup(&target).cloned();
                                 if let Some(tinfo) = info_opt {
+                                    let is_moved = match &field_opt {
+                                        None => tinfo.state.is_moved_or_maybe() || tinfo.has_any_moved_or_maybe_field(),
+                                        Some(fp) => tinfo.nested_field_projection_state(&fp.join(".")).is_moved_or_maybe(),
+                                    };
+                                    if is_moved {
+                                        let label = match &field_opt {
+                                            None => target.clone(),
+                                            Some(fp) => format!("{}.{}", target, fp.join(".")),
+                                        };
+                                        collector.emit(Diagnostic::error(
+                                            format!("cannot borrow `{}`: value already moved", label),
+                                            e.span,
+                                        ));
+                                    }
                                     match op {
                                         UnOp::Ref => {
                                             if tinfo.borrows.iter().any(|b| b.kind == BorrowKind::Mutable && b.conflicts_with_field(&field_opt)) {
