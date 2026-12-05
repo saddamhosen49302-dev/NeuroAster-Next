@@ -71,16 +71,136 @@ impl VarInfo {
     }
 
     pub fn mark_field_moved(&mut self, field: &str) {
-        self.field_states.insert(Arc::from(field), OwnershipState::Moved);
-        if self.state == OwnershipState::Owned {
-            self.state = OwnershipState::MaybeMoved;
-        }
+        self.field_states
+            .insert(Arc::<str>::from(field), OwnershipState::Moved);
     }
 
     pub fn mark_field_owned(&mut self, field: &str) {
         self.field_states.insert(Arc::from(field), OwnershipState::Owned);
         let any_moved = self.field_states.values().any(|s| s.is_moved_or_maybe());
         if !any_moved && self.state == OwnershipState::MaybeMoved {
+            self.state = OwnershipState::Owned;
+        }
+    }
+
+    /// Checks whether reading/accessing `path` is valid (only blocks if `self`, `path`, or an ancestor prefix of `path` is Moved/MaybeMoved).
+    pub fn nested_field_projection_state(&self, path: &str) -> OwnershipState {
+        if self.state == OwnershipState::Moved {
+            return OwnershipState::Moved;
+        }
+        if self.state == OwnershipState::MaybeMoved && self.field_states.is_empty() {
+            return OwnershipState::MaybeMoved;
+        }
+        let mut prefix_end = 0;
+        while let Some(rel) = path[prefix_end..].find('.') {
+            let anc = &path[..prefix_end + rel];
+            if let Some(st) = self.field_states.get(anc) {
+                if *st == OwnershipState::Moved || *st == OwnershipState::MaybeMoved {
+                    return *st;
+                }
+            }
+            prefix_end += rel + 1;
+        }
+        if let Some(st) = self.field_states.get(path) {
+            return *st;
+        }
+        OwnershipState::Owned
+    }
+
+    pub fn nested_field_state(&self, path: &str) -> OwnershipState {
+        if self.state == OwnershipState::Moved {
+            return OwnershipState::Moved;
+        }
+        if self.state == OwnershipState::MaybeMoved && self.field_states.is_empty() {
+            return OwnershipState::MaybeMoved;
+        }
+        // Check ancestor prefixes (e.g. for "inner.a", check "inner")
+        let mut prefix_end = 0;
+        while let Some(rel) = path[prefix_end..].find('.') {
+            let anc = &path[..prefix_end + rel];
+            if let Some(st) = self.field_states.get(anc) {
+                if *st == OwnershipState::Moved {
+                    return OwnershipState::Moved;
+                }
+                if *st == OwnershipState::MaybeMoved {
+                    return OwnershipState::MaybeMoved;
+                }
+            }
+            prefix_end += rel + 1;
+        }
+        if let Some(st) = self.field_states.get(path) {
+            return *st;
+        }
+        // If any descendant under `path.` is Moved or MaybeMoved, this composite path is partially moved
+        let child_prefix = format!("{}.", path);
+        let mut has_moved = false;
+        let mut has_maybe = false;
+        for (k, v) in &self.field_states {
+            if k.as_ref().starts_with(&child_prefix) {
+                match v {
+                    OwnershipState::Moved => has_moved = true,
+                    OwnershipState::MaybeMoved => has_maybe = true,
+                    _ => {}
+                }
+            }
+        }
+        if has_moved || has_maybe {
+            return OwnershipState::MaybeMoved;
+        }
+        if self.state == OwnershipState::MaybeMoved {
+            return OwnershipState::MaybeMoved;
+        }
+        OwnershipState::Owned
+    }
+
+    pub fn has_any_moved_or_maybe_field(&self) -> bool {
+        self.field_states
+            .values()
+            .any(|s| *s == OwnershipState::Moved || *s == OwnershipState::MaybeMoved)
+    }
+
+    pub fn mark_nested_field_moved(&mut self, path: &str, state: OwnershipState) {
+        self.field_states.insert(Arc::<str>::from(path), state);
+    }
+
+    pub fn reset_nested_field(&mut self, path: &str) {
+        self.field_states
+            .insert(Arc::<str>::from(path), OwnershipState::Owned);
+        let child_prefix = format!("{}.", path);
+        let keys_to_reset: Vec<Arc<str>> = self
+            .field_states
+            .keys()
+            .filter(|k| k.as_ref().starts_with(&child_prefix))
+            .cloned()
+            .collect();
+        for k in keys_to_reset {
+            self.field_states.insert(k, OwnershipState::Owned);
+        }
+
+        // Propagate up to ancestors if all sibling/child entries under ancestor are Owned
+        let mut cur = path;
+        while let Some(dot_idx) = cur.rfind('.') {
+            let parent = &cur[..dot_idx];
+            let p_prefix = format!("{}.", parent);
+            let children_owned = self
+                .field_states
+                .iter()
+                .filter(|(k, _)| k.as_ref().starts_with(&p_prefix))
+                .all(|(_, v)| *v == OwnershipState::Owned);
+            if children_owned {
+                self.field_states
+                    .insert(Arc::<str>::from(parent), OwnershipState::Owned);
+            }
+            cur = parent;
+        }
+
+        if self.state != OwnershipState::Owned
+            && !self.field_states.is_empty()
+            && self
+                .field_states
+                .values()
+                .all(|s| *s == OwnershipState::Owned)
+        {
             self.state = OwnershipState::Owned;
         }
     }

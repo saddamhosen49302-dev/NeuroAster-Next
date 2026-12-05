@@ -3981,3 +3981,27 @@ fn cfg_moved_field_reassign_then_use_ok() {
     let src = "struct BoxVal { v: int } struct Pair { a: BoxVal, b: int } fn main() -> int { let mut p = Pair { a: BoxVal { v: 1 }, b: 2 }; let _m = p.a; p.a = BoxVal { v: 3 }; let _x = p.a; return 0; }";
     check_ok(src);
 }
+
+#[test]
+fn nested_field_partial_move_sibling_ok() {
+    let src = "struct Leaf { v: int } struct Inner { a: Leaf, b: int } struct Outer { inner: Inner, extra: int } fn main() -> int { let o = Outer { inner: Inner { a: Leaf { v: 1 }, b: 2 }, extra: 3 }; let _x = o.inner.a; let _y = o.inner.b; let _z = o.extra; return 0; }";
+    check_ok(src);
+}
+
+#[test]
+fn nested_field_use_after_move_err() {
+    let src = "struct Leaf { v: int } struct Inner { a: Leaf, b: int } struct Outer { inner: Inner, extra: int } fn main() -> int { let o = Outer { inner: Inner { a: Leaf { v: 1 }, b: 2 }, extra: 3 }; let _x = o.inner.a; let _again = o.inner.a; return 0; }";
+    check_err(src);
+}
+
+#[test]
+fn nested_field_reassign_then_use_ok() {
+    let src = "struct Leaf { v: int } struct Inner { a: Leaf, b: int } struct Outer { inner: Inner, extra: int } fn main() -> int { let mut o = Outer { inner: Inner { a: Leaf { v: 1 }, b: 2 }, extra: 3 }; let _x = o.inner.a; o.inner.a = Leaf { v: 9 }; let _y = o.inner.a; return 0; }";
+    check_ok(src);
+}
+
+#[test]
+fn cfg_if_nested_field_partial_move_merge_err() {
+    let src = "struct Leaf { v: int } struct Inner { a: Leaf, b: int } struct Outer { inner: Inner, extra: int } fn main() -> int { let o = Outer { inner: Inner { a: Leaf { v: 1 }, b: 2 }, extra: 3 }; if true { let _x = o.inner.a; } let _y = o.inner.a; return 0; }";
+    check_err(src);
+}

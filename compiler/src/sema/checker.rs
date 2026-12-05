@@ -1302,7 +1302,7 @@ impl Checker {
                     }
                 }
                 if !is_borrow {
-                    if let Some(ie) = init.as_ref() { if !final_ty.is_copy_type() { if let Some((fb, fp)) = Self::extract_field_path(ie) { if !fp.is_empty() { let fk = fp.join("."); if let Some(inf) = self.scopes.lookup_mut(&fb) { if inf.field_state(&fk).is_moved_or_maybe() { collector.emit(Diagnostic::error(format!("use of moved field `{}.{}`", fb, fk), stmt.span)); } else { inf.mark_field_moved(&fk); } } } } } }
+                    if let Some(ie) = init.as_ref() { if !final_ty.is_copy_type() { if let Some((fb, fp)) = Self::extract_field_path(ie) { if !fp.is_empty() { let fk = fp.join("."); if let Some(inf) = self.scopes.lookup_mut(&fb) { if !inf.nested_field_projection_state(&fk).is_moved_or_maybe() { inf.mark_field_moved(&fk); } } } } } }
                     let move_src = init.as_ref().and_then(|e| match &e.kind {
                         ExprKind::Path(segs) if segs.len() == 1 && !final_ty.is_copy_type() => {
                             Some(segs[0].clone())
@@ -1321,7 +1321,7 @@ impl Checker {
                             }
                         }
                         if let Some(info) = self.scopes.lookup_mut(&src) {
-                            if info.state.is_moved_or_maybe() {
+                            if info.state.is_moved_or_maybe() || info.has_any_moved_or_maybe_field() {
                                 collector.emit(Diagnostic::error(
                                     format!("use of moved value `{}`", src),
                                     stmt.span,
@@ -1333,7 +1333,7 @@ impl Checker {
                                     stmt.span,
                                 ));
                             }
-                            info.state = OwnershipState::Moved;
+                            if self.field_read_ctx.is_none() { info.state = OwnershipState::Moved; }
                         }
                     }
                 }
@@ -1648,19 +1648,68 @@ impl Checker {
                                         ));
                                     }
                                     if let Some(mut_info) = self.scopes.lookup_mut(oname) {
-                                        mut_info.field_states.insert(
-                                            Arc::<str>::from(fname.as_str()),
-                                            OwnershipState::Owned,
-                                        );
-                                        if mut_info.field_states.is_empty()
-                                            || mut_info
-                                                .field_states
-                                                .values()
-                                                .all(|s| *s == OwnershipState::Owned)
-                                        {
-                                            mut_info.state = OwnershipState::Owned;
+                                        mut_info.reset_nested_field(fname.as_str());
+                                    }
+                                }
+                            }
+                        } else if let Some((base_name, mut fpath)) = Self::extract_field_path(object) {
+                            // Nested field path assignment (e.g. p.inner.a = val)
+                            fpath.push(fname.clone());
+                            if !fpath.is_empty() {
+                                let full_path = fpath
+                                    .iter()
+                                    .map(|s| s.as_ref())
+                                    .collect::<Vec<&str>>()
+                                    .join(".");
+                                if let Some(info) = self.scopes.lookup(&base_name).cloned() {
+                                    let is_mut = info.mutable || self.mutable_refs.contains(&base_name);
+                                    if !is_mut {
+                                        collector.emit(Diagnostic::error(
+                                            format!(
+                                                "cannot assign to field of immutable `{}` (declare with `let mut {}`)",
+                                                base_name, base_name
+                                            ),
+                                            stmt.span,
+                                        ));
+                                    }
+                                    let mut cur_ty = match &info.ty {
+                                        SemTy::Ref(inner) => (**inner).clone(),
+                                        t => t.clone(),
+                                    };
+                                    let mut type_ok = true;
+                                    for seg in &fpath {
+                                        if let SemTy::Struct(sname) = &cur_ty {
+                                            if let Some(fty) = self
+                                                .structs
+                                                .get(sname)
+                                                .and_then(|fs| fs.get(seg).cloned())
+                                            {
+                                                cur_ty = fty;
+                                            } else {
+                                                type_ok = false;
+                                                break;
+                                            }
+                                        } else {
+                                            type_ok = false;
+                                            break;
                                         }
                                     }
+                                    if type_ok
+                                        && cur_ty != SemTy::Error
+                                        && val_ty != SemTy::Error
+                                        && cur_ty != val_ty
+                                    {
+                                        collector.emit(Diagnostic::error(
+                                            format!(
+                                                "field `{}.{}` is {}, value is {}",
+                                                base_name, full_path, cur_ty, val_ty
+                                            ),
+                                            stmt.span,
+                                        ));
+                                    }
+                                }
+                                if let Some(mut_info) = self.scopes.lookup_mut(&base_name) {
+                                    mut_info.reset_nested_field(&full_path);
                                 }
                             }
                         }
@@ -3415,7 +3464,7 @@ impl Checker {
                     false
                 };
                 let obj_ty = self.check_expr(object, collector);
-                if let Some((ref fb, ref fp)) = self.field_read_ctx.clone() { if !fp.is_empty() { let fk = fp.join("."); if let Some(inf) = self.scopes.lookup(fb) { if inf.field_state(&fk).is_moved_or_maybe() { collector.emit(Diagnostic::error(format!("use of moved field `{}.{}`", fb, fk), expr.span)); } } } }
+                if let Some((ref fb, ref fp)) = self.field_read_ctx.clone() { if !fp.is_empty() { let fk = fp.join("."); if let Some(inf) = self.scopes.lookup(fb) { if inf.nested_field_projection_state(&fk).is_moved_or_maybe() { collector.emit(Diagnostic::error(format!("use of moved field `{}.{}`", fb, fk), expr.span)); } } } }
                 if pushed_ctx {
                     self.field_read_ctx = None;
                 }
