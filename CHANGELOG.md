@@ -105,3 +105,7 @@ First alpha. Aster compiles one source to C, WASM, AVR, STM32F4, Verilog, PLC ST
 ---
 
 [Unreleased]: https://github.com/<you>/NeuroAster/compare/v0.1.0-alpha...HEAD
+
+## v0.1.0-alpha.39 (2026-12-05)
+- **Semantic Analyzer (CFG Ownership):** Added path-sensitive field-level partial move tracking and ownership state merging across if/else, match, while, and or..in control-flow boundaries (308/308 sema tests passing).
+
