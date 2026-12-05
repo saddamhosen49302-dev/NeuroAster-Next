@@ -4595,6 +4595,7 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                 self.out.push_str("++) {\n");
                 self.indent += 1;
                 self.locals.push(HashMap::new());
+                self.push_string_scope();
                 self.locals.last_mut().expect("locals stack non-empty after push").insert(name.clone(), CType::Int);
                 for st in &body.stmts { self.emit_stmt(st); }
                 if let Some(tail) = &body.tail {
@@ -4602,6 +4603,7 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                     self.emit_expr(tail);
                     self.out.push_str(";\n");
                 }
+                self.pop_string_scope_and_emit_frees();
                 self.locals.pop();
                 self.indent -= 1;
                 self.write_indent();
@@ -6396,12 +6398,21 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
     fn emit_arm_body(&mut self, body: &Expr) {
         if let ExprKind::Block(b) = &body.kind {
             if !b.stmts.is_empty() {
+                self.out.push_str("{\n");
+                self.indent += 1;
+                self.locals.push(HashMap::new());
+                self.push_string_scope();
                 for st in &b.stmts { self.emit_stmt(st); }
                 if let Some(t) = &b.tail {
                     self.write_indent();
                     self.emit_expr(t);
                     self.out.push_str(";\n");
                 }
+                self.pop_string_scope_and_emit_frees();
+                self.locals.pop();
+                self.indent -= 1;
+                self.write_indent();
+                self.out.push_str("}");
             } else if let Some(t) = &b.tail {
                 self.emit_expr(t);
             }
