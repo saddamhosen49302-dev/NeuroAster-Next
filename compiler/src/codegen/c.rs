@@ -2140,10 +2140,12 @@ impl CEmitter {
             writeln!(self.out, "}}").ok();
         }
         if !self.bare && self.uses_json {
-            self.out.push_str(r#"static char* aster_json_empty(void) { char* e = (char*)malloc(1); if (e) e[0] = '\0'; return e; }
+            self.out.push_str(r#"static inline void* aster_fast_malloc(size_t n);
+static inline char* aster_json_empty(void) { char* e = (char*)aster_fast_malloc(1); if (e) e[0] = '\0'; return e; }
 static const char* aster_json_find_val(const char* json, const char* key) {
-    if (!json || !key) return NULL;
+    if (__builtin_expect(!json || !key, 0)) return NULL;
     size_t klen = strlen(key);
+    char k0 = key[0];
     const char* p = json;
     while (*p) {
         if (*p == '"') {
@@ -2152,12 +2154,14 @@ static const char* aster_json_find_val(const char* json, const char* key) {
             while (*p && *p != '"') { if (*p == '\\' && *(p + 1)) p += 2; else p++; }
             size_t found_len = (size_t)(p - kstart);
             if (*p == '"') p++;
-            const char* ws = p;
-            while (*ws == ' ' || *ws == '\t' || *ws == '\r' || *ws == '\n') ws++;
-            if (*ws == ':' && found_len == klen && strncmp(kstart, key, klen) == 0) {
-                ws++;
+            if (found_len == klen && (klen == 0 || *kstart == k0) && memcmp(kstart, key, klen) == 0) {
+                const char* ws = p;
                 while (*ws == ' ' || *ws == '\t' || *ws == '\r' || *ws == '\n') ws++;
-                return ws;
+                if (*ws == ':') {
+                    ws++;
+                    while (*ws == ' ' || *ws == '\t' || *ws == '\r' || *ws == '\n') ws++;
+                    return ws;
+                }
             }
         } else { p++; }
     }
@@ -2168,16 +2172,27 @@ __attribute__((unused)) static char* aster_json_get_str(const char* json, const 
     if (!v) return aster_json_empty();
     if (*v == '"') {
         v++;
-        size_t cap = 64, len = 0;
-        char* out = (char*)malloc(cap);
+        const char* scan = v;
+        int has_esc = 0;
+        while (*scan && *scan != '"') {
+            if (*scan == '\\' && *(scan + 1)) { has_esc = 1; scan += 2; }
+            else { scan++; }
+        }
+        size_t raw_len = (size_t)(scan - v);
+        char* out = (char*)aster_fast_malloc(raw_len + 1);
         if (!out) return NULL;
-        while (*v && *v != '"') {
+        if (!has_esc) {
+            memcpy(out, v, raw_len);
+            out[raw_len] = '\0';
+            return out;
+        }
+        size_t len = 0;
+        while (v < scan) {
             char ch = *v++;
-            if (ch == '\\' && *v) {
+            if (ch == '\\' && v < scan) {
                 char esc = *v++;
                 if (esc == 'n') ch = '\n'; else if (esc == 'r') ch = '\r'; else if (esc == 't') ch = '\t'; else ch = esc;
             }
-            if (len + 2 >= cap) { cap *= 2; char* nb = (char*)realloc(out, cap); if (!nb) break; out = nb; }
             out[len++] = ch;
         }
         out[len] = '\0';
@@ -2186,7 +2201,7 @@ __attribute__((unused)) static char* aster_json_get_str(const char* json, const 
     const char* end = v;
     while (*end && *end != ',' && *end != '}' && *end != ']' && *end != ' ' && *end != '\r' && *end != '\n') end++;
     size_t n = (size_t)(end - v);
-    char* out = (char*)malloc(n + 1);
+    char* out = (char*)aster_fast_malloc(n + 1);
     if (!out) return NULL;
     memcpy(out, v, n); out[n] = '\0';
     return out;
@@ -2195,8 +2210,8 @@ __attribute__((unused)) static long long aster_json_get_int(const char* json, co
     const char* v = aster_json_find_val(json, key);
     if (!v) return 0;
     if (*v == '"') v++;
-    if (strncmp(v, "true", 4) == 0) return 1;
-    if (strncmp(v, "false", 5) == 0) return 0;
+    if (v[0] == 't' && strncmp(v, "true", 4) == 0) return 1;
+    if (v[0] == 'f' && strncmp(v, "false", 5) == 0) return 0;
     return strtoll(v, NULL, 10);
 }
 static int aster_json_array_slice(const char* json, long long target_idx, const char** out_start, const char** out_end, long long* out_count) {
@@ -2239,7 +2254,7 @@ __attribute__((unused)) static char* aster_json_array_get(const char* json, long
     while (s < e && (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n')) s++;
     while (e > s && (*(e - 1) == ' ' || *(e - 1) == '\t' || *(e - 1) == '\r' || *(e - 1) == '\n')) e--;
     size_t n = (size_t)(e - s);
-    char* out = (char*)malloc(n + 1);
+    char* out = (char*)aster_fast_malloc(n + 1);
     if (!out) return NULL;
     memcpy(out, s, n); out[n] = '\0';
     return out;
@@ -2247,7 +2262,7 @@ __attribute__((unused)) static char* aster_json_array_get(const char* json, long
 __attribute__((unused)) static char* aster_json_obj_str(const char* key, const char* val) {
     const char* k = key ? key : ""; const char* v = val ? val : "";
     size_t cap = strlen(k) * 2 + strlen(v) * 2 + 16;
-    char* out = (char*)malloc(cap);
+    char* out = (char*)aster_fast_malloc(cap);
     if (!out) return NULL;
     size_t j = 0; out[j++] = '{'; out[j++] = '"';
     for (const char* p = k; *p; p++) { if (*p == '"' || *p == '\\') out[j++] = '\\'; out[j++] = *p; }
@@ -2259,7 +2274,7 @@ __attribute__((unused)) static char* aster_json_obj_str(const char* key, const c
 __attribute__((unused)) static char* aster_json_obj_int(const char* key, long long val) {
     const char* k = key ? key : "";
     size_t cap = strlen(k) * 2 + 48;
-    char* out = (char*)malloc(cap);
+    char* out = (char*)aster_fast_malloc(cap);
     if (!out) return NULL;
     size_t j = 0; out[j++] = '{'; out[j++] = '"';
     for (const char* p = k; *p; p++) { if (*p == '"' || *p == '\\') out[j++] = '\\'; out[j++] = *p; }
