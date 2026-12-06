@@ -270,41 +270,41 @@ __attribute__((unused)) static char* aster_strcat_inplace(char* a, const char* b
 }
 
 __attribute__((unused)) static char* aster_str_trim(const char* s) {
-    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\0'; return z; }
+    if (!s) { char* z = (char*)aster_fast_malloc(1); if (z) z[0] = '\0'; return z; }
     while (*s == ' ' || *s == '\t' || *s == '\n' || *s == '\r') s++;
     size_t len = strlen(s);
     while (len > 0 && (s[len - 1] == ' ' || s[len - 1] == '\t' || s[len - 1] == '\n' || s[len - 1] == '\r')) len--;
-    char* r = (char*)malloc(len + 1);
+    char* r = (char*)aster_fast_malloc(len + 1);
     if (r) { memcpy(r, s, len); r[len] = '\0'; }
     return r;
 }
 
 __attribute__((unused)) static char* aster_str_trim_start(const char* s) {
-    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\0'; return z; }
+    if (!s) { char* z = (char*)aster_fast_malloc(1); if (z) z[0] = '\0'; return z; }
     while (*s == ' ' || *s == '\t' || *s == '\n' || *s == '\r') s++;
     size_t len = strlen(s);
-    char* r = (char*)malloc(len + 1);
+    char* r = (char*)aster_fast_malloc(len + 1);
     if (r) { memcpy(r, s, len + 1); }
     return r;
 }
 
 __attribute__((unused)) static char* aster_str_trim_end(const char* s) {
-    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\0'; return z; }
+    if (!s) { char* z = (char*)aster_fast_malloc(1); if (z) z[0] = '\0'; return z; }
     size_t len = strlen(s);
     while (len > 0 && (s[len - 1] == ' ' || s[len - 1] == '\t' || s[len - 1] == '\n' || s[len - 1] == '\r')) len--;
-    char* r = (char*)malloc(len + 1);
+    char* r = (char*)aster_fast_malloc(len + 1);
     if (r) { memcpy(r, s, len); r[len] = '\0'; }
     return r;
 }
 
 __attribute__((unused)) static char* aster_str_to_uppercase(const char* s) {
-    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\0'; return z; }
+    if (!s) { char* z = (char*)aster_fast_malloc(1); if (z) z[0] = '\0'; return z; }
     size_t len = strlen(s);
-    char* r = (char*)malloc(len + 1);
+    char* r = (char*)aster_fast_malloc(len + 1);
     if (r) {
         for (size_t i = 0; i < len; i++) {
-            char c = s[i];
-            r[i] = (c >= 'a' && c <= 'z') ? (char)(c - 32) : c;
+            unsigned char c = (unsigned char)s[i];
+            r[i] = (c >= 'a' && c <= 'z') ? (char)(c - 32) : (char)c;
         }
         r[len] = '\0';
     }
@@ -312,13 +312,13 @@ __attribute__((unused)) static char* aster_str_to_uppercase(const char* s) {
 }
 
 __attribute__((unused)) static char* aster_str_to_lowercase(const char* s) {
-    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\0'; return z; }
+    if (!s) { char* z = (char*)aster_fast_malloc(1); if (z) z[0] = '\0'; return z; }
     size_t len = strlen(s);
-    char* r = (char*)malloc(len + 1);
+    char* r = (char*)aster_fast_malloc(len + 1);
     if (r) {
         for (size_t i = 0; i < len; i++) {
-            char c = s[i];
-            r[i] = (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c;
+            unsigned char c = (unsigned char)s[i];
+            r[i] = (c >= 'A' && c <= 'Z') ? (char)(c + 32) : (char)c;
         }
         r[len] = '\0';
     }
@@ -326,47 +326,52 @@ __attribute__((unused)) static char* aster_str_to_lowercase(const char* s) {
 }
 
 __attribute__((unused)) static char* aster_str_replace(const char* s, const char* from, const char* to) {
-    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\0'; return z; }
+    if (!s) { char* z = (char*)aster_fast_malloc(1); if (z) z[0] = '\0'; return z; }
+    size_t sl = strlen(s);
     if (!from || !*from) {
-        size_t sl = strlen(s);
-        char* r = (char*)malloc(sl + 1);
+        char* r = (char*)aster_fast_malloc(sl + 1);
         if (r) memcpy(r, s, sl + 1);
         return r;
     }
     const char* rep = to ? to : "";
     size_t fl = strlen(from);
     size_t tl = strlen(rep);
-    size_t count = 0;
-    const char* p = s;
+    const char* first_hit = strstr(s, from);
+    if (!first_hit) {
+        char* r = (char*)aster_fast_malloc(sl + 1);
+        if (r) memcpy(r, s, sl + 1);
+        return r;
+    }
+    size_t count = 1;
+    const char* p = first_hit + fl;
     while ((p = strstr(p, from)) != NULL) { count++; p += fl; }
-    size_t sl = strlen(s);
     size_t out_len = sl + count * tl - count * fl;
-    char* r = (char*)malloc(out_len + 1);
+    char* r = (char*)aster_fast_malloc(out_len + 1);
     if (!r) return NULL;
     char* dst = r;
     const char* cur = s;
-    const char* hit;
-    while ((hit = strstr(cur, from)) != NULL) {
+    const char* hit = first_hit;
+    do {
         size_t seg = (size_t)(hit - cur);
         memcpy(dst, cur, seg);
         dst += seg;
         memcpy(dst, rep, tl);
         dst += tl;
         cur = hit + fl;
-    }
-    size_t tail = strlen(cur);
+    } while ((hit = strstr(cur, from)) != NULL);
+    size_t tail = (size_t)((s + sl) - cur);
     memcpy(dst, cur, tail + 1);
     return r;
 }
 
 __attribute__((unused)) static char* aster_str_substring(const char* s, int64_t start, int64_t end) {
-    if (!s) { char* z = (char*)malloc(1); if (z) z[0] = '\0'; return z; }
+    if (!s) { char* z = (char*)aster_fast_malloc(1); if (z) z[0] = '\0'; return z; }
     int64_t sl = (int64_t)strlen(s);
     int64_t a = start < 0 ? 0 : start;
     int64_t b = end > sl ? sl : end;
-    if (a >= b) { char* z = (char*)malloc(1); if (z) z[0] = '\0'; return z; }
+    if (a >= b) { char* z = (char*)aster_fast_malloc(1); if (z) z[0] = '\0'; return z; }
     size_t n = (size_t)(b - a);
-    char* r = (char*)malloc(n + 1);
+    char* r = (char*)aster_fast_malloc(n + 1);
     if (r) { memcpy(r, s + (size_t)a, n); r[n] = '\0'; }
     return r;
 }
@@ -379,10 +384,10 @@ __attribute__((unused)) static char aster_str_char_at(const char* s, int64_t idx
 }
 
 __attribute__((unused)) static char* aster_str_repeat(const char* s, int64_t count) {
-    if (!s || count <= 0) { char* z = (char*)malloc(1); if (z) z[0] = '\0'; return z; }
+    if (!s || count <= 0) { char* z = (char*)aster_fast_malloc(1); if (z) z[0] = '\0'; return z; }
     size_t sl = strlen(s);
     size_t n = sl * (size_t)count;
-    char* r = (char*)malloc(n + 1);
+    char* r = (char*)aster_fast_malloc(n + 1);
     if (r) {
         for (int64_t i = 0; i < count; i++) { memcpy(r + (size_t)i * sl, s, sl); }
         r[n] = '\0';
@@ -2051,12 +2056,18 @@ impl CEmitter {
             writeln!(self.out, "    if (!sep || sep[0] == '\\0') {{ aster_vec_push_str(h, s); return h; }}").ok();
             writeln!(self.out, "    size_t sep_len = strlen(sep);").ok();
             writeln!(self.out, "    const char* cur = s;").ok();
+            writeln!(self.out, "    char stack_buf[256];").ok();
             writeln!(self.out, "    while (1) {{").ok();
-            writeln!(self.out, "        const char* found = strstr(cur, sep);").ok();
+            writeln!(self.out, "        const char* found = (sep_len == 1) ? strchr(cur, (unsigned char)sep[0]) : strstr(cur, sep);").ok();
             writeln!(self.out, "        if (!found) {{ aster_vec_push_str(h, cur); break; }}").ok();
             writeln!(self.out, "        size_t part_len = (size_t)(found - cur);").ok();
-            writeln!(self.out, "        char* part = (char*)malloc(part_len + 1);").ok();
-            writeln!(self.out, "        if (part) {{ memcpy(part, cur, part_len); part[part_len] = '\\0'; aster_vec_push_str(h, part); free(part); }}").ok();
+            writeln!(self.out, "        if (part_len < sizeof(stack_buf)) {{").ok();
+            writeln!(self.out, "            memcpy(stack_buf, cur, part_len); stack_buf[part_len] = '\\0';").ok();
+            writeln!(self.out, "            aster_vec_push_str(h, stack_buf);").ok();
+            writeln!(self.out, "        }} else {{").ok();
+            writeln!(self.out, "            char* part = (char*)aster_fast_malloc(part_len + 1);").ok();
+            writeln!(self.out, "            if (part) {{ memcpy(part, cur, part_len); part[part_len] = '\\0'; aster_vec_push_str(h, part); aster_fast_free(part); }}").ok();
+            writeln!(self.out, "        }}").ok();
             writeln!(self.out, "        cur = found + sep_len;").ok();
             writeln!(self.out, "    }}").ok();
             writeln!(self.out, "    return h;").ok();
