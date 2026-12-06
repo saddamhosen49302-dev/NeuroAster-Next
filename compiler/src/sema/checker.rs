@@ -4217,8 +4217,10 @@ impl Checker {
                         cond.span,
                     ));
                 }
-                                let pre_states = self.scopes.snapshot_ownership_states();
+                let pre_states = self.scopes.snapshot_ownership_states();
                 let pre_fields = self.scopes.snapshot_field_states();
+                let pre_locked = self.locked_mutexes.clone();
+                let pre_unfreed = self.unfreed_mutexes.clone();
                 let then_diverges = block_diverges(then_block);
                 let then_ty = self.check_block(then_block, collector);
                 let then_states = if then_diverges {
@@ -4231,12 +4233,16 @@ impl Checker {
                 } else {
                     Some(self.scopes.snapshot_field_states())
                 };
+                let then_locked = if then_diverges { None } else { Some(self.locked_mutexes.clone()) };
+                let then_unfreed = if then_diverges { None } else { Some(self.unfreed_mutexes.clone()) };
                 match else_branch {
                     Some(e) => {
                         self.scopes.apply_merged_ownership_states(&pre_states, None, None, false);
-        self.record_current_maybe_moved();
+                        self.record_current_maybe_moved();
                         self.scopes.apply_merged_field_states(&pre_fields, None, None, false);
-        self.record_current_maybe_moved();
+                        self.record_current_maybe_moved();
+                        self.locked_mutexes = pre_locked.clone();
+                        self.unfreed_mutexes = pre_unfreed.clone();
                         let else_diverges = expr_diverges(e);
                         let else_ty = self.check_expr(e, collector);
                         let else_states = if else_diverges {
@@ -4249,10 +4255,28 @@ impl Checker {
                         } else {
                             Some(self.scopes.snapshot_field_states())
                         };
+                        let else_locked = if else_diverges { None } else { Some(self.locked_mutexes.clone()) };
+                        let else_unfreed = if else_diverges { None } else { Some(self.unfreed_mutexes.clone()) };
                         self.scopes.apply_merged_ownership_states(&pre_states, then_states.as_ref(), else_states.as_ref(), true);
-        self.record_current_maybe_moved();
+                        self.record_current_maybe_moved();
                         self.scopes.apply_merged_field_states(&pre_fields, then_fields.as_ref(), else_fields.as_ref(), true);
-        self.record_current_maybe_moved();
+                        self.record_current_maybe_moved();
+                        match (then_locked, else_locked) {
+                            (Some(tl), Some(el)) => {
+                                self.locked_mutexes = tl.union(&el).cloned().collect();
+                            }
+                            (Some(tl), None) => self.locked_mutexes = tl,
+                            (None, Some(el)) => self.locked_mutexes = el,
+                            (None, None) => self.locked_mutexes = pre_locked,
+                        }
+                        match (then_unfreed, else_unfreed) {
+                            (Some(tu), Some(eu)) => {
+                                self.unfreed_mutexes = tu.union(&eu).cloned().collect();
+                            }
+                            (Some(tu), None) => self.unfreed_mutexes = tu,
+                            (None, Some(eu)) => self.unfreed_mutexes = eu,
+                            (None, None) => self.unfreed_mutexes = pre_unfreed,
+                        }
                         if then_ty != SemTy::Error && else_ty != SemTy::Error && then_ty != else_ty {
                             collector.emit(Diagnostic::error(format!("`if` branch type mismatch: then {}, else {}", then_ty, else_ty), expr.span));
                         }
@@ -4260,11 +4284,20 @@ impl Checker {
                     }
                     None => {
                         self.scopes.apply_merged_ownership_states(&pre_states, then_states.as_ref(), None, false);
-        self.record_current_maybe_moved();
+                        self.record_current_maybe_moved();
                         self.scopes.apply_merged_field_states(&pre_fields, then_fields.as_ref(), None, false);
-        self.record_current_maybe_moved();
+                        self.record_current_maybe_moved();
+                        self.locked_mutexes = match then_locked {
+                            Some(tl) => pre_locked.union(&tl).cloned().collect(),
+                            None => pre_locked,
+                        };
+                        self.unfreed_mutexes = match then_unfreed {
+                            Some(tu) => pre_unfreed.union(&tu).cloned().collect(),
+                            None => pre_unfreed,
+                        };
                         SemTy::Unit
-                    }                 }
+                    }
+                }
             }
         }
     }
