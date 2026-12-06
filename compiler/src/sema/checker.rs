@@ -30,6 +30,8 @@ pub(crate) struct Checker {
     current_fn_name: Option<String>,
     fn_drop_flags: HashMap<String, std::collections::BTreeSet<String>>,
     current_fn_param_depth: usize,
+    locked_mutexes: HashSet<String>,
+    unfreed_mutexes: HashSet<String>,
     /// Phase T1-3: when checking Assign RHS, store the target var name
     /// so Call handler can skip loop-move check for `s = f(s)` pattern.
     reassign_target: Option<String>,
@@ -326,6 +328,8 @@ impl Checker {
             current_fn_name: None,
             fn_drop_flags: HashMap::new(),
             current_fn_param_depth: 0,
+            locked_mutexes: HashSet::new(),
+            unfreed_mutexes: HashSet::new(),
             reassign_target: None,
             current_module: None,
             fn_visibility: HashMap::new(),
@@ -892,6 +896,8 @@ impl Checker {
 
     fn check_fn(&mut self, sig: &FnSig, collector: &mut Collector) {
         let prev_fn = self.current_fn_name.replace(sig.name.clone());
+        self.locked_mutexes.clear();
+        self.unfreed_mutexes.clear();
         // P3b-p8a: reset mutable_refs at fn start (per-fn scope)
         self.mutable_refs.clear();
         // RL-1b: explicit lifetime validation
@@ -1072,6 +1078,22 @@ impl Checker {
         }
 
         self.generic_scopes.pop();
+        for mname in self.unfreed_mutexes.clone() {
+            let still_live = self
+                .scopes
+                .lookup(&mname)
+                .map(|info| info.state != OwnershipState::Moved)
+                .unwrap_or(true);
+            if still_live {
+                collector.emit(Diagnostic::error(
+                    format!(
+                        "mutex `{}` created with `mutex_new()` must be freed with `mutex_free()` before function exit",
+                        mname
+                    ),
+                    sig.body.span,
+                ));
+            }
+        }
         self.expected_ret = saved;
         self.record_current_maybe_moved();
         self.current_fn_name = prev_fn;
@@ -1230,6 +1252,15 @@ impl Checker {
                 ty,
                 init,
             } => {
+                if let Some(init_expr) = init {
+                    if let ExprKind::Call { callee, .. } = &init_expr.kind {
+                        if let ExprKind::Path(segs) = &callee.kind {
+                            if segs.last().map(|s| s.as_str()) == Some("mutex_new") {
+                                self.unfreed_mutexes.insert(name.clone());
+                            }
+                        }
+                    }
+                }
                 let declared = ty.as_ref().map(|t| self.ty_to_semty(t, collector));
                 let inferred = init.as_ref().map(|e| self.check_expr(e, collector));
                 // P3b-p8c: `let r: &'static T = fn()` where fn returns `&'a T` -> reject
@@ -2589,6 +2620,16 @@ impl Checker {
                                                 ));
                                             }
                                         }
+                                        if canonical_name == "mutex_lock" {
+                                            if !self.locked_mutexes.insert(segs[0].clone()) {
+                                                collector.emit(Diagnostic::error(
+                                                    format!("deadlock: mutex `{}` is already locked", segs[0]),
+                                                    args[0].span,
+                                                ));
+                                            }
+                                        } else if canonical_name == "mutex_unlock" {
+                                            self.locked_mutexes.remove(&segs[0]);
+                                        }
                                     }
                                 }
                                 return SemTy::Int;
@@ -2619,6 +2660,8 @@ impl Checker {
                                             } else {
                                                 info.state = OwnershipState::Moved;
                                             }
+                                            self.locked_mutexes.remove(&segs[0]);
+                                            self.unfreed_mutexes.remove(&segs[0]);
                                         }
                                     }
                                 }

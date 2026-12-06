@@ -4256,3 +4256,43 @@ fn thread_spawn_rejects_non_send_fn_signature() {
         errs
     );
 }
+
+#[test]
+fn mutex_double_lock_deadlock_is_rejected() {
+    let diags = check_err(
+        "fn main() -> int {\n\
+             let m = mutex_new();\n\
+             mutex_lock(m);\n\
+             mutex_lock(m);\n\
+             mutex_unlock(m);\n\
+             mutex_free(m);\n\
+             return 0;\n\
+         }\n",
+    );
+    assert!(!diags.is_empty(), "expected deadlock error on double mutex_lock");
+    let errs = format!("{:?}", diags);
+    assert!(
+        errs.contains("deadlock"),
+        "expected deadlock error, got: {}",
+        errs
+    );
+}
+
+#[test]
+fn mutex_unfreed_before_fn_exit_is_rejected() {
+    let diags = check_err(
+        "fn main() -> int {\n\
+             let m = mutex_new();\n\
+             mutex_lock(m);\n\
+             mutex_unlock(m);\n\
+             return 0;\n\
+         }\n",
+    );
+    assert!(!diags.is_empty(), "expected error when mutex_new is not freed before function exit");
+    let errs = format!("{:?}", diags);
+    assert!(
+        errs.contains("must be freed with `mutex_free()`"),
+        "expected unfreed mutex error, got: {}",
+        errs
+    );
+}
