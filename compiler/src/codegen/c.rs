@@ -3017,10 +3017,6 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
     /// emitting frees before early returns (nested in if/while blocks) while
     /// keeping scope intact so subsequent statements still track vars.
     /// Multiple free sites are safe: `free(x); x = NULL;` is idempotent.
-    fn emit_frees_for_scope_no_pop(&mut self) {
-        self.emit_frees_for_scope_no_pop_excluding(None);
-    }
-
     fn emit_frees_for_scope_no_pop_excluding(&mut self, excluded_root: Option<&str>) {
         // P3b-p9b-v2: iterate ALL scopes (innermost first). A return unwinds
         // everything, so all in-scope cleanup vars need freeing except a direct
