@@ -1233,7 +1233,11 @@ impl CEmitter {
             || dbg_ast.contains("\"জেসন_গড়ো_স্ট্রিং\"")
             || dbg_ast.contains("\"জেসন_গড়ো_সংখ্যা\"");
         self.uses_collections = dbg_ast.contains("\"vec_new\"")
+            || dbg_ast.contains("\"vec_len\"")
+            || dbg_ast.contains("\"vec_get_str\"")
             || dbg_ast.contains("\"map_new\"")
+            || dbg_ast.contains("\"split\"")
+            || dbg_ast.contains("\"str_split\"")
             || dbg_ast.contains("\"ভেক্টর_নতুন\"")
             || dbg_ast.contains("\"ম্যাপ_নতুন\"");
         self.uses_sys_threads = dbg_ast.contains("\"read_line\"")
@@ -1305,7 +1309,11 @@ impl CEmitter {
             || dbg_ast.contains("\"জেসন_গড়ো_স্ট্রিং\"")
             || dbg_ast.contains("\"জেসন_গড়ো_সংখ্যা\"");
         self.uses_collections = dbg_ast.contains("\"vec_new\"")
+            || dbg_ast.contains("\"vec_len\"")
+            || dbg_ast.contains("\"vec_get_str\"")
             || dbg_ast.contains("\"map_new\"")
+            || dbg_ast.contains("\"split\"")
+            || dbg_ast.contains("\"str_split\"")
             || dbg_ast.contains("\"ভেক্টর_নতুন\"")
             || dbg_ast.contains("\"ম্যাপ_নতুন\"");
         self.uses_sys_threads = dbg_ast.contains("\"read_line\"")
@@ -1377,7 +1385,11 @@ impl CEmitter {
             || dbg_ast.contains("\"জেসন_গড়ো_স্ট্রিং\"")
             || dbg_ast.contains("\"জেসন_গড়ো_সংখ্যা\"");
         self.uses_collections = dbg_ast.contains("\"vec_new\"")
+            || dbg_ast.contains("\"vec_len\"")
+            || dbg_ast.contains("\"vec_get_str\"")
             || dbg_ast.contains("\"map_new\"")
+            || dbg_ast.contains("\"split\"")
+            || dbg_ast.contains("\"str_split\"")
             || dbg_ast.contains("\"ভেক্টর_নতুন\"")
             || dbg_ast.contains("\"ম্যাপ_নতুন\"");
         self.uses_sys_threads = dbg_ast.contains("\"read_line\"")
@@ -1992,28 +2004,50 @@ impl CEmitter {
             writeln!(self.out, "#endif").ok();
         }
         if !self.bare && self.uses_collections {
-            writeln!(self.out, "static char* aster_col_dup(const char* s) {{").ok();
+            writeln!(self.out, "static __thread char aster_col_slab[512][192];").ok();
+            writeln!(self.out, "static __thread uint16_t aster_col_free_stk[512];").ok();
+            writeln!(self.out, "static __thread int aster_col_top = -1;").ok();
+            writeln!(self.out, "static __thread int aster_col_init = 0;").ok();
+            writeln!(self.out, "static inline void* aster_col_malloc(size_t n) {{").ok();
+            writeln!(self.out, "    if (__builtin_expect(n <= 192, 1)) {{").ok();
+            writeln!(self.out, "        if (__builtin_expect(!aster_col_init, 0)) {{").ok();
+            writeln!(self.out, "            for (int i = 0; i < 512; i++) aster_col_free_stk[i] = (uint16_t)(511 - i);").ok();
+            writeln!(self.out, "            aster_col_top = 511; aster_col_init = 1;").ok();
+            writeln!(self.out, "        }}").ok();
+            writeln!(self.out, "        if (__builtin_expect(aster_col_top >= 0, 1)) return (void*)aster_col_slab[aster_col_free_stk[aster_col_top--]];").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    return malloc(n);").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "static inline void aster_col_free(void* p) {{").ok();
+            writeln!(self.out, "    if (!p) return;").ok();
+            writeln!(self.out, "    uintptr_t a = (uintptr_t)p, b = (uintptr_t)&aster_col_slab[0][0];").ok();
+            writeln!(self.out, "    if (__builtin_expect(a >= b && a < b + (uintptr_t)(512 * 192), 1)) {{").ok();
+            writeln!(self.out, "        aster_col_free_stk[++aster_col_top] = (uint16_t)((a - b) / 192);").ok();
+            writeln!(self.out, "        return;").ok();
+            writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    free(p);").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "static inline char* aster_col_dup(const char* s) {{").ok();
             writeln!(self.out, "    const char* src = s ? s : \"\";").ok();
             writeln!(self.out, "    size_t n = strlen(src);").ok();
-            writeln!(self.out, "    char* p = (char*)malloc(n + 1);").ok();
+            writeln!(self.out, "    char* p = (char*)aster_col_malloc(n + 1);").ok();
             writeln!(self.out, "    if (p) memcpy(p, src, n + 1);").ok();
             writeln!(self.out, "    return p;").ok();
             writeln!(self.out, "}}").ok();
-            writeln!(self.out, "typedef struct {{ long long* items; int* is_str; size_t len; size_t cap; }} aster_vec_t;").ok();
-            writeln!(self.out, "__attribute__((unused)) static long long aster_vec_new(void) {{").ok();
-            writeln!(self.out, "    aster_vec_t* v = (aster_vec_t*)calloc(1, sizeof(aster_vec_t));").ok();
+            writeln!(self.out, "typedef struct {{ long long* items; unsigned char* is_str; size_t len; size_t cap; long long inline_items[8]; unsigned char inline_is_str[8]; }} aster_vec_t;").ok();
+            writeln!(self.out, "__attribute__((unused, always_inline)) static inline long long aster_vec_new(void) {{").ok();
+            writeln!(self.out, "    aster_vec_t* v = (aster_vec_t*)aster_col_malloc(sizeof(aster_vec_t));").ok();
             writeln!(self.out, "    if (!v) return -1;").ok();
-            writeln!(self.out, "    v->cap = 8;").ok();
-            writeln!(self.out, "    v->items = (long long*)calloc(v->cap, sizeof(long long));").ok();
-            writeln!(self.out, "    v->is_str = (int*)calloc(v->cap, sizeof(int));").ok();
+            writeln!(self.out, "    v->len = 0; v->cap = 8; v->items = v->inline_items; v->is_str = v->inline_is_str;").ok();
             writeln!(self.out, "    return (long long)(intptr_t)v;").ok();
             writeln!(self.out, "}}").ok();
             writeln!(self.out, "static int aster_vec_grow(aster_vec_t* v) {{").ok();
             writeln!(self.out, "    if (v->len < v->cap) return 1;").ok();
             writeln!(self.out, "    size_t ncap = v->cap ? v->cap * 2 : 8;").ok();
-            writeln!(self.out, "    long long* ni = (long long*)realloc(v->items, ncap * sizeof(long long));").ok();
-            writeln!(self.out, "    int* ns = (int*)realloc(v->is_str, ncap * sizeof(int));").ok();
+            writeln!(self.out, "    long long* ni = (v->items == v->inline_items) ? (long long*)malloc(ncap * sizeof(long long)) : (long long*)realloc(v->items, ncap * sizeof(long long));").ok();
+            writeln!(self.out, "    unsigned char* ns = (v->is_str == v->inline_is_str) ? (unsigned char*)malloc(ncap * sizeof(unsigned char)) : (unsigned char*)realloc(v->is_str, ncap * sizeof(unsigned char));").ok();
             writeln!(self.out, "    if (!ni || !ns) return 0;").ok();
+            writeln!(self.out, "    if (v->items == v->inline_items) {{ memcpy(ni, v->inline_items, v->len * sizeof(long long)); memcpy(ns, v->inline_is_str, v->len * sizeof(unsigned char)); }}").ok();
             writeln!(self.out, "    v->items = ni; v->is_str = ns; v->cap = ncap;").ok();
             writeln!(self.out, "    return 1;").ok();
             writeln!(self.out, "}}").ok();
@@ -2031,24 +2065,28 @@ impl CEmitter {
             writeln!(self.out, "}}").ok();
             writeln!(self.out, "__attribute__((unused)) static long long aster_vec_push_str(long long h, const char* val) {{").ok();
             writeln!(self.out, "    aster_vec_t* v = (aster_vec_t*)(intptr_t)h;").ok();
-            writeln!(self.out, "    if (!v || !aster_vec_grow(v)) return -1;").ok();
+            writeln!(self.out, "    if (!v || (__builtin_expect(v->len >= v->cap, 0) && !aster_vec_grow(v))) return -1;").ok();
             writeln!(self.out, "    v->items[v->len] = (long long)(intptr_t)aster_col_dup(val); v->is_str[v->len] = 1; v->len++;").ok();
             writeln!(self.out, "    return (long long)v->len;").ok();
             writeln!(self.out, "}}").ok();
             writeln!(self.out, "__attribute__((unused)) static char* aster_vec_get_str(long long h, long long idx) {{").ok();
             writeln!(self.out, "    aster_vec_t* v = (aster_vec_t*)(intptr_t)h;").ok();
-            writeln!(self.out, "    if (!v || idx < 0 || (size_t)idx >= v->len || !v->is_str[idx]) return aster_col_dup(\"\");").ok();
-            writeln!(self.out, "    return aster_col_dup((const char*)(intptr_t)v->items[idx]);").ok();
+            writeln!(self.out, "    const char* src = (!v || idx < 0 || (size_t)idx >= v->len || !v->is_str[idx]) ? \"\" : (const char*)(intptr_t)v->items[idx];").ok();
+            writeln!(self.out, "    size_t n = strlen(src) + 1;").ok();
+            writeln!(self.out, "    char* p = (char*)malloc(n);").ok();
+            writeln!(self.out, "    if (p) memcpy(p, src, n);").ok();
+            writeln!(self.out, "    return p;").ok();
             writeln!(self.out, "}}").ok();
-            writeln!(self.out, "__attribute__((unused)) static long long aster_vec_len(long long h) {{").ok();
+            writeln!(self.out, "__attribute__((unused, always_inline)) static inline long long aster_vec_len(long long h) {{").ok();
             writeln!(self.out, "    aster_vec_t* v = (aster_vec_t*)(intptr_t)h;").ok();
             writeln!(self.out, "    return v ? (long long)v->len : 0;").ok();
             writeln!(self.out, "}}").ok();
             writeln!(self.out, "__attribute__((unused)) static void aster_vec_free(long long h) {{").ok();
             writeln!(self.out, "    aster_vec_t* v = (aster_vec_t*)(intptr_t)h;").ok();
             writeln!(self.out, "    if (!v) return;").ok();
-            writeln!(self.out, "    for (size_t i = 0; i < v->len; i++) {{ if (v->is_str[i]) free((void*)(intptr_t)v->items[i]); }}").ok();
-            writeln!(self.out, "    free(v->items); free(v->is_str); free(v);").ok();
+            writeln!(self.out, "    for (size_t i = 0; i < v->len; i++) {{ if (v->is_str[i]) aster_col_free((void*)(intptr_t)v->items[i]); }}").ok();
+            writeln!(self.out, "    if (v->items != v->inline_items) {{ free(v->items); free(v->is_str); }}").ok();
+            writeln!(self.out, "    aster_col_free(v);").ok();
             writeln!(self.out, "}}").ok();
             writeln!(self.out, "__attribute__((unused)) static long long aster_str_split(const char* s, const char* sep) {{").ok();
             writeln!(self.out, "    long long h = aster_vec_new();").ok();
@@ -2065,8 +2103,8 @@ impl CEmitter {
             writeln!(self.out, "            memcpy(stack_buf, cur, part_len); stack_buf[part_len] = '\\0';").ok();
             writeln!(self.out, "            aster_vec_push_str(h, stack_buf);").ok();
             writeln!(self.out, "        }} else {{").ok();
-            writeln!(self.out, "            char* part = (char*)aster_fast_malloc(part_len + 1);").ok();
-            writeln!(self.out, "            if (part) {{ memcpy(part, cur, part_len); part[part_len] = '\\0'; aster_vec_push_str(h, part); aster_fast_free(part); }}").ok();
+            writeln!(self.out, "            char* part = (char*)malloc(part_len + 1);").ok();
+            writeln!(self.out, "            if (part) {{ memcpy(part, cur, part_len); part[part_len] = '\\0'; aster_vec_push_str(h, part); free(part); }}").ok();
             writeln!(self.out, "        }}").ok();
             writeln!(self.out, "        cur = found + sep_len;").ok();
             writeln!(self.out, "    }}").ok();
@@ -6928,7 +6966,7 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                         }
                         if matches!(
                             segs[0].as_str(),
-                            "aster_str_index_of" | "strlen" | "len"
+                            "aster_str_index_of" | "aster_str_split" | "strlen" | "len"
                         ) {
                             return Some(CType::Int);
                         }
