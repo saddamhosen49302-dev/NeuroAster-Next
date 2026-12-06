@@ -4238,3 +4238,21 @@ fn mutex_use_after_free_is_rejected() {
         errs
     );
 }
+
+#[test]
+fn thread_spawn_rejects_non_send_fn_signature() {
+    let diags = check_err(
+        "fn bad_worker(r: &int) -> int { return *r; }\n\
+         fn main() -> int {\n\
+             let h = thread_spawn(bad_worker, 1);\n\
+             return thread_join(h);\n\
+         }\n",
+    );
+    assert!(!diags.is_empty(), "expected non-Send error for worker with &int parameter");
+    let errs = format!("{:?}", diags);
+    assert!(
+        errs.contains("non-Send type"),
+        "expected non-Send type error, got: {}",
+        errs
+    );
+}

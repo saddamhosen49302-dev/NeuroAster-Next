@@ -876,6 +876,20 @@ impl Checker {
         }
     }
 
+    fn is_send_ty(&self, ty: &SemTy) -> bool {
+        match ty {
+            SemTy::Ref(_) => false,
+            SemTy::Struct(sname) => {
+                if let Some(fields) = self.structs.get(sname) {
+                    fields.values().all(|fty| self.is_send_ty(fty))
+                } else {
+                    true
+                }
+            }
+            _ => true,
+        }
+    }
+
     fn check_fn(&mut self, sig: &FnSig, collector: &mut Collector) {
         let prev_fn = self.current_fn_name.replace(sig.name.clone());
         // P3b-p8a: reset mutable_refs at fn start (per-fn scope)
@@ -2409,7 +2423,29 @@ impl Checker {
                                     ));
                                     return SemTy::Error;
                                 }
-                                let _fty = self.check_expr(&args[0], collector);
+                                let fty = self.check_expr(&args[0], collector);
+                                if let SemTy::Fn(params, ret) = &fty {
+                                    for (idx, pty) in params.iter().enumerate() {
+                                        if !self.is_send_ty(pty) {
+                                            collector.emit(Diagnostic::error(
+                                                format!(
+                                                    "`thread_spawn` worker parameter {} has non-Send type `{:?}`",
+                                                    idx + 1, pty
+                                                ),
+                                                args[0].span,
+                                            ));
+                                        }
+                                    }
+                                    if !self.is_send_ty(ret) {
+                                        collector.emit(Diagnostic::error(
+                                            format!(
+                                                "`thread_spawn` worker return type `{:?}` is not Send",
+                                                ret
+                                            ),
+                                            args[0].span,
+                                        ));
+                                    }
+                                }
                                 if let ExprKind::Closure { body, .. } = &args[0].kind {
                                     fn collect_idents(expr: &Expr, out: &mut std::collections::HashSet<String>) {
                                         match &expr.kind {
