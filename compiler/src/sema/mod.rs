@@ -51,3 +51,62 @@ pub fn check(file: &File) -> Result<CheckResult, Vec<Diagnostic>> {
         })
     }
 }
+
+#[cfg(test)]
+mod mutex_branch_merge_tests {
+
+    #[test]
+    fn mutex_diverging_then_branch_does_not_false_deadlock_else_branch() {
+        let src = r#"
+fn early_return_locked(flag: bool) {
+    let m = mutex_new();
+    if flag {
+        mutex_lock(m);
+        mutex_unlock(m);
+        mutex_free(m);
+        return;
+    } else {
+        mutex_lock(m);
+        mutex_unlock(m);
+    }
+    mutex_free(m);
+}
+"#;
+        let file = crate::parser::parse_source(src).expect("parse_source failed");
+        let diags = match crate::sema::check(&file) {
+            Ok(chk) => chk.diagnostics,
+            Err(errs) => errs,
+        };
+        let mutex_errs: Vec<_> = diags
+            .iter()
+            .filter(|d| d.message.contains("mutex") || d.message.contains("deadlock"))
+            .collect();
+        assert!(
+            mutex_errs.is_empty(),
+            "expected no false deadlock/mutex diagnostic across mutually exclusive branches, got: {:?}",
+            mutex_errs
+        );
+    }
+
+    #[test]
+    fn mutex_freed_only_in_one_branch_still_reports_unfreed_on_other_path() {
+        let src = r#"
+fn partial_free(flag: bool) {
+    let m = mutex_new();
+    if flag {
+        mutex_free(m);
+    }
+}
+"#;
+        let file = crate::parser::parse_source(src).expect("parse_source failed");
+        let diags = match crate::sema::check(&file) {
+            Ok(chk) => chk.diagnostics,
+            Err(errs) => errs,
+        };
+        assert!(
+            diags.iter().any(|d| d.message.contains("must be freed with `mutex_free()`")),
+            "expected unfreed mutex error when `mutex_free` is only called in one branch, got: {:?}",
+            diags
+        );
+    }
+}
