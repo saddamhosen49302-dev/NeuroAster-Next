@@ -3912,6 +3912,54 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
         }
     }
 
+    fn c_expr_mentions_ident(e: &Expr, name: &str) -> bool {
+        match &e.kind {
+            ExprKind::Path(segs) => segs.iter().any(|s| s == name),
+            ExprKind::Binary { left, right, .. } => {
+                Self::c_expr_mentions_ident(left, name) || Self::c_expr_mentions_ident(right, name)
+            }
+            ExprKind::Unary { expr, .. }
+            | ExprKind::Paren(expr)
+            | ExprKind::Cast { expr, .. } => Self::c_expr_mentions_ident(expr, name),
+            ExprKind::Await { inner } => Self::c_expr_mentions_ident(inner, name),
+            ExprKind::Index { object, index } => {
+                Self::c_expr_mentions_ident(object, name) || Self::c_expr_mentions_ident(index, name)
+            }
+            ExprKind::Call { callee, args } => {
+                Self::c_expr_mentions_ident(callee, name)
+                    || args.iter().any(|a| Self::c_expr_mentions_ident(a, name))
+            }
+            ExprKind::StructLit { fields, .. } => {
+                fields.iter().any(|(_, fe)| Self::c_expr_mentions_ident(fe, name))
+            }
+            ExprKind::Block(b) => {
+                b.stmts.iter().any(|st| match &st.kind {
+                    StmtKind::Let { init: Some(ie), .. } => Self::c_expr_mentions_ident(ie, name),
+                    StmtKind::Assign { target, value } => {
+                        Self::c_expr_mentions_ident(target, name)
+                            || Self::c_expr_mentions_ident(value, name)
+                    }
+                    StmtKind::Expr(se) | StmtKind::Return(Some(se)) | StmtKind::Break(Some(se)) => {
+                        Self::c_expr_mentions_ident(se, name)
+                    }
+                    _ => false,
+                }) || b.tail.as_ref().is_some_and(|t| Self::c_expr_mentions_ident(t, name))
+            }
+            ExprKind::If {
+                cond,
+                then_block,
+                else_branch,
+            } => {
+                Self::c_expr_mentions_ident(cond, name)
+                    || then_block.tail.as_ref().is_some_and(|t| Self::c_expr_mentions_ident(t, name))
+                    || else_branch
+                        .as_ref()
+                        .is_some_and(|eb| Self::c_expr_mentions_ident(eb, name))
+            }
+            _ => false,
+        }
+    }
+
     fn emit_stmt(&mut self, s: &Stmt) {
         self.emit_line_directive(s.span);
         let hoisted_stmt;
@@ -4391,6 +4439,33 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                     let reinit = self.drop_elaborator.emit_reassign(&dt, &indent);
                     if !reinit.is_empty() {
                         self.out.push_str(&reinit);
+                    } else if let crate::codegen::drop_flags::DropTarget::Var(ref vname) = dt {
+                        let v_ty = self
+                            .locals
+                            .iter()
+                            .rev()
+                            .find_map(|m| m.get(vname).cloned());
+                        let rhs_uses_v = Self::c_expr_mentions_ident(value, vname);
+                        if !rhs_uses_v {
+                            let is_tracked_str = self.string_scopes.iter().any(|sc| sc.contains(vname));
+                            if is_tracked_str {
+                                self.out.push_str(&format!(
+                                    "{indent}if ({vname} != NULL) {{ free({vname}); {vname} = NULL; }}\n"
+                                ));
+                            } else if let Some(CType::Struct(ref sname)) = v_ty {
+                                if let Some(fields) = self.struct_defs.get(sname).cloned() {
+                                    for (fname, fty) in fields {
+                                        let is_str_field = matches!(fty, CType::Ptr(_))
+                                            || format!("{:?}", fty).contains("Str");
+                                        if is_str_field {
+                                            self.out.push_str(&format!(
+                                                "{indent}if ({vname}.{fname} != NULL) {{ free({vname}.{fname}); {vname}.{fname} = NULL; }}\n"
+                                            ));
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 self.write_indent();
@@ -7075,6 +7150,37 @@ fn test_reinit(cond: bool) {
             c_out
         );
     }
+    #[test]
+    fn reassign_string_and_struct_frees_previous_heap_allocations() {
+        let src = r#"
+struct Doc {
+    title: string,
+    body: string,
+}
+
+fn demo_reassign() {
+    let mut s = "first_value";
+    s = "second_value";
+
+    let mut d = Doc { title: "t1", body: "b1" };
+    d = Doc { title: "t2", body: "b2" };
+}
+"#;
+        let file = crate::parser::parse_source(src).expect("parse_source failed");
+        let c_out = emit_c(&file).expect("emit_c failed");
+        assert!(
+            c_out.contains("if (s != NULL) { free(s); s = NULL; }"),
+            "expected previous string `s` to be freed before reassignment, got:\n{}",
+            c_out
+        );
+        assert!(
+            c_out.contains("if (d.title != NULL) { free(d.title); d.title = NULL; }")
+                && c_out.contains("if (d.body != NULL) { free(d.body); d.body = NULL; }"),
+            "expected previous struct `d` string fields to be freed before struct reassignment, got:\n{}",
+            c_out
+        );
+    }
+
     #[test]
     fn return_ident_frees_other_locals_without_freeing_returned_var() {
         let src = r#"
