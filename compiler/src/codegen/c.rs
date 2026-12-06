@@ -2484,8 +2484,7 @@ __attribute__((unused)) static void aster_sqlite_finalize(long long sh) {
         // Multi-stmt bodies (fact, `let a = g().await; return a;`) now eligible.
         // Await allowed anywhere â€” poll body rewrites Return via in_async_poll.
         for sig in &async_fns_snap {
-            if sig.body.tail.is_some() { continue; }
-            if !c_block_diverges(&sig.body) { continue; }
+            if sig.body.tail.is_none() && !c_block_diverges(&sig.body) { continue; }
             let ret_ct = match &sig.ret {
                 Some(t) => self.ty_to_ctype(t, sig.body.span),
                 None => CType::Unit,
@@ -2645,16 +2644,41 @@ __attribute__((unused)) static void aster_sqlite_finalize(long long sh) {
             writeln!(self.out, "__attribute__((unused)) static {} {}_poll({}* __self_) {{", ret_ct.to_c(), sig.name, fname).ok();
             writeln!(self.out, "    if (__self_->done_) return __self_->value_;").ok();
             self.locals.push(HashMap::new());
+            self.push_string_scope();
             for (pname, pty) in &sig.params {
                 let ct = self.ty_to_ctype(pty, sig.body.span);
                 writeln!(self.out, "    {} {} = __self_->{};", ct.to_c(), pname, pname).ok();
                 self.locals.last_mut().expect("locals stack non-empty after push").insert(pname.clone(), ct);
             }
             self.in_async_poll = true;
+            self.indent += 1;
             for stmt in &sig.body.stmts {
                 self.emit_stmt(stmt);
             }
+            if let Some(tail_expr) = &sig.body.tail {
+                let ret_ident = match &tail_expr.kind {
+                    ExprKind::Path(segs) if segs.len() == 1 => Some(segs[0].as_str()),
+                    _ => None,
+                };
+                self.emit_frees_for_scope_no_pop_excluding(ret_ident);
+                self.write_indent();
+                self.out.push_str("__self_->value_ = ");
+                if matches!(tail_expr.kind, ExprKind::Lit(Lit::Str(_))) {
+                    self.out.push_str("aster_strdup(");
+                    self.emit_expr(tail_expr);
+                    self.out.push(')');
+                } else {
+                    self.emit_expr(tail_expr);
+                }
+                self.out.push_str(";\n");
+                self.write_indent();
+                self.out.push_str("__self_->done_ = 1;\n");
+                self.write_indent();
+                self.out.push_str("return __self_->value_;\n");
+            }
+            self.indent -= 1;
             self.in_async_poll = false;
+            self.pop_string_scope_and_emit_frees();
             self.locals.pop();
             writeln!(self.out, "}}").ok();
             writeln!(self.out).ok();
@@ -7150,6 +7174,34 @@ fn test_reinit(cond: bool) {
             c_out
         );
     }
+    #[test]
+    fn async_poll_frees_local_strings_and_supports_tail_expr() {
+        let src = r#"
+async fn step_one(x: string) -> string {
+    return x;
+}
+
+async fn pipeline(seed: string) -> string {
+    let first = step_one(seed).await;
+    let temp = "scratch_buf";
+    let out = step_one(first).await;
+    out
+}
+"#;
+        let file = crate::parser::parse_source(src).expect("parse_source failed");
+        let c_out = emit_c(&file).expect("emit_c failed");
+        assert!(
+            c_out.contains("static char* pipeline_poll(F_pipeline* __self_)"),
+            "expected pipeline_poll prototype/definition with string return & tail expr, got:\n{}",
+            c_out
+        );
+        assert!(
+            c_out.contains("free(temp); temp = NULL;"),
+            "expected non-returned local string `temp` inside async poll to be freed, got:\n{}",
+            c_out
+        );
+    }
+
     #[test]
     fn reassign_string_and_struct_frees_previous_heap_allocations() {
         let src = r#"
