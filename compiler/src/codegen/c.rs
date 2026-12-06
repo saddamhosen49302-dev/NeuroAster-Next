@@ -6976,5 +6976,38 @@ fn test_reinit(cond: bool) {
             c_out
         );
     }
+    #[test]
+    fn return_ident_frees_other_locals_without_freeing_returned_var() {
+        let src = r#"
+struct BoxedStr {
+    label: string,
+}
+
+fn pick_first(flag: bool) -> string {
+    let a = "keep_me";
+    let b = "drop_me";
+    let box_b = BoxedStr { label: "box_drop_me" };
+    if flag {
+        return a;
+    }
+    return b;
+}
+"#;
+        let file = crate::parser::parse_source(src).expect("parse_source failed");
+        let c_out = emit_c(&file).expect("emit_c failed");
+        assert!(
+            c_out.contains("free(b); b = NULL;"),
+            "expected non-returned local string `b` to be freed before returning `a`, got:\n{}", c_out
+        );
+        assert!(
+            c_out.contains("free(box_b.label); box_b.label = NULL;"),
+            "expected non-returned local struct `box_b` string field to be freed before returning `a`, got:\n{}", c_out
+        );
+        let before_ret_a = c_out.split("return a;").next().unwrap_or("");
+        assert!(
+            !before_ret_a.contains("free(a); a = NULL;"),
+            "returned variable `a` must not be freed before `return a;`, got:\n{}", c_out
+        );
+    }
 
 }
