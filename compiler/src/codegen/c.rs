@@ -188,7 +188,7 @@ __attribute__((unused)) static char* aster_strdup(const char* s) {
 
 __attribute__((unused)) static char* aster_int_to_string(int64_t n) {
     char* buf = (char*)aster_fast_malloc(32);
-    if (buf) snprintf(buf, 32, "%ld", (long)n);
+    if (buf) snprintf(buf, 32, "%lld", (long long)n);
     return buf;
 }
 
@@ -2012,15 +2012,16 @@ impl CEmitter {
             writeln!(self.out, "    v->items = ni; v->is_str = ns; v->cap = ncap;").ok();
             writeln!(self.out, "    return 1;").ok();
             writeln!(self.out, "}}").ok();
-            writeln!(self.out, "__attribute__((unused)) static long long aster_vec_push_int(long long h, long long val) {{").ok();
+            writeln!(self.out, "__attribute__((unused, always_inline)) static inline long long aster_vec_push_int(long long h, long long val) {{").ok();
             writeln!(self.out, "    aster_vec_t* v = (aster_vec_t*)(intptr_t)h;").ok();
-            writeln!(self.out, "    if (!v || !aster_vec_grow(v)) return -1;").ok();
-            writeln!(self.out, "    v->items[v->len] = val; v->is_str[v->len] = 0; v->len++;").ok();
+            writeln!(self.out, "    if (__builtin_expect(!v, 0)) return -1;").ok();
+            writeln!(self.out, "    if (__builtin_expect(v->len >= v->cap, 0) && !aster_vec_grow(v)) return -1;").ok();
+            writeln!(self.out, "    size_t idx = v->len++; v->items[idx] = val; v->is_str[idx] = 0;").ok();
             writeln!(self.out, "    return (long long)v->len;").ok();
             writeln!(self.out, "}}").ok();
-            writeln!(self.out, "__attribute__((unused)) static long long aster_vec_get_int(long long h, long long idx) {{").ok();
+            writeln!(self.out, "__attribute__((unused, always_inline)) static inline long long aster_vec_get_int(long long h, long long idx) {{").ok();
             writeln!(self.out, "    aster_vec_t* v = (aster_vec_t*)(intptr_t)h;").ok();
-            writeln!(self.out, "    if (!v || idx < 0 || (size_t)idx >= v->len) return 0;").ok();
+            writeln!(self.out, "    if (__builtin_expect(!v || (size_t)idx >= v->len, 0)) return 0;").ok();
             writeln!(self.out, "    return v->items[idx];").ok();
             writeln!(self.out, "}}").ok();
             writeln!(self.out, "__attribute__((unused)) static long long aster_vec_push_str(long long h, const char* val) {{").ok();
@@ -2060,9 +2061,9 @@ impl CEmitter {
             writeln!(self.out, "    }}").ok();
             writeln!(self.out, "    return h;").ok();
             writeln!(self.out, "}}").ok();
-            writeln!(self.out, "typedef struct {{ char* key; long long val; int is_str; int used; }} aster_map_entry_t;").ok();
+            writeln!(self.out, "typedef struct {{ uint64_t hash; char* key; long long val; int is_str; int used; }} aster_map_entry_t;").ok();
             writeln!(self.out, "typedef struct {{ aster_map_entry_t* entries; size_t cap; size_t len; }} aster_map_t;").ok();
-            writeln!(self.out, "static uint64_t aster_fnv1a(const char* s) {{").ok();
+            writeln!(self.out, "static inline uint64_t aster_fnv1a(const char* s) {{").ok();
             writeln!(self.out, "    uint64_t h = 14695981039346656037ULL;").ok();
             writeln!(self.out, "    if (!s) return h;").ok();
             writeln!(self.out, "    while (*s) {{ h ^= (uint8_t)(*s++); h *= 1099511628211ULL; }}").ok();
@@ -2071,7 +2072,7 @@ impl CEmitter {
             writeln!(self.out, "__attribute__((unused)) static long long aster_map_new(void) {{").ok();
             writeln!(self.out, "    aster_map_t* m = (aster_map_t*)calloc(1, sizeof(aster_map_t));").ok();
             writeln!(self.out, "    if (!m) return -1;").ok();
-            writeln!(self.out, "    m->cap = 16;").ok();
+            writeln!(self.out, "    m->cap = 32;").ok();
             writeln!(self.out, "    m->entries = (aster_map_entry_t*)calloc(m->cap, sizeof(aster_map_entry_t));").ok();
             writeln!(self.out, "    return (long long)(intptr_t)m;").ok();
             writeln!(self.out, "}}").ok();
@@ -2079,10 +2080,11 @@ impl CEmitter {
             writeln!(self.out, "    size_t ncap = m->cap * 2;").ok();
             writeln!(self.out, "    aster_map_entry_t* nent = (aster_map_entry_t*)calloc(ncap, sizeof(aster_map_entry_t));").ok();
             writeln!(self.out, "    if (!nent) return;").ok();
+            writeln!(self.out, "    size_t mask = ncap - 1;").ok();
             writeln!(self.out, "    for (size_t i = 0; i < m->cap; i++) {{").ok();
             writeln!(self.out, "        if (m->entries[i].used) {{").ok();
-            writeln!(self.out, "            size_t idx = (size_t)(aster_fnv1a(m->entries[i].key) & (ncap - 1));").ok();
-            writeln!(self.out, "            while (nent[idx].used) idx = (idx + 1) & (ncap - 1);").ok();
+            writeln!(self.out, "            size_t idx = (size_t)(m->entries[i].hash & mask);").ok();
+            writeln!(self.out, "            while (nent[idx].used) idx = (idx + 1) & mask;").ok();
             writeln!(self.out, "            nent[idx] = m->entries[i];").ok();
             writeln!(self.out, "        }}").ok();
             writeln!(self.out, "    }}").ok();
@@ -2090,18 +2092,21 @@ impl CEmitter {
             writeln!(self.out, "}}").ok();
             writeln!(self.out, "static long long aster_map_put_raw(long long h, const char* key, long long val, int is_str) {{").ok();
             writeln!(self.out, "    aster_map_t* m = (aster_map_t*)(intptr_t)h;").ok();
-            writeln!(self.out, "    if (!m || !key) return -1;").ok();
-            writeln!(self.out, "    if ((m->len + 1) * 10 >= m->cap * 7) aster_map_rehash(m);").ok();
-            writeln!(self.out, "    size_t idx = (size_t)(aster_fnv1a(key) & (m->cap - 1));").ok();
+            writeln!(self.out, "    if (__builtin_expect(!m || !key, 0)) return -1;").ok();
+            writeln!(self.out, "    if (__builtin_expect((m->len + 1) * 10 >= m->cap * 7, 0)) aster_map_rehash(m);").ok();
+            writeln!(self.out, "    uint64_t kh = aster_fnv1a(key);").ok();
+            writeln!(self.out, "    size_t mask = m->cap - 1;").ok();
+            writeln!(self.out, "    size_t idx = (size_t)(kh & mask);").ok();
             writeln!(self.out, "    while (m->entries[idx].used) {{").ok();
-            writeln!(self.out, "        if (strcmp(m->entries[idx].key, key) == 0) {{").ok();
+            writeln!(self.out, "        if (m->entries[idx].hash == kh && strcmp(m->entries[idx].key, key) == 0) {{").ok();
             writeln!(self.out, "            if (m->entries[idx].is_str) free((void*)(intptr_t)m->entries[idx].val);").ok();
             writeln!(self.out, "            m->entries[idx].val = is_str ? (long long)(intptr_t)aster_col_dup((const char*)(intptr_t)val) : val;").ok();
             writeln!(self.out, "            m->entries[idx].is_str = is_str;").ok();
             writeln!(self.out, "            return (long long)m->len;").ok();
             writeln!(self.out, "        }}").ok();
-            writeln!(self.out, "        idx = (idx + 1) & (m->cap - 1);").ok();
+            writeln!(self.out, "        idx = (idx + 1) & mask;").ok();
             writeln!(self.out, "    }}").ok();
+            writeln!(self.out, "    m->entries[idx].hash = kh;").ok();
             writeln!(self.out, "    m->entries[idx].key = aster_col_dup(key);").ok();
             writeln!(self.out, "    m->entries[idx].val = is_str ? (long long)(intptr_t)aster_col_dup((const char*)(intptr_t)val) : val;").ok();
             writeln!(self.out, "    m->entries[idx].is_str = is_str;").ok();
@@ -2111,13 +2116,15 @@ impl CEmitter {
             writeln!(self.out, "}}").ok();
             writeln!(self.out, "__attribute__((unused)) static long long aster_map_set_int(long long h, const char* k, long long v) {{ return aster_map_put_raw(h, k, v, 0); }}").ok();
             writeln!(self.out, "__attribute__((unused)) static long long aster_map_set_str(long long h, const char* k, const char* v) {{ return aster_map_put_raw(h, k, (long long)(intptr_t)v, 1); }}").ok();
-            writeln!(self.out, "static aster_map_entry_t* aster_map_find(aster_map_t* m, const char* key) {{").ok();
-            writeln!(self.out, "    if (!m || !key) return NULL;").ok();
-            writeln!(self.out, "    size_t idx = (size_t)(aster_fnv1a(key) & (m->cap - 1));").ok();
+            writeln!(self.out, "static inline aster_map_entry_t* aster_map_find(aster_map_t* m, const char* key) {{").ok();
+            writeln!(self.out, "    if (__builtin_expect(!m || !key, 0)) return NULL;").ok();
+            writeln!(self.out, "    uint64_t kh = aster_fnv1a(key);").ok();
+            writeln!(self.out, "    size_t mask = m->cap - 1;").ok();
+            writeln!(self.out, "    size_t idx = (size_t)(kh & mask);").ok();
             writeln!(self.out, "    for (size_t i = 0; i < m->cap; i++) {{").ok();
             writeln!(self.out, "        if (!m->entries[idx].used) return NULL;").ok();
-            writeln!(self.out, "        if (strcmp(m->entries[idx].key, key) == 0) return &m->entries[idx];").ok();
-            writeln!(self.out, "        idx = (idx + 1) & (m->cap - 1);").ok();
+            writeln!(self.out, "        if (m->entries[idx].hash == kh && strcmp(m->entries[idx].key, key) == 0) return &m->entries[idx];").ok();
+            writeln!(self.out, "        idx = (idx + 1) & mask;").ok();
             writeln!(self.out, "    }}").ok();
             writeln!(self.out, "    return NULL;").ok();
             writeln!(self.out, "}}").ok();
