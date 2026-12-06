@@ -4522,6 +4522,7 @@ fn stmt_uses_var(stmt: &Stmt, name: &str) -> bool {
 fn expr_uses_var(e: &Expr, name: &str) -> bool {
     match &e.kind {
         ExprKind::Lit(_) => false,
+        ExprKind::Await { inner } => expr_uses_var(inner, name),
         ExprKind::Path(segs) => segs.first().is_some_and(|s| s == name),
         ExprKind::Unary { expr, .. } => expr_uses_var(expr, name),
         ExprKind::Binary { left, right, .. } => {
