@@ -4200,3 +4200,41 @@ fn thread_spawn_rejects_capturing_non_send_reference() {
         errs
     );
 }
+
+#[test]
+fn thread_double_join_is_rejected() {
+    let diags = check_err(
+        "fn worker(x: int) -> int { return x + 1; }\n\
+         fn main() -> int {\n\
+             let h = thread_spawn(worker, 5);\n\
+             let a = thread_join(h);\n\
+             let b = thread_join(h);\n\
+             return a + b;\n\
+         }\n",
+    );
+    assert!(!diags.is_empty(), "expected error on double thread_join");
+    let errs = format!("{:?}", diags);
+    assert!(
+        errs.contains("already been joined"),
+        "expected already-joined error, got: {}",
+        errs
+    );
+}
+
+#[test]
+fn mutex_use_after_free_is_rejected() {
+    let diags = check_err(
+        "fn main() -> int {\n\
+             let m = mutex_new();\n\
+             mutex_free(m);\n\
+             return mutex_lock(m);\n\
+         }\n",
+    );
+    assert!(!diags.is_empty(), "expected error on mutex_lock after mutex_free");
+    let errs = format!("{:?}", diags);
+    assert!(
+        errs.contains("use of freed mutex"),
+        "expected use-of-freed-mutex error, got: {}",
+        errs
+    );
+}

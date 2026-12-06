@@ -2502,6 +2502,20 @@ impl Checker {
                                         args[0].span,
                                     ));
                                 }
+                                if let ExprKind::Path(segs) = &args[0].kind {
+                                    if segs.len() == 1 {
+                                        if let Some(info) = self.scopes.lookup_mut(&segs[0]) {
+                                            if info.state == OwnershipState::Moved {
+                                                collector.emit(Diagnostic::error(
+                                                    format!("thread handle `{}` has already been joined", segs[0]),
+                                                    args[0].span,
+                                                ));
+                                            } else {
+                                                info.state = OwnershipState::Moved;
+                                            }
+                                        }
+                                    }
+                                }
                                 return SemTy::Int;
                             }
                             "mutex_new" => {
@@ -2529,6 +2543,18 @@ impl Checker {
                                         args[0].span,
                                     ));
                                 }
+                                if let ExprKind::Path(segs) = &args[0].kind {
+                                    if segs.len() == 1 {
+                                        if let Some(info) = self.scopes.lookup(&segs[0]) {
+                                            if info.state == OwnershipState::Moved {
+                                                collector.emit(Diagnostic::error(
+                                                    format!("use of freed mutex `{}` in `{}`", segs[0], canonical_name),
+                                                    args[0].span,
+                                                ));
+                                            }
+                                        }
+                                    }
+                                }
                                 return SemTy::Int;
                             }
                             "mutex_free" => {
@@ -2545,6 +2571,20 @@ impl Checker {
                                         format!("`mutex_free` handle must be `int`, got {:?}", hty),
                                         args[0].span,
                                     ));
+                                }
+                                if let ExprKind::Path(segs) = &args[0].kind {
+                                    if segs.len() == 1 {
+                                        if let Some(info) = self.scopes.lookup_mut(&segs[0]) {
+                                            if info.state == OwnershipState::Moved {
+                                                collector.emit(Diagnostic::error(
+                                                    format!("mutex `{}` has already been freed", segs[0]),
+                                                    args[0].span,
+                                                ));
+                                            } else {
+                                                info.state = OwnershipState::Moved;
+                                            }
+                                        }
+                                    }
                                 }
                                 return SemTy::Unit;
                             }
