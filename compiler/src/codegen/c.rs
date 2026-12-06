@@ -138,6 +138,24 @@ __attribute__((unused)) static inline void* aster_fast_malloc(size_t n) {
     return malloc(n);
 }
 
+#define ASTER_HEAP_STR_MAGIC UINT64_C(0x4153545248454150)
+
+typedef struct {
+    uint64_t magic;
+    size_t len;
+    size_t cap;
+} AsterHeapStrHdr;
+
+__attribute__((unused)) static inline char* aster_heap_str_alloc(size_t init_len, size_t init_cap) {
+    size_t cap = init_cap < (init_len + 1) ? (init_len + 1) : init_cap;
+    AsterHeapStrHdr* hdr = (AsterHeapStrHdr*)malloc(sizeof(AsterHeapStrHdr) + cap);
+    if (!hdr) return NULL;
+    hdr->magic = ASTER_HEAP_STR_MAGIC;
+    hdr->len = init_len;
+    hdr->cap = cap;
+    return (char*)(hdr + 1);
+}
+
 __attribute__((unused)) static inline void aster_fast_free(void* p) {
     if (!p) return;
     uintptr_t addr = (uintptr_t)p;
@@ -147,6 +165,14 @@ __attribute__((unused)) static inline void aster_fast_free(void* p) {
         uint16_t idx = (uint16_t)((addr - base) / ASTER_SLAB_SLOT_SIZE);
         aster_slab_free_stack[++aster_slab_top] = idx;
         return;
+    }
+    if (addr > sizeof(AsterHeapStrHdr) && (addr % _Alignof(AsterHeapStrHdr)) == 0) {
+        AsterHeapStrHdr* hdr = ((AsterHeapStrHdr*)p) - 1;
+        if (hdr->magic == ASTER_HEAP_STR_MAGIC) {
+            hdr->magic = 0;
+            free(hdr);
+            return;
+        }
     }
     free(p);
 }
@@ -179,33 +205,67 @@ __attribute__((unused)) static char* aster_bool_to_string(int b) {
 __attribute__((unused)) static char* aster_strcat(const char* a, const char* b) {
     size_t al = strlen(a);
     size_t bl = strlen(b);
-    char* r = (char*)aster_fast_malloc(al + bl + 1);
+    size_t total = al + bl + 1;
+    char* r = (total <= ASTER_SLAB_SLOT_SIZE)
+        ? (char*)aster_fast_malloc(total)
+        : aster_heap_str_alloc(al + bl, total * 2);
     if (r) { memcpy(r, a, al); memcpy(r + al, b, bl + 1); }
     return r;
 }
 
 __attribute__((unused)) static char* aster_strcat_inplace(char* a, const char* b) {
-    size_t al = a ? strlen(a) : 0;
     size_t bl = strlen(b);
-    size_t total = al + bl + 1;
+    if (!a) {
+        char* r = aster_heap_str_alloc(bl, bl + 1 < 256 ? 256 : (bl + 1) * 2);
+        if (r) memcpy(r, b, bl + 1);
+        return r;
+    }
     uintptr_t addr = (uintptr_t)a;
     uintptr_t base = (uintptr_t)&aster_slab_buf[0][0];
     uintptr_t end  = base + (uintptr_t)(ASTER_SLAB_SLOTS * ASTER_SLAB_SLOT_SIZE);
-    if (a && addr >= base && addr < end) {
+    if (addr >= base && addr < end) {
+        size_t al = strlen(a);
+        size_t total = al + bl + 1;
         if (total <= ASTER_SLAB_SLOT_SIZE) {
             memcpy(a + al, b, bl + 1);
             return a;
         }
-        char* r = (char*)malloc(total);
+        size_t init_cap = total * 2 < 256 ? 256 : total * 2;
+        char* r = aster_heap_str_alloc(al + bl, init_cap);
         if (!r) return a;
         memcpy(r, a, al);
         memcpy(r + al, b, bl + 1);
         aster_fast_free(a);
         return r;
     }
-    char* r = (char*)realloc(a, total);
+    if (addr > sizeof(AsterHeapStrHdr) && (addr % _Alignof(AsterHeapStrHdr)) == 0) {
+        AsterHeapStrHdr* hdr = ((AsterHeapStrHdr*)a) - 1;
+        if (hdr->magic == ASTER_HEAP_STR_MAGIC) {
+            size_t new_len = hdr->len + bl;
+            size_t needed = new_len + 1;
+            if (__builtin_expect(needed <= hdr->cap, 1)) {
+                memcpy(a + hdr->len, b, bl + 1);
+                hdr->len = new_len;
+                return a;
+            }
+            size_t new_cap = hdr->cap * 2;
+            if (new_cap < needed) new_cap = needed * 2;
+            AsterHeapStrHdr* new_hdr = (AsterHeapStrHdr*)realloc(hdr, sizeof(AsterHeapStrHdr) + new_cap);
+            if (!new_hdr) return a;
+            new_hdr->cap = new_cap;
+            char* new_buf = (char*)(new_hdr + 1);
+            memcpy(new_buf + new_hdr->len, b, bl + 1);
+            new_hdr->len = new_len;
+            return new_buf;
+        }
+    }
+    size_t al = strlen(a);
+    size_t total = al + bl + 1;
+    char* r = aster_heap_str_alloc(al + bl, total * 2);
     if (!r) return a;
+    memcpy(r, a, al);
     memcpy(r + al, b, bl + 1);
+    free(a);
     return r;
 }
 
