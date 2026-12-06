@@ -505,6 +505,7 @@ struct CEmitter {
     fn_drop_flags: HashMap<String, Vec<String>>,
     drop_elaborator: crate::codegen::drop_flags::DropFlagElaborator,
     enum_string_scopes: Vec<Vec<(String, String)>>,
+    loop_scope_depths: Vec<usize>,
     indent: usize,
     /// D-4b-v3c: generic fn/method names skipped during emit (they need
     /// monomorphization). Caller-side reference -> clear codegen error.
@@ -555,6 +556,7 @@ impl CEmitter {
             fn_drop_flags: HashMap::new(),
             drop_elaborator: crate::codegen::drop_flags::DropFlagElaborator::new(),
             enum_string_scopes: Vec::new(),
+            loop_scope_depths: Vec::new(),
             skipped_generics: std::collections::HashSet::new(),
             indent: 0,
             bare: false,
@@ -3111,6 +3113,48 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
         }
     }
 
+    fn emit_frees_down_to_scope(&mut self, min_depth: usize) {
+        let top = self.string_scopes.len();
+        if min_depth >= top {
+            return;
+        }
+        for depth in (min_depth..top).rev() {
+            if let Some(scope) = self.struct_scopes.get(depth).cloned() {
+                for vname in scope.iter().rev() {
+                    if let Some(CType::Struct(sname)) = self.locals.iter().rev().find_map(|m| m.get(vname).cloned()) {
+                        if sname.starts_with("Vec_") {
+                            self.write_indent();
+                            writeln!(
+                                self.out,
+                                "free({0}.data); {0}.data = NULL; {0}.len = 0; {0}.cap = 0;",
+                                vname
+                            ).ok();
+                        }
+                        let paths = self.string_field_paths_of(&sname);
+                        for path in paths {
+                            let accessor = format!("{}.{}", vname, path.join("."));
+                            self.write_indent();
+                            let stmt = format!("free({}); {} = NULL;", accessor, accessor);
+                            writeln!(self.out, "{}", self.drop_elaborator.guard_cleanup_stmt(&accessor, &stmt)).ok();
+                        }
+                    }
+                }
+            }
+            if let Some(scope) = self.enum_string_scopes.get(depth).cloned() {
+                for (vname, ename) in scope.iter().rev() {
+                    self.emit_enum_string_frees(vname, ename);
+                }
+            }
+            if let Some(scope) = self.string_scopes.get(depth).cloned() {
+                for name in scope.iter().rev() {
+                    self.write_indent();
+                    let stmt = format!("free({}); {} = NULL;", name, name);
+                    writeln!(self.out, "{}", self.drop_elaborator.guard_cleanup_stmt(name, &stmt)).ok();
+                }
+            }
+        }
+    }
+
     fn add_string_to_scope(&mut self, name: &str) {
         if let Some(scope) = self.string_scopes.last_mut() {
             scope.push(name.to_string());
@@ -4568,10 +4612,16 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                 self.out.push_str("return;\n");
             }
             StmtKind::Break(_) => {
+                if let Some(&loop_depth) = self.loop_scope_depths.last() {
+                    self.emit_frees_down_to_scope(loop_depth);
+                }
                 self.write_indent();
                 self.out.push_str("break;\n");
             }
             StmtKind::Continue => {
+                if let Some(&loop_depth) = self.loop_scope_depths.last() {
+                    self.emit_frees_down_to_scope(loop_depth);
+                }
                 self.write_indent();
                 self.out.push_str("continue;\n");
             }
@@ -4583,12 +4633,14 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                 self.indent += 1;
                 self.locals.push(HashMap::new());
                 self.push_string_scope();
+                self.loop_scope_depths.push(self.string_scopes.len() - 1);
                 for st in &body.stmts { self.emit_stmt(st); }
                 if let Some(tail) = &body.tail {
                     self.write_indent();
                     self.emit_expr(tail);
                     self.out.push_str(";\n");
                 }
+                self.loop_scope_depths.pop();
                 self.pop_string_scope_and_emit_frees();
                 self.locals.pop();
                 self.indent -= 1;
@@ -4611,6 +4663,7 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                 self.indent += 1;
                 self.locals.push(HashMap::new());
                 self.push_string_scope();
+                self.loop_scope_depths.push(self.string_scopes.len() - 1);
                 self.locals.last_mut().expect("locals stack non-empty after push").insert(name.clone(), CType::Int);
                 for st in &body.stmts { self.emit_stmt(st); }
                 if let Some(tail) = &body.tail {
@@ -4618,6 +4671,7 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                     self.emit_expr(tail);
                     self.out.push_str(";\n");
                 }
+                self.loop_scope_depths.pop();
                 self.pop_string_scope_and_emit_frees();
                 self.locals.pop();
                 self.indent -= 1;
@@ -7006,4 +7060,44 @@ fn pick_first(flag: bool) -> string {
         );
     }
 
+
+    #[test]
+    fn break_and_continue_in_loops_free_loop_locals_without_freeing_outer() {
+        let src = r#"
+fn main() -> int {
+    let outer_keep = "persist";
+    let mut i = 0;
+    while i < 10 {
+        let loop_msg = "iter";
+        if i == 2 {
+            let skip_msg = "skip";
+            i = i + 1;
+            continue;
+        }
+        if i == 5 {
+            let stop_msg = "stop";
+            break;
+        }
+        i = i + 1;
+    }
+    print(outer_keep);
+    return 0;
+}
+"#;
+        let file = crate::parser::parse_source(src).expect("parse_source failed");
+        let _ = crate::sema::check(&file).expect("sema::check failed");
+        let c_code = emit_c(&file).expect("emit_c failed");
+
+        let cont_pos = c_code.find("continue;").expect("expected continue; in C output");
+        let before_cont = &c_code[..cont_pos];
+        assert!(before_cont.contains("free(skip_msg);"), "expected skip_msg freed before continue");
+        assert!(before_cont.contains("free(loop_msg);"), "expected loop_msg freed before continue");
+        assert!(!before_cont.contains("free(outer_keep);"), "outer_keep must not be freed before continue");
+
+        let brk_pos = c_code.find("break;").expect("expected break; in C output");
+        let before_brk = &c_code[..brk_pos];
+        assert!(before_brk.contains("free(stop_msg);"), "expected stop_msg freed before break");
+        assert!(before_brk.contains("free(loop_msg);"), "expected loop_msg freed before break");
+        assert!(!before_brk.contains("free(outer_keep);"), "outer_keep must not be freed before break");
+    }
 }
