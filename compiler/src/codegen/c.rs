@@ -3537,6 +3537,19 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
         }
     }
 
+    fn extract_field_path_expr(e: &Expr) -> Option<(String, Vec<String>)> {
+        match &e.kind {
+            ExprKind::Path(segs) if segs.len() == 1 => Some((segs[0].clone(), Vec::new())),
+            ExprKind::Field { object, name } => {
+                let (base, mut rest) = Self::extract_field_path_expr(object)?;
+                rest.push(name.clone());
+                Some((base, rest))
+            }
+            ExprKind::Paren(inner) => Self::extract_field_path_expr(inner),
+            _ => None,
+        }
+    }
+
     fn emit_fn_body(&mut self, sig: &FnSig) {
         if sig.name.starts_with("aster_call_capfn_") {
             let ret_ct = sig.ret.as_ref().map(|t| self.ty_to_ctype(t, Span::dummy())).unwrap_or(CType::Unit);
@@ -3663,6 +3676,14 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                         self.remove_string_from_scope(&segs[0]);
                     }
                     self.remove_struct_from_scope(&segs[0]);
+                }
+            }
+        }
+        if let Some(tail) = &sig.body.tail {
+            if let Some((base, fpath)) = Self::extract_field_path_expr(tail) {
+                if !fpath.is_empty() && matches!(self.infer_ty(tail), Some(CType::String)) {
+                    self.write_indent();
+                    let _ = writeln!(self.out, "{}.{} = NULL;", base, fpath.join("."));
                 }
             }
         }
@@ -3920,11 +3941,39 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                 },
                 None => None,
             };
+            let field_ret: Option<(String, Vec<String>)> = match ret_expr_opt {
+                Some(e) if returned_ident.is_none() => {
+                    Self::extract_field_path_expr(e).filter(|(_, fpath)| !fpath.is_empty())
+                }
+                _ => None,
+            };
             let safe = match ret_expr_opt {
                 None => true,
-                Some(e) => returned_ident.is_some() || !self.expr_refs_cleanup(e),
+                Some(e) => returned_ident.is_some() || field_ret.is_some() || !self.expr_refs_cleanup(e),
             };
             if safe {
+                if let (Some(e), Some((base, fpath))) = (ret_expr_opt, &field_ret) {
+                    let ret_ct = self.infer_ty(e).unwrap_or(CType::Int);
+                    let ret_c_ty = ret_ct.to_c();
+                    self.write_indent();
+                    let _ = write!(self.out, "{} __aster_ret_field = ", ret_c_ty);
+                    if matches!(ret_ct, CType::String) && matches!(&e.kind, ExprKind::Lit(Lit::Str(_))) {
+                        self.out.push_str("aster_strdup(");
+                        self.emit_expr(e);
+                        self.out.push(')');
+                    } else {
+                        self.emit_expr(e);
+                    }
+                    self.out.push_str(";\n");
+                    if matches!(ret_ct, CType::String) {
+                        self.write_indent();
+                        let _ = writeln!(self.out, "{}.{} = NULL;", base, fpath.join("."));
+                    }
+                    self.emit_frees_for_scope_no_pop_excluding(None);
+                    self.write_indent();
+                    self.out.push_str("return __aster_ret_field;\n");
+                    return;
+                }
                 self.emit_frees_for_scope_no_pop_excluding(returned_ident);
             }
         }
@@ -7099,5 +7148,36 @@ fn main() -> int {
         assert!(before_brk.contains("free(stop_msg);"), "expected stop_msg freed before break");
         assert!(before_brk.contains("free(loop_msg);"), "expected loop_msg freed before break");
         assert!(!before_brk.contains("free(outer_keep);"), "outer_keep must not be freed before break");
+    }
+
+    #[test]
+    fn return_struct_field_frees_sibling_fields_and_avoids_double_free() {
+        let src = r#"
+struct Profile {
+    name: string,
+    bio: string,
+}
+
+fn take_name() -> string {
+    let other = "temp_local";
+    let p = Profile { name: "Saddam", bio: "Systems Dev" };
+    return p.name;
+}
+
+fn main() -> int {
+    let n = take_name();
+    print(n);
+    return 0;
+}
+"#;
+        let file = crate::parser::parse_source(src).expect("parse_source failed");
+        let _ = crate::sema::check(&file).expect("sema::check failed");
+        let c_code = emit_c(&file).expect("emit_c failed");
+
+        let ret_pos = c_code.find("return __aster_ret_field;").expect("expected return __aster_ret_field;");
+        let before_ret = &c_code[..ret_pos];
+        assert!(before_ret.contains("p.name = NULL;"), "expected returned field p.name nulled before frees");
+        assert!(before_ret.contains("free(p.bio);"), "expected sibling field p.bio freed on return p.name");
+        assert!(before_ret.contains("free(other);"), "expected other local string freed on return p.name");
     }
 }
