@@ -5552,6 +5552,15 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                     *op == BinOp::Mul && matches!(&r_unwrapped.kind, ExprKind::Lit(Lit::Int(s)) if s.as_str() == "1")
                 } {
                     self.emit_expr(left);
+                } else if (*op == BinOp::Eq || *op == BinOp::Ne)
+                    && (self.infer_ty(left) == Some(CType::String)
+                        || self.infer_ty(right) == Some(CType::String))
+                {
+                    self.out.push_str("(strcmp(");
+                    self.emit_expr(left);
+                    self.out.push_str(", ");
+                    self.emit_expr(right);
+                    self.out.push_str(if *op == BinOp::Eq { ") == 0)" } else { ") != 0)" });
                 } else {
                     self.out.push('(');
                     self.emit_expr(left);
@@ -7479,5 +7488,22 @@ fn main() -> int {
         assert!(before_ret.contains("p.name = NULL;"), "expected returned field p.name nulled before frees");
         assert!(before_ret.contains("free(p.bio);"), "expected sibling field p.bio freed on return p.name");
         assert!(before_ret.contains("free(other);"), "expected other local string freed on return p.name");
+    }
+
+    #[test]
+    fn string_var_equality_uses_strcmp() {
+        let src = r#"fn main() -> int {
+    let payload = "{\"user\":\"Saddam\"}";
+    let name = json_get_str(payload, "user");
+    if name == "Saddam" && name != "Other" {
+        print("OK");
+    }
+    return 0;
+}"#;
+        let file = crate::parser::parse_source(src).expect("parse_source failed");
+        let _ = crate::sema::check(&file).expect("sema::check failed");
+        let out = emit_c(&file).expect("emit_c failed");
+        assert!(out.contains("strcmp(name, \"Saddam\") == 0"), "expected strcmp == 0, got:\n{out}");
+        assert!(out.contains("strcmp(name, \"Other\") != 0"), "expected strcmp != 0, got:\n{out}");
     }
 }
