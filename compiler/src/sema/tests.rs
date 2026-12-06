@@ -4135,3 +4135,68 @@ fn closure_infers_shared_capture_ok() {
     "#;
     check_ok(src);
 }
+
+#[test]
+fn borrow_held_across_await_is_rejected() {
+    let diags = check_err(
+        "async fn yield_one() -> int { return 1; }\n\
+         async fn bad() -> int {\n\
+             let x = 10;\n\
+             let r = &x;\n\
+             let v = yield_one().await;\n\
+             return *r + v;\n\
+         }\n\
+         fn main() -> int { return 0; }\n",
+    );
+    assert!(!diags.is_empty(), "expected error when holding local borrow across .await");
+    let errs = format!("{:?}", diags);
+    assert!(
+        errs.contains("across an `.await` point"),
+        "expected borrow-across-await error, got: {}",
+        errs
+    );
+}
+
+#[test]
+fn borrow_released_before_await_by_nll_is_allowed() {
+    let file = crate::parser::parse_source(
+        "async fn yield_one() -> int { return 1; }\n\
+         async fn ok_nll() -> int {\n\
+             let x = 10;\n\
+             let r = &x;\n\
+             let before = *r;\n\
+             let v = yield_one().await;\n\
+             return before + v;\n\
+         }\n\
+         fn main() -> int { return 0; }\n",
+    )
+    .expect("parse failed");
+    let res = crate::sema::check(&file);
+    assert!(
+        res.is_ok(),
+        "borrow dead before .await should be allowed by NLL: {:?}",
+        res
+    );
+}
+
+#[test]
+fn thread_spawn_rejects_capturing_non_send_reference() {
+    let diags = check_err(
+        "fn main() -> int {\n\
+             let x = 42;\n\
+             let r = &x;\n\
+             let h = thread_spawn(|a: int| -> int { return *r + a; }, 1);\n\
+             return thread_join(h);\n\
+         }\n",
+    );
+    assert!(
+        !diags.is_empty(),
+        "expected error when capturing local reference in thread_spawn"
+    );
+    let errs = format!("{:?}", diags);
+    assert!(
+        errs.contains("non-Send reference"),
+        "expected non-Send error, got: {}",
+        errs
+    );
+}

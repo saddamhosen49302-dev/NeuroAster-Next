@@ -219,6 +219,27 @@ impl ScopeStack {
         self.scopes.push(HashMap::new());
     }
 
+    /// Returns `(borrowed_local, borrower_local)` pairs where a local variable
+    /// holds an active borrow of another local variable in the current function.
+    pub fn active_local_borrows(&self) -> Vec<(Arc<str>, Arc<str>)> {
+        let mut active = Vec::new();
+        for scope in self.scopes.iter().skip(1) {
+            for (target, info) in scope {
+                for b in &info.borrows {
+                    let borrower_is_local = self
+                        .scopes
+                        .iter()
+                        .skip(1)
+                        .any(|s| s.contains_key(&b.borrower));
+                    if borrower_is_local {
+                        active.push((target.clone(), b.borrower.clone()));
+                    }
+                }
+            }
+        }
+        active
+    }
+
     pub fn pop(&mut self) {
         if self.scopes.len() > 1 {
             if let Some(popped) = self.scopes.pop() {

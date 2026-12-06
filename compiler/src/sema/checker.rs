@@ -2410,6 +2410,74 @@ impl Checker {
                                     return SemTy::Error;
                                 }
                                 let _fty = self.check_expr(&args[0], collector);
+                                if let ExprKind::Closure { body, .. } = &args[0].kind {
+                                    fn collect_idents(expr: &Expr, out: &mut std::collections::HashSet<String>) {
+                                        match &expr.kind {
+                                            ExprKind::Path(segs) if segs.len() == 1 => {
+                                                out.insert(segs[0].clone());
+                                            }
+                                            ExprKind::Paren(inner)
+                                            | ExprKind::Await { inner }
+                                            | ExprKind::Unary { expr: inner, .. }
+                                            | ExprKind::Cast { expr: inner, .. } => {
+                                                collect_idents(inner, out);
+                                            }
+                                            ExprKind::Field { object, .. } => {
+                                                collect_idents(object, out);
+                                            }
+                                            ExprKind::Binary { left, right, .. } => {
+                                                collect_idents(left, out);
+                                                collect_idents(right, out);
+                                            }
+                                            ExprKind::Call { callee, args, .. } => {
+                                                collect_idents(callee, out);
+                                                for a in args {
+                                                    collect_idents(a, out);
+                                                }
+                                            }
+                                            ExprKind::If { cond, then_block, else_branch } => {
+                                                collect_idents(cond, out);
+                                                for st in &then_block.stmts {
+                                                    if let StmtKind::Expr(e) | StmtKind::Return(Some(e)) = &st.kind {
+                                                        collect_idents(e, out);
+                                                    }
+                                                }
+                                                if let Some(t) = &then_block.tail {
+                                                    collect_idents(t, out);
+                                                }
+                                                if let Some(eb) = else_branch {
+                                                    collect_idents(eb, out);
+                                                }
+                                            }
+                                            ExprKind::Block(b) => {
+                                                for st in &b.stmts {
+                                                    if let StmtKind::Expr(e) | StmtKind::Return(Some(e)) = &st.kind {
+                                                        collect_idents(e, out);
+                                                    }
+                                                }
+                                                if let Some(t) = &b.tail {
+                                                    collect_idents(t, out);
+                                                }
+                                            }
+                                            _ => {}
+                                        }
+                                    }
+                                    let mut free_vars: std::collections::HashSet<String> = std::collections::HashSet::new();
+                                    collect_idents(body, &mut free_vars);
+                                    for vname in free_vars {
+                                        if let Some(vinfo) = self.scopes.lookup(&vname) {
+                                            if vinfo.is_ref || matches!(vinfo.ty, SemTy::Ref(_)) {
+                                                collector.emit(Diagnostic::error(
+                                                    format!(
+                                                        "cannot capture non-Send reference `{}` in `thread_spawn` closure",
+                                                        vname
+                                                    ),
+                                                    args[0].span,
+                                                ));
+                                            }
+                                        }
+                                    }
+                                }
                                 let aty = self.check_expr(&args[1], collector);
                                 if aty != SemTy::Int && aty != SemTy::Error {
                                     collector.emit(Diagnostic::error(
@@ -3499,7 +3567,19 @@ impl Checker {
                 self.call_ty(&callee_ty, &arg_tys, expr.span, collector)
             }
             ExprKind::Paren(inner) => self.check_expr(inner, collector),
-            ExprKind::Await { inner } => self.check_expr(inner, collector),
+            ExprKind::Await { inner } => {
+                let res = self.check_expr(inner, collector);
+                for (target, borrower) in self.scopes.active_local_borrows() {
+                    collector.emit(Diagnostic::error(
+                        format!(
+                            "cannot hold borrow `{}` of local `{}` across an `.await` point",
+                            borrower, target
+                        ),
+                        expr.span,
+                    ));
+                }
+                res
+            }
             ExprKind::Field { object, name } => {
                 let pushed_ctx = if self.field_read_ctx.is_none() {
                     if let Some((base, path)) = Self::extract_field_path(expr) {
