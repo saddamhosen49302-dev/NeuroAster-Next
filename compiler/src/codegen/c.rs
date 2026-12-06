@@ -1,4 +1,4 @@
-﻿//! The C emitter.
+//! The C emitter.
 
 use crate::ast::{Pattern,
     BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, StructDef, Ty, TyKind, UnOp,
@@ -109,21 +109,65 @@ const ASTER_STR_RUNTIME_HELPERS: &str = r#"#include <stdlib.h>
 #include <stdio.h>
 #include <stdint.h>
 
+#define ASTER_SLAB_SLOT_SIZE 128
+#define ASTER_SLAB_SLOTS 1024
+
+static __thread char aster_slab_buf[ASTER_SLAB_SLOTS][ASTER_SLAB_SLOT_SIZE];
+static __thread uint16_t aster_slab_free_stack[ASTER_SLAB_SLOTS];
+static __thread int aster_slab_top = -1;
+static __thread int aster_slab_init_done = 0;
+
+__attribute__((unused)) static inline void aster_slab_ensure_init(void) {
+    if (__builtin_expect(!aster_slab_init_done, 0)) {
+        for (int i = 0; i < ASTER_SLAB_SLOTS; i++) {
+            aster_slab_free_stack[i] = (uint16_t)(ASTER_SLAB_SLOTS - 1 - i);
+        }
+        aster_slab_top = ASTER_SLAB_SLOTS - 1;
+        aster_slab_init_done = 1;
+    }
+}
+
+__attribute__((unused)) static inline void* aster_fast_malloc(size_t n) {
+    if (__builtin_expect(n <= ASTER_SLAB_SLOT_SIZE, 1)) {
+        aster_slab_ensure_init();
+        if (__builtin_expect(aster_slab_top >= 0, 1)) {
+            uint16_t idx = aster_slab_free_stack[aster_slab_top--];
+            return (void*)aster_slab_buf[idx];
+        }
+    }
+    return malloc(n);
+}
+
+__attribute__((unused)) static inline void aster_fast_free(void* p) {
+    if (!p) return;
+    uintptr_t addr = (uintptr_t)p;
+    uintptr_t base = (uintptr_t)&aster_slab_buf[0][0];
+    uintptr_t end  = base + (uintptr_t)(ASTER_SLAB_SLOTS * ASTER_SLAB_SLOT_SIZE);
+    if (__builtin_expect(addr >= base && addr < end, 1)) {
+        uint16_t idx = (uint16_t)((addr - base) / ASTER_SLAB_SLOT_SIZE);
+        aster_slab_free_stack[++aster_slab_top] = idx;
+        return;
+    }
+    free(p);
+}
+
+#define free(p) aster_fast_free(p)
+
 __attribute__((unused)) static char* aster_strdup(const char* s) {
     size_t n = strlen(s) + 1;
-    char* p = (char*)malloc(n);
+    char* p = (char*)aster_fast_malloc(n);
     if (p) memcpy(p, s, n);
     return p;
 }
 
 __attribute__((unused)) static char* aster_int_to_string(int64_t n) {
-    char* buf = (char*)malloc(32);
+    char* buf = (char*)aster_fast_malloc(32);
     if (buf) snprintf(buf, 32, "%ld", (long)n);
     return buf;
 }
 
 __attribute__((unused)) static char* aster_float_to_string(double f) {
-    char* buf = (char*)malloc(64);
+    char* buf = (char*)aster_fast_malloc(64);
     if (buf) snprintf(buf, 64, "%g", f);
     return buf;
 }
@@ -135,7 +179,7 @@ __attribute__((unused)) static char* aster_bool_to_string(int b) {
 __attribute__((unused)) static char* aster_strcat(const char* a, const char* b) {
     size_t al = strlen(a);
     size_t bl = strlen(b);
-    char* r = (char*)malloc(al + bl + 1);
+    char* r = (char*)aster_fast_malloc(al + bl + 1);
     if (r) { memcpy(r, a, al); memcpy(r + al, b, bl + 1); }
     return r;
 }
@@ -143,7 +187,23 @@ __attribute__((unused)) static char* aster_strcat(const char* a, const char* b) 
 __attribute__((unused)) static char* aster_strcat_inplace(char* a, const char* b) {
     size_t al = a ? strlen(a) : 0;
     size_t bl = strlen(b);
-    char* r = (char*)realloc(a, al + bl + 1);
+    size_t total = al + bl + 1;
+    uintptr_t addr = (uintptr_t)a;
+    uintptr_t base = (uintptr_t)&aster_slab_buf[0][0];
+    uintptr_t end  = base + (uintptr_t)(ASTER_SLAB_SLOTS * ASTER_SLAB_SLOT_SIZE);
+    if (a && addr >= base && addr < end) {
+        if (total <= ASTER_SLAB_SLOT_SIZE) {
+            memcpy(a + al, b, bl + 1);
+            return a;
+        }
+        char* r = (char*)malloc(total);
+        if (!r) return a;
+        memcpy(r, a, al);
+        memcpy(r + al, b, bl + 1);
+        aster_fast_free(a);
+        return r;
+    }
+    char* r = (char*)realloc(a, total);
     if (!r) return a;
     memcpy(r + al, b, bl + 1);
     return r;
