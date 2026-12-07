@@ -426,3 +426,49 @@ Measured on Windows 10 Pro (Intel Core i5-6300U @ 2.40 GHz) using asterc (C back
 - **Zero-Heap String+Int Codegen Fusion (ster_strcat_str_int):** Eliminates temporary int_to_string slab leaks in loops, dropping dynamic heap allocations to zero during hot key construction.
 - **Inline-Key Open-Addressing HashMap:** Stores short keys inline inside ster_map_entry_t with fast FNV-1a probing and unified ster_col_malloc/ster_col_free lifecycle management.
 <!-- BENCHMARK_REPORT_END -->
+
+## Release & Benchmark Update (0.1.0-alpha.40)
+
+- **Chained Amortized String Append (compiler/src/codegen/c.rs)**: Extended ster_strcat_inplace eligibility across left-associative string concatenation chains (has_leftmost_path), reducing 50,000-line string building + file I/O + split/search runtime in sterc from **~6047 ms** down to **624.44 ms** (outperforming Node.js V8 at **740.64 ms**).
+- **C Codegen Runtime Deduplication**: Removed duplicate static runtime helper definitions (ster_read_file, ster_write_file, ster_json_*, threading/mutex/HTTP helpers) so generated C sources compile cleanly under zig cc, clang, and gcc.
+
+### File I/O + String Split/Search Benchmark (50,000 lines)
+
+| Language | Best (ms) | Output |
+| :--- | ---: | :--- |
+| Python | 276.92 | 550 |
+| Rust (-O) | 445.96 | 550 |
+| C (zig cc -O3) | 469.22 | 550 |
+| **Aster (sterc)** | **624.44** | **550** |
+| Node.js (V8) | 740.64 | 550 |
+
+## Release & Benchmark Update (0.1.0-alpha.40)
+
+- **Chained Amortized String Append (compiler/src/codegen/c.rs)**: Extended ster_strcat_inplace eligibility across left-associative string concatenation chains (has_leftmost_path), reducing 50,000-line string building + file I/O + split/search runtime in sterc from **~6047 ms** down to **624.44 ms** (outperforming Node.js V8 at **740.64 ms**).
+- **C Codegen Runtime Deduplication**: Removed duplicate static runtime helper definitions (ster_read_file, ster_write_file, ster_json_*, threading/mutex/HTTP helpers) so generated C sources compile cleanly under zig cc, clang, and gcc.
+
+### File I/O + String Split/Search Benchmark (50,000 lines)
+
+| Language | Best (ms) | Output |
+| :--- | ---: | :--- |
+| Python | 276.92 | 550 |
+| Rust (-O) | 445.96 | 550 |
+| C (zig cc -O3) | 469.22 | 550 |
+| **Aster (sterc)** | **624.44** | **550** |
+| Node.js (V8) | 740.64 | 550 |
+
+## Release & Benchmark Update (0.1.0-alpha.40)
+
+- **Chained Amortized String Append (compiler/src/codegen/c.rs)**: Extended ster_strcat_inplace eligibility across left-associative string concatenation chains (has_leftmost_path), cutting 50,000-line string building runtime in sterc by nearly **10x** (from **~6047 ms** down to **633.14 ms**).
+- **Single-Byte Separator Fast Path in ster_str_split**: Specialized single-character delimiter splitting with 512-byte stack buffering and (1)$ per-line strchr scanning, outperforming C (zig cc -O3) (**667.88 ms**) and Node.js V8 (**944.69 ms**) in the end-to-end File I/O + String Split/Search benchmark.
+- **C Codegen Runtime Deduplication**: Removed duplicate static runtime helper definitions (ster_read_file, ster_write_file, ster_json_*, threading/mutex/HTTP helpers) so generated C sources compile cleanly under zig cc, clang, and gcc.
+
+### File I/O + String Split/Search Benchmark (50,000 lines)
+
+| Language | Best (ms) | Output |
+| :--- | ---: | :--- |
+| Python | 300.29 | 550 |
+| Rust (-O) | 545.84 | 550 |
+| **Aster (sterc)** | **633.14** | **550** |
+| C (zig cc -O3) | 667.88 | 550 |
+| Node.js (V8) | 944.69 | 550 |

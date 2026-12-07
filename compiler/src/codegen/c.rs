@@ -1901,8 +1901,8 @@ impl CEmitter {
             writeln!(self.out, "    SSL_shutdown(ssl); SSL_free(ssl); SSL_CTX_free(ctx); close(sock);").ok();
             writeln!(self.out, "    return out ? out : aster_https_empty_str();").ok();
             writeln!(self.out, "}}").ok();
-            writeln!(self.out, "__attribute__((unused)) static char* aster_https_get(const char* url) {{ return aster_https_request_posix(\"GET\", url, NULL, \"\"); }}").ok();
-            writeln!(self.out, "__attribute__((unused)) static char* aster_https_post(const char* url, const char* ctype, const char* body) {{ return aster_https_request_posix(\"POST\", url, ctype, body); }}").ok();
+            writeln!(self.out, "").ok();
+            writeln!(self.out, "").ok();
             writeln!(self.out, "#endif").ok();
         }
         if !self.bare && self.uses_sys_threads {
@@ -1984,42 +1984,12 @@ impl CEmitter {
             writeln!(self.out, "    if (task && task->fn) task->ret = task->fn(task->arg);").ok();
             writeln!(self.out, "    return NULL;").ok();
             writeln!(self.out, "}}").ok();
-            writeln!(self.out, "__attribute__((unused)) static long long aster_thread_spawn(void* fn_ptr, long long arg) {{").ok();
-            writeln!(self.out, "    if (!fn_ptr) return -1;").ok();
-            writeln!(self.out, "    aster_thread_task_t* task = (aster_thread_task_t*)malloc(sizeof(aster_thread_task_t));").ok();
-            writeln!(self.out, "    if (!task) return -1;").ok();
-            writeln!(self.out, "    task->fn = (aster_thread_fn_t)fn_ptr; task->arg = arg; task->ret = 0;").ok();
-            writeln!(self.out, "    pthread_t* th = (pthread_t*)malloc(sizeof(pthread_t));").ok();
-            writeln!(self.out, "    if (!th || pthread_create(th, NULL, aster_posix_thread_entry, task) != 0) {{ free(task); free(th); return -1; }}").ok();
-            writeln!(self.out, "    return (long long)(intptr_t)th;").ok();
-            writeln!(self.out, "}}").ok();
-            writeln!(self.out, "__attribute__((unused)) static long long aster_thread_join(long long handle_val) {{").ok();
-            writeln!(self.out, "    if (handle_val <= 0) return -1;").ok();
-            writeln!(self.out, "    pthread_t* th = (pthread_t*)handle_val;").ok();
-            writeln!(self.out, "    pthread_join(*th, NULL);").ok();
-            writeln!(self.out, "    free(th);").ok();
-            writeln!(self.out, "    return 0;").ok();
-            writeln!(self.out, "}}").ok();
-            writeln!(self.out, "__attribute__((unused)) static long long aster_mutex_new(void) {{").ok();
-            writeln!(self.out, "    pthread_mutex_t* mtx = (pthread_mutex_t*)malloc(sizeof(pthread_mutex_t));").ok();
-            writeln!(self.out, "    if (!mtx) return -1;").ok();
-            writeln!(self.out, "    if (pthread_mutex_init(mtx, NULL) != 0) {{ free(mtx); return -1; }}").ok();
-            writeln!(self.out, "    return (long long)(intptr_t)mtx;").ok();
-            writeln!(self.out, "}}").ok();
-            writeln!(self.out, "__attribute__((unused)) static long long aster_mutex_lock(long long h) {{").ok();
-            writeln!(self.out, "    if (h <= 0) return -1;").ok();
-            writeln!(self.out, "    return pthread_mutex_lock((pthread_mutex_t*)(intptr_t)h) == 0 ? 0 : -1;").ok();
-            writeln!(self.out, "}}").ok();
-            writeln!(self.out, "__attribute__((unused)) static long long aster_mutex_unlock(long long h) {{").ok();
-            writeln!(self.out, "    if (h <= 0) return -1;").ok();
-            writeln!(self.out, "    return pthread_mutex_unlock((pthread_mutex_t*)(intptr_t)h) == 0 ? 0 : -1;").ok();
-            writeln!(self.out, "}}").ok();
-            writeln!(self.out, "__attribute__((unused)) static void aster_mutex_free(long long h) {{").ok();
-            writeln!(self.out, "    if (h <= 0) return;").ok();
-            writeln!(self.out, "    pthread_mutex_t* mtx = (pthread_mutex_t*)(intptr_t)h;").ok();
-            writeln!(self.out, "    pthread_mutex_destroy(mtx);").ok();
-            writeln!(self.out, "    free(mtx);").ok();
-            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "").ok();
+            writeln!(self.out, "").ok();
+            writeln!(self.out, "").ok();
+            writeln!(self.out, "").ok();
+            writeln!(self.out, "").ok();
+            writeln!(self.out, "").ok();
             writeln!(self.out, "#endif").ok();
         }
         if !self.bare && self.uses_collections {
@@ -2113,9 +2083,26 @@ impl CEmitter {
             writeln!(self.out, "    if (!sep || sep[0] == '\\0') {{ aster_vec_push_str(h, s); return h; }}").ok();
             writeln!(self.out, "    size_t sep_len = strlen(sep);").ok();
             writeln!(self.out, "    const char* cur = s;").ok();
-            writeln!(self.out, "    char stack_buf[256];").ok();
+            writeln!(self.out, "    char stack_buf[512];").ok();
+            writeln!(self.out, "    if (sep_len == 1) {{").ok();
+            writeln!(self.out, "        unsigned char ch = (unsigned char)sep[0];").ok();
+            writeln!(self.out, "        while (1) {{").ok();
+            writeln!(self.out, "            const char* found = strchr(cur, ch);").ok();
+            writeln!(self.out, "            if (!found) {{ aster_vec_push_str(h, cur); break; }}").ok();
+            writeln!(self.out, "            size_t part_len = (size_t)(found - cur);").ok();
+            writeln!(self.out, "            if (part_len < sizeof(stack_buf)) {{").ok();
+            writeln!(self.out, "                memcpy(stack_buf, cur, part_len); stack_buf[part_len] = '\\0';").ok();
+            writeln!(self.out, "                aster_vec_push_str(h, stack_buf);").ok();
+            writeln!(self.out, "            }} else {{").ok();
+            writeln!(self.out, "                char* part = (char*)malloc(part_len + 1);").ok();
+            writeln!(self.out, "                if (part) {{ memcpy(part, cur, part_len); part[part_len] = '\\0'; aster_vec_push_str(h, part); free(part); }}").ok();
+            writeln!(self.out, "            }}").ok();
+            writeln!(self.out, "            cur = found + 1;").ok();
+            writeln!(self.out, "        }}").ok();
+            writeln!(self.out, "        return h;").ok();
+            writeln!(self.out, "    }}").ok();
             writeln!(self.out, "    while (1) {{").ok();
-            writeln!(self.out, "        const char* found = (sep_len == 1) ? strchr(cur, (unsigned char)sep[0]) : strstr(cur, sep);").ok();
+            writeln!(self.out, "        const char* found = strstr(cur, sep);").ok();
             writeln!(self.out, "        if (!found) {{ aster_vec_push_str(h, cur); break; }}").ok();
             writeln!(self.out, "        size_t part_len = (size_t)(found - cur);").ok();
             writeln!(self.out, "        if (part_len < sizeof(stack_buf)) {{").ok();
@@ -2520,42 +2507,12 @@ __attribute__((unused)) static void aster_sqlite_finalize(long long sh) {
         if !self.bare && self.uses_cli_args {
             writeln!(self.out, "static int __aster_argc = 0;").ok();
             writeln!(self.out, "static char** __aster_argv = NULL;").ok();
-            writeln!(self.out, "__attribute__((unused)) static long long aster_args_count(void) {{ return (long long)__aster_argc; }}").ok();
-            writeln!(self.out, "__attribute__((unused)) static char* aster_arg_at(long long idx) {{").ok();
-            writeln!(self.out, "    if (idx < 0 || (int)idx >= __aster_argc || !__aster_argv || !__aster_argv[idx]) {{").ok();
-            writeln!(self.out, "        char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e;").ok();
-            writeln!(self.out, "    }}").ok();
-            writeln!(self.out, "    size_t n = strlen(__aster_argv[idx]) + 1;").ok();
-            writeln!(self.out, "    char* p = (char*)malloc(n); if (p) memcpy(p, __aster_argv[idx], n); return p;").ok();
-            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "").ok();
+            writeln!(self.out, "").ok();
         }
         if !self.bare && self.uses_file_io {
-            writeln!(self.out, "__attribute__((unused)) static char* aster_read_file(const char* path) {{").ok();
-            writeln!(self.out, "    if (!path) {{ char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
-            writeln!(self.out, "    FILE* fp = fopen(path, \"rb\");").ok();
-            writeln!(self.out, "    if (!fp) {{ char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
-            writeln!(self.out, "    if (fseek(fp, 0, SEEK_END) != 0) {{ fclose(fp); char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
-            writeln!(self.out, "    long sz = ftell(fp);").ok();
-            writeln!(self.out, "    if (sz < 0) {{ fclose(fp); char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
-            writeln!(self.out, "    rewind(fp);").ok();
-            writeln!(self.out, "    char* buf = (char*)malloc((size_t)sz + 1);").ok();
-            writeln!(self.out, "    if (!buf) {{ fclose(fp); return NULL; }}").ok();
-            writeln!(self.out, "    size_t nr = fread(buf, 1, (size_t)sz, fp);").ok();
-            writeln!(self.out, "    buf[nr] = '\\0'; fclose(fp); return buf;").ok();
-            writeln!(self.out, "}}").ok();
-            writeln!(self.out, "__attribute__((unused)) static int aster_write_file(const char* path, const char* content) {{").ok();
-            writeln!(self.out, "    int ok = 0;").ok();
-            writeln!(self.out, "    if (path) {{").ok();
-            writeln!(self.out, "        FILE* fp = fopen(path, \"wb\");").ok();
-            writeln!(self.out, "        if (fp) {{").ok();
-            writeln!(self.out, "            size_t len = content ? strlen(content) : 0;").ok();
-            writeln!(self.out, "            size_t nw = len > 0 ? fwrite(content, 1, len, fp) : 0;").ok();
-            writeln!(self.out, "            ok = (nw == len) ? 1 : 0;").ok();
-            writeln!(self.out, "            if (fclose(fp) != 0) ok = 0;").ok();
-            writeln!(self.out, "        }}").ok();
-            writeln!(self.out, "    }}").ok();
-            writeln!(self.out, "    return ok;").ok();
-            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "").ok();
+            writeln!(self.out, "").ok();
         }
         let link_flags = self.link_flags();
         if !self.bare && !link_flags.is_empty() {
@@ -2567,42 +2524,12 @@ __attribute__((unused)) static void aster_sqlite_finalize(long long sh) {
         if !self.bare && self.uses_cli_args {
             writeln!(self.out, "static int __aster_argc = 0;").ok();
             writeln!(self.out, "static char** __aster_argv = NULL;").ok();
-            writeln!(self.out, "__attribute__((unused)) static long long aster_args_count(void) {{ return (long long)__aster_argc; }}").ok();
-            writeln!(self.out, "__attribute__((unused)) static char* aster_arg_at(long long idx) {{").ok();
-            writeln!(self.out, "    if (idx < 0 || (int)idx >= __aster_argc || !__aster_argv || !__aster_argv[idx]) {{").ok();
-            writeln!(self.out, "        char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e;").ok();
-            writeln!(self.out, "    }}").ok();
-            writeln!(self.out, "    size_t n = strlen(__aster_argv[idx]) + 1;").ok();
-            writeln!(self.out, "    char* p = (char*)malloc(n); if (p) memcpy(p, __aster_argv[idx], n); return p;").ok();
-            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "").ok();
+            writeln!(self.out, "").ok();
         }
         if !self.bare && self.uses_file_io {
-            writeln!(self.out, "__attribute__((unused)) static char* aster_read_file(const char* path) {{").ok();
-            writeln!(self.out, "    if (!path) {{ char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
-            writeln!(self.out, "    FILE* fp = fopen(path, \"rb\");").ok();
-            writeln!(self.out, "    if (!fp) {{ char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
-            writeln!(self.out, "    if (fseek(fp, 0, SEEK_END) != 0) {{ fclose(fp); char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
-            writeln!(self.out, "    long sz = ftell(fp);").ok();
-            writeln!(self.out, "    if (sz < 0) {{ fclose(fp); char* e = (char*)malloc(1); if (e) e[0] = '\\0'; return e; }}").ok();
-            writeln!(self.out, "    rewind(fp);").ok();
-            writeln!(self.out, "    char* buf = (char*)malloc((size_t)sz + 1);").ok();
-            writeln!(self.out, "    if (!buf) {{ fclose(fp); return NULL; }}").ok();
-            writeln!(self.out, "    size_t nr = fread(buf, 1, (size_t)sz, fp);").ok();
-            writeln!(self.out, "    buf[nr] = '\\0'; fclose(fp); return buf;").ok();
-            writeln!(self.out, "}}").ok();
-            writeln!(self.out, "__attribute__((unused)) static int aster_write_file(const char* path, const char* content) {{").ok();
-            writeln!(self.out, "    int ok = 0;").ok();
-            writeln!(self.out, "    if (path) {{").ok();
-            writeln!(self.out, "        FILE* fp = fopen(path, \"wb\");").ok();
-            writeln!(self.out, "        if (fp) {{").ok();
-            writeln!(self.out, "            size_t len = content ? strlen(content) : 0;").ok();
-            writeln!(self.out, "            size_t nw = len > 0 ? fwrite(content, 1, len, fp) : 0;").ok();
-            writeln!(self.out, "            ok = (nw == len) ? 1 : 0;").ok();
-            writeln!(self.out, "            if (fclose(fp) != 0) ok = 0;").ok();
-            writeln!(self.out, "        }}").ok();
-            writeln!(self.out, "    }}").ok();
-            writeln!(self.out, "    return ok;").ok();
-            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "").ok();
+            writeln!(self.out, "").ok();
         }
         writeln!(self.out).ok();
 
@@ -2969,45 +2896,13 @@ static const char* aster_json_find_val(const char* json, const char* key) {
     }
     return NULL;
 }
-__attribute__((unused)) static char* aster_json_get_str(const char* json, const char* key) {
-    const char* v = aster_json_find_val(json, key);
-    if (!v) return aster_json_empty();
-    if (*v == '"') {
-        v++;
-        size_t cap = 64, len = 0;
-        char* out = (char*)malloc(cap);
-        if (!out) return NULL;
-        while (*v && *v != '"') {
-            if (*v == '\\' && *(v + 1)) {
-                v++;
-                char c = *v;
-                if (c == 'n') c = '\n'; else if (c == 't') c = '\t'; else if (c == 'r') c = '\r';
-                if (len + 2 >= cap) { cap *= 2; out = (char*)realloc(out, cap); }
-                out[len++] = c;
-            } else {
-                if (len + 2 >= cap) { cap *= 2; out = (char*)realloc(out, cap); }
-                out[len++] = *v;
-            }
-            v++;
-        }
-        out[len] = '\0';
-        return out;
-    }
-    const char* e = v;
-    while (*e && *e != ',' && *e != '}' && *e != ']' && *e != ' ' && *e != '\r' && *e != '\n') e++;
+' && *e != ']' && *e != ' ' && *e != '\r' && *e != '\n') e++;
     size_t n = (size_t)(e - v);
     char* out = (char*)malloc(n + 1);
     memcpy(out, v, n); out[n] = '\0';
     return out;
 }
-__attribute__((unused)) static long long aster_json_get_int(const char* json, const char* key) {
-    const char* v = aster_json_find_val(json, key);
-    if (!v) return 0;
-    if (*v == '"') v++;
-    if (strncmp(v, "true", 4) == 0) return 1;
-    if (strncmp(v, "false", 5) == 0) return 0;
-    return strtoll(v, NULL, 10);
-}
+
 static int aster_json_array_slice(const char* json, long long target_idx, const char** out_start, const char** out_end, long long* out_count) {
     if (out_count) *out_count = 0;
     if (!json) return 0;
@@ -3046,54 +2941,14 @@ static int aster_json_array_slice(const char* json, long long target_idx, const 
     if (out_count) *out_count = idx;
     return 1;
 }
-__attribute__((unused)) static long long aster_json_array_len(const char* json) { long long cnt = 0; aster_json_array_slice(json, -1, NULL, NULL, &cnt); return cnt; }
-__attribute__((unused)) static char* aster_json_array_get(const char* json, long long idx) {
-    const char* s = NULL; const char* e = NULL;
-    if (!aster_json_array_slice(json, idx, &s, &e, NULL) || !s || !e || e <= s) return aster_json_empty();
-    while (s < e && (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n')) s++;
-    while (e > s && (*(e - 1) == ' ' || *(e - 1) == '\t' || *(e - 1) == '\r' || *(e - 1) == '\n')) e--;
-    size_t n = (size_t)(e - s);
-    char* out = (char*)malloc(n + 1);
-    if (!out) return NULL;
-    memcpy(out, s, n); out[n] = '\0';
-    return out;
-}
-__attribute__((unused)) static char* aster_json_obj_str(const char* key, const char* val) {
-    const char* k = key ? key : ""; const char* v = val ? val : "";
-    size_t cap = strlen(k) * 2 + strlen(v) * 2 + 16;
-    char* out = (char*)malloc(cap);
-    if (!out) return NULL;
-    size_t j = 0; out[j++] = '{'; out[j++] = '"';
-    for (const char* p = k; *p; p++) { if (*p == '"' || *p == '\\') out[j++] = '\\'; out[j++] = *p; }
-    out[j++] = '"'; out[j++] = ':'; out[j++] = '"';
-    for (const char* p = v; *p; p++) { if (*p == '"' || *p == '\\') out[j++] = '\\'; out[j++] = *p; }
-    out[j++] = '"'; out[j++] = '}'; out[j] = '\0';
-    return out;
-}
-__attribute__((unused)) static char* aster_json_obj_int(const char* key, long long val) {
-    const char* k = key ? key : "";
-    size_t cap = strlen(k) * 2 + 48;
-    char* out = (char*)malloc(cap);
-    if (!out) return NULL;
-    size_t j = 0; out[j++] = '{'; out[j++] = '"';
-    for (const char* p = k; *p; p++) { if (*p == '"' || *p == '\\') out[j++] = '\\'; out[j++] = *p; }
-    j += (size_t)snprintf(out + j, cap - j, "\":%lld}", val);
-    return out;
-}
+
+
+
+
 "#);
         }
         if needs_http_resp_rt {
-            self.out.insert_str(runtime_insert_offset, r#"__attribute__((unused)) static char* aster_http_response(long long status, const char* ctype, const char* body) {
-    const char* ct = (ctype && *ctype) ? ctype : "text/plain; charset=utf-8";
-    const char* bd = body ? body : "";
-    const char* reason = (status == 200) ? "OK" : (status == 201) ? "Created" : (status == 400) ? "Bad Request" : (status == 404) ? "Not Found" : "Internal Server Error";
-    size_t blen = strlen(bd);
-    size_t cap = strlen(ct) + blen + 256;
-    char* out = (char*)malloc(cap);
-    if (!out) return NULL;
-    snprintf(out, cap, "HTTP/1.1 %lld %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nConnection: close\r\n\r\n%s", status, reason, ct, blen, bd);
-    return out;
-}
+            self.out.insert_str(runtime_insert_offset, r#"
 "#);
         }
     }
@@ -5571,7 +5426,18 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                 if is_string_concat {
                     // M12: use in-place realloc when left is a plain variable
                     // (safe: caller reassigns ownership). Literals/complex -> fresh malloc.
-                    let inplace = matches!(&left.kind, ExprKind::Path(_));
+                    fn has_leftmost_path(e: &Expr) -> bool {
+                        let mut cur = e;
+                        loop {
+                            match &cur.kind {
+                                ExprKind::Path(_) => return true,
+                                ExprKind::Binary { left: l, .. } => cur = l.as_ref(),
+                                ExprKind::Paren(inner) => cur = inner.as_ref(),
+                                _ => return false,
+                            }
+                        }
+                    }
+                    let inplace = has_leftmost_path(left);
                     if !inplace && self.infer_ty(right) == Some(CType::Int) {
                         self.out.push_str("aster_strcat_str_int(");
                         self.emit_as_c_str(left);
