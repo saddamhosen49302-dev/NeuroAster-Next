@@ -181,7 +181,7 @@ __attribute__((unused)) static inline void aster_fast_free(void* p) {
 
 __attribute__((unused)) static char* aster_strdup(const char* s) {
     size_t n = strlen(s) + 1;
-    char* p = (char*)aster_fast_malloc(n);
+    char* p = (char*)aster_col_malloc(n);
     if (p) memcpy(p, s, n);
     return p;
 }
@@ -234,8 +234,9 @@ __attribute__((unused)) static char* aster_strcat(const char* a, const char* b) 
 
 __attribute__((unused)) static char* aster_strcat_inplace(char* a, const char* b) {
     size_t bl = strlen(b);
-    if (!a) {
-        char* r = aster_heap_str_alloc(bl, bl + 1 < 256 ? 256 : (bl + 1) * 2);
+    if (!a || a[0] == '\0') {
+        size_t init_cap = bl + 1 < 256 ? 256 : (bl + 1) * 2;
+        char* r = aster_heap_str_alloc(bl, init_cap);
         if (r) memcpy(r, b, bl + 1);
         return r;
     }
@@ -280,11 +281,10 @@ __attribute__((unused)) static char* aster_strcat_inplace(char* a, const char* b
     }
     size_t al = strlen(a);
     size_t total = al + bl + 1;
-    char* r = aster_heap_str_alloc(al + bl, total * 2);
+    char* r = aster_heap_str_alloc(al + bl, total * 2 < 256 ? 256 : total * 2);
     if (!r) return a;
     memcpy(r, a, al);
     memcpy(r + al, b, bl + 1);
-    free(a);
     return r;
 }
 

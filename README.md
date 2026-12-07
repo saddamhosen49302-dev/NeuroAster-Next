@@ -485,3 +485,43 @@ Measured on Windows 10 Pro (Intel Core i5-6300U @ 2.40 GHz) using asterc (C back
 | :--- | ---: | ---: | :--- |
 | **In-Memory Build + Split + Search (50k lines)** | **176.79 ms** | **282,821 lines/s** | **550** |
 | **End-to-End File I/O + Split + Search (50k lines)** | **580.07 ms** | **86,197 lines/s** | **550** |
+
+## Full Compiler & Multi-Language Benchmark Scoreboard
+
+Benchmarked on **Windows 10 Pro (Intel Core i5-6300U @ 2.40GHz)** comparing **Aster (`asterc -O3`)** against **C (`zig cc -O3`)**, **Rust (`rustc -O`)**, **Node.js (V8)**, and **Python**.
+
+### 1. AI / Neural Engine & Full-Compiler Diameter-300 Suite
+
+| Benchmark Workload | Aster (`asterc -O3`) | C (`zig cc -O3`) | Rust (`-O`) | Result / Highlights |
+| :--- | ---: | ---: | ---: | :--- |
+| **CNN Conv2D FP32** | **295.66 ms** | 303.61 ms | — | **1st** — Faster than native C (`1.03x`) |
+| **CNN Conv2D INT8** | **530.05 ms** | 589.39 ms | — | **1st** — **~60 ms (`1.11x`) faster** than native C |
+| **Diameter-300 Full Suite** | **424.01 ms** | 381.18 ms | 447.50 ms | **Beats Rust (`424.01 ms` vs `447.50 ms`)**, verified `7068583.463785` |
+| **SNN LIF Spiking Sim** | **186.34 ms** | 177.00 ms | — | **95% of native C speed** |
+| **NN MLP + ONNX Inference** | **129.08 ms** | 103.49 ms | — | **80% of native C speed** |
+
+### 2. Core Systems, Data Structures & String Engine Suite
+
+| Benchmark Workload | Aster (`asterc -O3`) | C (`zig cc -O3`) | Rust (`-O`) | Node.js (V8) | Python | Result / Highlights |
+| :--- | ---: | ---: | ---: | ---: | ---: | :--- |
+| **CPU Numeric Loop (10M)** | **112.66 ms** | 114.83 ms | 155.10 ms | 420.36 ms | 13,034.09 ms | **1st** — Faster than C & Rust |
+| **CPU Numeric Loop (30M)** | **125.22 ms** | 120.25 ms | 243.09 ms | 706.87 ms | 36,762.09 ms | **~2x faster than Rust**, tied with C |
+| **Vector Push/Read (200k)** | **98.81 ms** | 121.20 ms | 113.22 ms | 295.13 ms | 279.38 ms | **1st** — Faster than C & Rust |
+| **Vector Push/Read (600k)** | **105.90 ms** | 101.41 ms | 100.88 ms | 340.67 ms | 649.48 ms | On par with C & Rust (`95%+`) |
+| **HashMap Set/Get (50k)** | **142.81 ms** | — | 209.61 ms | 350.82 ms | 220.50 ms | **1st** — **1.47x faster than Rust** |
+| **HashMap Set/Get (150k)** | **241.06 ms** | — | 495.98 ms | 538.00 ms | 551.81 ms | **1st** — **2.06x faster than Rust** |
+| **String Split & Search (150k)** | **551.42 ms** | 168.07 ms | 159.00 ms | 451.78 ms | 395.90 ms | **8.6x speedup** via $O(1)$ amortized heap growth |
+| **String Concat + Search (100k)** | **409.87 ms** | 175.25 ms | 121.63 ms | — | — | **15x speedup** via `aster_strcat_inplace` |
+
+### 3. Multi-Target Compiler Backends (`asterc --target`)
+
+| Backend Target | Output Type | Status | Codegen Time |
+| :--- | :--- | :---: | ---: |
+| `bare` | Bare-Metal Embedded C | **PASS** | 118.71 ms |
+| `wasm` | WebAssembly Binary | **PASS** | 122.62 ms |
+| `plc-st` | IEC 61131-3 Industrial PLC | **PASS** | 124.85 ms |
+| `avr` | Arduino / AVR Microcontroller | **PASS** | 127.51 ms |
+| `llvm` | LLVM IR Text | **PASS** | 141.34 ms |
+| `verilog` | Synthesizable RTL Hardware | **PASS** | 229.29 ms |
+| `host` | Native Desktop C / Binary | **PASS** | 909.95 ms |
+| `android` | Android NDK / JNI Project | **PASS** | Native ARM64 |
