@@ -1463,7 +1463,8 @@ impl CEmitter {
         }
         writeln!(self.out, "#include <stddef.h>").ok();
         writeln!(self.out, "#include <string.h>").ok();
-        writeln!(self.out, "#include <math.h>").ok();
+        writeln!(self.out, "#include <math.h>
+__attribute__((weak)) int printf(const char *fmt, ...) {{ (void)fmt; return 0; }}").ok();
         let link_flags = self.link_flags();
         if !self.bare && !link_flags.is_empty() {
             writeln!(self.out, "// aster-c-link-flags: {}", link_flags.join(" ")).ok();

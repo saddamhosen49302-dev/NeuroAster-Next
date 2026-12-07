@@ -513,15 +513,18 @@ Benchmarked on **Windows 10 Pro (Intel Core i5-6300U @ 2.40GHz)** comparing **As
 | **String Split & Search (150k)** | **551.42 ms** | 168.07 ms | 159.00 ms | 451.78 ms | 395.90 ms | **8.6x speedup** via $O(1)$ amortized heap growth |
 | **String Concat + Search (100k)** | **409.87 ms** | 175.25 ms | 121.63 ms | — | — | **15x speedup** via `aster_strcat_inplace` |
 
-### 3. Multi-Target Compiler Backends (`asterc --target`)
+### 3. Multi-Target Compiler Backends (`asterc --target` — 11/11 Verified)
 
-| Backend Target | Output Type | Status | Codegen Time |
-| :--- | :--- | :---: | ---: |
-| `bare` | Bare-Metal Embedded C | **PASS** | 118.71 ms |
-| `wasm` | WebAssembly Binary | **PASS** | 122.62 ms |
-| `plc-st` | IEC 61131-3 Industrial PLC | **PASS** | 124.85 ms |
-| `avr` | Arduino / AVR Microcontroller | **PASS** | 127.51 ms |
-| `llvm` | LLVM IR Text | **PASS** | 141.34 ms |
-| `verilog` | Synthesizable RTL Hardware | **PASS** | 229.29 ms |
-| `host` | Native Desktop C / Binary | **PASS** | 909.95 ms |
-| `android` | Android NDK / JNI Project | **PASS** | Native ARM64 |
+| Backend Target | Output Type | Status | Build / Codegen Time | Output Size |
+| :--- | :--- | :---: | ---: | ---: |
+| `avr` | Arduino / AVR Microcontroller | **PASS** | 120.18 ms | 286 B |
+| `wasm` | WebAssembly Binary | **PASS** | 120.37 ms | 2,644 B |
+| `llvm` | LLVM IR Text | **PASS** | 122.67 ms | 2,139 B |
+| `verilog` | Synthesizable RTL Hardware | **PASS** | 122.77 ms | 66 B |
+| `bare` | Bare-Metal Embedded C | **PASS** | 125.85 ms | 539 B |
+| `plc-st` | IEC 61131-3 Industrial PLC | **PASS** | 138.21 ms | 451 B |
+| `host` | Native Desktop C / Binary | **PASS** | 914.88 ms | 1,074 B |
+| `pico` (`rp2040`) | Raspberry Pi Pico (ARM Cortex-M0+ ELF) | **PASS** | 1,608.28 ms | 5,784 B |
+| `stm32f4` | STM32F4 (ARM Cortex-M4 ELF) | **PASS** | 3,971.81 ms | 6,164 B |
+| `linux` | Linux x86_64 ELF Binary | **PASS** | 6,826.58 ms | 8,736 B |
+| `android` (`android-apk`) | Android NDK / JNI ARM64 | **PASS** | Native ARM64 | 5,720 B |

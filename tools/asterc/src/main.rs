@@ -18,7 +18,7 @@ fn main() {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Target { Host, Verilog, Llvm, PlcSt, Avr, Wasm, Bare, Android, AndroidApk, Stm32 }
+enum Target { Host, Verilog, Llvm, PlcSt, Avr, Wasm, Bare, Android, AndroidApk, Stm32, Pico, Linux }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Emit { Source, Obj, Exe, Hex, Ast }
@@ -35,6 +35,8 @@ fn parse_target(v: &str) -> Result<Target, String> {
         "android" | "android-so" => Ok(Target::Android),
         "android-apk" | "apk" => Ok(Target::AndroidApk),
         "stm32" | "stm32f4" => Ok(Target::Stm32),
+        "pico" | "rp2040" => Ok(Target::Pico),
+        "linux" => Ok(Target::Linux),
         o => Err(format!("unknown --target value: {}", o)),
     }
 }
@@ -315,6 +317,104 @@ fn run() -> Result<(), String> {
                 Err(_) => {
                     println!("wrote {} (bare C; install arm-none-eabi-gcc to link .elf)", c_path.display());
                 }
+            }
+        }
+        Target::Pico => {
+            let c_src = aster_compiler::codegen::emit_c_bare(&file)
+                .map_err(|d| fmt_diags("C (RP2040/Pico)", &d, &src, &input.display().to_string()))?;
+            let out_path = output.unwrap_or_else(|| input.with_extension("elf"));
+            let c_path = out_path.with_extension("pico.c");
+            fs::write(&c_path, &c_src)
+                .map_err(|e| format!("cannot write {}: {}", c_path.display(), e))?;
+
+            let mcu_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent().unwrap().parent().unwrap()
+                .join("tools").join("mcu-rp2040");
+            let startup_s = mcu_dir.join("startup_rp2040.s");
+            let linker_ld = mcu_dir.join("rp2040.ld");
+
+            let mut arm_cmd = std::process::Command::new("arm-none-eabi-gcc");
+            arm_cmd.args([
+                "-mcpu=cortex-m0plus", "-mthumb", "-mfloat-abi=soft",
+                "-O2", "-ffreestanding", "-nostdlib", "-nostartfiles",
+                "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
+                "-T",
+            ])
+            .arg(&linker_ld)
+            .arg("-I").arg(&mcu_dir)
+            .arg(&startup_s);
+
+            if let Ok(rd) = fs::read_dir(&mcu_dir) {
+                for entry in rd.flatten() {
+                    let p = entry.path();
+                    if p.extension().and_then(|e| e.to_str()) == Some("c") {
+                        arm_cmd.arg(p);
+                    }
+                }
+            }
+            arm_cmd.arg(&c_path).arg("-o").arg(&out_path);
+
+            match arm_cmd.output() {
+                Ok(res) if res.status.success() => {
+                    println!("wrote RP2040/Pico ELF: {}", out_path.display());
+                }
+                Ok(res) => {
+                    let err = String::from_utf8_lossy(&res.stderr);
+                    return Err(format!("arm-none-eabi-gcc failed:\n{}", err));
+                }
+                Err(_) => {
+                    println!("wrote {} (bare C; install arm-none-eabi-gcc to link .elf)", c_path.display());
+                }
+            }
+        }
+        Target::Linux => {
+            let c_src = aster_compiler::codegen::emit_c_with_source(&file, &input.display().to_string(), &src)
+                .map_err(|d| fmt_diags("C (Linux)", &d, &src, &input.display().to_string()))?;
+            let out_path = output.unwrap_or_else(|| {
+                if cfg!(windows) {
+                    input.with_extension("linux.out")
+                } else {
+                    input.with_extension("")
+                }
+            });
+            let c_path = out_path.with_extension("linux.c");
+            fs::write(&c_path, &c_src)
+                .map_err(|e| format!("cannot write {}: {}", c_path.display(), e))?;
+
+            let mut compiled = false;
+            if let Ok(st) = Command::new("zig")
+                .args(["cc", "-target", "x86_64-linux-gnu", "-O3"])
+                .arg(&c_path)
+                .arg("-lm")
+                .arg("-o")
+                .arg(&out_path)
+                .status()
+            {
+                if st.success() { compiled = true; }
+            }
+            if !compiled && !cfg!(windows) {
+                for compiler_bin in ["gcc", "clang", "cc"] {
+                    if let Ok(st) = Command::new(compiler_bin)
+                        .arg("-O3")
+                        .arg(&c_path)
+                        .arg("-lm")
+                        .arg("-o")
+                        .arg(&out_path)
+                        .status()
+                    {
+                        if st.success() {
+                            compiled = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if compiled {
+                println!("wrote Linux binary: {}", out_path.display());
+            } else {
+                fs::copy(&c_path, &out_path).ok();
+                println!("wrote Linux C source: {} (install zig or linux toolchain for ELF binary)", c_path.display());
             }
         }
         Target::Bare => {
