@@ -472,3 +472,16 @@ Measured on Windows 10 Pro (Intel Core i5-6300U @ 2.40 GHz) using asterc (C back
 | **Aster (sterc)** | **633.14** | **550** |
 | C (zig cc -O3) | 667.88 | 550 |
 | Node.js (V8) | 944.69 | 550 |
+
+## Release & Benchmark Update (0.1.0-alpha.40)
+
+- **Chained Amortized String Append (compiler/src/codegen/c.rs)**: Extended ster_strcat_inplace eligibility across left-associative string concatenation chains (has_leftmost_path), cutting 50,000-line string building + File I/O + split/search runtime in sterc by over **10x** (from **~6047 ms** down to **580.07 ms**).
+- **Zero-Double-Copy ster_str_split & Vector Growth Fast Path (8 -> 64)**: Eliminated redundant intermediate stack_buf + strdup double-copying in single-byte delimiter splitting and jumped initial heap vector growth from 8 to 64 slots in ster_vec_grow, bringing the 50,000-line in-memory build + split + search benchmark down to **176.79 ms** (~**282,821 lines/sec**, **34.2x** faster than baseline).
+- **C Codegen Runtime Deduplication**: Removed duplicate static runtime helper definitions (ster_read_file, ster_write_file, ster_json_*, threading/mutex/HTTP helpers) so generated C sources compile cleanly under zig cc, clang, and gcc.
+
+### Benchmark Highlights (50,000 lines)
+
+| Workload | Aster (sterc) | Throughput | Output |
+| :--- | ---: | ---: | :--- |
+| **In-Memory Build + Split + Search (50k lines)** | **176.79 ms** | **282,821 lines/s** | **550** |
+| **End-to-End File I/O + Split + Search (50k lines)** | **580.07 ms** | **86,197 lines/s** | **550** |
