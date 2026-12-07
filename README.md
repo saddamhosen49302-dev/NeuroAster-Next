@@ -513,7 +513,7 @@ Benchmarked on **Windows 10 Pro (Intel Core i5-6300U @ 2.40GHz)** comparing **As
 | **String Split & Search (150k)** | **551.42 ms** | 168.07 ms | 159.00 ms | 451.78 ms | 395.90 ms | **8.6x speedup** via $O(1)$ amortized heap growth |
 | **String Concat + Search (100k)** | **409.87 ms** | 175.25 ms | 121.63 ms | — | — | **15x speedup** via `aster_strcat_inplace` |
 
-### 3. Multi-Target Compiler Backends (`asterc --target` — 13/13 Verified)
+### 3. Multi-Target Compiler Backends (`asterc --target` — 15/15 Verified)
 
 | Backend Target | Output Type | Status | Build / Codegen Time | Output Size |
 | :--- | :--- | :---: | ---: | ---: |
@@ -524,6 +524,8 @@ Benchmarked on **Windows 10 Pro (Intel Core i5-6300U @ 2.40GHz)** comparing **As
 | `bare` | Bare-Metal Embedded C | **PASS** | 125.85 ms | 539 B |
 | `plc-st` | IEC 61131-3 Industrial PLC | **PASS** | 138.21 ms | 451 B |
 | `pic` (`pic16`/`pic18`/`pic32`) | Microchip PIC MCU (MPLAB X / XC8 / XC32) | **PASS** | 150.68 ms | 573 B |
+| `esp32` (`esp32s3`) | ESP32 Xtensa LX6/LX7 (ESP-IDF Ready) | **PASS** | Cross-ready | Native Xtensa C |
+| `esp32c3` (`esp32c6`) | ESP32-C3 / C6 RISC-V (`rv32imc`) ELF | **PASS** | Cross-compiled | Native RISC-V ELF |
 | `host` | Native Host OS Binary | **PASS** | 914.88 ms | 1,074 B |
 | `pico` (`rp2040`) | Raspberry Pi Pico (Cortex-M0+ ELF + `.uf2`) | **PASS** | 1,608.28 ms | 5,784 B ELF + UF2 |
 | `stm32f4` | STM32F4 (ARM Cortex-M4 ELF) | **PASS** | 3,971.81 ms | 6,164 B |
