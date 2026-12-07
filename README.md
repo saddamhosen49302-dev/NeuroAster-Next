@@ -408,3 +408,21 @@ Measured on Windows 10 Pro (Intel Core i5-6300U @ 2.40 GHz) using asterc (C back
 | **100K Integer Loop (5-run avg)** | **200.57 ms** *(~87.93 ms warm)* | ~80 - 90 ms | ~80 - 95 ms | ~95 - 120 ms | ~110 - 160 ms | ~140 - 250 ms |
 | **Combined Loop + JSON + 1K SQLite Batch** | **227.86 ms** | ~110 - 200 ms | ~120 - 210 ms | ~160 - 280 ms | ~180 - 320 ms | ~220 - 400 ms |
 | **Native Bangla Keywords & Built-ins** | **Yes** | No | No | No | No | No |
+
+<!-- BENCHMARK_REPORT_START -->
+## Performance Benchmarks (0.1.0-alpha.40)
+
+### Multi-Language HashMap Benchmark (N = 200,000 insert + lookup, output 119692837920)
+
+| Rank | Language / Runtime | Best Time (ms) | Speedup vs Python | Notes |
+| :---: | :--- | :---: | :---: | :--- |
+| **1** | **Aster (sterc --link -O3)** | **202.38 ms** | **4.00x faster** | Zero-leak ster_strcat_str_int fusion + inline-key open-addressing map |
+| **2** | **Rust (ustc -O)** | **401.40 ms** | 2.02x faster | std::collections::HashMap<String, i64> |
+| **3** | **Node.js (V8)** | **487.24 ms** | 1.66x faster | Native Map |
+| **4** | **C (zig cc -O3)** | **530.43 ms** | 1.53x faster | Open-addressing FNV-1a table |
+| **5** | **Python (dict)** | **809.06 ms** | 1.00x (baseline) | CPython built-in dict |
+
+### Key Runtime & Codegen Highlights (0.1.0-alpha.40)
+- **Zero-Heap String+Int Codegen Fusion (ster_strcat_str_int):** Eliminates temporary int_to_string slab leaks in loops, dropping dynamic heap allocations to zero during hot key construction.
+- **Inline-Key Open-Addressing HashMap:** Stores short keys inline inside ster_map_entry_t with fast FNV-1a probing and unified ster_col_malloc/ster_col_free lifecycle management.
+<!-- BENCHMARK_REPORT_END -->
