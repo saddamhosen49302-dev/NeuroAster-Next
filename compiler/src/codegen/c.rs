@@ -110,12 +110,12 @@ const ASTER_STR_RUNTIME_HELPERS: &str = r#"#include <stdlib.h>
 #include <stdint.h>
 
 #define ASTER_SLAB_SLOT_SIZE 128
-#define ASTER_SLAB_SLOTS 1024
+#define ASTER_SLAB_SLOTS 4096
 
-static __thread char aster_slab_buf[ASTER_SLAB_SLOTS][ASTER_SLAB_SLOT_SIZE];
-static __thread uint16_t aster_slab_free_stack[ASTER_SLAB_SLOTS];
-static __thread int aster_slab_top = -1;
-static __thread int aster_slab_init_done = 0;
+static char aster_slab_buf[ASTER_SLAB_SLOTS][ASTER_SLAB_SLOT_SIZE];
+static uint16_t aster_slab_free_stack[ASTER_SLAB_SLOTS];
+static int aster_slab_top = -1;
+static int aster_slab_init_done = 0;
 
 __attribute__((unused)) static inline void aster_slab_ensure_init(void) {
     if (__builtin_expect(!aster_slab_init_done, 0)) {
@@ -163,18 +163,18 @@ __attribute__((unused)) static inline void aster_fast_free(void* p) {
     uintptr_t end  = base + (uintptr_t)(ASTER_SLAB_SLOTS * ASTER_SLAB_SLOT_SIZE);
     if (__builtin_expect(addr >= base && addr < end, 1)) {
         uint16_t idx = (uint16_t)((addr - base) / ASTER_SLAB_SLOT_SIZE);
-        aster_slab_free_stack[++aster_slab_top] = idx;
+        if (aster_slab_top + 1 < ASTER_SLAB_SLOTS) aster_slab_free_stack[++aster_slab_top] = idx;
         return;
     }
-    if (addr > sizeof(AsterHeapStrHdr) && (addr % _Alignof(AsterHeapStrHdr)) == 0) {
+    if ((addr & 0xFFF) >= sizeof(AsterHeapStrHdr) && (addr % _Alignof(AsterHeapStrHdr)) == 0) {
         AsterHeapStrHdr* hdr = ((AsterHeapStrHdr*)p) - 1;
         if (hdr->magic == ASTER_HEAP_STR_MAGIC) {
             hdr->magic = 0;
-            free(hdr);
+            (free)(hdr);
             return;
         }
     }
-    free(p);
+    (free)(p);
 }
 
 #define free(p) aster_fast_free(p)
@@ -200,6 +200,25 @@ __attribute__((unused)) static char* aster_float_to_string(double f) {
 
 __attribute__((unused)) static char* aster_bool_to_string(int b) {
     return aster_strdup(b ? "true" : "false");
+}
+
+__attribute__((unused)) static char* aster_strcat_str_int(const char* a, int64_t n) {
+    size_t al = strlen(a);
+    char num[32];
+    uint64_t u = (n < 0) ? (uint64_t)(-(n + 1)) + 1ULL : (uint64_t)n;
+    char tmp[24];
+    int tlen = 0;
+    do { tmp[tlen++] = (char)('0' + (u % 10)); u /= 10; } while (u);
+    int bl = 0;
+    if (n < 0) num[bl++] = '-';
+    while (tlen > 0) num[bl++] = tmp[--tlen];
+    num[bl] = '\0';
+    size_t total = al + (size_t)bl + 1;
+    char* r = (total <= ASTER_SLAB_SLOT_SIZE)
+        ? (char*)aster_fast_malloc(total)
+        : aster_heap_str_alloc(al + (size_t)bl, total * 2);
+    if (r) { memcpy(r, a, al); memcpy(r + al, num, (size_t)bl + 1); }
+    return r;
 }
 
 __attribute__((unused)) static char* aster_strcat(const char* a, const char* b) {
@@ -238,7 +257,7 @@ __attribute__((unused)) static char* aster_strcat_inplace(char* a, const char* b
         aster_fast_free(a);
         return r;
     }
-    if (addr > sizeof(AsterHeapStrHdr) && (addr % _Alignof(AsterHeapStrHdr)) == 0) {
+    if ((addr & 0xFFF) >= sizeof(AsterHeapStrHdr) && (addr % _Alignof(AsterHeapStrHdr)) == 0) {
         AsterHeapStrHdr* hdr = ((AsterHeapStrHdr*)a) - 1;
         if (hdr->magic == ASTER_HEAP_STR_MAGIC) {
             size_t new_len = hdr->len + bl;
@@ -2004,10 +2023,10 @@ impl CEmitter {
             writeln!(self.out, "#endif").ok();
         }
         if !self.bare && self.uses_collections {
-            writeln!(self.out, "static __thread char aster_col_slab[512][192];").ok();
-            writeln!(self.out, "static __thread uint16_t aster_col_free_stk[512];").ok();
-            writeln!(self.out, "static __thread int aster_col_top = -1;").ok();
-            writeln!(self.out, "static __thread int aster_col_init = 0;").ok();
+            writeln!(self.out, "static char aster_col_slab[512][192];").ok();
+            writeln!(self.out, "static uint16_t aster_col_free_stk[512];").ok();
+            writeln!(self.out, "static int aster_col_top = -1;").ok();
+            writeln!(self.out, "static int aster_col_init = 0;").ok();
             writeln!(self.out, "static inline void* aster_col_malloc(size_t n) {{").ok();
             writeln!(self.out, "    if (__builtin_expect(n <= 192, 1)) {{").ok();
             writeln!(self.out, "        if (__builtin_expect(!aster_col_init, 0)) {{").ok();
@@ -2022,10 +2041,10 @@ impl CEmitter {
             writeln!(self.out, "    if (!p) return;").ok();
             writeln!(self.out, "    uintptr_t a = (uintptr_t)p, b = (uintptr_t)&aster_col_slab[0][0];").ok();
             writeln!(self.out, "    if (__builtin_expect(a >= b && a < b + (uintptr_t)(512 * 192), 1)) {{").ok();
-            writeln!(self.out, "        aster_col_free_stk[++aster_col_top] = (uint16_t)((a - b) / 192);").ok();
+            writeln!(self.out, "        if (aster_col_top + 1 < 512) aster_col_free_stk[++aster_col_top] = (uint16_t)((a - b) / 192);").ok();
             writeln!(self.out, "        return;").ok();
             writeln!(self.out, "    }}").ok();
-            writeln!(self.out, "    free(p);").ok();
+            writeln!(self.out, "    (free)(p);").ok();
             writeln!(self.out, "}}").ok();
             writeln!(self.out, "static inline char* aster_col_dup(const char* s) {{").ok();
             writeln!(self.out, "    const char* src = s ? s : \"\";").ok();
@@ -2085,7 +2104,7 @@ impl CEmitter {
             writeln!(self.out, "    aster_vec_t* v = (aster_vec_t*)(intptr_t)h;").ok();
             writeln!(self.out, "    if (!v) return;").ok();
             writeln!(self.out, "    for (size_t i = 0; i < v->len; i++) {{ if (v->is_str[i]) aster_col_free((void*)(intptr_t)v->items[i]); }}").ok();
-            writeln!(self.out, "    if (v->items != v->inline_items) {{ free(v->items); free(v->is_str); }}").ok();
+            writeln!(self.out, "    if (v->items != v->inline_items) {{ (free)(v->items); (free)(v->is_str); }}").ok();
             writeln!(self.out, "    aster_col_free(v);").ok();
             writeln!(self.out, "}}").ok();
             writeln!(self.out, "__attribute__((unused)) static long long aster_str_split(const char* s, const char* sep) {{").ok();
@@ -2119,16 +2138,16 @@ impl CEmitter {
             writeln!(self.out, "    return h;").ok();
             writeln!(self.out, "}}").ok();
             writeln!(self.out, "__attribute__((unused)) static long long aster_map_new(void) {{").ok();
-            writeln!(self.out, "    aster_map_t* m = (aster_map_t*)calloc(1, sizeof(aster_map_t));").ok();
-            writeln!(self.out, "    if (!m) return -1;").ok();
-            writeln!(self.out, "    m->cap = 32;").ok();
-            writeln!(self.out, "    m->entries = (aster_map_entry_t*)calloc(m->cap, sizeof(aster_map_entry_t));").ok();
+            writeln!(self.out, "    aster_map_t* m = (aster_map_t*)aster_col_malloc(sizeof(aster_map_t));").ok();
+            writeln!(self.out, "    if (!m) return -1; memset(m, 0, sizeof(aster_map_t));").ok();
+            writeln!(self.out, "    m->cap = 128;").ok();
+            writeln!(self.out, "    m->entries = (aster_map_entry_t*)aster_col_malloc(m->cap * sizeof(aster_map_entry_t)); if (m->entries) memset(m->entries, 0, m->cap * sizeof(aster_map_entry_t));").ok();
             writeln!(self.out, "    return (long long)(intptr_t)m;").ok();
             writeln!(self.out, "}}").ok();
             writeln!(self.out, "static void aster_map_rehash(aster_map_t* m) {{").ok();
             writeln!(self.out, "    size_t ncap = m->cap * 2;").ok();
-            writeln!(self.out, "    aster_map_entry_t* nent = (aster_map_entry_t*)calloc(ncap, sizeof(aster_map_entry_t));").ok();
-            writeln!(self.out, "    if (!nent) return;").ok();
+            writeln!(self.out, "    aster_map_entry_t* nent = (aster_map_entry_t*)aster_col_malloc(ncap * sizeof(aster_map_entry_t));").ok();
+            writeln!(self.out, "    if (!nent) return; memset(nent, 0, ncap * sizeof(aster_map_entry_t));").ok();
             writeln!(self.out, "    size_t mask = ncap - 1;").ok();
             writeln!(self.out, "    for (size_t i = 0; i < m->cap; i++) {{").ok();
             writeln!(self.out, "        if (m->entries[i].used) {{").ok();
@@ -2137,7 +2156,7 @@ impl CEmitter {
             writeln!(self.out, "            nent[idx] = m->entries[i];").ok();
             writeln!(self.out, "        }}").ok();
             writeln!(self.out, "    }}").ok();
-            writeln!(self.out, "    free(m->entries); m->entries = nent; m->cap = ncap;").ok();
+            writeln!(self.out, "    aster_col_free(m->entries); m->entries = nent; m->cap = ncap;").ok();
             writeln!(self.out, "}}").ok();
             writeln!(self.out, "static long long aster_map_put_raw(long long h, const char* key, long long val, int is_str) {{").ok();
             writeln!(self.out, "    aster_map_t* m = (aster_map_t*)(intptr_t)h;").ok();
@@ -2148,7 +2167,7 @@ impl CEmitter {
             writeln!(self.out, "    size_t idx = (size_t)(kh & mask);").ok();
             writeln!(self.out, "    while (m->entries[idx].used) {{").ok();
             writeln!(self.out, "        if (m->entries[idx].hash == kh && strcmp(m->entries[idx].key, key) == 0) {{").ok();
-            writeln!(self.out, "            if (m->entries[idx].is_str) free((void*)(intptr_t)m->entries[idx].val);").ok();
+            writeln!(self.out, "            if (m->entries[idx].is_str) aster_col_free((void*)(intptr_t)m->entries[idx].val);").ok();
             writeln!(self.out, "            m->entries[idx].val = is_str ? (long long)(intptr_t)aster_col_dup((const char*)(intptr_t)val) : val;").ok();
             writeln!(self.out, "            m->entries[idx].is_str = is_str;").ok();
             writeln!(self.out, "            return (long long)m->len;").ok();
@@ -2184,8 +2203,8 @@ impl CEmitter {
             writeln!(self.out, "__attribute__((unused)) static void aster_map_free(long long h) {{").ok();
             writeln!(self.out, "    aster_map_t* m = (aster_map_t*)(intptr_t)h;").ok();
             writeln!(self.out, "    if (!m) return;").ok();
-            writeln!(self.out, "    for (size_t i = 0; i < m->cap; i++) {{ if (m->entries[i].used) {{ free(m->entries[i].key); if (m->entries[i].is_str) free((void*)(intptr_t)m->entries[i].val); }} }}").ok();
-            writeln!(self.out, "    free(m->entries); free(m);").ok();
+            writeln!(self.out, "    for (size_t i = 0; i < m->cap; i++) {{ if (m->entries[i].used) {{ if (m->entries[i].key) aster_col_free(m->entries[i].key); if (m->entries[i].is_str) aster_col_free((void*)(intptr_t)m->entries[i].val); }} }}").ok();
+            writeln!(self.out, "    aster_col_free(m->entries); aster_col_free(m);").ok();
             writeln!(self.out, "}}").ok();
         }
         if !self.bare && self.uses_json {
@@ -5553,15 +5572,23 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
                     // M12: use in-place realloc when left is a plain variable
                     // (safe: caller reassigns ownership). Literals/complex -> fresh malloc.
                     let inplace = matches!(&left.kind, ExprKind::Path(_));
-                    self.out.push_str(if inplace {
-                        "aster_strcat_inplace("
+                    if !inplace && self.infer_ty(right) == Some(CType::Int) {
+                        self.out.push_str("aster_strcat_str_int(");
+                        self.emit_as_c_str(left);
+                        self.out.push_str(", ");
+                        self.emit_expr(right);
+                        self.out.push(')');
                     } else {
-                        "aster_strcat("
-                    });
-                    self.emit_as_c_str(left);
-                    self.out.push_str(", ");
-                    self.emit_as_c_str(right);
-                    self.out.push(')');
+                        self.out.push_str(if inplace {
+                            "aster_strcat_inplace("
+                        } else {
+                            "aster_strcat("
+                        });
+                        self.emit_as_c_str(left);
+                        self.out.push_str(", ");
+                        self.emit_as_c_str(right);
+                        self.out.push(')');
+                    }
                 } else if {
                     let mut r_unwrapped = right.as_ref();
                     while let ExprKind::Paren(inner) = &r_unwrapped.kind {
