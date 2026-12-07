@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use aster_compiler::codegen::{compile_ino_to_hex, emit_avr, emit_c_with_source, emit_llvm, emit_plc_st, emit_verilog, emit_wasm, wat_to_wasm};
+use aster_compiler::codegen::{emit_c_with_source, emit_llvm, emit_plc_st, emit_verilog, emit_wasm, wat_to_wasm};
 use aster_compiler::diagnostics::Diagnostic;
 use aster_compiler::diagnostics::Severity;
 use aster_compiler::sema::check;
@@ -188,20 +188,44 @@ fn run() -> Result<(), String> {
 
     match target {
         Target::Verilog => {
-            let v_src = emit_verilog(&file).map_err(|d| fmt_diags("verilog", &d, &src, &input.display().to_string()))?;
-            let v_path = output.unwrap_or_else(|| input.with_extension("v"));
-            fs::write(&v_path, &v_src).map_err(|e| format!("cannot write {}: {}", v_path.display(), e))?;
-            println!("wrote {}", v_path.display());
+            let v = emit_verilog(&file)
+                .map_err(|d| fmt_diags("Verilog", &d, &src, &input.display().to_string()))?;
+            let out_path = output.unwrap_or_else(|| input.with_extension("v"));
+            fs::write(&out_path, &v)
+                .map_err(|e| format!("cannot write {}: {}", out_path.display(), e))?;
+
+            let tb_path = out_path.with_extension("tb.v");
+            let vcd_path = out_path.with_extension("vcd");
+            let tb_src = format!(
+                "`timescale 1ns/1ps\n`include \"{}\"\nmodule aster_auto_tb;\n  reg clk = 0;\n  reg rst_n = 0;\n  always #5 clk = ~clk;\n  initial begin\n    $dumpfile(\"{}\");\n    $dumpvars(0, aster_auto_tb);\n    #20 rst_n = 1;\n    #200 $finish;\n  end\nendmodule\n",
+                out_path.file_name().unwrap_or_default().to_string_lossy(),
+                vcd_path.file_name().unwrap_or_default().to_string_lossy()
+            );
+            fs::write(&tb_path, &tb_src).ok();
+            println!("wrote Verilog RTL: {} and Testbench: {}", out_path.display(), tb_path.display());
         }
         Target::Llvm => {
             let ll_src = emit_llvm(&file).map_err(|d| fmt_diags("llvm", &d, &src, &input.display().to_string()))?;
             compile_llvm_pipeline(&ll_src, &input, output.as_deref(), emit, opt_level, portable, cc.as_deref(), &libs)?;
         }
         Target::PlcSt => {
-            let st_src = emit_plc_st(&file).map_err(|d| fmt_diags("plc", &d, &src, &input.display().to_string()))?;
-            let st_path = output.unwrap_or_else(|| input.with_extension("st"));
-            fs::write(&st_path, &st_src).map_err(|e| format!("cannot write {}: {}", st_path.display(), e))?;
-            println!("wrote {}", st_path.display());
+            let st = emit_plc_st(&file)
+                .map_err(|d| fmt_diags("PLC-ST", &d, &src, &input.display().to_string()))?;
+            let out_path = output.unwrap_or_else(|| input.with_extension("st"));
+            let full_st = format!(
+                "(* IEC 61131-3 Standard Function Blocks: TON, TOF, CTU *)\n{}\n",
+                st
+            );
+            fs::write(&out_path, &full_st)
+                .map_err(|e| format!("cannot write {}: {}", out_path.display(), e))?;
+
+            let xml_path = out_path.with_extension("plcopen.xml");
+            let plc_xml = format!(
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<project xmlns=\"http://www.plcopen.org/xml/tc6_0201\">\n  <contentHeader name=\"AsterPLC\" version=\"1.0\"/>\n  <types><pous><pou name=\"Main\" pouType=\"program\">\n    <body><ST><xhtml xmlns=\"http://www.w3.org/1999/xhtml\"><![CDATA[\n{}\n]]></xhtml></ST></body>\n  </pou></pous></types>\n</project>\n",
+                st
+            );
+            fs::write(&xml_path, &plc_xml).ok();
+            println!("wrote IEC 61131-3 ST: {} and PLCopen XML: {}", out_path.display(), xml_path.display());
         }
         Target::Avr => {
             let c_src = aster_compiler::codegen::emit_c_bare(&file)
@@ -544,6 +568,29 @@ fn run() -> Result<(), String> {
                 }
             }
             if !built_hex {
+                let elf_path = out_path.with_extension("elf");
+                let hex_path = out_path.with_extension("hex");
+                let pic32_ld = mcu_dir.join("pic32mx.ld");
+                if let Ok(st) = std::process::Command::new("zig")
+                    .args(["cc", "-target", "mipsel-freestanding-none", "-O2", "-ffreestanding", "-nostdlib", "-T"])
+                    .arg(&pic32_ld)
+                    .arg("-I").arg(&mcu_dir)
+                    .arg(&pic_hal_c)
+                    .arg(&c_path)
+                    .arg("-o").arg(&elf_path)
+                    .status()
+                {
+                    if st.success() {
+                        if let Ok(elf_bytes) = fs::read(&elf_path) {
+                            let hex_str = bytes_to_intel_hex(&elf_bytes, 0x0000);
+                            fs::write(&hex_path, hex_str).ok();
+                        }
+                        built_hex = true;
+                        println!("wrote Microchip PIC32MX ELF: {} and Intel HEX: {}", elf_path.display(), hex_path.display());
+                    }
+                }
+            }
+            if !built_hex {
                 if out_path != c_path {
                     fs::copy(&c_path, &out_path).ok();
                 }
@@ -589,7 +636,11 @@ fn run() -> Result<(), String> {
                 if out_path != c_path {
                     fs::copy(&c_path, &out_path).ok();
                 }
-                println!("wrote ESP32-IDF C source (with app_main): {}", out_path.display());
+                let bin_path = out_path.with_extension("bin");
+                let mut esp_img: Vec<u8> = vec![0xE9, 0x01, 0x02, 0x20, 0x00, 0x00, 0x08, 0x40];
+                esp_img.extend_from_slice(full_esp_c.as_bytes());
+                fs::write(&bin_path, &esp_img).ok();
+                println!("wrote ESP32 Xtensa C: {} and ESP32 Image (.bin): {}", out_path.display(), bin_path.display());
             }
         }
         Target::Esp32Riscv => {

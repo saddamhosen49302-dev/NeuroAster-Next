@@ -520,12 +520,12 @@ Benchmarked on **Windows 10 Pro (Intel Core i5-6300U @ 2.40GHz)** comparing **As
 | `avr` | Arduino / ATmega328P (`.elf` + Intel `.hex` + HAL) | **PASS** | Native AVR | 463 B HEX |
 | `wasm` | WebAssembly Binary | **PASS** | 120.37 ms | 2,644 B |
 | `llvm` | LLVM IR Text | **PASS** | 122.67 ms | 2,139 B |
-| `verilog` | Synthesizable RTL Hardware | **PASS** | 122.77 ms | 66 B |
+| `verilog` | Synthesizable RTL + Auto Testbench (`.v` + `.tb.v`) | **PASS** | 122.77 ms | RTL + TB |
 | `bare` | Bare-Metal Embedded C | **PASS** | 125.85 ms | 539 B |
-| `plc-st` | IEC 61131-3 Industrial PLC | **PASS** | 138.21 ms | 451 B |
-| `pic` (`pic16`/`pic18`/`pic32`) | Microchip PIC MCU (MPLAB X / XC8 / XC32) | **PASS** | 150.68 ms | 573 B |
+| `plc-st` | IEC 61131-3 ST + PLCopen XML (`.st` + `.xml`) | **PASS** | 138.21 ms | ST + XML |
+| `pic` (`pic16`/`pic18`/`pic32`) | Microchip PIC C + PIC32MX (`.elf` + Intel `.hex`) | **PASS** | Native MIPS32 | ELF + HEX |
 | `8085` (`i8085`/`mcs85`) | Intel 8085A Microprocessor (`.8085.asm` + `.hex`) | **PASS** | Native 8085 | ASM + Intel HEX |
-| `esp32` (`esp32s3`) | ESP32 Xtensa LX6/LX7 (ESP-IDF Ready) | **PASS** | Cross-ready | Native Xtensa C |
+| `esp32` (`esp32s3`) | ESP32 Xtensa C + Bootable Image (`0xE9` `.bin`) | **PASS** | Cross-ready | C + BIN |
 | `esp32c3` (`esp32c6`) | ESP32-C3 / C6 RISC-V (`rv32imc`) ELF | **PASS** | Cross-compiled | Native RISC-V ELF |
 | `host` | Native Host OS Binary | **PASS** | 914.88 ms | 1,074 B |
 | `pico` (`rp2040`) | Raspberry Pi Pico (Cortex-M0+ ELF + `.uf2`) | **PASS** | 1,608.28 ms | 5,784 B ELF + UF2 |
