@@ -517,7 +517,7 @@ Benchmarked on **Windows 10 Pro (Intel Core i5-6300U @ 2.40GHz)** comparing **As
 
 | Backend Target | Output Type | Status | Build / Codegen Time | Output Size |
 | :--- | :--- | :---: | ---: | ---: |
-| `avr` | Arduino / AVR Microcontroller | **PASS** | 120.18 ms | 286 B |
+| `avr` | Arduino / ATmega328P (`.elf` + Intel `.hex` + HAL) | **PASS** | Native AVR | 463 B HEX |
 | `wasm` | WebAssembly Binary | **PASS** | 120.37 ms | 2,644 B |
 | `llvm` | LLVM IR Text | **PASS** | 122.67 ms | 2,139 B |
 | `verilog` | Synthesizable RTL Hardware | **PASS** | 122.77 ms | 66 B |
