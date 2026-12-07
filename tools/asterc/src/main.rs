@@ -18,7 +18,7 @@ fn main() {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Target { Host, Verilog, Llvm, PlcSt, Avr, Wasm, Bare, Android, AndroidApk, Stm32, Pico, Linux }
+enum Target { Host, Verilog, Llvm, PlcSt, Avr, Wasm, Bare, Android, AndroidApk, Stm32, Pico, Linux, LinuxArm64 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Emit { Source, Obj, Exe, Hex, Ast }
@@ -36,7 +36,8 @@ fn parse_target(v: &str) -> Result<Target, String> {
         "android-apk" | "apk" => Ok(Target::AndroidApk),
         "stm32" | "stm32f4" => Ok(Target::Stm32),
         "pico" | "rp2040" => Ok(Target::Pico),
-        "linux" => Ok(Target::Linux),
+        "linux" | "linux-x64" | "linux-x86_64" => Ok(Target::Linux),
+        "linux-arm64" | "linux-aarch64" | "aarch64-linux" => Ok(Target::LinuxArm64),
         o => Err(format!("unknown --target value: {}", o)),
     }
 }
@@ -322,8 +323,11 @@ fn run() -> Result<(), String> {
         Target::Pico => {
             let c_src = aster_compiler::codegen::emit_c_bare(&file)
                 .map_err(|d| fmt_diags("C (RP2040/Pico)", &d, &src, &input.display().to_string()))?;
-            let out_path = output.unwrap_or_else(|| input.with_extension("elf"));
-            let c_path = out_path.with_extension("pico.c");
+            let req_out = output.unwrap_or_else(|| input.with_extension("uf2"));
+            let is_uf2_req = req_out.extension().and_then(|e| e.to_str()) == Some("uf2");
+            let elf_path = if is_uf2_req { req_out.with_extension("elf") } else { req_out.clone() };
+            let uf2_path = req_out.with_extension("uf2");
+            let c_path = elf_path.with_extension("pico.c");
             fs::write(&c_path, &c_src)
                 .map_err(|e| format!("cannot write {}: {}", c_path.display(), e))?;
 
@@ -352,18 +356,35 @@ fn run() -> Result<(), String> {
                     }
                 }
             }
-            arm_cmd.arg(&c_path).arg("-o").arg(&out_path);
+            arm_cmd.arg(&c_path).arg("-o").arg(&elf_path);
 
             match arm_cmd.output() {
                 Ok(res) if res.status.success() => {
-                    println!("wrote RP2040/Pico ELF: {}", out_path.display());
+                    println!("wrote RP2040/Pico ELF: {}", elf_path.display());
+                    let bin_path = elf_path.with_extension("bin");
+                    let objcopy_ok = std::process::Command::new("arm-none-eabi-objcopy")
+                        .args(["-O", "binary"])
+                        .arg(&elf_path)
+                        .arg(&bin_path)
+                        .status()
+                        .map(|s| s.success())
+                        .unwrap_or(false);
+                    if objcopy_ok {
+                        if let Ok(bin_data) = fs::read(&bin_path) {
+                            let uf2_bytes = build_rp2040_uf2(&bin_data, 0x10000000);
+                            fs::write(&uf2_path, &uf2_bytes)
+                                .map_err(|e| format!("cannot write {}: {}", uf2_path.display(), e))?;
+                            let _ = fs::remove_file(&bin_path);
+                            println!("wrote RP2040/Pico UF2 (drag-and-drop ready): {}", uf2_path.display());
+                        }
+                    }
                 }
                 Ok(res) => {
                     let err = String::from_utf8_lossy(&res.stderr);
                     return Err(format!("arm-none-eabi-gcc failed:\n{}", err));
                 }
                 Err(_) => {
-                    println!("wrote {} (bare C; install arm-none-eabi-gcc to link .elf)", c_path.display());
+                    println!("wrote {} (bare C; install arm-none-eabi-gcc to link .elf/.uf2)", c_path.display());
                 }
             }
         }
@@ -415,6 +436,32 @@ fn run() -> Result<(), String> {
             } else {
                 fs::copy(&c_path, &out_path).ok();
                 println!("wrote Linux C source: {} (install zig or linux toolchain for ELF binary)", c_path.display());
+            }
+        }
+        Target::LinuxArm64 => {
+            let c_src = aster_compiler::codegen::emit_c_with_source(&file, &input.display().to_string(), &src)
+                .map_err(|d| fmt_diags("C (Linux ARM64)", &d, &src, &input.display().to_string()))?;
+            let out_path = output.unwrap_or_else(|| input.with_extension("linux-arm64.out"));
+            let c_path = out_path.with_extension("linux-arm64.c");
+            fs::write(&c_path, &c_src)
+                .map_err(|e| format!("cannot write {}: {}", c_path.display(), e))?;
+
+            let mut compiled = false;
+            if let Ok(st) = Command::new("zig")
+                .args(["cc", "-target", "aarch64-linux-gnu", "-O3"])
+                .arg(&c_path)
+                .arg("-lm")
+                .arg("-o")
+                .arg(&out_path)
+                .status()
+            {
+                if st.success() { compiled = true; }
+            }
+            if compiled {
+                println!("wrote Linux ARM64 (aarch64) binary: {}", out_path.display());
+            } else {
+                fs::copy(&c_path, &out_path).ok();
+                println!("wrote Linux ARM64 C source: {} (install zig for cross-compiled aarch64 ELF)", c_path.display());
             }
         }
         Target::Bare => {
@@ -874,4 +921,36 @@ fn usage() -> Result<(), String> {
     Err("usage: asterc <input.ast> [--format] [--portable] [-O0|-O2|-O3] [--target host|verilog|llvm|plc-st|avr|wasm|bare|android|android-apk|stm32f4] [--emit c|obj|exe|hex] [--mcu uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]".into())
 }
 
+fn build_rp2040_uf2(bin: &[u8], base_addr: u32) -> Vec<u8> {
+    const UF2_MAGIC_START0: u32 = 0x0A324655;
+    const UF2_MAGIC_START1: u32 = 0x9E5D5157;
+    const UF2_MAGIC_FINAL:  u32 = 0x0AB16F30;
+    const UF2_FLAG_FAMILY:  u32 = 0x00002000;
+    const RP2040_FAMILY_ID: u32 = 0xe48bff56;
+    const PAYLOAD_SIZE: usize = 256;
 
+    let num_blocks = bin.len().div_ceil(PAYLOAD_SIZE).max(1) as u32;
+    let mut out = Vec::with_capacity((num_blocks as usize) * 512);
+
+    for block_no in 0..num_blocks {
+        let offset = (block_no as usize) * PAYLOAD_SIZE;
+        let chunk_len = bin.len().saturating_sub(offset).min(PAYLOAD_SIZE);
+        let addr = base_addr.wrapping_add(offset as u32);
+
+        let mut block = [0u8; 512];
+        block[0..4].copy_from_slice(&UF2_MAGIC_START0.to_le_bytes());
+        block[4..8].copy_from_slice(&UF2_MAGIC_START1.to_le_bytes());
+        block[8..12].copy_from_slice(&UF2_FLAG_FAMILY.to_le_bytes());
+        block[12..16].copy_from_slice(&addr.to_le_bytes());
+        block[16..20].copy_from_slice(&(PAYLOAD_SIZE as u32).to_le_bytes());
+        block[20..24].copy_from_slice(&block_no.to_le_bytes());
+        block[24..28].copy_from_slice(&num_blocks.to_le_bytes());
+        block[28..32].copy_from_slice(&RP2040_FAMILY_ID.to_le_bytes());
+        if chunk_len > 0 {
+            block[32..32 + chunk_len].copy_from_slice(&bin[offset..offset + chunk_len]);
+        }
+        block[508..512].copy_from_slice(&UF2_MAGIC_FINAL.to_le_bytes());
+        out.extend_from_slice(&block);
+    }
+    out
+}

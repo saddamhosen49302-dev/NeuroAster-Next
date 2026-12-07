@@ -513,7 +513,7 @@ Benchmarked on **Windows 10 Pro (Intel Core i5-6300U @ 2.40GHz)** comparing **As
 | **String Split & Search (150k)** | **551.42 ms** | 168.07 ms | 159.00 ms | 451.78 ms | 395.90 ms | **8.6x speedup** via $O(1)$ amortized heap growth |
 | **String Concat + Search (100k)** | **409.87 ms** | 175.25 ms | 121.63 ms | — | — | **15x speedup** via `aster_strcat_inplace` |
 
-### 3. Multi-Target Compiler Backends (`asterc --target` — 11/11 Verified)
+### 3. Multi-Target Compiler Backends (`asterc --target` — 12/12 Verified)
 
 | Backend Target | Output Type | Status | Build / Codegen Time | Output Size |
 | :--- | :--- | :---: | ---: | ---: |
@@ -523,8 +523,9 @@ Benchmarked on **Windows 10 Pro (Intel Core i5-6300U @ 2.40GHz)** comparing **As
 | `verilog` | Synthesizable RTL Hardware | **PASS** | 122.77 ms | 66 B |
 | `bare` | Bare-Metal Embedded C | **PASS** | 125.85 ms | 539 B |
 | `plc-st` | IEC 61131-3 Industrial PLC | **PASS** | 138.21 ms | 451 B |
-| `host` | Native Desktop C / Binary | **PASS** | 914.88 ms | 1,074 B |
-| `pico` (`rp2040`) | Raspberry Pi Pico (ARM Cortex-M0+ ELF) | **PASS** | 1,608.28 ms | 5,784 B |
+| `host` | Native Host OS Binary | **PASS** | 914.88 ms | 1,074 B |
+| `pico` (`rp2040`) | Raspberry Pi Pico (Cortex-M0+ ELF + `.uf2`) | **PASS** | 1,608.28 ms | 5,784 B ELF + UF2 |
 | `stm32f4` | STM32F4 (ARM Cortex-M4 ELF) | **PASS** | 3,971.81 ms | 6,164 B |
 | `linux` | Linux x86_64 ELF Binary | **PASS** | 6,826.58 ms | 8,736 B |
+| `linux-arm64` | Linux ARM64 (`aarch64`) ELF Binary | **PASS** | Cross-compiled | Native AArch64 |
 | `android` (`android-apk`) | Android NDK / JNI ARM64 | **PASS** | Native ARM64 | 5,720 B |
