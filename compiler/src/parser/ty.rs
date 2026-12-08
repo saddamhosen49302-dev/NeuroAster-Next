@@ -109,6 +109,39 @@ impl Parser {
         }
 
         let (mut segs, span) = self.parse_path();
+        if segs.len() == 1 && (segs[0] == "Tensor" || segs[0] == "টেনসর") && matches!(self.current(), TokenKind::Lt) {
+            self.bump(); // consume `<`
+            let elem = self.parse_ty();
+            let mut shape = Vec::new();
+            if self.eat(TokenKind::Comma) && self.eat(TokenKind::LBracket) {
+                while !self.at(TokenKind::RBracket) && !self.at(TokenKind::Eof) {
+                    if let TokenKind::IntLit(s) = self.current() {
+                        if let Ok(d) = s.parse::<usize>() {
+                            shape.push(d);
+                        }
+                        self.bump();
+                    } else {
+                        self.error("expected integer dimension in Tensor shape");
+                        self.bump();
+                    }
+                    if !self.eat(TokenKind::Comma) {
+                        break;
+                    }
+                }
+                self.expect(TokenKind::RBracket, "`]`");
+            }
+            let end_span = self.current_span();
+            if !self.eat(TokenKind::Gt) {
+                self.error("expected `>` to close Tensor type arguments");
+            }
+            return Ty::new(
+                TyKind::Tensor {
+                    elem: Box::new(elem),
+                    shape,
+                },
+                span.merge(end_span),
+            );
+        }
         // Struct lifetimes (MVP): parse and discard `<...>` -- e.g., `Parser<'a>`
         if matches!(self.current(), TokenKind::Lt) {
             self.bump();

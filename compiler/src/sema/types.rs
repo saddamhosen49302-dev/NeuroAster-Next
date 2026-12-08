@@ -15,6 +15,8 @@ pub enum SemTy {
     Struct(String),
     Enum(String),
     Ref(Box<SemTy>),
+    Tensor { elem: Box<SemTy>, shape: Vec<usize> },
+    NeuralModule(String),
     Generic(String),
     Error,
 }
@@ -48,6 +50,8 @@ impl fmt::Display for SemTy {
             SemTy::Struct(n) => write!(f, "{}", n),
             SemTy::Enum(name) => write!(f, "{}", name),
             SemTy::Ref(inner) => write!(f, "&{}", inner),
+            SemTy::Tensor { elem, shape } => write!(f, "Tensor<{}, {:?}>", elem, shape),
+            SemTy::NeuralModule(m) => write!(f, "{}", m),
             SemTy::Generic(n) => write!(f, "{}", n),
             SemTy::Error => write!(f, "<error>"),
             SemTy::Fn(params, ret) => {

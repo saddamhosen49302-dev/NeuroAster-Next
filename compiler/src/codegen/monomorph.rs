@@ -1,4 +1,4 @@
-﻿//! Stage D: Monomorphization (generic fn specialization).
+//! Stage D: Monomorphization (generic fn specialization).
 //! D-2a: identity generics + literal args.
 //! D-2b: + variable args (let-literal init + fn params).
 //! D-2c (current): + non-identity bodies (multi-arg fns like add<T>(x,y) { x + y }).
@@ -62,6 +62,7 @@ fn write_ty_mangle_part(ty: &Ty, out: &mut String) {
             out.push_str("_to_");
             write_ty_mangle_part(ret, out);
         }
+        TyKind::Tensor { .. } => out.push_str("tensor"),
         TyKind::Unit => out.push_str("unit"),
     }
 }
@@ -533,6 +534,7 @@ fn substitute_ty(ty: &Ty, gname: &str, concrete: &Ty) -> Ty {
             lifetime: lifetime.clone(),
             inner: Box::new(substitute_ty(inner, gname, concrete)),
         },
+        TyKind::Tensor { elem, shape } => TyKind::Tensor { elem: Box::new(substitute_ty(elem, gname, concrete)), shape: shape.clone() },
         TyKind::Array(inner, _) => {
             TyKind::Array(Box::new(substitute_ty(inner, gname, concrete)), None)
         }
@@ -1384,7 +1386,7 @@ fn rewrite_struct_paths(ty: &mut Ty, spec_map: &HashMap<(String, String), String
         }
     }
     match &mut ty.kind {
-        TyKind::Array(inner, _) | TyKind::Ptr(inner) | TyKind::ConstPtr(inner) => rewrite_struct_paths(inner, spec_map),
+        TyKind::Tensor { elem: inner, .. } | TyKind::Array(inner, _) | TyKind::Ptr(inner) | TyKind::ConstPtr(inner) => rewrite_struct_paths(inner, spec_map),
         TyKind::Ref { inner, .. } => rewrite_struct_paths(inner, spec_map),
         TyKind::Tuple(tys) => for t in tys { rewrite_struct_paths(t, spec_map); },
         TyKind::Fn { params, ret } => {
@@ -1416,7 +1418,7 @@ fn scan_ty(ty: &Ty, generics: &HashMap<String, String>, out: &mut HashMap<String
         }
     }
     match &ty.kind {
-        TyKind::Array(inner, _) | TyKind::Ptr(inner) | TyKind::ConstPtr(inner) => scan_ty(inner, generics, out),
+        TyKind::Tensor { elem: inner, .. } | TyKind::Array(inner, _) | TyKind::Ptr(inner) | TyKind::ConstPtr(inner) => scan_ty(inner, generics, out),
         TyKind::Ref { inner, .. } => scan_ty(inner, generics, out),
         TyKind::Tuple(tys) => for t in tys { scan_ty(t, generics, out); },
         TyKind::Fn { params, ret } => {
@@ -2112,7 +2114,7 @@ fn rewrite_enum_paths(ty: &mut Ty, spec_map: &HashMap<(String, Vec<String>), Str
         }
     }
     match &mut ty.kind {
-        TyKind::Array(inner, _) | TyKind::Ptr(inner) | TyKind::ConstPtr(inner) => rewrite_enum_paths(inner, spec_map),
+        TyKind::Tensor { elem: inner, .. } | TyKind::Array(inner, _) | TyKind::Ptr(inner) | TyKind::ConstPtr(inner) => rewrite_enum_paths(inner, spec_map),
         TyKind::Ref { inner, .. } => rewrite_enum_paths(inner, spec_map),
         TyKind::Tuple(tys) => {
             for t in tys {
@@ -2142,7 +2144,7 @@ fn scan_ty_enum_multi(
         }
     }
     match &ty.kind {
-        TyKind::Array(inner, _) | TyKind::Ptr(inner) | TyKind::ConstPtr(inner) => scan_ty_enum_multi(inner, generics, out),
+        TyKind::Tensor { elem: inner, .. } | TyKind::Array(inner, _) | TyKind::Ptr(inner) | TyKind::ConstPtr(inner) => scan_ty_enum_multi(inner, generics, out),
         TyKind::Ref { inner, .. } => scan_ty_enum_multi(inner, generics, out),
         TyKind::Tuple(tys) => {
             for t in tys {

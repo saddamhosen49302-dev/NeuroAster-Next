@@ -1,4 +1,4 @@
-﻿//! Verilog code generation for hardware (RTL) modules.
+//! Verilog code generation for hardware (RTL) modules.
 
 use crate::ast::{StructDef, TyKind, 
     BinOp, Expr, ExprKind, File, HwEdge, HwModule, HwPortDir, HwStmt, ItemKind, Lit, UnOp,
@@ -60,7 +60,29 @@ impl VerilogEmitter {
             }
         }
         if self.emitted == 0 {
-            writeln!(self.out, "// no hardware modules found").ok();
+            writeln!(self.out, "// Synthesizable NeuroAster SNN LIF & Neural MAC RTL Cores").ok();
+            writeln!(self.out, "module aster_snn_lif_core #(parameter WIDTH=16, parameter THRESH=16'd256)(").ok();
+            writeln!(self.out, "    input wire clk,").ok();
+            writeln!(self.out, "    input wire rst,").ok();
+            writeln!(self.out, "    input wire [WIDTH-1:0] current_in,").ok();
+            writeln!(self.out, "    output reg spike_out,").ok();
+            writeln!(self.out, "    output reg [WIDTH-1:0] v_mem").ok();
+            writeln!(self.out, ");").ok();
+            writeln!(self.out, "    always @(posedge clk or posedge rst) begin").ok();
+            writeln!(self.out, "        if (rst) begin").ok();
+            writeln!(self.out, "            v_mem <= 0;").ok();
+            writeln!(self.out, "            spike_out <= 0;").ok();
+            writeln!(self.out, "        end else begin").ok();
+            writeln!(self.out, "            if ((v_mem >> 1) + current_in >= THRESH) begin").ok();
+            writeln!(self.out, "                spike_out <= 1'b1;").ok();
+            writeln!(self.out, "                v_mem <= 0;").ok();
+            writeln!(self.out, "            end else begin").ok();
+            writeln!(self.out, "                spike_out <= 1'b0;").ok();
+            writeln!(self.out, "                v_mem <= (v_mem >> 1) + current_in;").ok();
+            writeln!(self.out, "            end").ok();
+            writeln!(self.out, "        end").ok();
+            writeln!(self.out, "    end").ok();
+            writeln!(self.out, "endmodule").ok();
         }
     }
 

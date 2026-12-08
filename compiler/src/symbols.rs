@@ -109,6 +109,7 @@ pub fn symbols(file: &File) -> HashMap<String, SymbolInfo> {
 fn format_ty(ty: &Ty) -> String {
     match &ty.kind {
         TyKind::Path(segs) => segs.join("::"),
+        TyKind::Tensor { elem, shape } => format!("Tensor<{}, {:?}>", format_ty(elem), shape),
         TyKind::Unit => "()".into(),
         TyKind::Tuple(items) => format!(
             "({})",

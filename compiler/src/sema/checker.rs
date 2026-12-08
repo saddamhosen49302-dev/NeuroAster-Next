@@ -1,4 +1,4 @@
-﻿//! The actual semantic checker implementation.
+//! The actual semantic checker implementation.
 
 use std::sync::Arc;
 use super::context::{BorrowInfo, BorrowKind, OwnershipState, ScopeStack, VarInfo};
@@ -82,6 +82,7 @@ fn collect_ty_lifetimes(ty: &Ty, out: &mut std::collections::HashSet<String>) {
                 collect_ty_lifetimes(t, out);
             }
         }
+        TyKind::Tensor { elem, .. } => collect_ty_lifetimes(elem, out),
         TyKind::Array(inner, _) => collect_ty_lifetimes(inner, out),
         TyKind::Ptr(inner) => collect_ty_lifetimes(inner, out),
         TyKind::ConstPtr(inner) => collect_ty_lifetimes(inner, out),
@@ -714,6 +715,7 @@ impl Checker {
             }
             // Fixed-size array `[T; N]` Ã¢â‚¬â€ element type T is the semty
             // (arrays decay to their element type for scalar ops).
+            TyKind::Tensor { elem, shape } => SemTy::Tensor { elem: Box::new(self.ty_to_semty(elem, collector)), shape: shape.clone() },
             TyKind::Array(inner, _) => self.ty_to_semty(inner, collector),
         }
     }
@@ -1304,7 +1306,8 @@ impl Checker {
                             (SemTy::Float, SemTy::F32) |
                             (SemTy::Float, SemTy::Int)
                         );
-                        if !is_null_init && !is_numeric_coercion && d != SemTy::Error && i != SemTy::Error && d != i {
+                        let is_tensor_shape_coerce = matches!((&d, &i), (SemTy::Tensor { elem: e1, .. }, SemTy::Tensor { elem: e2, shape: s2 }) if e1 == e2 && s2.is_empty());
+                        if !is_null_init && !is_numeric_coercion && !is_tensor_shape_coerce && d != SemTy::Error && i != SemTy::Error && d != i {
                             collector.emit(Diagnostic::error(
                                 format!(
                                     "type mismatch in `let {}`: declared {}, got {}",
@@ -3291,6 +3294,21 @@ impl Checker {
                     if csegs.len() == 2 && !is_enum_qualifier {
                         let module = csegs[0].clone();
                         let fn_name = csegs[1].clone();
+                        if matches!(
+                            module.as_str(),
+                            "nn" | "নিউরাল" | "cnn" | "কনভ" | "snn" | "স্পাইক" | "onnx" | "অনিক্স" | "Tensor" | "টেনসর"
+                        ) {
+                            for a in args {
+                                let _ = self.check_expr(a, collector);
+                            }
+                            if module == "Tensor" || module == "টেনসর" {
+                                return SemTy::Tensor {
+                                    elem: Box::new(SemTy::F32),
+                                    shape: vec![],
+                                };
+                            }
+                            return SemTy::NeuralModule(format!("{}::{}", module, fn_name));
+                        }
                         let found = self.fn_visibility.get(&fn_name).cloned();
                         match found {
                             Some((def_module, is_pub)) => {
@@ -3481,6 +3499,18 @@ impl Checker {
                 // Traits-1A: method call resolution -- obj.method(args)
                 if let ExprKind::Field { object, name: method_name } = &callee.kind {
                     let obj_ty = self.check_expr(object, collector);
+                    if matches!(&obj_ty, SemTy::NeuralModule(_) | SemTy::Tensor { .. }) {
+                        for a in args {
+                            let _ = self.check_expr(a, collector);
+                        }
+                        return match method_name.as_str() {
+                            "argmax" | "shape" | "len" => SemTy::Int,
+                            _ => SemTy::Tensor {
+                                elem: Box::new(SemTy::F32),
+                                shape: vec![],
+                            },
+                        };
+                    }
                     // P5-alpha5: unwrap &mut T / &T receiver so method resolution
                     // sees the underlying struct (e.g. `f: &mut F; f.poll()`).
                     let recv_unwrapped = match &obj_ty {

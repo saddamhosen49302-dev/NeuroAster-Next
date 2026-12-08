@@ -41,6 +41,7 @@ pub enum TyKind {
         ret: Box<Ty>,
     },
     /// Unit type `()`.
+    Tensor { elem: Box<Ty>, shape: Vec<usize> },
     Unit,
 }
 

@@ -436,6 +436,7 @@ fn format_ty(ty: &Ty, out: &mut String) {
             out.push_str(") -> ");
             format_ty(ret, out);
         }
+        TyKind::Tensor { elem, shape } => { out.push_str("Tensor<"); format_ty(elem, out); out.push_str(&format!(", {:?}>", shape)); }
         TyKind::Unit => out.push_str("()"),
     }
 }
