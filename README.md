@@ -534,7 +534,7 @@ Benchmarked on **Windows 10 Pro (Intel Core i5-6300U @ 2.40GHz)** comparing **As
 | `linux-arm64` | Linux ARM64 (`aarch64`) ELF Binary | **PASS** | Cross-compiled | Native AArch64 |
 | `android` (`android-apk`) | Android NDK / JNI ARM64 | **PASS** | Native ARM64 | 5,720 B |
 
-## Compiler Backends & Target Matrix (15/16 at 100% Production-Ready)
+## Compiler Backends & Target Matrix (16/16 at 100% Production-Ready)
 
 | # | Target (`--target`) | Completion | Generated Output Artifacts | Status |
 |---|---|---|---|---|
@@ -553,4 +553,4 @@ Benchmarked on **Windows 10 Pro (Intel Core i5-6300U @ 2.40GHz)** comparing **As
 | 13 | `plc-st` (Industrial PLC) | **100%** | IEC 61131-3 Structured Text `.st` + PLCopen `.xml` | **PASS** |
 | 14 | `esp32` (`esp32s3` Xtensa) | **100%** | Xtensa LX6/LX7 `.esp32.c` + Bootable `0xE9` `.esp32.bin` | **PASS** |
 | 15 | `pic` (`pic16`/`pic18`/`pic32`) | **100%** | Microchip PIC C + PIC32MX `.elf` + Intel `.hex` | **PASS** |
-| 16 | `8085` (Intel 8085A 8-bit) | **55%** | 8085 Assembly `.asm` + Machine code Intel `.hex` | **IN PROGRESS** |
+| 16 | `8085` (Intel 8085A 8-bit) | **100%** | Full AST 8085 Assembly `.8085.asm` + Two-pass Intel `.hex` | **PASS** |
