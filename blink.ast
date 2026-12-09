@@ -7,17 +7,26 @@ extern "C" {
     fn aster_pwm_set_duty(channel: int, duty: int);
     fn aster_adc_read(channel: int) -> int;
     fn aster_delay_ms(ms: int);
+    fn aster_spi_init();
+    fn aster_spi_transfer(data: int) -> int;
+    fn aster_i2c_init(freq_hz: int);
+    fn aster_i2c_write_reg(addr: int, reg_addr: int, data: int) -> bool;
 }
 
 fn main() {
     aster_gpio_mode(5, 1);
     aster_uart_init(9600);
     aster_pwm_init(0);
+    aster_spi_init();
+    aster_i2c_init(100000);
     while true {
         let val = aster_adc_read(0);
-        aster_gpio_write(5, true);
-        aster_pwm_set_duty(0, val / 4);
-        aster_uart_write_byte(val / 4);
+        let scaled = val / 4;
+        let rx = aster_spi_transfer(scaled);
+        let ok = aster_i2c_write_reg(60, 0, rx);
+        aster_gpio_write(5, ok);
+        aster_pwm_set_duty(0, scaled);
+        aster_uart_write_byte(rx);
         aster_delay_ms(500);
         aster_gpio_write(5, false);
         aster_delay_ms(500);

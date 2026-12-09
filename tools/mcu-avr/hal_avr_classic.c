@@ -10,3 +10,7 @@ void aster_pwm_init(int64_t channel) { (void)channel; DDRB |= (1 << DDB6); TCCR0
 void aster_pwm_set_duty(int64_t channel, int64_t duty) { (void)channel; OCR0A = (uint8_t)duty; }
 int64_t aster_adc_read(int64_t channel) { ADMUX = (uint8_t)((1 << REFS0) | ((uint8_t)channel & 0x07U)); ADCSRA = (1 << ADEN) | (1 << ADPS2) | (1 << ADPS1) | (1 << ADPS0) | (1 << ADSC); while (ADCSRA & (1 << ADSC)) {} return (int64_t)ADC; }
 void aster_delay_ms(int64_t ms) { while (ms-- > 0) { _delay_ms(1); } }
+void aster_spi_init(void) { DDRB |= (1 << DDB2) | (1 << DDB3) | (1 << DDB5); SPCR = (1 << SPE) | (1 << MSTR) | (1 << SPR0); }
+int64_t aster_spi_transfer(int64_t data) { SPDR = (uint8_t)data; while (!(SPSR & (1 << SPIF))) {} return (int64_t)SPDR; }
+void aster_i2c_init(int64_t freq_hz) { uint32_t f = (uint32_t)freq_hz; TWSR = 0; TWBR = (uint8_t)(((F_CPU / f) - 16UL) / 2UL); TWCR = (1 << TWEN); }
+bool aster_i2c_write_reg(int64_t addr, int64_t reg, int64_t data) { TWCR = (1 << TWINT) | (1 << TWSTA) | (1 << TWEN); while (!(TWCR & (1 << TWINT))) {} TWDR = (uint8_t)(((uint8_t)addr << 1) & 0xFEU); TWCR = (1 << TWINT) | (1 << TWEN); while (!(TWCR & (1 << TWINT))) {} if ((TWSR & 0xF8U) != 0x18U) { TWCR = (1 << TWINT) | (1 << TWSTO) | (1 << TWEN); return false; } TWDR = (uint8_t)reg; TWCR = (1 << TWINT) | (1 << TWEN); while (!(TWCR & (1 << TWINT))) {} TWDR = (uint8_t)data; TWCR = (1 << TWINT) | (1 << TWEN); while (!(TWCR & (1 << TWINT))) {} TWCR = (1 << TWINT) | (1 << TWSTO) | (1 << TWEN); return true; }

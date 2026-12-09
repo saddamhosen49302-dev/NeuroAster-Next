@@ -11,4 +11,8 @@ void aster_pwm_init(int64_t channel);
 void aster_pwm_set_duty(int64_t channel, int64_t duty);
 int64_t aster_adc_read(int64_t channel);
 void aster_delay_ms(int64_t ms);
+void aster_spi_init(void);
+int64_t aster_spi_transfer(int64_t data);
+void aster_i2c_init(int64_t freq_hz);
+bool aster_i2c_write_reg(int64_t addr, int64_t reg, int64_t data);
 #endif
