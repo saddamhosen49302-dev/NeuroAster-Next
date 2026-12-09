@@ -67,9 +67,9 @@ adc_base = 0x8120
     let manifest = ModuleResolver::load_manifest(&manifest_path).expect("parse aster.toml");
     assert_eq!(manifest.package.name, "sensor_node_8085");
     assert_eq!(manifest.package.target, CompileTarget::I8085);
-    assert_eq!(manifest.target.i8085.as_ref().unwrap().hal.ppi_base, 0x8100);
-    assert_eq!(manifest.target.i8085.as_ref().unwrap().hal.usart_base, 0x8110);
-    assert_eq!(manifest.target.i8085.as_ref().unwrap().hal.adc_base, 0x8120);
+    assert_eq!(manifest.target.i8085.as_ref().unwrap().hal.as_ref().unwrap().ppi_base, 0x8100);
+    assert_eq!(manifest.target.i8085.as_ref().unwrap().hal.as_ref().unwrap().usart_base, 0x8110);
+    assert_eq!(manifest.target.i8085.as_ref().unwrap().hal.as_ref().unwrap().adc_base, 0x8120);
 
     let mut resolver = ModuleResolver::new(&root, root.join("stdlib"), CompileTarget::I8085);
     let hal = resolver
@@ -181,4 +181,5 @@ fn e2e_rejects_8085_stack_overflow_recursion_and_oob() {
     assert!(codes.contains("E0903"), "missing E0903 stack overflow error");
     assert!(codes.contains("E0904"), "missing E0904 recursion cycle error");
 }
+
 
