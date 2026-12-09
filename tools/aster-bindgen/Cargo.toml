@@ -1,6 +1,6 @@
 [package]
 name = "aster-bindgen"
-version = "0.1.0-alpha.47"
+version = "0.1.0-alpha.50"
 edition = "2021"
 description = "Automatic C header (.h) to Aster FFI binding generator"
 
