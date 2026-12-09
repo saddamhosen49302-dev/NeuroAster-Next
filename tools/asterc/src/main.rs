@@ -1,5 +1,6 @@
 ﻿//! # asterc ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â NeuroAster CLI
 
+mod project_pipeline;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,6 +12,14 @@ use aster_compiler::diagnostics::Severity;
 use aster_compiler::sema::check;
 
 fn main() {
+    let __cli_args: Vec<String> = std::env::args().collect();
+    if let Some(res) = project_pipeline::try_run_manifest_cli(&__cli_args) {
+        if let Err(err) = res {
+            eprintln!("error: {}", err);
+            std::process::exit(1);
+        }
+        return;
+    }
     if let Err(e) = run() {
         eprintln!("error: {}", e);
         std::process::exit(1);
@@ -1798,4 +1807,5 @@ fn bytes_to_intel_hex(bytes: &[u8], start_addr: u16) -> String {
     out.push_str(":00000001FF\n");
     out
 }
+
 
