@@ -3,11 +3,15 @@ extern "C" {
     fn aster_gpio_write(pin: int, high: bool);
     fn aster_uart_init(baud: int);
     fn aster_uart_write_byte(data: int);
+    fn aster_pwm_init(channel: int);
+    fn aster_pwm_set_duty(channel: int, duty: int);
 }
 
 fn main() {
     aster_gpio_mode(5, 1);
     aster_uart_init(9600);
+    aster_pwm_init(0);
     aster_gpio_write(5, true);
-    aster_uart_write_byte(65);
+    aster_pwm_set_duty(0, 128);
+    aster_uart_write_byte(80);
 }
