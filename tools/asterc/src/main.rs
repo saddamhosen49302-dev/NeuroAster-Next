@@ -754,10 +754,89 @@ fn run() -> Result<(), String> {
         Target::Bare => {
             let c_src = aster_compiler::codegen::emit_c_bare(&file)
                 .map_err(|d| fmt_diags("C", &d, &src, &input.display().to_string()))?;
-            let c_path = output.unwrap_or_else(|| input.with_extension("c"));
+            let req_out = output.unwrap_or_else(|| input.with_extension("rv32.elf"));
+            let elf_path = if req_out.extension().and_then(|e| e.to_str()) == Some("c") {
+                req_out.with_extension("elf")
+            } else {
+                req_out.clone()
+            };
+            let c_path = if req_out.extension().and_then(|e| e.to_str()) == Some("c") {
+                req_out.clone()
+            } else {
+                elf_path.with_extension("rv32.c")
+            };
             fs::write(&c_path, &c_src)
                 .map_err(|e| format!("cannot write {}: {}", c_path.display(), e))?;
-            println!("wrote {} (bare, no link)", c_path.display());
+
+            let mcu_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent().unwrap().parent().unwrap()
+                .join("tools").join("mcu-riscv");
+            let startup_s = mcu_dir.join("startup_riscv.s");
+            let linker_ld = mcu_dir.join("riscv32.ld");
+
+            let mut linked = false;
+            for tool in ["riscv32-unknown-elf-gcc", "riscv64-unknown-elf-gcc"] {
+                let mut cmd = std::process::Command::new(tool);
+                cmd.args([
+                    "-march=rv32i_zicsr", "-mabi=ilp32",
+                    "-Os", "-ffreestanding", "-nostdlib", "-nostartfiles",
+                    "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
+                    "-T",
+                ])
+                .arg(&linker_ld)
+                .arg("-I").arg(&mcu_dir)
+                .arg(&startup_s)
+                .arg(&c_path);
+
+                if let Ok(rd) = fs::read_dir(&mcu_dir) {
+                    for entry in rd.flatten() {
+                        let p = entry.path();
+                        if p.extension().and_then(|e| e.to_str()) == Some("c") {
+                            cmd.arg(p);
+                        }
+                    }
+                }
+                cmd.arg("-o").arg(&elf_path);
+
+                if let Ok(res) = cmd.output() {
+                    if !res.status.success() {
+                        let err = String::from_utf8_lossy(&res.stderr);
+                        return Err(format!("{} failed:\n{}", tool, err));
+                    }
+                    println!("wrote RISC-V ELF: {}", elf_path.display());
+                    let bin_path = elf_path.with_extension("bin");
+                    let objcopy = tool.replace("-gcc", "-objcopy");
+                    if std::process::Command::new(&objcopy)
+                        .args(["-O", "binary"])
+                        .arg(&elf_path)
+                        .arg(&bin_path)
+                        .status()
+                        .map(|s| s.success())
+                        .unwrap_or(false)
+                    {
+                        if let Ok(bin_data) = fs::read(&bin_path) {
+                            let mut mem_txt = String::new();
+                            for chunk in bin_data.chunks(4) {
+                                let b0 = chunk.first().copied().unwrap_or(0) as u32;
+                                let b1 = chunk.get(1).copied().unwrap_or(0) as u32;
+                                let b2 = chunk.get(2).copied().unwrap_or(0) as u32;
+                                let b3 = chunk.get(3).copied().unwrap_or(0) as u32;
+                                let word = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
+                                mem_txt.push_str(&format!("{:08x}\n", word));
+                            }
+                            let mem_path = elf_path.with_extension("mem");
+                            fs::write(&mem_path, &mem_txt)
+                                .map_err(|e| format!("cannot write {}: {}", mem_path.display(), e))?;
+                            println!("wrote Verilog $readmemh HEX ({} words): {}", bin_data.len().div_ceil(4), mem_path.display());
+                        }
+                    }
+                    linked = true;
+                    break;
+                }
+            }
+            if !linked {
+                println!("wrote {} (bare RV32I C; install riscv32/riscv64-unknown-elf-gcc to auto-link .elf/.mem)", c_path.display());
+            }
         }
         Target::Host => {
             let c_src = emit_c_with_source(&file, &input.display().to_string(), &src).map_err(|d| fmt_diags("C", &d, &src, &input.display().to_string()))?;

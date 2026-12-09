@@ -11,5 +11,8 @@ arm-none-eabi-size t_stm32.elf
 Write-Host "=== 4. RP2040 / Pico (ARM Cortex-M0+ UF2) ===" -ForegroundColor Cyan
 .\target\release\asterc.exe blink.ast --target pico -o t_pico.uf2
 arm-none-eabi-size t_pico.elf
-Remove-Item -Force t_avr_*, t_stm32.*, t_pico.* -ErrorAction SilentlyContinue
-Write-Host "[PASS] All 4 MCU architectures compiled & linked cleanly!" -ForegroundColor Green
+Write-Host "=== 5. RISC-V Bare-Metal (RV32I ELF + Verilog $readmemh) ===" -ForegroundColor Cyan
+.\target\release\asterc.exe blink.ast --target bare -o t_rv32.elf
+riscv64-unknown-elf-size t_rv32.elf
+Remove-Item -Force t_avr_*, t_stm32.*, t_pico.*, t_rv32.* -ErrorAction SilentlyContinue
+Write-Host "[PASS] All 5 MCU architectures compiled & linked cleanly!" -ForegroundColor Green
