@@ -420,6 +420,10 @@ impl Checker {
                 let t = self.ty_to_semty(ty, collector);
                 self.globals.insert(name.clone(), t);
             }
+            if let ItemKind::Const { name, ty, .. } = &item.kind {
+                let t = self.ty_to_semty(ty, collector);
+                self.globals.insert(name.clone(), t);
+            }
 
             if let ItemKind::Struct(sd) = &item.kind {
                 self.structs.insert(sd.name.clone(), HashMap::new());
@@ -441,6 +445,9 @@ impl Checker {
         for item in &file.items {
             match &item.kind {
                 ItemKind::StaticMut { .. } => {}
+                ItemKind::Const { init, .. } => {
+                    let _ = self.check_expr(init, collector);
+                }
                 ItemKind::Mod(_) => {
                     // File-based mod: silent no-op (loader flattened it)
                 }

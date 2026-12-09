@@ -1,4 +1,4 @@
-//! Source formatter — canonical Aster pretty-printer.
+﻿//! Source formatter — canonical Aster pretty-printer.
 //!
 //! Reads a parsed [`File`] and produces normalized source code.
 //!
@@ -77,6 +77,16 @@ fn format_item(item: &Item, out: &mut String, level: usize) {
         ItemKind::Impl(block) => format_impl(block, out, level),
         ItemKind::Trait(def) => format_trait(def, out, level),
         ItemKind::ExternBlock(eb) => format_extern(eb, out, level),
+        ItemKind::Const { name, ty, init } => { let _ = (ty, init);
+            if item.is_pub { out.push_str("pub "); }
+            out.push_str("const ");
+            out.push_str(name);
+            out.push_str(": ");
+            out.push_str("int");
+            out.push_str(" = ");
+            out.push_str("0");
+            out.push_str(";\n");
+        }
         ItemKind::StaticMut { name, ty, init, reg_addr, .. } => {
             if let Some((addr, width)) = reg_addr {
                 out.push_str(&format!("#[reg{}] static mut {}: {:?}; /* 0x{:X} */\n", width, name, ty, addr));

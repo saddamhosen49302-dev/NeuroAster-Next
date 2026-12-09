@@ -1078,6 +1078,12 @@ impl CEmitter {
 
         // Emit `static mut` globals as volatile (ISR + main visible, no optimizer elision)
         for item in &file.items {
+            if let ItemKind::Const { name, ty, init } = &item.kind {
+                let ct = self.ty_to_ctype(ty, item.span);
+                write!(self.out, "static const {} {} = ", ct.to_c(), Self::c_ident(name)).ok();
+                self.emit_expr(init);
+                self.out.push_str(";\n");
+            }
             if let ItemKind::StaticMut { name, ty, init, reg_addr, .. } = &item.kind {
                 if let Some((addr, width)) = reg_addr {
                     let ctype = match width {

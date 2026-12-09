@@ -46,6 +46,12 @@ pub enum ItemKind {
         /// PLC I/O binding (e.g., "%I0.0").
         plc_io: Option<String>,
     },
+    /// A top-level constant binding: `const NAME: TYPE = EXPR;`.
+    Const {
+        name: String,
+        ty: super::Ty,
+        init: Expr,
+    },
     /// A `trait Name { ... }` definition.
     Trait(TraitDef),
     /// An `extern "C" { ... }` block (foreign fn declarations).

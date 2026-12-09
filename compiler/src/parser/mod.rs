@@ -404,6 +404,23 @@ impl Parser {
                 let io = plc_io_spec.take();
                 self.parse_static_mut(spec, io)
             }
+            TokenKind::Const => {
+                let start = self.current_span();
+                self.bump();
+                let name = self.expect_ident()?;
+                if !self.expect(TokenKind::Colon, "`:`") { return None; }
+                let ty = self.parse_ty();
+                if !self.expect(TokenKind::Assign, "`=`") { return None; }
+                let init = self.parse_expr(0);
+                let end = self.prev_span();
+                let _ = self.eat(TokenKind::Semicolon);
+                Some(Item {
+                    kind: ItemKind::Const { name, ty, init },
+                    is_pub,
+                    source_module: None,
+                    span: start.merge(end),
+                })
+            }
             TokenKind::Enum | TokenKind::EnumBangla => self.parse_enum(),
             TokenKind::Use | TokenKind::UseBangla => self.parse_use(),
             TokenKind::Mod | TokenKind::ModBangla => self.parse_mod(),
