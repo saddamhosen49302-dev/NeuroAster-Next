@@ -1,6 +1,16 @@
 #include "aster_hal.h"
 #include <avr/io.h>
+#include <avr/interrupt.h>
 #include <util/delay.h>
+#define ASTER_MAX_TASKS 8
+typedef struct { void (*fn)(void); uint32_t period; uint32_t last_run; bool active; } aster_task_t;
+static aster_task_t g_tasks[ASTER_MAX_TASKS];
+static volatile uint32_t g_ticks = 0;
+ISR(TIMER2_COMPA_vect) { g_ticks++; }
+void aster_rtos_init(void) { for (uint8_t i = 0; i < ASTER_MAX_TASKS; i++) g_tasks[i].active = false; TCCR2A = (1 << WGM21); TCCR2B = (1 << CS22); OCR2A = (uint8_t)((F_CPU / 64UL / 1000UL) - 1UL); TIMSK2 = (1 << OCIE2A); sei(); }
+int64_t aster_millis(void) { uint32_t t; uint8_t s = SREG; cli(); t = g_ticks; SREG = s; return (int64_t)t; }
+int64_t aster_task_add(void (*fn)(void), int64_t period_ms) { for (uint8_t i = 0; i < ASTER_MAX_TASKS; i++) { if (!g_tasks[i].active) { g_tasks[i].fn = fn; g_tasks[i].period = (uint32_t)period_ms; g_tasks[i].last_run = (uint32_t)aster_millis(); g_tasks[i].active = true; return (int64_t)i; } } return -1; }
+void aster_rtos_run(void) { while (1) { uint32_t now = (uint32_t)aster_millis(); for (uint8_t i = 0; i < ASTER_MAX_TASKS; i++) { if (g_tasks[i].active && (uint32_t)(now - g_tasks[i].last_run) >= g_tasks[i].period) { g_tasks[i].last_run = now; g_tasks[i].fn(); } } } }
 void aster_gpio_mode(int64_t pin, int64_t mode) { uint8_t p = (uint8_t)pin; if (p < 8) { if (mode == 1) DDRB |= (uint8_t)(1U << p); else DDRB &= (uint8_t)~(1U << p); } }
 void aster_gpio_write(int64_t pin, bool high) { uint8_t p = (uint8_t)pin; if (p < 8) { if (high) PORTB |= (uint8_t)(1U << p); else PORTB &= (uint8_t)~(1U << p); } }
 bool aster_gpio_read(int64_t pin) { uint8_t p = (uint8_t)pin; if (p < 8) return (PINB & (uint8_t)(1U << p)) != 0; return false; }

@@ -17,4 +17,8 @@ int64_t aster_spi_transfer(int64_t data);
 void aster_i2c_init(int64_t freq_hz);
 bool aster_i2c_write_reg(int64_t addr, int64_t reg_addr, int64_t data);
 int64_t aster_i2c_read_reg(int64_t addr, int64_t reg_addr);
+void aster_rtos_init(void);
+int64_t aster_millis(void);
+int64_t aster_task_add(void (*fn)(void), int64_t period_ms);
+void aster_rtos_run(void);
 #endif

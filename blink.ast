@@ -1,38 +1,30 @@
 extern "C" {
     fn aster_gpio_mode(pin: int, mode: int);
     fn aster_gpio_write(pin: int, high: bool);
+    fn aster_gpio_read(pin: int) -> bool;
     fn aster_uart_init(baud: int);
     fn aster_uart_write_byte(data: int);
-    fn aster_uart_read_byte() -> int;
-    fn aster_pwm_init(channel: int);
-    fn aster_pwm_set_duty(channel: int, duty: int);
     fn aster_adc_read(channel: int) -> int;
-    fn aster_delay_ms(ms: int);
-    fn aster_spi_init();
-    fn aster_spi_transfer(data: int) -> int;
-    fn aster_i2c_init(freq_hz: int);
-    fn aster_i2c_write_reg(addr: int, reg_addr: int, data: int) -> bool;
-    fn aster_i2c_read_reg(addr: int, reg_addr: int) -> int;
+    fn aster_rtos_init();
+    fn aster_millis() -> int;
 }
 
 fn main() {
     aster_gpio_mode(5, 1);
     aster_uart_init(9600);
-    aster_pwm_init(0);
-    aster_spi_init();
-    aster_i2c_init(100000);
+    aster_rtos_init();
+    let mut t_led = 0;
+    let mut t_uart = 0;
     while true {
-        let cmd = aster_uart_read_byte();
-        let val = aster_adc_read(0);
-        let scaled = val / 4;
-        let rx = aster_spi_transfer(scaled);
-        let ok = aster_i2c_write_reg(60, 0, rx);
-        let sensor = aster_i2c_read_reg(60, 1);
-        aster_gpio_write(5, ok && (sensor >= 0));
-        aster_pwm_set_duty(0, scaled);
-        aster_uart_write_byte(sensor + cmd);
-        aster_delay_ms(500);
-        aster_gpio_write(5, false);
-        aster_delay_ms(500);
+        let now = aster_millis();
+        if (now - t_led) >= 500 {
+            t_led = now;
+            aster_gpio_write(5, !aster_gpio_read(5));
+        }
+        if (now - t_uart) >= 100 {
+            t_uart = now;
+            let val = aster_adc_read(0);
+            aster_uart_write_byte(val / 4);
+        }
     }
 }
