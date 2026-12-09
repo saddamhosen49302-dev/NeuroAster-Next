@@ -446,6 +446,61 @@ impl Parser {
                         );
                         continue;
                     }
+                    // Slice 2: `.min()` / `.max()` on a tracked const-array
+                    // Unrolls to nested min()/max() calls using the existing
+                    // 2-arg builtin (sema-checked, all backends).
+                    if (name == "min" || name == "max") && self.at(TokenKind::LParen) {
+                        if let ExprKind::Path(segs) = &expr.kind {
+                            if segs.len() == 1 {
+                                if let Some(&count) = self.array_lengths.get(&segs[0]) {
+                                    self.bump(); // consume `(`
+                                    self.expect(TokenKind::RParen, "`)`");
+                                    let span = expr.span.merge(self.prev_span());
+                                    let arr_var = segs[0].clone();
+                                    let fn_name = name.clone();
+                                    if count == 0 {
+                                        // Undefined for empty; emit 0 as neutral default
+                                        expr = Expr::new(ExprKind::Lit(Lit::Int("0".into())), span);
+                                    } else if count == 1 {
+                                        expr = Expr::new(
+                                            ExprKind::Index {
+                                                object: Box::new(Expr::new(ExprKind::Path(vec![arr_var.clone()]), span)),
+                                                index: Box::new(Expr::new(ExprKind::Lit(Lit::Int("0".into())), span)),
+                                            },
+                                            span,
+                                        );
+                                    } else {
+                                        // Linear nested: min(v[0], min(v[1], min(v[2], ...)))
+                                        let mut acc = Expr::new(
+                                            ExprKind::Index {
+                                                object: Box::new(Expr::new(ExprKind::Path(vec![arr_var.clone()]), span)),
+                                                index: Box::new(Expr::new(ExprKind::Lit(Lit::Int((count - 1).to_string())), span)),
+                                            },
+                                            span,
+                                        );
+                                        for i in (0..count - 1).rev() {
+                                            let elem = Expr::new(
+                                                ExprKind::Index {
+                                                    object: Box::new(Expr::new(ExprKind::Path(vec![arr_var.clone()]), span)),
+                                                    index: Box::new(Expr::new(ExprKind::Lit(Lit::Int(i.to_string())), span)),
+                                                },
+                                                span,
+                                            );
+                                            acc = Expr::new(
+                                                ExprKind::Call {
+                                                    callee: Box::new(Expr::new(ExprKind::Path(vec![fn_name.clone()]), span)),
+                                                    args: vec![elem, acc],
+                                                },
+                                                span,
+                                            );
+                                        }
+                                        expr = acc;
+                                    }
+                                    continue;
+                                }
+                            }
+                        }
+                    }
                     // Slice 1: `.sum()` on a tracked const-array
                     // Desugars to (v[0] + v[1] + ... + v[N-1]) at parse time.
                     // No closures, no loops, no block expressions — works on
