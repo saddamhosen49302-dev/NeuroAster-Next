@@ -438,7 +438,7 @@ pub fn emit_aster_bindings_from_clang_ast(model: &ClangAstModel) -> String {
     for e in &model.enums {
         out.push_str(&format!("// enum {}\n", e.name));
         for v in &e.variants {
-            out.push_str(&format!("pub fn {}_{}() -> int {{ return {}; }}\n", e.name, v.name, v.value));
+            out.push_str(&format!("pub const {}_{}: int = {};\n", e.name, v.name, v.value));
         }
         out.push('\n');
     }
@@ -578,9 +578,9 @@ mod tests {
         assert!(model.functions[0].params[0].aster_type.starts_with("fn("));
 
         let ast_out = emit_aster_bindings_from_clang_ast(&model);
-        assert!(ast_out.contains("const LedMode_LED_BLINK: i64 = 2;"));
+        assert!(ast_out.contains("pub const LedMode_LED_BLINK: int = 2;"));
         assert!(ast_out.contains("pub struct OuterDevice_InnerConfig"));
-        assert!(ast_out.contains("fn register_handler(cb: fn(i32) /* fn ptr */, tag: str) -> i32;"));
+        assert!(ast_out.contains("fn register_handler(cb: fn(int) /* fn ptr */, tag: str) -> int;"));
     }
 }
 /// Renders a parsed ClangAstModel into Aster FFI bindings.
@@ -591,7 +591,7 @@ pub fn render_clang_model(model: &ClangAstModel) -> String {
     for e in &model.enums {
         out.push_str(&format!("// enum {}\n", e.name));
         for v in &e.variants {
-            out.push_str(&format!("pub fn {}_{}() -> int {{ return {}; }}\n", e.name, v.name, v.value));
+            out.push_str(&format!("pub const {}_{}: int = {};\n", e.name, v.name, v.value));
         }
         out.push('\n');
     }

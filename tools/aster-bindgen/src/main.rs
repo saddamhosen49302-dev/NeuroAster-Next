@@ -70,7 +70,7 @@ mod tests {
     fn generates_bindings_from_c_header() {
         let h = "\u{FEFF}#define SENSOR_OK 0\ntypedef struct { int channel; double temp; } Reading;\nint sensor_init(const char* port, int baud);\nReading sensor_read(int ch);\n";
         let ast = aster_bindgen::generate_bindings("sensor.h", h, Some("sensor"));
-        assert!(ast.contains("pub fn SENSOR_OK() -> int { return 0; }"));
+        assert!(ast.contains("pub const SENSOR_OK: int = 0;"));
         assert!(ast.contains("pub struct Reading {"));
         assert!(ast.contains("temp: float,"));
         assert!(ast.contains("fn sensor_init(port: str, baud: int) -> int;"));

@@ -248,7 +248,7 @@ pub fn emit_aster(
     out.push('\n');
 
     for c in consts {
-        out.push_str(&format!("pub fn {}() -> int {{ return {}; }}\n", c.name, c.value));
+        out.push_str(&format!("pub const {}: int = {};\n", c.name, c.value));
     }
     if !consts.is_empty() {
         out.push('\n');
