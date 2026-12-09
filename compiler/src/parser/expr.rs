@@ -446,6 +446,52 @@ impl Parser {
                         );
                         continue;
                     }
+                    // Slice 1: `.sum()` on a tracked const-array
+                    // Desugars to (v[0] + v[1] + ... + v[N-1]) at parse time.
+                    // No closures, no loops, no block expressions — works on
+                    // every backend that handles Index + BinOp::Add.
+                    if name == "sum" && self.at(TokenKind::LParen) {
+                        if let ExprKind::Path(segs) = &expr.kind {
+                            if segs.len() == 1 {
+                                if let Some(&count) = self.array_lengths.get(&segs[0]) {
+                                    self.bump(); // consume `(`
+                                    self.expect(TokenKind::RParen, "`)`");
+                                    let span = expr.span.merge(self.prev_span());
+                                    let arr_var = segs[0].clone();
+                                    if count == 0 {
+                                        expr = Expr::new(ExprKind::Lit(Lit::Int("0".into())), span);
+                                    } else {
+                                        let mut acc = Expr::new(
+                                            ExprKind::Index {
+                                                object: Box::new(Expr::new(ExprKind::Path(vec![arr_var.clone()]), span)),
+                                                index: Box::new(Expr::new(ExprKind::Lit(Lit::Int("0".into())), span)),
+                                            },
+                                            span,
+                                        );
+                                        for i in 1..count {
+                                            let elem = Expr::new(
+                                                ExprKind::Index {
+                                                    object: Box::new(Expr::new(ExprKind::Path(vec![arr_var.clone()]), span)),
+                                                    index: Box::new(Expr::new(ExprKind::Lit(Lit::Int(i.to_string())), span)),
+                                                },
+                                                span,
+                                            );
+                                            acc = Expr::new(
+                                                ExprKind::Binary {
+                                                    op: BinOp::Add,
+                                                    left: Box::new(acc),
+                                                    right: Box::new(elem),
+                                                },
+                                                span,
+                                            );
+                                        }
+                                        expr = acc;
+                                    }
+                                    continue;
+                                }
+                            }
+                        }
+                    }
                     // Slice A: `.len()` on a tracked const-array (Slice 2)
                     // rewrites to `Lit::Int(count)` at parse time. No backend
                     // change needed.
