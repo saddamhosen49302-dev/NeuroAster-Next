@@ -1,4 +1,4 @@
-﻿//! The C emitter.
+//! The C emitter.
 
 use crate::ast::{Pattern,
     BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, StructDef, Ty, TyKind, UnOp,
@@ -1746,7 +1746,7 @@ static int64_t aster_tensor_argmax(void* t_ptr) {
         }
         writeln!(self.out, "#include <string.h>").ok();
         writeln!(self.out, "#include <math.h>
-__attribute__((weak)) int printf(const char *fmt, ...) {{ (void)fmt; return 0; }}").ok();
+#if !defined(_WIN32) && !defined(__linux__) && !defined(__APPLE__)\n__attribute__((weak)) int printf(const char *fmt, ...) {{ (void)fmt; return 0; }}\n#endif").ok();
         let link_flags = self.link_flags();
         if !self.bare && !link_flags.is_empty() {
             writeln!(self.out, "// aster-c-link-flags: {}", link_flags.join(" ")).ok();
