@@ -9,4 +9,5 @@ void aster_uart_init(int64_t baud);
 void aster_uart_write_byte(int64_t data);
 void aster_pwm_init(int64_t channel);
 void aster_pwm_set_duty(int64_t channel, int64_t duty);
+int64_t aster_adc_read(int64_t channel);
 #endif

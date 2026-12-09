@@ -7,3 +7,4 @@ void aster_uart_init(int64_t baud) { uint32_t b = (uint32_t)baud; uint16_t ubrr 
 void aster_uart_write_byte(int64_t data) { while (!(UCSR0A & (1 << UDRE0))) {} UDR0 = (uint8_t)data; }
 void aster_pwm_init(int64_t channel) { (void)channel; DDRB |= (1 << DDB6); TCCR0A = (1 << COM0A1) | (1 << WGM01) | (1 << WGM00); TCCR0B = (1 << CS01); OCR0A = 0; }
 void aster_pwm_set_duty(int64_t channel, int64_t duty) { (void)channel; OCR0A = (uint8_t)duty; }
+int64_t aster_adc_read(int64_t channel) { ADMUX = (uint8_t)((1 << REFS0) | ((uint8_t)channel & 0x07U)); ADCSRA = (1 << ADEN) | (1 << ADPS2) | (1 << ADPS1) | (1 << ADPS0) | (1 << ADSC); while (ADCSRA & (1 << ADSC)) {} return (int64_t)ADC; }

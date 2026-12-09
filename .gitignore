@@ -186,3 +186,6 @@ src/*.c
 src/*.ast
 track4_demo.aster
 RELEASE_BENCHMARK_REPORT.md
+
+*.elf
+*.avr.c
