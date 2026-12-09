@@ -3,6 +3,27 @@ use std::fs;
 use std::process;
 
 fn main() {
+    let cli_args: Vec<String> = std::env::args().collect(); if cli_args.iter().any(|a| a == "--clang") {
+        let header = cli_args
+            .iter()
+            .skip(1)
+            .find(|a| !a.starts_with('-'))
+            .cloned()
+            .unwrap_or_else(|| {
+                eprintln!("usage: aster-bindgen --clang <header.h>");
+                std::process::exit(2);
+            });
+        match aster_bindgen::clang_ast::parse_header_with_clang(&header) {
+            Ok(model) => {
+                print!("{}", aster_bindgen::clang_ast::emit_aster_bindings_from_clang_ast(&model));
+                return;
+            }
+            Err(err) => {
+                eprintln!("{err}");
+                std::process::exit(1);
+            }
+        }
+    }
     let args: Vec<String> = env::args().collect();
     if args.len() < 2 {
         eprintln!("Usage: aster-bindgen <header.h> [-o <output.ast>] [--lib <libname>]");

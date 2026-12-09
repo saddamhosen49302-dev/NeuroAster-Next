@@ -1,3 +1,4 @@
+pub mod clang_ast;
 use std::path::Path;
 
 #[derive(Debug, Clone)]
