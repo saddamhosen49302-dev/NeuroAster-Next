@@ -186,6 +186,7 @@ fn run() -> Result<(), String> {
     }
 
     let file = aster_compiler::loader::load_with_mods(&src, &input).map_err(|d| fmt_diags("parse", &d, &src, &input.display().to_string()))?;
+    let file = aster_compiler::loader::resolve_modules(file).map_err(|d| fmt_diags("semantic", &d, &src, &input.display().to_string()))?;
     // Stage D-2a: monomorphize generic fns BEFORE sema check
     let bound_diags = aster_compiler::codegen::validate_generic_bounds(&file);
     if !bound_diags.is_empty() { return Err(fmt_diags("semantic", &bound_diags, &src, &input.display().to_string())); }

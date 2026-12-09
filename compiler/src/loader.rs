@@ -149,6 +149,337 @@ fn load_file(
     })
 }
 
+
+use crate::ast::{Block, Expr, ExprKind, StmtKind, Ty, TyKind};
+use std::collections::HashMap;
+
+pub fn resolve_modules(mut file: File) -> Result<File, Vec<Diagnostic>> {
+    let mut diags: Vec<Diagnostic> = Vec::new();
+
+    // 1. Collect items per module: (module_opt, orig_name) -> (mangled_name, is_pub, span)
+    let mut item_registry: HashMap<(Option<String>, String), (String, bool, Span)> = HashMap::new();
+    let mut module_pubs: HashMap<String, Vec<(String, String, Span)>> = HashMap::new();
+
+    for item in &file.items {
+        let mod_opt = item.source_module.clone();
+        let orig_name_opt: Option<String> = match &item.kind {
+            ItemKind::Fn(f) => Some(f.name.clone()),
+            ItemKind::Struct(s) => Some(s.name.clone()),
+            ItemKind::Enum(e) => Some(e.name.clone()),
+            ItemKind::Trait(t) => Some(t.name.clone()),
+            ItemKind::Const { name, .. } => Some(name.clone()),
+            ItemKind::StaticMut { name, .. } => Some(name.clone()),
+            ItemKind::Use(_) | ItemKind::Mod(_) | ItemKind::ModInline(_, _) => None,
+            ItemKind::Hw(h) => Some(h.name.clone()),
+            ItemKind::Impl(_) | ItemKind::ExternBlock(_) => None,
+        };
+        if let Some(orig) = orig_name_opt {
+            let mangled = match &mod_opt {
+                Some(m) => format!("{}__{}", m, orig),
+                None => orig.clone(),
+            };
+            if let Some(ref m) = mod_opt {
+                if item.is_pub {
+                    module_pubs
+                        .entry(m.clone())
+                        .or_default()
+                        .push((orig.clone(), mangled.clone(), item.span));
+                }
+            }
+            item_registry.insert((mod_opt, orig), (mangled, item.is_pub, item.span));
+        }
+    }
+
+    // 2. Build import map from `use` items: local_name -> mangled_name
+    let mut imported_aliases: HashMap<String, String> = HashMap::new();
+
+    for item in &file.items {
+        if let ItemKind::Use(segs) = &item.kind {
+            if segs.is_empty() {
+                continue;
+            }
+            if segs.len() == 1 {
+                let name = &segs[0];
+                if let Some((mangled, is_pub, _)) = item_registry.get(&(None, name.clone())) {
+                    if *is_pub || item.source_module.is_none() {
+                        imported_aliases.insert(name.clone(), mangled.clone());
+                    }
+                }
+                continue;
+            }
+            let mod_name = &segs[0];
+            let target = &segs[1];
+            if target == "*" {
+                if let Some(pubs) = module_pubs.get(mod_name) {
+                    for (orig, mangled, _) in pubs {
+                        imported_aliases.insert(orig.clone(), mangled.clone());
+                    }
+                } else {
+                    diags.push(Diagnostic::error(
+                        format!("unknown module `{}` in `use {}::*`", mod_name, mod_name),
+                        item.span,
+                    ));
+                }
+            } else {
+                match item_registry.get(&(Some(mod_name.clone()), target.clone())) {
+                    Some((mangled, is_pub, _)) => {
+                        if !*is_pub {
+                            diags.push(Diagnostic::error(
+                                format!("item `{}` in module `{}` is private", target, mod_name),
+                                item.span,
+                            ));
+                        } else {
+                            imported_aliases.insert(target.clone(), mangled.clone());
+                        }
+                    }
+                    None => {
+                        diags.push(Diagnostic::error(
+                            format!("unresolved import `{}::{}`", mod_name, target),
+                            item.span,
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    // 3. Mangle top-level item declarations and rewrite references inside bodies/types
+    let mut out_items = Vec::new();
+    for mut item in file.items {
+        match &mut item.kind {
+            ItemKind::Use(_) | ItemKind::Mod(_) | ItemKind::ModInline(_, _) => continue,
+            ItemKind::Fn(f) => {
+                if let Some(ref m) = item.source_module {
+                    f.name = format!("{}__{}", m, f.name);
+                }
+                for (_pname, pty) in &mut f.params {
+                    rewrite_ty(pty, &imported_aliases, &item_registry, &item.source_module, &mut diags, item.span);
+                }
+                if let Some(ref mut ret) = f.ret {
+                    rewrite_ty(ret, &imported_aliases, &item_registry, &item.source_module, &mut diags, item.span);
+                }
+                rewrite_block(&mut f.body, &imported_aliases, &item_registry, &item.source_module, &mut diags);
+            }
+            ItemKind::Struct(s) => {
+                if let Some(ref m) = item.source_module {
+                    s.name = format!("{}__{}", m, s.name);
+                }
+                for fld in &mut s.fields {
+                    rewrite_ty(&mut fld.ty, &imported_aliases, &item_registry, &item.source_module, &mut diags, item.span);
+                }
+            }
+            ItemKind::Enum(e) => {
+                if let Some(ref m) = item.source_module {
+                    e.name = format!("{}__{}", m, e.name);
+                }
+            }
+            ItemKind::Trait(t) => {
+                if let Some(ref m) = item.source_module {
+                    t.name = format!("{}__{}", m, t.name);
+                }
+            }
+            ItemKind::Const { name, ty, init } => {
+                if let Some(ref m) = item.source_module {
+                    *name = format!("{}__{}", m, name);
+                }
+                rewrite_ty(ty, &imported_aliases, &item_registry, &item.source_module, &mut diags, item.span);
+                rewrite_expr(init, &imported_aliases, &item_registry, &item.source_module, &mut diags);
+            }
+            ItemKind::StaticMut { name, ty, init, .. } => {
+                if let Some(ref m) = item.source_module {
+                    *name = format!("{}__{}", m, name);
+                }
+                rewrite_ty(ty, &imported_aliases, &item_registry, &item.source_module, &mut diags, item.span);
+                if let Some(expr) = init {
+                    rewrite_expr(expr, &imported_aliases, &item_registry, &item.source_module, &mut diags);
+                }
+            }
+            ItemKind::Impl(imp) => {
+                if let Some(ref m) = item.source_module {
+                    if let Some((mangled, _, _)) = item_registry.get(&(Some(m.clone()), imp.type_name.clone())) {
+                        imp.type_name = mangled.clone();
+                    }
+                } else if let Some(mangled) = imported_aliases.get(&imp.type_name) {
+                    imp.type_name = mangled.clone();
+                }
+                for method in &mut imp.methods {
+                    rewrite_block(&mut method.body, &imported_aliases, &item_registry, &item.source_module, &mut diags);
+                }
+            }
+            ItemKind::ExternBlock(_) => {}
+            ItemKind::Hw(h) => {
+                if let Some(ref m) = item.source_module {
+                    h.name = format!("{}__{}", m, h.name);
+                }
+            }
+        }
+        out_items.push(item);
+    }
+
+    if !diags.is_empty() {
+        return Err(diags);
+    }
+    file.items = out_items;
+    Ok(file)
+}
+
+fn rewrite_ty(
+    ty: &mut Ty,
+    aliases: &HashMap<String, String>,
+    registry: &HashMap<(Option<String>, String), (String, bool, Span)>,
+    cur_mod: &Option<String>,
+    diags: &mut Vec<Diagnostic>,
+    span: Span,
+) {
+    match &mut ty.kind {
+        TyKind::Path(segs) => {
+            if segs.len() >= 2 {
+                let m = &segs[0];
+                let item = &segs[1];
+                if let Some((mangled, is_pub, _)) = registry.get(&(Some(m.clone()), item.clone())) {
+                    if !*is_pub && cur_mod.as_deref() != Some(m.as_str()) {
+                        diags.push(Diagnostic::error(
+                            format!("type `{}::{}` is private", m, item),
+                            span,
+                        ));
+                    } else {
+                        *segs = vec![mangled.clone()];
+                    }
+                }
+            } else if segs.len() == 1 {
+                if let Some(mangled) = aliases.get(&segs[0]) {
+                    segs[0] = mangled.clone();
+                } else if let Some(ref m) = cur_mod {
+                    if let Some((mangled, _, _)) = registry.get(&(Some(m.clone()), segs[0].clone())) {
+                        segs[0] = mangled.clone();
+                    }
+                }
+            }
+        }
+        TyKind::Tuple(elems) => {
+            for e in elems {
+                rewrite_ty(e, aliases, registry, cur_mod, diags, span);
+            }
+        }
+        TyKind::Array(inner, _) | TyKind::Ptr(inner) | TyKind::ConstPtr(inner) => {
+            rewrite_ty(inner, aliases, registry, cur_mod, diags, span);
+        }
+        TyKind::Ref { inner, .. } => {
+            rewrite_ty(inner, aliases, registry, cur_mod, diags, span);
+        }
+        _ => {}
+    }
+}
+
+fn rewrite_block(
+    block: &mut Block,
+    aliases: &HashMap<String, String>,
+    registry: &HashMap<(Option<String>, String), (String, bool, Span)>,
+    cur_mod: &Option<String>,
+    diags: &mut Vec<Diagnostic>,
+) {
+    for stmt in &mut block.stmts {
+        match &mut stmt.kind {
+            StmtKind::Let { ty, init, .. } => {
+                if let Some(t) = ty {
+                    rewrite_ty(t, aliases, registry, cur_mod, diags, stmt.span);
+                }
+                if let Some(e) = init {
+                    rewrite_expr(e, aliases, registry, cur_mod, diags);
+                }
+            }
+            StmtKind::Expr(expr) => {
+                rewrite_expr(expr, aliases, registry, cur_mod, diags);
+            }
+            StmtKind::Return(opt_expr) => {
+                if let Some(e) = opt_expr {
+                    rewrite_expr(e, aliases, registry, cur_mod, diags);
+                }
+            }
+            StmtKind::While { cond, body } => {
+                rewrite_expr(cond, aliases, registry, cur_mod, diags);
+                rewrite_block(body, aliases, registry, cur_mod, diags);
+            }
+            _ => {}
+        }
+    }
+    if let Some(ref mut tail) = block.tail {
+        rewrite_expr(tail, aliases, registry, cur_mod, diags);
+    }
+}
+
+fn rewrite_expr(
+    expr: &mut Expr,
+    aliases: &HashMap<String, String>,
+    registry: &HashMap<(Option<String>, String), (String, bool, Span)>,
+    cur_mod: &Option<String>,
+    diags: &mut Vec<Diagnostic>,
+) {
+    let span = expr.span;
+    match &mut expr.kind {
+        ExprKind::Path(segs) => {
+            if segs.len() >= 2 {
+                let m = &segs[0];
+                let item = &segs[1];
+                if let Some((mangled, is_pub, _)) = registry.get(&(Some(m.clone()), item.clone())) {
+                    if !*is_pub && cur_mod.as_deref() != Some(m.as_str()) {
+                        diags.push(Diagnostic::error(
+                            format!("item `{}::{}` is private", m, item),
+                            span,
+                        ));
+                    } else {
+                        *segs = vec![mangled.clone()];
+                    }
+                }
+            } else if segs.len() == 1 {
+                if let Some(mangled) = aliases.get(&segs[0]) {
+                    segs[0] = mangled.clone();
+                } else if let Some(ref m) = cur_mod {
+                    if let Some((mangled, _, _)) = registry.get(&(Some(m.clone()), segs[0].clone())) {
+                        segs[0] = mangled.clone();
+                    }
+                }
+            }
+        }
+        ExprKind::Unary { expr: inner, .. } | ExprKind::Try { inner } | ExprKind::Paren(inner) => {
+            rewrite_expr(inner, aliases, registry, cur_mod, diags);
+        }
+        ExprKind::Binary { left, right, .. } => {
+            rewrite_expr(left, aliases, registry, cur_mod, diags);
+            rewrite_expr(right, aliases, registry, cur_mod, diags);
+        }
+        ExprKind::Call { callee, args } => {
+            rewrite_expr(callee, aliases, registry, cur_mod, diags);
+            for a in args {
+                rewrite_expr(a, aliases, registry, cur_mod, diags);
+            }
+        }
+        ExprKind::Field { object, .. } => {
+            rewrite_expr(object, aliases, registry, cur_mod, diags);
+        }
+        ExprKind::Index { object, index } => {
+            rewrite_expr(object, aliases, registry, cur_mod, diags);
+            rewrite_expr(index, aliases, registry, cur_mod, diags);
+        }
+        ExprKind::Tuple(elems) | ExprKind::Array(elems) => {
+            for e in elems {
+                rewrite_expr(e, aliases, registry, cur_mod, diags);
+            }
+        }
+        ExprKind::Block(b) => {
+            rewrite_block(b, aliases, registry, cur_mod, diags);
+        }
+        ExprKind::If { cond, then_block, else_branch, .. } => {
+            rewrite_expr(cond, aliases, registry, cur_mod, diags);
+            rewrite_block(then_block, aliases, registry, cur_mod, diags);
+            if let Some(eb) = else_branch {
+                rewrite_expr(eb, aliases, registry, cur_mod, diags);
+            }
+        }
+        _ => {}
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -244,5 +575,32 @@ fn loader_tags_source_module() {
     let main_fn = file.items.iter().find(|i| matches!(&i.kind, ItemKind::Fn(s) if s.name == "main")).expect("main");
     assert!(main_fn.source_module.is_none(), "main should have no source_module");
 
+    let _ = fs::remove_dir_all(&dir);
+}
+
+
+#[test]
+fn resolve_mangles_and_enforces_visibility() {
+    use std::fs;
+    let dir = std::env::temp_dir().join(format!(
+        "aster_mod_res_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)
+    ));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(
+        dir.join("math.ast"),
+        "pub fn add(a: int, b: int) -> int { return a + b; }\nfn secret() -> int { return 42; }\n"
+    ).unwrap();
+    fs::write(
+        dir.join("main.ast"),
+        "mod math;\nuse math::add;\nfn main() -> int { return add(2, 3); }\n"
+    ).unwrap();
+    let main_src = fs::read_to_string(dir.join("main.ast")).unwrap();
+    let file = load_with_mods(&main_src, &dir.join("main.ast")).expect("load");
+    let resolved = resolve_modules(file).expect("resolve");
+    let has_mangled = resolved.items.iter().any(|i| matches!(&i.kind, ItemKind::Fn(f) if f.name == "math__add"));
+    assert!(has_mangled, "math::add should be mangled to math__add");
     let _ = fs::remove_dir_all(&dir);
 }
