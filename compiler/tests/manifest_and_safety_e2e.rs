@@ -13,23 +13,29 @@ fn make_temp_workspace(prefix: &str) -> PathBuf {
         .expect("clock drift")
         .as_nanos();
     let dir = std::env::temp_dir().join(format!("aster_e2e_{}_{}", prefix, nanos));
+    let stdlib_dir = dir.join("stdlib");
     fs::create_dir_all(dir.join("src")).expect("create src dir");
+    fs::create_dir_all(&stdlib_dir).expect("create stdlib dir");
+
     for module in ["hal", "io", "math"] {
-        let mod_dir = dir.join("stdlib").join(module);
-        fs::create_dir_all(&mod_dir).expect("create stdlib module dir");
         fs::write(
-            mod_dir.join(format!("{}.ast", module)),
+            stdlib_dir.join(format!("{}.ast", module)),
             format!("// {} interface\n", module),
         )
         .expect("write .ast");
         fs::write(
-            mod_dir.join(format!("{}_8085.asm", module)),
+            stdlib_dir.join(format!("{}_8085.asm", module)),
             format!("; {} 8085 driver\n", module),
         )
-        .expect("write .asm");
+        .expect("write _8085.asm");
         fs::write(
-            mod_dir.join(format!("{}_native.c", module)),
+            stdlib_dir.join(format!("{}_native.c", module)),
             format!("/* {} native C driver */\n", module),
+        )
+        .expect("write _native.c");
+        fs::write(
+            stdlib_dir.join(format!("{}.c", module)),
+            format!("/* {} C driver */\n", module),
         )
         .expect("write .c");
     }
@@ -181,5 +187,3 @@ fn e2e_rejects_8085_stack_overflow_recursion_and_oob() {
     assert!(codes.contains("E0903"), "missing E0903 stack overflow error");
     assert!(codes.contains("E0904"), "missing E0904 recursion cycle error");
 }
-
-
