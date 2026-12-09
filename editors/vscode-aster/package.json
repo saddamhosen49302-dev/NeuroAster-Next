@@ -1,0 +1,36 @@
+﻿{
+  "name": "aster-lang",
+  "displayName": "Aster Language (Bangla & English)",
+  "description": "Syntax highlighting and language configuration for Aster (.ast / .aster)",
+  "version": "0.1.0",
+  "publisher": "neuroaster",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "aster",
+        "aliases": [
+          "Aster",
+          "aster"
+        ],
+        "extensions": [
+          ".ast",
+          ".aster"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "aster",
+        "scopeName": "source.aster",
+        "path": "./syntaxes/aster.tmLanguage.json"
+      }
+    ]
+  }
+}
