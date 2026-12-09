@@ -1,6 +1,7 @@
 ﻿[workspace]
 resolver = "2"
-members = ["compiler", "tools/asterc", "asterpkg", "tools/aster-lsp"]
+members = [
+    "tools/aster-bindgen","compiler", "tools/asterc", "asterpkg", "tools/aster-lsp"]
 
 [workspace.package]
 version = "0.1.0-alpha.47"
@@ -18,3 +19,4 @@ serde_json = "1"
 tower-lsp = "0.20"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std"] }
 dashmap = "5"
+
