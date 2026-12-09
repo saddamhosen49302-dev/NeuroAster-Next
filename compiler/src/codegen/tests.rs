@@ -2931,3 +2931,31 @@ fn main() -> int {
     assert_eq!(diags_err.len(), 1, "expected 1 missing Show impl error, got: {:?}", diags_err);
     assert!(diags_err[0].message.contains("does not implement trait `Show`"));
 }
+
+#[test]
+fn mono_multi_param_enum_local_let() {
+    let src = r#"
+enum Outcome<T, E> {
+    Ok(T),
+    Err(E),
+}
+
+fn main() -> int {
+    let res: Outcome<int, bool> = Outcome::Ok(77);
+    match res {
+        Outcome::Ok(v) => { return v; }
+        Outcome::Err(_) => { return 0; }
+    }
+}
+"#;
+    let file = parse_source(src).expect("parse multi-param enum local let");
+    let spec_file = crate::codegen::monomorph::specialize_generic_enums(&file);
+
+    let has_outcome_int_bool = spec_file.items.iter().any(|it| {
+        matches!(&it.kind, crate::ast::ItemKind::Enum(ed) if ed.name == "Outcome_int_bool")
+    });
+    assert!(
+        has_outcome_int_bool,
+        "expected specialized enum Outcome_int_bool from local let annotation"
+    );
+}

@@ -1978,6 +1978,7 @@ pub fn specialize_generic_enums(file: &File) -> std::borrow::Cow<'_, File> {
             if let Some(ret) = &sig.ret {
                 scan_ty_enum_multi(ret, &generic_enums, &mut instantiations);
             }
+            scan_block_enum_lets(&sig.body, &generic_enums, &mut instantiations);
         }
     }
 
@@ -2022,7 +2023,7 @@ pub fn specialize_generic_enums(file: &File) -> std::borrow::Cow<'_, File> {
         new_items.push(item.clone());
     }
 
-    // Rewrite fn-signature types only
+    // Rewrite fn-signature and local let-annotation types
     for item in &mut new_items {
         if let ItemKind::Fn(sig) = &mut item.kind {
             for (_, ty) in &mut sig.params {
@@ -2031,6 +2032,7 @@ pub fn specialize_generic_enums(file: &File) -> std::borrow::Cow<'_, File> {
             if let Some(ret) = &mut sig.ret {
                 rewrite_enum_paths(ret, &spec_map);
             }
+            rewrite_block_enum_lets(&mut sig.body, &spec_map);
         }
     }
 
@@ -2067,6 +2069,41 @@ pub fn specialize_generic_enums(file: &File) -> std::borrow::Cow<'_, File> {
     match specialize_multi_param_generic_fns(&single_done) {
         std::borrow::Cow::Borrowed(_) => std::borrow::Cow::Owned(single_done),
         std::borrow::Cow::Owned(multi_done) => std::borrow::Cow::Owned(multi_done),
+    }
+}
+
+fn scan_block_enum_lets(
+    block: &crate::ast::Block,
+    generic_enums: &HashMap<String, Vec<String>>,
+    instantiations: &mut HashMap<String, Vec<Vec<String>>>,
+) {
+    for stmt in &block.stmts {
+        match &stmt.kind {
+            StmtKind::Let { ty: Some(lty), .. } => {
+                scan_ty_enum_multi(lty, generic_enums, instantiations);
+            }
+            StmtKind::While { body, .. } => {
+                scan_block_enum_lets(body, generic_enums, instantiations);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn rewrite_block_enum_lets(
+    block: &mut crate::ast::Block,
+    spec_map: &HashMap<(String, Vec<String>), String>,
+) {
+    for stmt in &mut block.stmts {
+        match &mut stmt.kind {
+            StmtKind::Let { ty: Some(lty), .. } => {
+                rewrite_enum_paths(lty, spec_map);
+            }
+            StmtKind::While { body, .. } => {
+                rewrite_block_enum_lets(body, spec_map);
+            }
+            _ => {}
+        }
     }
 }
 
