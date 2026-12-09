@@ -1,13 +1,15 @@
-
 //! Autocomplete: identifier prefix at offset -> CompletionItems.
 //!
-//! MVP: keywords + top-level symbols + in-scope locals. Enum variant /
-//! struct field completion (context-dependent) deferred to 4c.
+//! Includes keywords, builtins, bilingual `std::hal` / `std::io` / `std::math`
+//! catalog, top-level symbols, and in-scope locals.
 
 use aster_compiler::parser;
 use aster_compiler::symbols::{symbols, symbols_at_offset, SymbolKind};
-use tower_lsp::lsp_types::{CompletionItem, CompletionItemKind, Documentation};
+use tower_lsp::lsp_types::{
+    CompletionItem, CompletionItemKind, Documentation, InsertTextFormat,
+};
 use crate::builtins::JSON_BUILTINS;
+use crate::safety_and_stdlib::collect_stdlib_completions;
 
 const KEYWORDS: &[&str] = &[
     "fn", "let", "mut", "if", "else", "while", "for", "in", "return",
@@ -24,6 +26,25 @@ pub fn completions_at(content: &str, offset: usize) -> Vec<CompletionItem> {
             items.push(CompletionItem {
                 label: kw.to_string(),
                 kind: Some(CompletionItemKind::KEYWORD),
+                ..Default::default()
+            });
+        }
+    }
+
+    for entry in collect_stdlib_completions() {
+        if entry.label.starts_with(&prefix) {
+            let kind = if entry.label.contains("::") && entry.detail.contains('(') {
+                CompletionItemKind::FUNCTION
+            } else {
+                CompletionItemKind::MODULE
+            };
+            items.push(CompletionItem {
+                label: entry.label.to_string(),
+                kind: Some(kind),
+                detail: Some(entry.detail.to_string()),
+                documentation: Some(Documentation::String(entry.documentation.to_string())),
+                insert_text: Some(entry.insert_text.to_string()),
+                insert_text_format: Some(InsertTextFormat::SNIPPET),
                 ..Default::default()
             });
         }
@@ -76,7 +97,7 @@ fn current_prefix(content: &str, offset: usize) -> String {
     let mut start = end;
     while start > 0 {
         let b = bytes[start - 1];
-        if !b.is_ascii() || b.is_ascii_alphanumeric() || b == b'_' {
+        if !b.is_ascii() || b.is_ascii_alphanumeric() || b == b'_' || b == b':' {
             start -= 1;
         } else {
             break;
@@ -130,7 +151,6 @@ mod tests {
 
     #[test]
     fn local_included() {
-        // Fully closed fn so parse succeeds.
         let s = "fn main() -> int {\n    let r = 42;\n    return r;\n}\n";
         let offset = s.find("return r").unwrap() + "return r".len();
         let items = completions_at(s, offset);
@@ -143,7 +163,6 @@ mod tests {
 
     #[test]
     fn top_level_fn_included() {
-        // Fully closed fn so parse succeeds.
         let s = "fn add(a: int) -> int { a }\nfn main() -> int {\n    add\n}\n";
         let offset = s.find("    add\n").unwrap() + "    add".len();
         let items = completions_at(s, offset);
@@ -152,5 +171,13 @@ mod tests {
             "expected add fn, got: {:?}",
             items.iter().map(|i| &i.label).collect::<Vec<_>>()
         );
+    }
+
+    #[test]
+    fn bilingual_stdlib_path_completions() {
+        let s = "fn main() {\n    std::hal::";
+        let items = completions_at(s, s.len());
+        assert!(items.iter().any(|i| i.label == "std::hal::digital_write"));
+        assert!(items.iter().any(|i| i.label == "std::hal::ডিজিটাল_লিখুন"));
     }
 }
