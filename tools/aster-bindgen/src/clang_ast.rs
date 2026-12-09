@@ -59,7 +59,7 @@ pub fn parse_header_with_clang(header_path: &str) -> Result<ClangAstModel, Strin
 fn dump_clang_ast_json(header_path: &str) -> Result<String, String> {
     let candidates: &[(&str, &[&str])] = &[
         ("clang", &["-Xclang", "-ast-dump=json", "-fsyntax-only"]),
-        if cfg!(windows) { ("zig", &["cc", "-x", "c", "-Xclang", "-ast-dump=json", "-fsyntax-only", "-o", "NUL"][..]) } else { ("zig", &["cc", "-x", "c", "-Xclang", "-ast-dump=json", "-fsyntax-only", "-o", "/dev/null"][..]) },
+        ("zig", &["cc", "-x", "c", "-Xclang", "-ast-dump=json", "-fno-emit-bin"]),
     ];
 
     let mut errors = Vec::new();
