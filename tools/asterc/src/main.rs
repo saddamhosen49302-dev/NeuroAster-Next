@@ -1201,12 +1201,12 @@ fn compile_llvm_pipeline(
     Ok(())
 }
 fn usage_ok() -> Result<(), String> {
-    eprintln!("usage: asterc <input.ast> [--format] [--portable] [-O0|-O2|-O3] [--target host|verilog|llvm|plc-st|avr|wasm|bare|android|android-apk|stm32f4] [--emit c|obj|exe|hex] [--mcu uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]");
+    eprintln!("usage: asterc <input.ast> [--format] [--portable] [-O0|-O2|-O3] [--target host|verilog|llvm|plc-st|avr|wasm|bare|android|android-apk|stm32f4] [--emit c|obj|exe|hex] [--mcu atmega328p|avr128da48|uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]");
     Ok(())
 }
 
 fn usage() -> Result<(), String> {
-    Err("usage: asterc <input.ast> [--format] [--portable] [-O0|-O2|-O3] [--target host|verilog|llvm|plc-st|avr|wasm|bare|android|android-apk|stm32f4] [--emit c|obj|exe|hex] [--mcu uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]".into())
+    Err("usage: asterc <input.ast> [--format] [--portable] [-O0|-O2|-O3] [--target host|verilog|llvm|plc-st|avr|wasm|bare|android|android-apk|stm32f4] [--emit c|obj|exe|hex] [--mcu atmega328p|avr128da48|uno|nano|mega|leonardo] [--upload] [--port COM3] [--link] [--cc <path>] [-o <out>]".into())
 }
 
 fn build_rp2040_uf2_with_family(bin: &[u8], base_addr: u32, family_id: u32) -> Vec<u8> {
