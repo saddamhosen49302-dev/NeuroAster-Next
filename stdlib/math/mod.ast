@@ -1,0 +1,9 @@
+﻿// std::math — Integer & Fixed-Point Math Utilities
+extern fn aster_clamp_u8(val: u8, min_val: u8, max_val: u8) -> u8;
+extern fn aster_div_u8(num: u8, den: u8) -> u8;
+
+pub fn clamp(val: u8, min_val: u8, max_val: u8) -> u8 { return aster_clamp_u8(val, min_val, max_val); }
+pub fn div_u8(num: u8, den: u8) -> u8 { return aster_div_u8(num, den); }
+
+// Bangla aliases
+pub fn সীমাবদ্ধ(মান: u8, সর্বনিম্ন: u8, সর্বোচ্চ: u8) -> u8 { return aster_clamp_u8(মান, সর্বনিম্ন, সর্বোচ্চ); }

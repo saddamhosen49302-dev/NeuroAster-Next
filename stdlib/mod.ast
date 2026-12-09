@@ -1,0 +1,4 @@
+﻿// Aster Standard Library Root (v0.1.0-alpha.46)
+pub mod hal;
+pub mod io;
+pub mod math;

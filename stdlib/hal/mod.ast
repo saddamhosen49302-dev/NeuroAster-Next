@@ -1,0 +1,16 @@
+﻿// std::hal — Unified Hardware Abstraction Layer (Bangla & English)
+extern fn aster_pin_mode(pin: u8, mode: u8);
+extern fn aster_digital_write(pin: u8, val: u8);
+extern fn aster_analog_read(channel: u8) -> u8;
+extern fn aster_millis() -> u8;
+
+pub fn pin_mode(pin: u8, mode: u8) { aster_pin_mode(pin, mode); }
+pub fn digital_write(pin: u8, val: u8) { aster_digital_write(pin, val); }
+pub fn analog_read(channel: u8) -> u8 { return aster_analog_read(channel); }
+pub fn millis() -> u8 { return aster_millis(); }
+
+// Bangla aliases
+pub fn পিন_মোড(পিন: u8, মোড: u8) { aster_pin_mode(পিন, মোড); }
+pub fn ডিজিটাল_লিখুন(পিন: u8, মান: u8) { aster_digital_write(পিন, মান); }
+pub fn অ্যানালগ_পড়ুন(চ্যানেল: u8) -> u8 { return aster_analog_read(চ্যানেল); }
+pub fn মিলি_সময়() -> u8 { return aster_millis(); }
