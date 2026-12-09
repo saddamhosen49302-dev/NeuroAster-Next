@@ -1,0 +1,13 @@
+extern "C" {
+    fn aster_gpio_mode(pin: int, mode: int);
+    fn aster_gpio_write(pin: int, high: bool);
+    fn aster_uart_init(baud: int);
+    fn aster_uart_write_byte(data: int);
+}
+
+fn main() {
+    aster_gpio_mode(5, 1);
+    aster_uart_init(9600);
+    aster_gpio_write(5, true);
+    aster_uart_write_byte(65);
+}

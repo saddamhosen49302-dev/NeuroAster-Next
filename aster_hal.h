@@ -2,13 +2,11 @@
 #define ASTER_HAL_H
 #include <stdint.h>
 #include <stdbool.h>
-typedef uint8_t aster_pin_t;
-typedef enum { ASTER_PIN_INPUT = 0, ASTER_PIN_OUTPUT = 1 } aster_pin_mode_t;
-void aster_gpio_mode(aster_pin_t pin, aster_pin_mode_t mode);
-void aster_gpio_write(aster_pin_t pin, bool high);
-bool aster_gpio_read(aster_pin_t pin);
-void aster_uart_init(uint32_t baud);
-void aster_uart_write_byte(uint8_t data);
-void aster_pwm_init(uint8_t channel);
-void aster_pwm_set_duty(uint8_t channel, uint8_t duty);
+void aster_gpio_mode(int64_t pin, int64_t mode);
+void aster_gpio_write(int64_t pin, bool high);
+bool aster_gpio_read(int64_t pin);
+void aster_uart_init(int64_t baud);
+void aster_uart_write_byte(int64_t data);
+void aster_pwm_init(int64_t channel);
+void aster_pwm_set_duty(int64_t channel, int64_t duty);
 #endif
