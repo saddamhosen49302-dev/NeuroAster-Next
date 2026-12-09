@@ -606,8 +606,7 @@ fn run() -> Result<(), String> {
                     .arg(&pic32_ld)
                     .arg("-I").arg(&mcu_dir)
                     .arg(&pic_hal_c)
-                    .arg(&c_path)
-                    .arg("-o").arg(&elf_path)
+                    .arg(&c_path).arg("-o").arg(&elf_path)
                     .status()
                 {
                     if st.success() {
