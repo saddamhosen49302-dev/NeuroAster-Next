@@ -6,6 +6,7 @@
 #![warn(rust_2018_idioms)]
 
 pub mod manifest;
+pub mod static_safety;
 pub mod ast;
 pub mod codegen;
 pub mod diagnostics;
@@ -21,5 +22,6 @@ pub use sema::{check, CheckResult, SemTy};
 
 pub mod format;
 pub mod symbols;
+
 
 
