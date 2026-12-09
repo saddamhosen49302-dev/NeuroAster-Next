@@ -1,4 +1,4 @@
-﻿//! Codegen unit tests.
+//! Codegen unit tests.
 
 use super::emit_c;
 use crate::parser::parse_source;
@@ -2864,3 +2864,70 @@ fn track4_format_macro_codegen() {
     assert!(c.contains("name"), "expected formatted argument in generated C, got:\n{}", c);
 }
 
+
+
+#[test]
+fn mono_multi_param_struct_and_fn() {
+    let src = r#"
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+fn pick_second<A, B>(a: A, b: B) -> B {
+    return b;
+}
+
+fn main() -> int {
+    let p1: Pair<int, bool> = Pair { first: 10, second: true };
+    let p2: Pair<float, int> = Pair { first: 2.5, second: 32 };
+    let x: int = pick_second(true, p1.first);
+    let y: int = pick_second(1.5, p2.second);
+    return x + y;
+}
+"#;
+    let c = emit_ok(src);
+    assert!(c.contains("Pair_int_bool"), "expected Pair_int_bool in C:\n{c}");
+    assert!(c.contains("Pair_float_int"), "expected Pair_float_int in C:\n{c}");
+    assert!(c.contains("pick_second_bool_int"), "expected pick_second_bool_int in C:\n{c}");
+    assert!(c.contains("pick_second_float_int"), "expected pick_second_float_int in C:\n{c}");
+}
+
+#[test]
+fn mono_multi_param_trait_bounds() {
+    let ok_src = r#"
+trait Eq { fn eq(self, other: Self) -> bool; }
+trait Show { fn show(self) -> str; }
+impl Eq for int { fn eq(self, other: int) -> bool { return self == other; } }
+impl Show for bool { fn show(self) -> str { return "bool"; } }
+
+fn check_pair<A: Eq, B: Show>(a: A, b: B) -> int {
+    return 1;
+}
+
+fn main() -> int {
+    return check_pair(42, true);
+}
+"#;
+    let file_ok = parse_source(ok_src).expect("parse ok_src");
+    let diags_ok = crate::codegen::monomorph::validate_generic_bounds(&file_ok);
+    assert!(diags_ok.is_empty(), "expected no bound errors, got: {:?}", diags_ok);
+
+    let err_src = r#"
+trait Eq { fn eq(self, other: Self) -> bool; }
+trait Show { fn show(self) -> str; }
+impl Eq for int { fn eq(self, other: int) -> bool { return self == other; } }
+
+fn check_pair<A: Eq, B: Show>(a: A, b: B) -> int {
+    return 1;
+}
+
+fn main() -> int {
+    return check_pair(42, true);
+}
+"#;
+    let file_err = parse_source(err_src).expect("parse err_src");
+    let diags_err = crate::codegen::monomorph::validate_generic_bounds(&file_err);
+    assert_eq!(diags_err.len(), 1, "expected 1 missing Show impl error, got: {:?}", diags_err);
+    assert!(diags_err[0].message.contains("does not implement trait `Show`"));
+}

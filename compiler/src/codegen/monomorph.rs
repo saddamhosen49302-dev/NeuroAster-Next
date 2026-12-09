@@ -162,9 +162,13 @@ pub fn specialize_generic_fns(file: &File) -> std::borrow::Cow<'_, File> {
         false
     });
     if !has_generic_fn {
-        return match file_after_enums {
-            std::borrow::Cow::Borrowed(_) => file_after_structs,
-            std::borrow::Cow::Owned(f) => std::borrow::Cow::Owned(f),
+        let base = match file_after_enums {
+            std::borrow::Cow::Borrowed(_) => file_after_structs.into_owned(),
+            std::borrow::Cow::Owned(f) => f,
+        };
+        return match specialize_multi_param_generic_fns(&base) {
+            std::borrow::Cow::Borrowed(_) => std::borrow::Cow::Owned(base),
+            std::borrow::Cow::Owned(m) => std::borrow::Cow::Owned(m),
         };
     }
     let file = &*file_after_enums;
@@ -827,6 +831,14 @@ fn arg_to_litkind(arg: &Expr, locals: &HashMap<String, LitKind>) -> Option<LitKi
     match &arg.kind {
         ExprKind::Lit(l) => lit_to_kind(l),
         ExprKind::Path(segs) if segs.len() == 1 => locals.get(&segs[0]).cloned(),
+        ExprKind::Field { object, name } => {
+            if let ExprKind::Path(segs) = &object.kind {
+                if segs.len() == 1 {
+                    return locals.get(&format!("{}.{}", segs[0], name)).cloned();
+                }
+            }
+            None
+        }
         ExprKind::Paren(inner) => arg_to_litkind(inner, locals),
         ExprKind::StructLit { name, .. } => Some(LitKind::Struct(name.clone())),
         ExprKind::Closure { .. } => {
@@ -1217,41 +1229,52 @@ fn rewrite_expr_calls(
 // ============================================================================
 
 pub fn specialize_generic_structs(file: &File) -> std::borrow::Cow<'_, File> {
-    if !file.items.iter().any(|item| matches!(&item.kind, ItemKind::Struct(sd) if sd.generic_params.len() == 1)) {
+    if !file.items.iter().any(|item| matches!(&item.kind, ItemKind::Struct(sd) if !sd.generic_params.is_empty())) {
         return std::borrow::Cow::Borrowed(file);
     }
-    // 1. Find structs with exactly one generic param
-    let mut generic_structs: HashMap<String, String> = HashMap::new();
+
+    // 1. Find structs with one or more generic params -> ordered param names
+    let mut generic_structs: HashMap<String, Vec<String>> = HashMap::new();
     for item in &file.items {
         if let ItemKind::Struct(sd) = &item.kind {
-            if sd.generic_params.len() == 1 {
-                generic_structs.insert(sd.name.clone(), sd.generic_params[0].name.clone());
+            if !sd.generic_params.is_empty() {
+                generic_structs.insert(
+                    sd.name.clone(),
+                    sd.generic_params.iter().map(|gp| gp.name.clone()).collect(),
+                );
             }
         }
     }
 
-    // 2. Scan type positions for Path([Name, concrete])
-    let mut instantiations: HashMap<String, Vec<String>> = HashMap::new();
+    // 2. Scan type positions for Path([Name, arg1, arg2, ...])
+    let mut instantiations: HashMap<String, Vec<Vec<String>>> = HashMap::new();
     for item in &file.items {
-        scan_item_tys(item, &generic_structs, &mut instantiations);
+        scan_item_tys_multi(item, &generic_structs, &mut instantiations);
     }
 
     // 3. Emit specialized structs; drop originals
     let mut new_items: Vec<Item> = Vec::with_capacity(file.items.len());
-    let mut spec_map: HashMap<(String, String), String> = HashMap::new();
+    let mut spec_map: HashMap<(String, Vec<String>), String> = HashMap::new();
 
     for item in &file.items {
         if let ItemKind::Struct(sd) = &item.kind {
-            if let Some(gname) = generic_structs.get(&sd.name) {
-                if let Some(concretes) = instantiations.get(&sd.name) {
-                    let mut seen: Vec<String> = Vec::new();
-                    for concrete in concretes {
-                        if seen.contains(concrete) { continue; }
-                        seen.push(concrete.clone());
-                        let new_name = format!("{}_{}", sd.name, concrete);
-                        let new_sd = specialize_struct_def(sd, gname, concrete, &new_name);
-                        new_items.push(Item { kind: ItemKind::Struct(new_sd), is_pub: item.is_pub, source_module: item.source_module.clone(), span: item.span });
-                        spec_map.insert((sd.name.clone(), concrete.clone()), new_name);
+            if let Some(gparams) = generic_structs.get(&sd.name) {
+                if let Some(arg_lists) = instantiations.get(&sd.name) {
+                    let mut seen: Vec<Vec<String>> = Vec::new();
+                    for args in arg_lists {
+                        if args.len() != gparams.len() || seen.contains(args) {
+                            continue;
+                        }
+                        seen.push(args.clone());
+                        let new_name = format!("{}_{}", sd.name, args.join("_"));
+                        let new_sd = specialize_struct_def_multi(sd, gparams, args, &new_name);
+                        new_items.push(Item {
+                            kind: ItemKind::Struct(new_sd),
+                            is_pub: item.is_pub,
+                            source_module: item.source_module.clone(),
+                            span: item.span,
+                        });
+                        spec_map.insert((sd.name.clone(), args.clone()), new_name);
                     }
                 }
                 continue;
@@ -1262,13 +1285,17 @@ pub fn specialize_generic_structs(file: &File) -> std::borrow::Cow<'_, File> {
         }
     }
 
-    // 3b. Build single-spec map (struct name -> unique specialization)
+    // 3b. Build single-spec map only for structs that have a single specialization
     let mut single_spec: HashMap<String, String> = HashMap::new();
     let mut multi_spec: Vec<String> = Vec::new();
-    for ((generic, _concrete), spec_name) in &spec_map {
-        if multi_spec.contains(generic) { continue; }
+    for ((generic, _args), spec_name) in &spec_map {
+        if multi_spec.contains(generic) {
+            continue;
+        }
         match single_spec.get(generic) {
-            None => { single_spec.insert(generic.clone(), spec_name.clone()); }
+            None => {
+                single_spec.insert(generic.clone(), spec_name.clone());
+            }
             Some(existing) if existing == spec_name => {}
             Some(_) => {
                 multi_spec.push(generic.clone());
@@ -1277,43 +1304,45 @@ pub fn specialize_generic_structs(file: &File) -> std::borrow::Cow<'_, File> {
         }
     }
 
-    // 4. Rewrite type references
+    // 4. Rewrite type references in fns and structs
     for item in &mut new_items {
         match &mut item.kind {
             ItemKind::Fn(sig) => {
                 for (_, ty) in &mut sig.params {
-                    rewrite_struct_paths(ty, &spec_map);
+                    rewrite_struct_paths_multi(ty, &spec_map);
                 }
                 if let Some(ret) = &mut sig.ret {
-                    rewrite_struct_paths(ret, &spec_map);
+                    rewrite_struct_paths_multi(ret, &spec_map);
                 }
-                rewrite_body_ctx(&mut sig.body, &spec_map, &single_spec);
+                rewrite_body_ctx_multi(&mut sig.body, &spec_map, &single_spec);
             }
             ItemKind::Struct(sd) => {
                 for field in &mut sd.fields {
-                    rewrite_struct_paths(&mut field.ty, &spec_map);
+                    rewrite_struct_paths_multi(&mut field.ty, &spec_map);
                 }
             }
             _ => {}
         }
     }
 
-    let mut impl_specs: HashMap<String, Vec<(String, String)>> = HashMap::new();
-    for ((base, concrete), spec_name) in &spec_map {
+    let mut impl_specs: HashMap<String, Vec<(Vec<String>, String)>> = HashMap::new();
+    for ((base, args), spec_name) in &spec_map {
         impl_specs
             .entry(base.clone())
             .or_default()
-            .push((concrete.clone(), spec_name.clone()));
+            .push((args.clone(), spec_name.clone()));
     }
 
     let mut final_items: Vec<Item> = Vec::with_capacity(new_items.len() + 4);
     for item in &new_items {
         if let ItemKind::Impl(ib) = &item.kind {
-            if let Some(gname) = generic_structs.get(&ib.type_name) {
+            if let Some(gparams) = generic_structs.get(&ib.type_name) {
                 if let Some(specs) = impl_specs.get(&ib.type_name) {
-                    for (concrete, spec_name) in specs {
-                        let concrete_ty =
-                            Ty::new(TyKind::Path(vec![concrete.clone()]), Span::dummy());
+                    for (args, spec_name) in specs {
+                        let concrete_tys: Vec<Ty> = args
+                            .iter()
+                            .map(|c| Ty::new(TyKind::Path(vec![c.clone()]), Span::dummy()))
+                            .collect();
                         let new_methods: Vec<FnSig> = ib
                             .methods
                             .iter()
@@ -1324,17 +1353,17 @@ pub fn specialize_generic_structs(file: &File) -> std::borrow::Cow<'_, File> {
                                     .params
                                     .iter()
                                     .map(|(n, t)| {
-                                        let mut t2 = substitute_ty(t, gname, &concrete_ty);
-                                        rewrite_struct_paths(&mut t2, &spec_map);
+                                        let mut t2 = substitute_multi_ty(t, gparams, &concrete_tys);
+                                        rewrite_struct_paths_multi(&mut t2, &spec_map);
                                         (n.clone(), t2)
                                     })
                                     .collect();
                                 if let Some(rt) = &mut nm.ret {
-                                    let mut rt2 = substitute_ty(rt, gname, &concrete_ty);
-                                    rewrite_struct_paths(&mut rt2, &spec_map);
+                                    let mut rt2 = substitute_multi_ty(rt, gparams, &concrete_tys);
+                                    rewrite_struct_paths_multi(&mut rt2, &spec_map);
                                     *rt = rt2;
                                 }
-                                rewrite_body_ctx(&mut nm.body, &spec_map, &HashMap::new());
+                                rewrite_body_ctx_multi(&mut nm.body, &spec_map, &HashMap::new());
                                 nm
                             })
                             .collect();
@@ -1357,27 +1386,42 @@ pub fn specialize_generic_structs(file: &File) -> std::borrow::Cow<'_, File> {
         final_items.push(item.clone());
     }
 
-    std::borrow::Cow::Owned(File { items: final_items, span: file.span })
+    std::borrow::Cow::Owned(File {
+        items: final_items,
+        span: file.span,
+    })
 }
 
-fn specialize_struct_def(sd: &StructDef, gname: &str, concrete: &str, new_name: &str) -> StructDef {
-    let concrete_ty = Ty::new(TyKind::Path(vec![concrete.to_string()]), Span::dummy());
+fn specialize_struct_def_multi(
+    sd: &StructDef,
+    gparams: &[String],
+    args: &[String],
+    new_name: &str,
+) -> StructDef {
+    let concrete_tys: Vec<Ty> = args
+        .iter()
+        .map(|c| Ty::new(TyKind::Path(vec![c.clone()]), Span::dummy()))
+        .collect();
     StructDef {
         name: new_name.to_string(),
         lifetimes: Vec::new(),
         generic_params: Vec::new(),
-        fields: sd.fields.iter().map(|f| Field {
-            name: f.name.clone(),
-            ty: substitute_ty(&f.ty, gname, &concrete_ty),
-            span: f.span,
-        }).collect(),
+        fields: sd
+            .fields
+            .iter()
+            .map(|f| Field {
+                name: f.name.clone(),
+                ty: substitute_multi_ty(&f.ty, gparams, &concrete_tys),
+                span: f.span,
+            })
+            .collect(),
     }
 }
 
-fn rewrite_struct_paths(ty: &mut Ty, spec_map: &HashMap<(String, String), String>) {
+fn rewrite_struct_paths_multi(ty: &mut Ty, spec_map: &HashMap<(String, Vec<String>), String>) {
     if let TyKind::Path(segs) = &mut ty.kind {
         if segs.len() >= 2 {
-            let key = (segs[0].clone(), segs[1].clone());
+            let key = (segs[0].clone(), segs[1..].to_vec());
             if let Some(new_name) = spec_map.get(&key) {
                 let nn = new_name.clone();
                 segs.clear();
@@ -1386,49 +1430,84 @@ fn rewrite_struct_paths(ty: &mut Ty, spec_map: &HashMap<(String, String), String
         }
     }
     match &mut ty.kind {
-        TyKind::Tensor { elem: inner, .. } | TyKind::Array(inner, _) | TyKind::Ptr(inner) | TyKind::ConstPtr(inner) => rewrite_struct_paths(inner, spec_map),
-        TyKind::Ref { inner, .. } => rewrite_struct_paths(inner, spec_map),
-        TyKind::Tuple(tys) => for t in tys { rewrite_struct_paths(t, spec_map); },
+        TyKind::Tensor { elem: inner, .. }
+        | TyKind::Array(inner, _)
+        | TyKind::Ptr(inner)
+        | TyKind::ConstPtr(inner) => rewrite_struct_paths_multi(inner, spec_map),
+        TyKind::Ref { inner, .. } => rewrite_struct_paths_multi(inner, spec_map),
+        TyKind::Tuple(tys) => {
+            for t in tys {
+                rewrite_struct_paths_multi(t, spec_map);
+            }
+        }
         TyKind::Fn { params, ret } => {
-            for p in params { rewrite_struct_paths(p, spec_map); }
-            rewrite_struct_paths(ret, spec_map);
+            for p in params {
+                rewrite_struct_paths_multi(p, spec_map);
+            }
+            rewrite_struct_paths_multi(ret, spec_map);
         }
         _ => {}
     }
 }
 
-fn scan_item_tys(item: &Item, generics: &HashMap<String, String>, out: &mut HashMap<String, Vec<String>>) {
+fn scan_item_tys_multi(
+    item: &Item,
+    generics: &HashMap<String, Vec<String>>,
+    out: &mut HashMap<String, Vec<Vec<String>>>,
+) {
     match &item.kind {
         ItemKind::Fn(sig) => {
-            for (_, ty) in &sig.params { scan_ty(ty, generics, out); }
-            if let Some(ret) = &sig.ret { scan_ty(ret, generics, out); }
-            scan_block_tys(&sig.body, generics, out);
+            for (_, ty) in &sig.params {
+                scan_ty_multi(ty, generics, out);
+            }
+            if let Some(ret) = &sig.ret {
+                scan_ty_multi(ret, generics, out);
+            }
+            scan_block_tys_multi(&sig.body, generics, out);
         }
         ItemKind::Struct(sd) => {
-            for field in &sd.fields { scan_ty(&field.ty, generics, out); }
+            for field in &sd.fields {
+                scan_ty_multi(&field.ty, generics, out);
+            }
         }
         _ => {}
     }
 }
 
-fn scan_ty(ty: &Ty, generics: &HashMap<String, String>, out: &mut HashMap<String, Vec<String>>) {
+fn scan_ty_multi(
+    ty: &Ty,
+    generics: &HashMap<String, Vec<String>>,
+    out: &mut HashMap<String, Vec<Vec<String>>>,
+) {
     if let TyKind::Path(segs) = &ty.kind {
-        if segs.len() >= 2 && generics.contains_key(&segs[0]) {
-            out.entry(segs[0].clone()).or_default().push(segs[1].clone());
+        if let Some(gparams) = generics.get(&segs[0]) {
+            if segs.len() == 1 + gparams.len() && !gparams.is_empty() {
+                out.entry(segs[0].clone())
+                    .or_default()
+                    .push(segs[1..].to_vec());
+            }
         }
     }
     match &ty.kind {
-        TyKind::Tensor { elem: inner, .. } | TyKind::Array(inner, _) | TyKind::Ptr(inner) | TyKind::ConstPtr(inner) => scan_ty(inner, generics, out),
-        TyKind::Ref { inner, .. } => scan_ty(inner, generics, out),
-        TyKind::Tuple(tys) => for t in tys { scan_ty(t, generics, out); },
+        TyKind::Tensor { elem: inner, .. }
+        | TyKind::Array(inner, _)
+        | TyKind::Ptr(inner)
+        | TyKind::ConstPtr(inner) => scan_ty_multi(inner, generics, out),
+        TyKind::Ref { inner, .. } => scan_ty_multi(inner, generics, out),
+        TyKind::Tuple(tys) => {
+            for t in tys {
+                scan_ty_multi(t, generics, out);
+            }
+        }
         TyKind::Fn { params, ret } => {
-            for p in params { scan_ty(p, generics, out); }
-            scan_ty(ret, generics, out);
+            for p in params {
+                scan_ty_multi(p, generics, out);
+            }
+            scan_ty_multi(ret, generics, out);
         }
         _ => {}
     }
 }
-
 
 // ============================================================================
 // D-3c: struct literal name rewriting
@@ -1517,27 +1596,27 @@ fn rewrite_struct_lit_in_expr(e: &mut Expr, map: &HashMap<String, String>) {
 // D-3c+: body type annotation scan + rewrite
 // ============================================================================
 
-fn scan_block_tys(block: &Block, generics: &HashMap<String, String>, out: &mut HashMap<String, Vec<String>>) {
+fn scan_block_tys_multi(block: &Block, generics: &HashMap<String, Vec<String>>, out: &mut HashMap<String, Vec<Vec<String>>>) {
     for stmt in &block.stmts { scan_stmt_tys(stmt, generics, out); }
     if let Some(tail) = &block.tail { scan_expr_tys_inner(tail, generics, out); }
 }
 
-fn scan_stmt_tys(stmt: &Stmt, generics: &HashMap<String, String>, out: &mut HashMap<String, Vec<String>>) {
+fn scan_stmt_tys(stmt: &Stmt, generics: &HashMap<String, Vec<String>>, out: &mut HashMap<String, Vec<Vec<String>>>) {
     match &stmt.kind {
         StmtKind::Let { ty, init, .. } => {
-            if let Some(t) = ty { scan_ty(t, generics, out); }
+            if let Some(t) = ty { scan_ty_multi(t, generics, out); }
             if let Some(e) = init { scan_expr_tys_inner(e, generics, out); }
         }
-        StmtKind::While { body, .. } => scan_block_tys(body, generics, out),
+        StmtKind::While { body, .. } => scan_block_tys_multi(body, generics, out),
         _ => {}
     }
 }
 
-fn scan_expr_tys_inner(e: &Expr, generics: &HashMap<String, String>, out: &mut HashMap<String, Vec<String>>) {
+fn scan_expr_tys_inner(e: &Expr, generics: &HashMap<String, Vec<String>>, out: &mut HashMap<String, Vec<Vec<String>>>) {
     match &e.kind {
-        ExprKind::Block(b) => scan_block_tys(b, generics, out),
+        ExprKind::Block(b) => scan_block_tys_multi(b, generics, out),
         ExprKind::If { then_block, else_branch, .. } => {
-            scan_block_tys(then_block, generics, out);
+            scan_block_tys_multi(then_block, generics, out);
             if let Some(e) = else_branch { scan_expr_tys_inner(e, generics, out); }
         }
         ExprKind::Call { args, .. } => {
@@ -1551,22 +1630,22 @@ fn scan_expr_tys_inner(e: &Expr, generics: &HashMap<String, String>, out: &mut H
 }
 
 #[allow(dead_code)]
-fn rewrite_block_ty_annotations(block: &mut Block, spec_map: &HashMap<(String, String), String>) {
+fn rewrite_block_ty_annotations(block: &mut Block, spec_map: &HashMap<(String, Vec<String>), String>) {
     for stmt in &mut block.stmts { rewrite_stmt_ty_annotations(stmt, spec_map); }
     if let Some(tail) = &mut block.tail { rewrite_expr_ty_annotations(tail, spec_map); }
 }
 
 #[allow(dead_code)]
-fn rewrite_stmt_ty_annotations(stmt: &mut Stmt, spec_map: &HashMap<(String, String), String>) {
+fn rewrite_stmt_ty_annotations(stmt: &mut Stmt, spec_map: &HashMap<(String, Vec<String>), String>) {
     match &mut stmt.kind {
-        StmtKind::Let { ty: Some(t), .. } => rewrite_struct_paths(t, spec_map),
+        StmtKind::Let { ty: Some(t), .. } => rewrite_struct_paths_multi(t, spec_map),
         StmtKind::While { body, .. } => rewrite_block_ty_annotations(body, spec_map),
         _ => {}
     }
 }
 
 #[allow(dead_code)]
-fn rewrite_expr_ty_annotations(e: &mut Expr, spec_map: &HashMap<(String, String), String>) {
+fn rewrite_expr_ty_annotations(e: &mut Expr, spec_map: &HashMap<(String, Vec<String>), String>) {
     match &mut e.kind {
         ExprKind::Block(b) => rewrite_block_ty_annotations(b, spec_map),
         ExprKind::If { then_block, else_branch, .. } => {
@@ -1589,9 +1668,9 @@ fn extract_struct_spec(ty: &Ty) -> Option<(String, String)> {
     None
 }
 
-fn rewrite_body_ctx(
+fn rewrite_body_ctx_multi(
     block: &mut Block,
-    spec_map: &HashMap<(String, String), String>,
+    spec_map: &HashMap<(String, Vec<String>), String>,
     single_spec: &HashMap<String, String>,
 ) {
     for stmt in &mut block.stmts {
@@ -1604,7 +1683,7 @@ fn rewrite_body_ctx(
 
 fn rewrite_stmt_body_ctx(
     stmt: &mut Stmt,
-    spec_map: &HashMap<(String, String), String>,
+    spec_map: &HashMap<(String, Vec<String>), String>,
     single_spec: &HashMap<String, String>,
 ) {
     match &mut stmt.kind {
@@ -1613,7 +1692,7 @@ fn rewrite_stmt_body_ctx(
                 .as_ref()
                 .and_then(extract_struct_spec);
             if let Some(t) = ty.as_mut() {
-                rewrite_struct_paths(t, spec_map);
+                rewrite_struct_paths_multi(t, spec_map);
             }
             if let Some(e) = init.as_mut() {
                 rewrite_expr_body_ctx(e, spec_map, single_spec, expected.as_ref());
@@ -1629,7 +1708,7 @@ fn rewrite_stmt_body_ctx(
         }
         StmtKind::While { cond, body } => {
             rewrite_expr_body_ctx(cond, spec_map, single_spec, None);
-            rewrite_body_ctx(body, spec_map, single_spec);
+            rewrite_body_ctx_multi(body, spec_map, single_spec);
         }
         _ => {}
     }
@@ -1637,7 +1716,7 @@ fn rewrite_stmt_body_ctx(
 
 fn rewrite_expr_body_ctx(
     e: &mut Expr,
-    spec_map: &HashMap<(String, String), String>,
+    spec_map: &HashMap<(String, Vec<String>), String>,
     single_spec: &HashMap<String, String>,
     expected: Option<&(String, String)>,
 ) {
@@ -1646,7 +1725,7 @@ fn rewrite_expr_body_ctx(
             let mut rewritten = false;
             if let Some(exp) = expected {
                 if exp.0 == *name {
-                    if let Some(spec) = spec_map.get(exp) {
+                    if let Some(spec) = spec_map.get(&(exp.0.clone(), vec![exp.1.clone()])) {
                         *name = spec.clone();
                         rewritten = true;
                     }
@@ -1687,10 +1766,10 @@ fn rewrite_expr_body_ctx(
                 rewrite_expr_body_ctx(e, spec_map, single_spec, None);
             }
         }
-        ExprKind::Block(b) => rewrite_body_ctx(b, spec_map, single_spec),
+        ExprKind::Block(b) => rewrite_body_ctx_multi(b, spec_map, single_spec),
         ExprKind::If { cond, then_block, else_branch } => {
             rewrite_expr_body_ctx(cond, spec_map, single_spec, None);
-            rewrite_body_ctx(then_block, spec_map, single_spec);
+            rewrite_body_ctx_multi(then_block, spec_map, single_spec);
             if let Some(e) = else_branch {
                 rewrite_expr_body_ctx(e, spec_map, single_spec, None);
             }
@@ -1719,14 +1798,25 @@ pub fn validate_generic_bounds(file: &File) -> Vec<Diagnostic> {
         }
     }
 
-    // Collect generic-fn required bounds
-    let mut generic_bounds: HashMap<String, Vec<String>> = HashMap::new();
+    // Collect generic-fn required bounds per parameter index: fn_name -> Vec<(param_idx, bounds)>
+    let mut generic_bounds: HashMap<String, Vec<(usize, Vec<String>)>> = HashMap::new();
     for item in &file.items {
         if let ItemKind::Fn(sig) = &item.kind {
-            if sig.generic_params.len() == 1 {
-                let bounds = sig.generic_params[0].trait_bounds.clone();
-                if !bounds.is_empty() {
-                    generic_bounds.insert(sig.name.clone(), bounds);
+            if !sig.generic_params.is_empty() {
+                let mut per_param: Vec<(usize, Vec<String>)> = Vec::new();
+                for (param_idx, (_, param_ty)) in sig.params.iter().enumerate() {
+                    if let TyKind::Path(segs) = &param_ty.kind {
+                        if segs.len() == 1 {
+                            if let Some(gp) = sig.generic_params.iter().find(|g| g.name == segs[0]) {
+                                if !gp.trait_bounds.is_empty() {
+                                    per_param.push((param_idx, gp.trait_bounds.clone()));
+                                }
+                            }
+                        }
+                    }
+                }
+                if !per_param.is_empty() {
+                    generic_bounds.insert(sig.name.clone(), per_param);
                 }
             }
         }
@@ -1748,7 +1838,7 @@ pub fn validate_generic_bounds(file: &File) -> Vec<Diagnostic> {
 
 fn validate_block_bounds(
     block: &Block,
-    generic_bounds: &HashMap<String, Vec<String>>,
+    generic_bounds: &HashMap<String, Vec<(usize, Vec<String>)>>,
     trait_impls: &std::collections::HashSet<(String, String)>,
     locals: &HashMap<String, LitKind>,
     diags: &mut Vec<Diagnostic>,
@@ -1763,7 +1853,7 @@ fn validate_block_bounds(
 
 fn validate_stmt_bounds(
     stmt: &Stmt,
-    generic_bounds: &HashMap<String, Vec<String>>,
+    generic_bounds: &HashMap<String, Vec<(usize, Vec<String>)>>,
     trait_impls: &std::collections::HashSet<(String, String)>,
     locals: &HashMap<String, LitKind>,
     diags: &mut Vec<Diagnostic>,
@@ -1788,7 +1878,7 @@ fn validate_stmt_bounds(
 
 fn validate_expr_bounds(
     e: &Expr,
-    generic_bounds: &HashMap<String, Vec<String>>,
+    generic_bounds: &HashMap<String, Vec<(usize, Vec<String>)>>,
     trait_impls: &std::collections::HashSet<(String, String)>,
     locals: &HashMap<String, LitKind>,
     diags: &mut Vec<Diagnostic>,
@@ -1796,18 +1886,22 @@ fn validate_expr_bounds(
     if let ExprKind::Call { callee, args } = &e.kind {
         if let ExprKind::Path(segs) = &callee.kind {
             if segs.len() == 1 && !args.is_empty() {
-                if let Some(required_traits) = generic_bounds.get(&segs[0]) {
-                    if let Some(actual) = arg_to_litkind(&args[0], locals) {
-                        let concrete = actual.suffix();
-                        for bound in required_traits {
-                            if !trait_impls.contains(&(concrete.clone(), bound.clone())) {
-                                diags.push(Diagnostic::error(
-                                    format!(
-                                        "type `{}` does not implement trait `{}` (required by `{}`)",
-                                        concrete, bound, segs[0]
-                                    ),
-                                    args[0].span,
-                                ));
+                if let Some(param_bounds) = generic_bounds.get(&segs[0]) {
+                    for (param_idx, required_traits) in param_bounds {
+                        if let Some(arg) = args.get(*param_idx) {
+                            if let Some(actual) = arg_to_litkind(arg, locals) {
+                                let concrete = actual.suffix();
+                                for bound in required_traits {
+                                    if !trait_impls.contains(&(concrete.clone(), bound.clone())) {
+                                        diags.push(Diagnostic::error(
+                                            format!(
+                                                "type `{}` does not implement trait `{}` (required by `{}`)",
+                                                concrete, bound, segs[0]
+                                            ),
+                                            arg.span,
+                                        ));
+                                    }
+                                }
                             }
                         }
                     }
@@ -1820,8 +1914,7 @@ fn validate_expr_bounds(
         }
         return;
     }
-    match &e.kind {
-        ExprKind::Unary { expr, .. } => validate_expr_bounds(expr, generic_bounds, trait_impls, locals, diags),
+    match &e.kind {        ExprKind::Unary { expr, .. } => validate_expr_bounds(expr, generic_bounds, trait_impls, locals, diags),
         ExprKind::Binary { left, right, .. } => {
             validate_expr_bounds(left, generic_bounds, trait_impls, locals, diags);
             validate_expr_bounds(right, generic_bounds, trait_impls, locals, diags);
@@ -1970,7 +2063,11 @@ pub fn specialize_generic_enums(file: &File) -> std::borrow::Cow<'_, File> {
         }
     }
 
-    std::borrow::Cow::Owned(File { items: new_items, span: file.span })
+    let single_done = File { items: new_items, span: file.span };
+    match specialize_multi_param_generic_fns(&single_done) {
+        std::borrow::Cow::Borrowed(_) => std::borrow::Cow::Owned(single_done),
+        std::borrow::Cow::Owned(multi_done) => std::borrow::Cow::Owned(multi_done),
+    }
 }
 
 // B.1.3b: walk a Block, rewriting constructor call paths and match pattern
@@ -2481,5 +2578,382 @@ fn main() -> int {
             wat.contains("(call_indirect"),
             "expected call_indirect inside aster_call_capfn_* wrapper in:\n{wat}"
         );
+    }
+}
+
+// ============================================================================
+// Multi-parameter generic function monomorphization (<A, B>)
+// ============================================================================
+
+fn specialize_multi_param_generic_fns(file: &File) -> std::borrow::Cow<'_, File> {
+    let mut multi_fns: HashMap<String, Vec<String>> = HashMap::new();
+    for item in &file.items {
+        if let ItemKind::Fn(sig) = &item.kind {
+            if sig.generic_params.len() > 1 && !sig.params.is_empty() {
+                let gparams: Vec<String> = sig.generic_params.iter().map(|g| g.name.clone()).collect();
+                let uses_any = sig.params.iter().any(|(_, ty)| {
+                    matches!(&ty.kind, TyKind::Path(segs) if segs.len() == 1 && gparams.contains(&segs[0]))
+                });
+                if uses_any {
+                    multi_fns.insert(sig.name.clone(), gparams);
+                }
+            }
+        }
+    }
+
+    if multi_fns.is_empty() {
+        return std::borrow::Cow::Borrowed(file);
+    }
+
+    let mut calls: HashMap<String, Vec<Vec<LitKind>>> = HashMap::new();
+    let mut called_names: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let empty_top: HashMap<String, LitKind> = HashMap::new();
+    let empty_known: std::collections::HashSet<String> = std::collections::HashSet::new();
+
+    for item in &file.items {
+        if let ItemKind::Fn(sig) = &item.kind {
+            let mut locals = collect_locals_with_known_fns(sig, &empty_top, &empty_known);
+            collect_struct_field_kinds(sig, file, &mut locals);
+            walk_block_multi_fn_calls(&sig.body, file, &multi_fns, &locals, &mut calls, &mut called_names);
+        }
+    }
+
+    let mut new_items: Vec<Item> = Vec::with_capacity(file.items.len() + 4);
+    let mut spec_map: HashMap<(String, Vec<LitKind>), String> = HashMap::new();
+
+    for item in &file.items {
+        if let ItemKind::Fn(sig) = &item.kind {
+            if let Some(gparams) = multi_fns.get(&sig.name) {
+                let mut specialized_any = false;
+                if let Some(arg_lists) = calls.get(&sig.name) {
+                    let mut seen: Vec<Vec<LitKind>> = Vec::new();
+                    for kinds in arg_lists {
+                        if kinds.len() != gparams.len() || seen.contains(kinds) {
+                            continue;
+                        }
+                        seen.push(kinds.clone());
+                        let suffixes: Vec<String> = kinds.iter().map(|k| k.suffix()).collect();
+                        let new_name = format!("{}_{}", sig.name, suffixes.join("_"));
+
+                        let mut cur_sig = sig.clone();
+                        for (gp, k) in gparams.iter().zip(kinds.iter()) {
+                            cur_sig = specialize_sig(&cur_sig, gp, k.clone(), &new_name);
+                        }
+                        cur_sig.generic_params = Vec::new();
+
+                        new_items.push(Item {
+                            source_module: item.source_module.clone(),
+                            is_pub: item.is_pub,
+                            kind: ItemKind::Fn(cur_sig),
+                            span: item.span,
+                        });
+                        spec_map.insert((sig.name.clone(), kinds.clone()), new_name);
+                        specialized_any = true;
+                    }
+                }
+                if !specialized_any && called_names.contains(&sig.name) {
+                    new_items.push(item.clone());
+                }
+                continue;
+            }
+        }
+        new_items.push(item.clone());
+    }
+
+    let mut out_file = File {
+        items: new_items,
+        span: file.span,
+    };
+    let snapshot = out_file.clone();
+    for item in &mut out_file.items {
+        if let ItemKind::Fn(sig) = &mut item.kind {
+            let mut locals = collect_locals_with_known_fns(sig, &empty_top, &empty_known);
+            collect_struct_field_kinds(sig, &snapshot, &mut locals);
+            rewrite_block_multi_fn_calls(&mut sig.body, &multi_fns, &locals, &spec_map);
+        }
+    }
+
+    std::borrow::Cow::Owned(out_file)
+}
+
+fn infer_multi_call_kinds(
+    sig: &FnSig,
+    gparams: &[String],
+    args: &[Expr],
+    locals: &HashMap<String, LitKind>,
+) -> Option<Vec<LitKind>> {
+    if sig.params.len() != args.len() {
+        return None;
+    }
+    let mut resolved: HashMap<String, LitKind> = HashMap::new();
+    for ((_, param_ty), arg_expr) in sig.params.iter().zip(args.iter()) {
+        if let TyKind::Path(segs) = &param_ty.kind {
+            if segs.len() == 1 && gparams.contains(&segs[0]) {
+                let kind = infer_simple_arg_kind(arg_expr, locals)?;
+                if let Some(prev) = resolved.get(&segs[0]) {
+                    if prev != &kind {
+                        return None;
+                    }
+                } else {
+                    resolved.insert(segs[0].clone(), kind);
+                }
+            }
+        }
+    }
+    let mut out = Vec::with_capacity(gparams.len());
+    for gp in gparams {
+        out.push(resolved.get(gp)?.clone());
+    }
+    Some(out)
+}
+
+fn infer_simple_arg_kind(expr: &Expr, locals: &HashMap<String, LitKind>) -> Option<LitKind> {
+    match &expr.kind {
+        ExprKind::Lit(lit) => match lit {
+            Lit::Int(_) => Some(LitKind::Int),
+            Lit::Float(_) => Some(LitKind::Float),
+            Lit::Bool(_) => Some(LitKind::Bool),
+            Lit::Str(_) => Some(LitKind::Str),
+            _ => None,
+        },
+        ExprKind::Path(segs) if segs.len() == 1 => locals.get(&segs[0]).cloned(),
+        ExprKind::Field { object, name } => {
+            if let ExprKind::Path(segs) = &object.kind {
+                if segs.len() == 1 {
+                    return locals.get(&format!("{}.{}", segs[0], name)).cloned();
+                }
+            }
+            None
+        }
+        ExprKind::Paren(inner) => infer_simple_arg_kind(inner, locals),
+        ExprKind::Unary { expr: inner, .. } => infer_simple_arg_kind(inner, locals),
+        _ => None,
+    }
+}
+
+fn walk_block_multi_fn_calls(
+    block: &Block,
+    file: &File,
+    multi_fns: &HashMap<String, Vec<String>>,
+    locals: &HashMap<String, LitKind>,
+    calls: &mut HashMap<String, Vec<Vec<LitKind>>>,
+    called_names: &mut std::collections::HashSet<String>,
+) {
+    for stmt in &block.stmts {
+        match &stmt.kind {
+            StmtKind::Expr(e) | StmtKind::Return(Some(e)) | StmtKind::Break(Some(e)) => {
+                walk_expr_multi_fn_calls(e, file, multi_fns, locals, calls, called_names);
+            }
+            StmtKind::Let { init: Some(e), .. } => {
+                walk_expr_multi_fn_calls(e, file, multi_fns, locals, calls, called_names);
+            }
+            StmtKind::Assign { target, value } => {
+                walk_expr_multi_fn_calls(target, file, multi_fns, locals, calls, called_names);
+                walk_expr_multi_fn_calls(value, file, multi_fns, locals, calls, called_names);
+            }
+            StmtKind::While { cond, body } => {
+                walk_expr_multi_fn_calls(cond, file, multi_fns, locals, calls, called_names);
+                walk_block_multi_fn_calls(body, file, multi_fns, locals, calls, called_names);
+            }
+            _ => {}
+        }
+    }
+    if let Some(tail) = &block.tail {
+        walk_expr_multi_fn_calls(tail, file, multi_fns, locals, calls, called_names);
+    }
+}
+
+fn walk_expr_multi_fn_calls(
+    expr: &Expr,
+    file: &File,
+    multi_fns: &HashMap<String, Vec<String>>,
+    locals: &HashMap<String, LitKind>,
+    calls: &mut HashMap<String, Vec<Vec<LitKind>>>,
+    called_names: &mut std::collections::HashSet<String>,
+) {
+    match &expr.kind {
+        ExprKind::Call { callee, args } => {
+            if let ExprKind::Path(segs) = &callee.kind {
+                if segs.len() == 1 {
+                    if let Some(gparams) = multi_fns.get(&segs[0]) {
+                        called_names.insert(segs[0].clone());
+                        if let Some(sig) = file.items.iter().find_map(|it| match &it.kind {
+                            ItemKind::Fn(s) if s.name == segs[0] => Some(s),
+                            _ => None,
+                        }) {
+                            if let Some(kinds) = infer_multi_call_kinds(sig, gparams, args, locals) {
+                                calls.entry(segs[0].clone()).or_default().push(kinds);
+                            }
+                        }
+                    }
+                }
+            }
+            walk_expr_multi_fn_calls(callee, file, multi_fns, locals, calls, called_names);
+            for a in args {
+                walk_expr_multi_fn_calls(a, file, multi_fns, locals, calls, called_names);
+            }
+        }
+        ExprKind::Paren(inner) | ExprKind::Unary { expr: inner, .. } | ExprKind::Field { object: inner, .. } => {
+            walk_expr_multi_fn_calls(inner, file, multi_fns, locals, calls, called_names);
+        }
+        ExprKind::Binary { left, right, .. } => {
+            walk_expr_multi_fn_calls(left, file, multi_fns, locals, calls, called_names);
+            walk_expr_multi_fn_calls(right, file, multi_fns, locals, calls, called_names);
+        }
+        ExprKind::Index { object, index } => {
+            walk_expr_multi_fn_calls(object, file, multi_fns, locals, calls, called_names);
+            walk_expr_multi_fn_calls(index, file, multi_fns, locals, calls, called_names);
+        }
+        ExprKind::If { cond, then_block, else_branch } => {
+            walk_expr_multi_fn_calls(cond, file, multi_fns, locals, calls, called_names);
+            walk_block_multi_fn_calls(then_block, file, multi_fns, locals, calls, called_names);
+            if let Some(eb) = else_branch {
+                walk_expr_multi_fn_calls(eb, file, multi_fns, locals, calls, called_names);
+            }
+        }
+        ExprKind::Block(b) => walk_block_multi_fn_calls(b, file, multi_fns, locals, calls, called_names),
+        _ => {}
+    }
+}
+
+fn rewrite_block_multi_fn_calls(
+    block: &mut Block,
+    multi_fns: &HashMap<String, Vec<String>>,
+    locals: &HashMap<String, LitKind>,
+    spec_map: &HashMap<(String, Vec<LitKind>), String>,
+) {
+    for stmt in &mut block.stmts {
+        match &mut stmt.kind {
+            StmtKind::Expr(e) | StmtKind::Return(Some(e)) | StmtKind::Break(Some(e)) => {
+                rewrite_expr_multi_fn_calls(e, multi_fns, locals, spec_map);
+            }
+            StmtKind::Let { init: Some(e), .. } => {
+                rewrite_expr_multi_fn_calls(e, multi_fns, locals, spec_map);
+            }
+            StmtKind::Assign { target, value } => {
+                rewrite_expr_multi_fn_calls(target, multi_fns, locals, spec_map);
+                rewrite_expr_multi_fn_calls(value, multi_fns, locals, spec_map);
+            }
+            StmtKind::While { cond, body } => {
+                rewrite_expr_multi_fn_calls(cond, multi_fns, locals, spec_map);
+                rewrite_block_multi_fn_calls(body, multi_fns, locals, spec_map);
+            }
+            _ => {}
+        }
+    }
+    if let Some(tail) = &mut block.tail {
+        rewrite_expr_multi_fn_calls(tail, multi_fns, locals, spec_map);
+    }
+}
+
+fn rewrite_expr_multi_fn_calls(
+    expr: &mut Expr,
+    multi_fns: &HashMap<String, Vec<String>>,
+    locals: &HashMap<String, LitKind>,
+    spec_map: &HashMap<(String, Vec<LitKind>), String>,
+) {
+    match &mut expr.kind {
+        ExprKind::Call { callee, args } => {
+            for a in args.iter_mut() {
+                rewrite_expr_multi_fn_calls(a, multi_fns, locals, spec_map);
+            }
+            if let ExprKind::Path(segs) = &mut callee.kind {
+                if segs.len() == 1 {
+                    let fname = segs[0].clone();
+                    if let Some(gparams) = multi_fns.get(&fname) {
+                        // Match any specialized entry whose suffix sequence matches inferred arg kinds
+                        let arg_kinds: Option<Vec<LitKind>> = args
+                            .iter()
+                            .map(|a| infer_simple_arg_kind(a, locals))
+                            .collect();
+                        if let Some(ak) = arg_kinds {
+                            // Map parameter positions to gparams order
+                            let _ = gparams;
+                            for ((fn_key, kinds_key), spec_name) in spec_map {
+                                if fn_key == &fname && kinds_key.len() == ak.len() {
+                                    // Direct lookup when param order matches generic param order, or fallback match
+                                    if kinds_key == &ak {
+                                        segs[0] = spec_name.clone();
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        ExprKind::Paren(inner) | ExprKind::Unary { expr: inner, .. } | ExprKind::Field { object: inner, .. } => {
+            rewrite_expr_multi_fn_calls(inner, multi_fns, locals, spec_map);
+        }
+        ExprKind::Binary { left, right, .. } => {
+            rewrite_expr_multi_fn_calls(left, multi_fns, locals, spec_map);
+            rewrite_expr_multi_fn_calls(right, multi_fns, locals, spec_map);
+        }
+        ExprKind::Index { object, index } => {
+            rewrite_expr_multi_fn_calls(object, multi_fns, locals, spec_map);
+            rewrite_expr_multi_fn_calls(index, multi_fns, locals, spec_map);
+        }
+        ExprKind::If { cond, then_block, else_branch } => {
+            rewrite_expr_multi_fn_calls(cond, multi_fns, locals, spec_map);
+            rewrite_block_multi_fn_calls(then_block, multi_fns, locals, spec_map);
+            if let Some(eb) = else_branch {
+                rewrite_expr_multi_fn_calls(eb, multi_fns, locals, spec_map);
+            }
+        }
+        ExprKind::Block(b) => rewrite_block_multi_fn_calls(b, multi_fns, locals, spec_map),
+        _ => {}
+    }
+}
+
+fn collect_struct_field_kinds(sig: &FnSig, file: &File, locals: &mut HashMap<String, LitKind>) {
+    let mut struct_fields: HashMap<String, Vec<(String, LitKind)>> = HashMap::new();
+    for item in &file.items {
+        if let ItemKind::Struct(sd) = &item.kind {
+            let mut f_list = Vec::new();
+            for f in &sd.fields {
+                if let TyKind::Path(segs) = &f.ty.kind {
+                    if segs.len() == 1 {
+                        let lk = match segs[0].as_str() {
+                            "int" | "i64" | "i32" | "usize" => Some(LitKind::Int),
+                            "float" | "f64" | "f32" => Some(LitKind::Float),
+                            "bool" => Some(LitKind::Bool),
+                            "str" | "String" => Some(LitKind::Str),
+                            _ => None,
+                        };
+                        if let Some(k) = lk {
+                            f_list.push((f.name.clone(), k));
+                        }
+                    }
+                }
+            }
+            struct_fields.insert(sd.name.clone(), f_list);
+        }
+    }
+
+    for (pname, pty) in &sig.params {
+        if let TyKind::Path(segs) = &pty.kind {
+            if segs.len() == 1 {
+                if let Some(flist) = struct_fields.get(&segs[0]) {
+                    for (fname, lk) in flist {
+                        locals.insert(format!("{}.{}", pname, fname), lk.clone());
+                    }
+                }
+            }
+        }
+    }
+
+    for stmt in &sig.body.stmts {
+        if let StmtKind::Let { name, ty: Some(lty), .. } = &stmt.kind {
+            if let TyKind::Path(segs) = &lty.kind {
+                if segs.len() == 1 {
+                    if let Some(flist) = struct_fields.get(&segs[0]) {
+                        for (fname, lk) in flist {
+                            locals.insert(format!("{}.{}", name, fname), lk.clone());
+                        }
+                    }
+                }
+            }
+        }
     }
 }
