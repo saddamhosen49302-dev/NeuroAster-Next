@@ -1,10 +1,11 @@
-//! # NeuroAster Compiler
+﻿//! # NeuroAster Compiler
 //!
 //! M1: lexer. M2: AST + Parser. M3: Semantic analysis. M4: C codegen.
 
 #![deny(unsafe_code)]
 #![warn(rust_2018_idioms)]
 
+pub mod manifest;
 pub mod ast;
 pub mod codegen;
 pub mod diagnostics;
@@ -20,3 +21,5 @@ pub use sema::{check, CheckResult, SemTy};
 
 pub mod format;
 pub mod symbols;
+
+
