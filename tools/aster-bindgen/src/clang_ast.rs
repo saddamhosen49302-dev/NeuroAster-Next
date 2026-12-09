@@ -117,15 +117,21 @@ pub fn parse_clang_ast_json_str(json_text: &str) -> Result<ClangAstModel, String
 }
 
 fn is_primary_file_decl(decl: &Value) -> bool {
-    let included_from = decl
-        .get("loc")
-        .and_then(|l| l.get("includedFrom"))
-        .is_some();
-    if included_from {
+    let is_implicit = decl.get("isImplicit").and_then(|b| b.as_bool()).unwrap_or(false);
+    if is_implicit {
         return false;
     }
-    let is_implicit = decl.get("isImplicit").and_then(|b| b.as_bool()).unwrap_or(false);
-    !is_implicit
+    if let Some(loc) = decl.get("loc") {
+        if loc.get("includedFrom").is_some() {
+            return false;
+        }
+        if let Some(exp_loc) = loc.get("expansionLoc") {
+            if exp_loc.get("includedFrom").is_some() {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 fn visit_decl(decl: &Value, parent_struct: Option<&str>, model: &mut ClangAstModel) {
