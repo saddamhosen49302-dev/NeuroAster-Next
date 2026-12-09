@@ -77,7 +77,7 @@ fn format_item(item: &Item, out: &mut String, level: usize) {
         ItemKind::Impl(block) => format_impl(block, out, level),
         ItemKind::Trait(def) => format_trait(def, out, level),
         ItemKind::ExternBlock(eb) => format_extern(eb, out, level),
-        ItemKind::Const { name, ty, init } => { let _ = (ty, init);
+        ItemKind::Const { name, ty, init } => { let _ = (ty, init); let _ = (ty, init);
             if item.is_pub { out.push_str("pub "); }
             out.push_str("const ");
             out.push_str(name);
