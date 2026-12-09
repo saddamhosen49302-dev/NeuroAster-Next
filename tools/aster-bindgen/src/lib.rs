@@ -247,7 +247,7 @@ pub fn emit_aster(
     out.push('\n');
 
     for c in consts {
-        out.push_str(&format!("const {}: int = {};\n", c.name, c.value));
+        out.push_str(&format!("pub fn {}() -> int {{ return {}; }}\n", c.name, c.value));
     }
     if !consts.is_empty() {
         out.push('\n');
@@ -271,12 +271,12 @@ pub fn emit_aster(
                 .collect();
             match &f.ret_ty {
                 Some(r) => out.push_str(&format!(
-                    "    pub fn {}({}) -> {};\n",
+                    "    fn {}({}) -> {};\n",
                     f.name,
                     params_str.join(", "),
                     r
                 )),
-                None => out.push_str(&format!("    pub fn {}({});\n", f.name, params_str.join(", "))),
+                None => out.push_str(&format!("    fn {}({});\n", f.name, params_str.join(", "))),
             }
         }
         out.push_str("}\n");

@@ -182,7 +182,7 @@ fn build_with_bindgen_c_header() {
 
     fs::write(
         proj.join("src").join("main.ast"),
-        "fn main() -> int {\n    let x: int = SENSOR_MAGIC;\n    return x - 99;\n}\n",
+        "fn main() -> int {\n    let x: int = SENSOR_MAGIC();\n    return x - 99;\n}\n",
     ).unwrap();
 
     let out = Command::new(find_asterpkg()).arg("build")
@@ -197,9 +197,9 @@ fn build_with_bindgen_c_header() {
     let gen_ast = proj.join("src").join("sensor_ffi.ast");
     assert!(gen_ast.exists(), "expected generated src/sensor_ffi.ast");
     let gen_text = fs::read_to_string(&gen_ast).unwrap();
-    assert!(gen_text.contains("const SENSOR_MAGIC: int = 99;"));
+    assert!(gen_text.contains("pub fn SENSOR_MAGIC() -> int { return 99; }"));
     assert!(gen_text.contains("pub struct PinCfg {"));
-    assert!(gen_text.contains("pub fn dummy_sensor(cfg: PinCfg) -> int;"));
+    assert!(gen_text.contains("fn dummy_sensor(cfg: PinCfg) -> int;"));
 
     fs::remove_dir_all(&root).ok();
 }
