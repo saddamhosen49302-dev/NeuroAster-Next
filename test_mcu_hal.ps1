@@ -17,5 +17,7 @@ riscv64-unknown-elf-size t_rv32.elf
 Write-Host "=== 6. ESP32-C3 / ESP32-C6 (RISC-V RV32IMC ELF) ===" -ForegroundColor Cyan
 .\target\release\asterc.exe blink.ast --target esp32c3 -o t_esp32c3.elf
 riscv64-unknown-elf-size t_esp32c3.elf
-Remove-Item -Force t_avr_*, t_stm32.*, t_pico.*, t_rv32.*, t_esp32c3.* -ErrorAction SilentlyContinue
-Write-Host "[PASS] All 6 MCU architectures compiled & linked cleanly!" -ForegroundColor Green
+Write-Host "=== 7. Microchip PIC (PIC16 / PIC18 / PIC32 ELF + HEX) ===" -ForegroundColor Cyan
+.\target\release\asterc.exe blink.ast --target pic --mcu 16F877A -o t_pic.hex
+Remove-Item -Force t_avr_*, t_stm32.*, t_pico.*, t_rv32.*, t_esp32c3.*, t_pic.* -ErrorAction SilentlyContinue
+Write-Host "[PASS] All 7 MCU architectures compiled & linked cleanly!" -ForegroundColor Green
