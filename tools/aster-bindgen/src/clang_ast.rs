@@ -57,37 +57,54 @@ pub fn parse_header_with_clang(header_path: &str) -> Result<ClangAstModel, Strin
 }
 
 fn dump_clang_ast_json(header_path: &str) -> Result<String, String> {
-    let candidates: &[(&str, &[&str])] = &[
-        ("clang", &["-Xclang", "-ast-dump=json", "-fsyntax-only"]),
-        ("zig", &["cc", "-x", "c", "-Xclang", "-ast-dump=json", "-fno-emit-bin"]),
-    ];
-
     let mut errors = Vec::new();
-    for (bin, prefix_args) in candidates {
-        let mut cmd = Command::new(bin);
-        for a in *prefix_args {
-            cmd.arg(a);
-        }
-        cmd.arg(header_path);
 
-        match cmd.output() {
-            Ok(out) if out.status.success() => {
-                let stdout = String::from_utf8_lossy(&out.stdout).to_string();
-                if stdout.trim().starts_with('{') {
-                    return Ok(stdout);
-                }
-                if let Some(start) = stdout.find('{') {
-                    return Ok(stdout[start..].to_string());
-                }
-                errors.push(format!("{bin} produced empty JSON AST"));
-            }
-            Ok(out) => {
-                let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
-                errors.push(format!("{bin} exited with {}: {stderr}", out.status));
-            }
-            Err(e) => {
-                errors.push(format!("{bin} failed to launch: {e}"));
-            }
+    match Command::new("clang")
+        .args(["-Xclang", "-ast-dump=json", "-fsyntax-only", header_path])
+        .output()
+    {
+        Ok(out) if out.status.success() => {
+            return String::from_utf8(out.stdout)
+                .map_err(|e| format!("Invalid UTF-8 in Clang AST dump: {e}"));
+        }
+        Ok(out) => {
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            errors.push(format!("clang exited with {}: {}", out.status, stderr.trim()));
+        }
+        Err(err) => {
+            errors.push(format!("clang failed to launch: {err}"));
+        }
+    }
+
+    let abs_header = std::fs::canonicalize(header_path)
+        .unwrap_or_else(|_| std::path::PathBuf::from(header_path));
+    let clean_path = abs_header
+        .to_string_lossy()
+        .trim_start_matches(r"\\?\")
+        .replace('\\', "/");
+    let wrapper_c = std::env::temp_dir().join(format!(
+        "aster_bindgen_wrap_{}.c",
+        std::process::id()
+    ));
+    let _ = std::fs::write(&wrapper_c, format!("#include \"{clean_path}\"\n"));
+
+    let zig_res = Command::new("zig")
+        .args(["cc", "-Xclang", "-ast-dump=json", "-fsyntax-only"])
+        .arg(&wrapper_c)
+        .output();
+    let _ = std::fs::remove_file(&wrapper_c);
+
+    match zig_res {
+        Ok(out) if out.status.success() => {
+            return String::from_utf8(out.stdout)
+                .map_err(|e| format!("Invalid UTF-8 in Zig Clang AST dump: {e}"));
+        }
+        Ok(out) => {
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            errors.push(format!("zig cc exited with {}: {}", out.status, stderr.trim()));
+        }
+        Err(err) => {
+            errors.push(format!("zig cc failed to launch: {err}"));
         }
     }
 
@@ -96,7 +113,6 @@ fn dump_clang_ast_json(header_path: &str) -> Result<String, String> {
         errors.join(" | ")
     ))
 }
-
 pub fn parse_clang_ast_json_str(json_text: &str) -> Result<ClangAstModel, String> {
     let root: Value = serde_json::from_str(json_text)
         .map_err(|e| format!("Invalid Clang JSON AST: {e}"))?;
