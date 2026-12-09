@@ -1,4 +1,4 @@
-//! The C emitter.
+﻿//! The C emitter.
 
 use crate::ast::{Pattern,
     BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, StructDef, Ty, TyKind, UnOp,
@@ -1462,7 +1462,17 @@ impl CEmitter {
             writeln!(self.out, "#include <stdio.h>").ok();
         }
         writeln!(self.out, "#include <stddef.h>").ok();
-        self.out.push_str(r#"
+        let uses_ai = dbg_ast.contains("\"nn_")
+            || dbg_ast.contains("\"cnn_")
+            || dbg_ast.contains("\"snn_")
+            || dbg_ast.contains("\"onnx_")
+            || dbg_ast.contains("\"tensor_")
+            || dbg_ast.contains("\"ai_forward\"")
+            || dbg_ast.contains("tensor_argmax")
+            || dbg_ast.contains("onnx_load")
+            || dbg_ast.contains("onnx_run");
+        if uses_ai {
+            self.out.push_str(r#"
 /* === NeuroAster Built-in AI & Real ONNX/GEMM Runtime (nn, cnn, snn, onnx) === */
 #include <stdio.h>
 #include <stdint.h>
@@ -1733,6 +1743,7 @@ static int64_t aster_tensor_argmax(void* t_ptr) {
     return best;
 }
 "#);
+        }
         writeln!(self.out, "#include <string.h>").ok();
         writeln!(self.out, "#include <math.h>
 __attribute__((weak)) int printf(const char *fmt, ...) {{ (void)fmt; return 0; }}").ok();
@@ -2256,12 +2267,26 @@ __attribute__((weak)) int printf(const char *fmt, ...) {{ (void)fmt; return 0; }
             writeln!(self.out, "    if (task && task->fn) task->ret = task->fn(task->arg);").ok();
             writeln!(self.out, "    return NULL;").ok();
             writeln!(self.out, "}}").ok();
-            writeln!(self.out, "").ok();
-            writeln!(self.out, "").ok();
-            writeln!(self.out, "").ok();
-            writeln!(self.out, "").ok();
-            writeln!(self.out, "").ok();
-            writeln!(self.out, "").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_mutex_new(void) {{").ok();
+            writeln!(self.out, "    pthread_mutex_t* m = (pthread_mutex_t*)malloc(sizeof(pthread_mutex_t));").ok();
+            writeln!(self.out, "    if (!m) return -1;").ok();
+            writeln!(self.out, "    if (pthread_mutex_init(m, NULL) != 0) {{ free(m); return -1; }}").ok();
+            writeln!(self.out, "    return (long long)(intptr_t)m;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_mutex_lock(long long h) {{").ok();
+            writeln!(self.out, "    if (h <= 0) return -1;").ok();
+            writeln!(self.out, "    return pthread_mutex_lock((pthread_mutex_t*)(intptr_t)h) == 0 ? 0 : -1;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static long long aster_mutex_unlock(long long h) {{").ok();
+            writeln!(self.out, "    if (h <= 0) return -1;").ok();
+            writeln!(self.out, "    return pthread_mutex_unlock((pthread_mutex_t*)(intptr_t)h) == 0 ? 0 : -1;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "__attribute__((unused)) static void aster_mutex_free(long long h) {{").ok();
+            writeln!(self.out, "    if (h <= 0) return;").ok();
+            writeln!(self.out, "    pthread_mutex_t* m = (pthread_mutex_t*)(intptr_t)h;").ok();
+            writeln!(self.out, "    pthread_mutex_destroy(m);").ok();
+            writeln!(self.out, "    free(m);").ok();
+            writeln!(self.out, "}}").ok();
             writeln!(self.out, "#endif").ok();
         }
         if !self.bare && self.uses_collections {
@@ -7850,3 +7875,4 @@ fn main() -> int {
         assert!(out.contains("strcmp(name, \"Other\") != 0"), "expected strcmp != 0, got:\n{out}");
     }
 }
+

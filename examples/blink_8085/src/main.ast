@@ -1,0 +1,7 @@
+﻿import std::hal;
+import std::io;
+import std::math;
+
+fn main() {
+    // 8085 PPI & USART initialization
+}

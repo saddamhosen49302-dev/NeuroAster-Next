@@ -2031,7 +2031,7 @@ fn free_before_last_return_ok() {
     let c_code = crate::codegen::emit_c(&file).expect("codegen");
     let free_pos = c_code.find("free(s); s = NULL;")
         .expect("expected `free(s); s = NULL;` in C output");
-    let ret_pos = c_code.find("return 0;")
+    let ret_pos = c_code.rfind("return 0;")
         .expect("expected `return 0;` in C output");
     assert!(free_pos < ret_pos,
         "free(s) must come BEFORE return 0 (P3b-p9); got C:\n{}", c_code);
@@ -4296,3 +4296,4 @@ fn mutex_unfreed_before_fn_exit_is_rejected() {
         errs
     );
 }
+

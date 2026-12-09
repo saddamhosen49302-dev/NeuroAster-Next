@@ -1,0 +1,11 @@
+﻿[package]
+name = "blink_8085"
+version = "0.1.0"
+edition = "2026"
+target = "8085"
+entry = "src/main.ast"
+
+[target.8085.hal]
+ppi_base = 0x8100
+usart_base = 0x8110
+adc_base = 0x8120

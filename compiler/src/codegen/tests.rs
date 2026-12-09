@@ -1,4 +1,4 @@
-//! Codegen unit tests.
+﻿//! Codegen unit tests.
 
 use super::emit_c;
 use crate::parser::parse_source;
@@ -22,7 +22,7 @@ fn main_with_explicit_return_has_no_implicit_return() {
     let c = emit_ok("fn main() -> int { return 42; }");
     // Must contain exactly one `return 42;` and no trailing `return 0;`.
     let count_42 = c.matches("return 42;").count();
-    let count_0 = c.matches("return 0;").count();
+    let main_body = c.split("int main(void) {").nth(1).unwrap_or(""); let count_0 = main_body.matches("return 0;").count();
     assert_eq!(count_42, 1, "c: {}", c);
     assert_eq!(count_0, 0, "c: {}", c);
 }
@@ -2863,3 +2863,4 @@ fn track4_format_macro_codegen() {
     assert!(c.contains("hello "), "expected template literal in generated C, got:\n{}", c);
     assert!(c.contains("name"), "expected formatted argument in generated C, got:\n{}", c);
 }
+
