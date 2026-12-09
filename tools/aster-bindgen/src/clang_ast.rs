@@ -57,54 +57,25 @@ pub fn parse_header_with_clang(header_path: &str) -> Result<ClangAstModel, Strin
 }
 
 fn dump_clang_ast_json(header_path: &str) -> Result<String, String> {
+    let candidates: &[(&str, &[&str])] = &[
+        ("clang", &["-Xclang", "-ast-dump=json", "-fsyntax-only"]),
+        ("zig", &["clang", "-Xclang", "-ast-dump=json", "-fsyntax-only"]),
+    ];
+
     let mut errors = Vec::new();
-
-    match Command::new("clang")
-        .args(["-Xclang", "-ast-dump=json", "-fsyntax-only", header_path])
-        .output()
-    {
-        Ok(out) if out.status.success() => {
-            return String::from_utf8(out.stdout)
-                .map_err(|e| format!("Invalid UTF-8 in Clang AST dump: {e}"));
-        }
-        Ok(out) => {
-            let stderr = String::from_utf8_lossy(&out.stderr);
-            errors.push(format!("clang exited with {}: {}", out.status, stderr.trim()));
-        }
-        Err(err) => {
-            errors.push(format!("clang failed to launch: {err}"));
-        }
-    }
-
-    let abs_header = std::fs::canonicalize(header_path)
-        .unwrap_or_else(|_| std::path::PathBuf::from(header_path));
-    let clean_path = abs_header
-        .to_string_lossy()
-        .trim_start_matches(r"\\?\")
-        .replace('\\', "/");
-    let wrapper_c = std::env::temp_dir().join(format!(
-        "aster_bindgen_wrap_{}.c",
-        std::process::id()
-    ));
-    let _ = std::fs::write(&wrapper_c, format!("#include \"{clean_path}\"\n"));
-
-    let zig_res = Command::new("zig")
-        .args(["cc", "-Xclang", "-ast-dump=json", "-fsyntax-only"])
-        .arg(&wrapper_c)
-        .output();
-    let _ = std::fs::remove_file(&wrapper_c);
-
-    match zig_res {
-        Ok(out) if out.status.success() => {
-            return String::from_utf8(out.stdout)
-                .map_err(|e| format!("Invalid UTF-8 in Zig Clang AST dump: {e}"));
-        }
-        Ok(out) => {
-            let stderr = String::from_utf8_lossy(&out.stderr);
-            errors.push(format!("zig cc exited with {}: {}", out.status, stderr.trim()));
-        }
-        Err(err) => {
-            errors.push(format!("zig cc failed to launch: {err}"));
+    for (bin, args) in candidates {
+        match Command::new(bin).args(*args).arg(header_path).output() {
+            Ok(out) if out.status.success() => {
+                return String::from_utf8(out.stdout)
+                    .map_err(|e| format!("Invalid UTF-8 in Clang AST dump: {e}"));
+            }
+            Ok(out) => {
+                let stderr = String::from_utf8_lossy(&out.stderr);
+                errors.push(format!("{bin} exited with {}: {}", out.status, stderr.trim()));
+            }
+            Err(err) => {
+                errors.push(format!("{bin} failed to launch: {err}"));
+            }
         }
     }
 
