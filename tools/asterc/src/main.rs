@@ -693,17 +693,23 @@ fn run() -> Result<(), String> {
                 .map_err(|e| format!("cannot write {}: {}", c_path.display(), e))?;
 
             let mut compiled = false;
-            if let Ok(st) = std::process::Command::new("riscv32-esp-elf-gcc")
-                .args(["-march=rv32imc", "-mabi=ilp32", "-O2", "-ffreestanding", "-nostdlib", "-T"])
-                .arg(&linker_ld)
-                .arg("-I").arg(&mcu_dir)
-                .arg(&startup_s)
-                .arg(&esp_hal_c)
-                .arg(&c_path)
-                .arg("-o").arg(&out_path)
-                .status()
-            {
-                if st.success() { compiled = true; }
+            for rv_tool in ["riscv32-esp-elf-gcc", "riscv64-unknown-elf-gcc", "riscv32-unknown-elf-gcc"] {
+                if let Ok(st) = std::process::Command::new(rv_tool)
+                    .args(["-march=rv32imc", "-mabi=ilp32", "-O2", "-ffreestanding", "-nostdlib", "-T"])
+                    .arg(&linker_ld)
+                    .arg("-I").arg(&mcu_dir)
+                    .arg("-DASTER_BOARD_ESP32C3")
+                    .arg(&startup_s)
+                    .arg(&esp_hal_c)
+                    .arg(&c_path)
+                    .arg("-o").arg(&out_path)
+                    .status()
+                {
+                    if st.success() {
+                        compiled = true;
+                        break;
+                    }
+                }
             }
             if !compiled {
                 if let Ok(st) = std::process::Command::new("zig")
