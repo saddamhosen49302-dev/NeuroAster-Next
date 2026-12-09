@@ -4,6 +4,15 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct BindgenSpec {
+    pub header: String,
+    #[serde(default)]
+    pub out: Option<String>,
+    #[serde(default)]
+    pub lib: Option<String>,
+}
+
 #[derive(Debug, serde::Deserialize)]
 pub struct Manifest {
     pub package: Package,
@@ -11,6 +20,8 @@ pub struct Manifest {
     pub entry: Entry,
     #[serde(default)]
     pub dependencies: BTreeMap<String, Dependency>,
+    #[serde(default)]
+    pub bindgen: BTreeMap<String, BindgenSpec>,
 }
 
 #[derive(Debug, serde::Deserialize)]

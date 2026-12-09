@@ -1,4 +1,4 @@
-﻿//! End-to-end integration test for asterpkg.
+//! End-to-end integration test for asterpkg.
 //!
 //! Most tests build a small Aster project end-to-end. They require `asterc.exe`
 //! at `<repo>/target/release/`. Set ASTERC env var to override.
@@ -153,6 +153,53 @@ fn aster_lock_written() {
     let lock = fs::read_to_string(&lock_path).unwrap();
     assert!(lock.contains("\"version\": 1"), "bad lock: {}", lock);
     assert!(lock.contains("\"helper\""), "missing dep in lock: {}", lock);
+
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn build_with_bindgen_c_header() {
+    let asterc = match find_asterc() {
+        Some(p) => p,
+        None => { eprintln!("SKIP: asterc not found"); return; }
+    };
+    let root = tmpdir("bindgen");
+    let out = Command::new(find_asterpkg()).args(["new", "hw_bindgen"])
+        .current_dir(&root).output().unwrap();
+    assert!(out.status.success(), "new failed");
+
+    let proj = root.join("hw_bindgen");
+    fs::create_dir_all(proj.join("include")).unwrap();
+    fs::write(
+        proj.join("include").join("sensor.h"),
+        "#define SENSOR_MAGIC 99\ntypedef struct { int pin; } PinCfg;\nint dummy_sensor(PinCfg cfg);\n",
+    ).unwrap();
+
+    fs::write(
+        proj.join("aster.toml"),
+        "[package]\nname = \"hw_bindgen\"\nversion = \"0.1.0\"\n\n[bindgen]\nsensor = { header = \"include/sensor.h\", out = \"src/sensor_ffi.ast\" }\n",
+    ).unwrap();
+
+    fs::write(
+        proj.join("src").join("main.ast"),
+        "fn main() -> int {\n    let x: int = SENSOR_MAGIC;\n    return x - 99;\n}\n",
+    ).unwrap();
+
+    let out = Command::new(find_asterpkg()).arg("build")
+        .env("ASTERC", &asterc).current_dir(&proj).output().unwrap();
+    assert!(
+        out.status.success(),
+        "bindgen build failed: {}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let gen_ast = proj.join("src").join("sensor_ffi.ast");
+    assert!(gen_ast.exists(), "expected generated src/sensor_ffi.ast");
+    let gen_text = fs::read_to_string(&gen_ast).unwrap();
+    assert!(gen_text.contains("const SENSOR_MAGIC: int = 99;"));
+    assert!(gen_text.contains("pub struct PinCfg {"));
+    assert!(gen_text.contains("pub fn dummy_sensor(cfg: PinCfg) -> int;"));
 
     fs::remove_dir_all(&root).ok();
 }

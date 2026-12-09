@@ -36,7 +36,7 @@ pub fn build(project_dir: &Path, target: &str) -> Result<PathBuf, String> {
     let manifest_path = project_dir.join("aster.toml");
     let manifest = manifest::parse_file(&manifest_path)?;
 
-    let ffi_libs: Vec<String> = manifest
+    let mut ffi_libs: Vec<String> = manifest
         .dependencies
         .values()
         .filter_map(|d| d.ffi().map(|(lib, _)| lib.to_string()))
@@ -44,6 +44,42 @@ pub fn build(project_dir: &Path, target: &str) -> Result<PathBuf, String> {
 
     let build_dir = project_dir.join(".asterpkg").join("build");
     fs::create_dir_all(&build_dir).map_err(|e| format!("cannot create build dir: {}", e))?;
+    for spec in manifest.bindgen.values() {
+        if let Some(lib) = &spec.lib {
+            if !ffi_libs.contains(lib) {
+                ffi_libs.push(lib.clone());
+            }
+        }
+    }
+
+    // --- Run [bindgen] header -> .ast generation ---
+    let mut bindgen_sources: Vec<(String, String)> = Vec::new();
+    for (name, spec) in &manifest.bindgen {
+        let header_path = project_dir.join(&spec.header);
+        let raw_header = fs::read_to_string(&header_path).map_err(|e| {
+            format!(
+                "bindgen `{}`: cannot read header `{}`: {}",
+                name,
+                header_path.display(),
+                e
+            )
+        })?;
+        let generated_ast =
+            aster_bindgen::generate_bindings(&spec.header, &raw_header, spec.lib.as_deref());
+        let out_rel = spec
+            .out
+            .clone()
+            .unwrap_or_else(|| format!(".asterpkg/build/bindgen_{}.ast", name));
+        let out_path = project_dir.join(&out_rel);
+        if let Some(parent) = out_path.parent() {
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("cannot create bindgen output dir: {}", e))?;
+        }
+        fs::write(&out_path, &generated_ast)
+            .map_err(|e| format!("cannot write bindgen output `{}`: {}", out_path.display(), e))?;
+        println!("  bindgen: {} -> {}", spec.header, display_path(&out_path));
+        bindgen_sources.push((name.clone(), generated_ast));
+    }
 
     // --- Resolve deps ---
     let graph = dep_graph::resolve(&manifest, project_dir)?;
@@ -77,6 +113,11 @@ pub fn build(project_dir: &Path, target: &str) -> Result<PathBuf, String> {
     // Textual inclusion (no `mod` in Aster yet): concatenate
     // dep sources + main into combined.ast so main sees all symbols.
     let mut combined = String::new();
+    for (bname, bsrc) in &bindgen_sources {
+        combined.push_str(&format!("// === bindgen: {} ===\n", bname));
+        combined.push_str(bsrc);
+        combined.push('\n');
+    }
     for node in &graph.nodes {
         let dep_src = fs::read_to_string(&node.build_target)
             .map_err(|e| format!("cannot read dep {}: {}", node.name, e))?;
