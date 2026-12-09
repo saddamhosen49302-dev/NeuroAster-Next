@@ -4,7 +4,7 @@ members = [
     "tools/aster-bindgen","compiler", "tools/asterc", "asterpkg", "tools/aster-lsp"]
 
 [workspace.package]
-version = "0.1.0-alpha.47"
+version = "0.1.0-alpha.49"
 edition = "2021"
 authors = ["NeuroAster Team <team@neuroaster.org>"]
 license = "MIT OR Apache-2.0"
