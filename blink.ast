@@ -6,14 +6,20 @@ extern "C" {
     fn aster_pwm_init(channel: int);
     fn aster_pwm_set_duty(channel: int, duty: int);
     fn aster_adc_read(channel: int) -> int;
+    fn aster_delay_ms(ms: int);
 }
 
 fn main() {
     aster_gpio_mode(5, 1);
     aster_uart_init(9600);
     aster_pwm_init(0);
-    let val = aster_adc_read(0);
-    aster_gpio_write(5, val > 512);
-    aster_pwm_set_duty(0, val / 4);
-    aster_uart_write_byte(val / 4);
+    while true {
+        let val = aster_adc_read(0);
+        aster_gpio_write(5, true);
+        aster_pwm_set_duty(0, val / 4);
+        aster_uart_write_byte(val / 4);
+        aster_delay_ms(500);
+        aster_gpio_write(5, false);
+        aster_delay_ms(500);
+    }
 }

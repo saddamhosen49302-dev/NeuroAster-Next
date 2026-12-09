@@ -1,5 +1,6 @@
 #include "aster_hal.h"
 #include <avr/io.h>
+#include <util/delay.h>
 void aster_gpio_mode(int64_t pin, int64_t mode) { uint8_t p = (uint8_t)pin; if (p < 8) { if (mode == 1) DDRB |= (uint8_t)(1U << p); else DDRB &= (uint8_t)~(1U << p); } }
 void aster_gpio_write(int64_t pin, bool high) { uint8_t p = (uint8_t)pin; if (p < 8) { if (high) PORTB |= (uint8_t)(1U << p); else PORTB &= (uint8_t)~(1U << p); } }
 bool aster_gpio_read(int64_t pin) { uint8_t p = (uint8_t)pin; if (p < 8) return (PINB & (uint8_t)(1U << p)) != 0; return false; }
@@ -8,3 +9,4 @@ void aster_uart_write_byte(int64_t data) { while (!(UCSR0A & (1 << UDRE0))) {} U
 void aster_pwm_init(int64_t channel) { (void)channel; DDRB |= (1 << DDB6); TCCR0A = (1 << COM0A1) | (1 << WGM01) | (1 << WGM00); TCCR0B = (1 << CS01); OCR0A = 0; }
 void aster_pwm_set_duty(int64_t channel, int64_t duty) { (void)channel; OCR0A = (uint8_t)duty; }
 int64_t aster_adc_read(int64_t channel) { ADMUX = (uint8_t)((1 << REFS0) | ((uint8_t)channel & 0x07U)); ADCSRA = (1 << ADEN) | (1 << ADPS2) | (1 << ADPS1) | (1 << ADPS0) | (1 << ADSC); while (ADCSRA & (1 << ADSC)) {} return (int64_t)ADC; }
+void aster_delay_ms(int64_t ms) { while (ms-- > 0) { _delay_ms(1); } }
