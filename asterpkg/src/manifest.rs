@@ -11,6 +11,8 @@ pub struct BindgenSpec {
     pub out: Option<String>,
     #[serde(default)]
     pub lib: Option<String>,
+    #[serde(default)]
+    pub clang: bool,
 }
 
 #[derive(Debug, serde::Deserialize)]

@@ -65,7 +65,7 @@ pub fn build(project_dir: &Path, target: &str) -> Result<PathBuf, String> {
             )
         })?;
         let generated_ast =
-            aster_bindgen::generate_bindings(&spec.header, &raw_header, spec.lib.as_deref());
+            aster_bindgen::generate_bindings_with_clang(&spec.header, &header_path, &raw_header, spec.lib.as_deref(), spec.clang)?;
         let out_rel = spec
             .out
             .clone()

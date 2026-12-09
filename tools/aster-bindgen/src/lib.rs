@@ -285,3 +285,18 @@ pub fn emit_aster(
 
     out
 }
+pub fn generate_bindings_with_clang(
+    header_label: &str,
+    header_path: &std::path::Path,
+    raw_header: &str,
+    lib: Option<&str>,
+    use_clang: bool,
+) -> Result<String, String> {
+    if use_clang {
+        let path_str = header_path.to_string_lossy();
+        let model = crate::clang_ast::parse_header_with_clang(&path_str)?;
+        Ok(crate::clang_ast::render_clang_model(&model))
+    } else {
+        Ok(generate_bindings(header_label, raw_header, lib))
+    }
+}
