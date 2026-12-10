@@ -607,6 +607,81 @@ impl Parser {
                     // Slice A: `.len()` on a tracked const-array (Slice 2)
                     // rewrites to `Lit::Int(count)` at parse time. No backend
                     // change needed.
+                    if (name == "contains" || name == "index_of") && self.at(TokenKind::LParen) {
+                        if let ExprKind::Path(segs) = &expr.kind {
+                            if segs.len() == 1 {
+                                if let Some(&count) = self.array_lengths.get(&segs[0]) {
+                                    self.bump(); // consume `(`
+                                    let needle = self.parse_expr(0);
+                                    self.expect(TokenKind::RParen, "`)`");
+                                    let span = expr.span.merge(self.prev_span());
+                                    let arr_var = segs[0].clone();
+                                    let make_elem = |i: usize, s: crate::lexer::Span, v: &str| {
+                                        Expr::new(ExprKind::Index {
+                                            object: Box::new(Expr::new(ExprKind::Path(vec![v.to_string()]), s)),
+                                            index: Box::new(Expr::new(ExprKind::Lit(Lit::Int(i.to_string())), s)),
+                                        }, s)
+                                    };
+                                    if name == "contains" {
+                                        if count == 0 {
+                                            expr = Expr::new(ExprKind::Lit(Lit::Bool(false)), span);
+                                        } else {
+                                            let mut acc = Expr::new(ExprKind::Binary {
+                                                op: BinOp::Eq,
+                                                left: Box::new(make_elem(0, span, &arr_var)),
+                                                right: Box::new(needle.clone()),
+                                            }, span);
+                                            for i in 1..count {
+                                                let cmp = Expr::new(ExprKind::Binary {
+                                                    op: BinOp::Eq,
+                                                    left: Box::new(make_elem(i, span, &arr_var)),
+                                                    right: Box::new(needle.clone()),
+                                                }, span);
+                                                acc = Expr::new(ExprKind::Binary {
+                                                    op: BinOp::Or,
+                                                    left: Box::new(acc),
+                                                    right: Box::new(cmp),
+                                                }, span);
+                                            }
+                                            expr = acc;
+                                        }
+                                    } else {
+                                        // index_of: nested if-expr chain
+                                        let neg_one = Expr::new(ExprKind::Lit(Lit::Int("-1".into())), span);
+                                        if count == 0 {
+                                            expr = neg_one;
+                                        } else {
+                                            let mut acc = neg_one;
+                                            for i in (0..count).rev() {
+                                                let cmp = Expr::new(ExprKind::Binary {
+                                                    op: BinOp::Eq,
+                                                    left: Box::new(make_elem(i, span, &arr_var)),
+                                                    right: Box::new(needle.clone()),
+                                                }, span);
+                                                let then_block = crate::ast::Block {
+                                                    stmts: vec![],
+                                                    tail: Some(Box::new(Expr::new(ExprKind::Lit(Lit::Int(i.to_string())), span))),
+                                                    span,
+                                                };
+                                                let else_block = crate::ast::Block {
+                                                    stmts: vec![],
+                                                    tail: Some(Box::new(acc)),
+                                                    span,
+                                                };
+                                                acc = Expr::new(ExprKind::If {
+                                                    cond: Box::new(cmp),
+                                                    then_block,
+                                                    else_branch: Some(Box::new(Expr::new(ExprKind::Block(else_block), span))),
+                                                }, span);
+                                            }
+                                            expr = acc;
+                                        }
+                                    }
+                                    continue;
+                                }
+                            }
+                        }
+                    }
                     if name == "is_empty" && self.at(TokenKind::LParen) {
                         if let ExprKind::Path(segs) = &expr.kind {
                             if segs.len() == 1 {
