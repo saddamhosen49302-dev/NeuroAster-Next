@@ -1568,6 +1568,37 @@ impl LlvmEmitter {
                 writeln!(self.out, "  {} = load i64, i64* {}", out, res_ptr).ok();
                 out
             }
+            ExprKind::Array(items) => {
+                // Stack-allocate [N x i64], store each element, return i64 pointer.
+                let n = items.len();
+                let arr_ptr = self.tmp();
+                writeln!(self.out, "  {} = alloca [{} x i64]", arr_ptr, n).ok();
+                for (i, item) in items.iter().enumerate() {
+                    let val = self.emit_expr(item, locals);
+                    let slot = self.tmp();
+                    writeln!(
+                        self.out,
+                        "  {} = getelementptr inbounds [{} x i64], [{} x i64]* {}, i64 0, i64 {}",
+                        slot, n, n, arr_ptr, i
+                    ).ok();
+                    writeln!(self.out, "  store i64 {}, i64* {}", val, slot).ok();
+                }
+                let out = self.tmp();
+                writeln!(self.out, "  {} = ptrtoint [{} x i64]* {} to i64", out, n, arr_ptr).ok();
+                out
+            }
+            ExprKind::Index { object, index } => {
+                // Read element from array pointer (i64). Decay to i64*, gep, load.
+                let arr_val = self.emit_expr(object, locals);
+                let idx = self.emit_expr(index, locals);
+                let base = self.tmp();
+                writeln!(self.out, "  {} = inttoptr i64 {} to i64*", base, arr_val).ok();
+                let slot = self.tmp();
+                writeln!(self.out, "  {} = getelementptr inbounds i64, i64* {}, i64 {}", slot, base, idx).ok();
+                let out = self.tmp();
+                writeln!(self.out, "  {} = load i64, i64* {}", out, slot).ok();
+                out
+            }
             _ => {
                 self.error("step 5: unsupported expression", e.span);
                 "0".to_string()
