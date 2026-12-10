@@ -607,6 +607,50 @@ impl Parser {
                     // Slice A: `.len()` on a tracked const-array (Slice 2)
                     // rewrites to `Lit::Int(count)` at parse time. No backend
                     // change needed.
+                    if (name == "any" || name == "all") && self.at(TokenKind::LParen) {
+                        if let ExprKind::Path(segs) = &expr.kind {
+                            if segs.len() == 1 {
+                                if let Some(&count) = self.array_lengths.get(&segs[0]) {
+                                    self.bump(); // consume `(`
+                                    let closure_expr = self.parse_expr(0);
+                                    self.expect(TokenKind::RParen, "`)`");
+                                    let span = expr.span.merge(self.prev_span());
+                                    let arr_var = segs[0].clone();
+                                    let make_elem = |i: usize, s: crate::lexer::Span, v: &str| {
+                                        Expr::new(ExprKind::Index {
+                                            object: Box::new(Expr::new(ExprKind::Path(vec![v.to_string()]), s)),
+                                            index: Box::new(Expr::new(ExprKind::Lit(Lit::Int(i.to_string())), s)),
+                                        }, s)
+                                    };
+                                    if count == 0 {
+                                        let val = name == "all";
+                                        expr = Expr::new(ExprKind::Lit(Lit::Bool(val)), span);
+                                    } else {
+                                        // Inline closure at each call site — no Block wrapper,
+                                        // since C backend rejects Block-with-stmts as a value.
+                                        let make_call = |i: usize| {
+                                            Expr::new(ExprKind::Call {
+                                                callee: Box::new(closure_expr.clone()),
+                                                args: vec![make_elem(i, span, &arr_var)],
+                                            }, span)
+                                        };
+                                        let mut acc = make_call(0);
+                                        let binop = if name == "any" { BinOp::Or } else { BinOp::And };
+                                        for i in 1..count {
+                                            let call = make_call(i);
+                                            acc = Expr::new(ExprKind::Binary {
+                                                op: binop,
+                                                left: Box::new(acc),
+                                                right: Box::new(call),
+                                            }, span);
+                                        }
+                                        expr = acc;
+                                    }
+                                    continue;
+                                }
+                            }
+                        }
+                    }
                     if (name == "contains" || name == "index_of") && self.at(TokenKind::LParen) {
                         if let ExprKind::Path(segs) = &expr.kind {
                             if segs.len() == 1 {
