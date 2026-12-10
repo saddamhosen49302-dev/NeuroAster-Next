@@ -626,22 +626,30 @@ impl Parser {
                                         let val = name == "all";
                                         expr = Expr::new(ExprKind::Lit(Lit::Bool(val)), span);
                                     } else {
-                                        // Inline closure at each call site — no Block wrapper,
-                                        // since C backend rejects Block-with-stmts as a value.
-                                        let make_call = |i: usize| {
-                                            Expr::new(ExprKind::Call {
-                                                callee: Box::new(closure_expr.clone()),
-                                                args: vec![make_elem(i, span, &arr_var)],
-                                            }, span)
+                                        // A-lite: substitute closure param inline. Output AST
+                                        // contains NO Closure nodes, so every backend that handles
+                                        // BinOp::Eq/Or/And can compile it — including WASM/PLC-ST.
+                                        let (param_name, body_expr) = match &closure_expr.kind {
+                                            ExprKind::Closure { params, body, .. } if params.len() == 1 => {
+                                                (params[0].0.clone(), (**body).clone())
+                                            }
+                                            _ => {
+                                                self.error(".any() / .all() requires a closure with exactly 1 parameter");
+                                                continue;
+                                            }
                                         };
-                                        let mut acc = make_call(0);
+                                        let make_cmp = |i: usize| {
+                                            let elem = make_elem(i, span, &arr_var);
+                                            subst_closure_param(&body_expr, &param_name, &elem)
+                                        };
+                                        let mut acc = make_cmp(0);
                                         let binop = if name == "any" { BinOp::Or } else { BinOp::And };
                                         for i in 1..count {
-                                            let call = make_call(i);
+                                            let cmp = make_cmp(i);
                                             acc = Expr::new(ExprKind::Binary {
                                                 op: binop,
                                                 left: Box::new(acc),
-                                                right: Box::new(call),
+                                                right: Box::new(cmp),
                                             }, span);
                                         }
                                         expr = acc;
@@ -1254,4 +1262,53 @@ pub(crate) fn parse_format_macro(template: &str, args: Vec<Expr>, span: Span) ->
         );
     }
     acc
+}
+
+// Substitute closure parameter with an expression (for .any/.all inlining).
+// Handles the common cases: Path, Binary, Unary, Paren, Call, Cast, Lit, Index.
+fn subst_closure_param(e: &Expr, param: &str, sub: &Expr) -> Expr {
+    match &e.kind {
+        ExprKind::Path(segs) if segs.len() == 1 && segs[0] == param => sub.clone(),
+        ExprKind::Binary { op, left, right } => Expr::new(
+            ExprKind::Binary {
+                op: *op,
+                left: Box::new(subst_closure_param(left, param, sub)),
+                right: Box::new(subst_closure_param(right, param, sub)),
+            },
+            e.span,
+        ),
+        ExprKind::Unary { op, expr: inner } => Expr::new(
+            ExprKind::Unary {
+                op: *op,
+                expr: Box::new(subst_closure_param(inner, param, sub)),
+            },
+            e.span,
+        ),
+        ExprKind::Paren(inner) => Expr::new(
+            ExprKind::Paren(Box::new(subst_closure_param(inner, param, sub))),
+            e.span,
+        ),
+        ExprKind::Call { callee, args } => Expr::new(
+            ExprKind::Call {
+                callee: Box::new(subst_closure_param(callee, param, sub)),
+                args: args.iter().map(|a| subst_closure_param(a, param, sub)).collect(),
+            },
+            e.span,
+        ),
+        ExprKind::Cast { expr: inner, ty } => Expr::new(
+            ExprKind::Cast {
+                expr: Box::new(subst_closure_param(inner, param, sub)),
+                ty: ty.clone(),
+            },
+            e.span,
+        ),
+        ExprKind::Index { object, index } => Expr::new(
+            ExprKind::Index {
+                object: Box::new(subst_closure_param(object, param, sub)),
+                index: Box::new(subst_closure_param(index, param, sub)),
+            },
+            e.span,
+        ),
+        _ => e.clone(),
+    }
 }
