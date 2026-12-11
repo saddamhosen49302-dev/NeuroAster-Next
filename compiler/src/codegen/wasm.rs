@@ -436,6 +436,8 @@ impl WasmEmitter {
         writeln!(self.out, "(import \"env\" \"print_str\" (func $print_str (param i32)))").ok();
         self.ind();
         writeln!(self.out, "(import \"env\" \"print_int\" (func $print_int (param i64)))").ok();
+self.ind();
+        writeln!(self.out, "(import \"env\" \"print_float\" (func $print_float (param f64)))").ok();
         self.ind();
         writeln!(self.out, "(import \"env\" \"sin\" (func $sin (param f64) (result f64)))").ok();
         self.ind();
@@ -843,7 +845,7 @@ impl WasmEmitter {
                 }
             },
             // FFI pointers: *T and &T both become i32 (WASM linear memory offset).
-            // Without this they fall through to I64 Ã¢â‚¬â€ wrong for strlen/malloc.
+            // Without this they fall through to I64 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â wrong for strlen/malloc.
             TyKind::Ptr(_) | TyKind::ConstPtr(_) | TyKind::Ref { .. } => WasmTy::I32,
             _ => WasmTy::I64,
         }
@@ -1288,7 +1290,7 @@ impl WasmEmitter {
                 let is_local = self.locals.iter().rev().any(|m| m.contains_key(&segs[0]));
                 if !is_local {
                     let const_val = match segs[0].as_str() {
-                        "PI" | "পাই" => Some("3.141592653589793"),
+                        "PI" | "à¦ªà¦¾à¦‡" => Some("3.141592653589793"),
                         "E" => Some("2.718281828459045"),
                         "TAU" => Some("6.283185307179586"),
                         _ => None,
@@ -2144,7 +2146,7 @@ impl WasmEmitter {
             }
             ExprKind::Path(segs) if segs.len() == 1 => {
                 self.locals.iter().rev().find_map(|m| m.get(&segs[0]).cloned()).or_else(|| {
-                    if matches!(segs[0].as_str(), "PI" | "E" | "TAU" | "পাই") {
+                    if matches!(segs[0].as_str(), "PI" | "E" | "TAU" | "à¦ªà¦¾à¦‡") {
                         Some(WasmTy::F64)
                     } else {
                         None

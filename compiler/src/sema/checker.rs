@@ -1,4 +1,4 @@
-//! The actual semantic checker implementation.
+﻿//! The actual semantic checker implementation.
 
 use std::sync::Arc;
 use super::context::{BorrowInfo, BorrowKind, OwnershipState, ScopeStack, VarInfo};
@@ -720,7 +720,7 @@ impl Checker {
                 collector.emit(Diagnostic::error("this type is not yet supported", ty.span));
                 SemTy::Error
             }
-            // Fixed-size array `[T; N]` Ã¢â‚¬â€ element type T is the semty
+            // Fixed-size array `[T; N]` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â element type T is the semty
             // (arrays decay to their element type for scalar ops).
             TyKind::Tensor { elem, shape } => SemTy::Tensor { elem: Box::new(self.ty_to_semty(elem, collector)), shape: shape.clone() },
             TyKind::Array(inner, _) => self.ty_to_semty(inner, collector),
@@ -863,12 +863,12 @@ impl Checker {
                 }
                 let module = path[0].clone();
                 let name = path[path.len() - 1].clone();
-                // Phase 3d: wildcard `use foo::*;` Ã¢â‚¬â€ module must exist (any item with that source_module)
+                // Phase 3d: wildcard `use foo::*;` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â module must exist (any item with that source_module)
                 if name == "*" {
                     let module_exists = items_exist.iter().any(|(m, _)| m.as_deref() == Some(module.as_str()));
                     if !module_exists {
                         collector.emit(Diagnostic::error(
-                            format!("`use {}::*` Ã¢â‚¬â€ module `{}` has no items", module, module),
+                            format!("`use {}::*` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â module `{}` has no items", module, module),
                             item.span,
                         ));
                     }
@@ -1176,7 +1176,7 @@ impl Checker {
                 }
             }
         }
-        // P3c-p3 probe C: `return Wrap { r: &local }` Ã¢â‚¬â€ struct containing ref to
+        // P3c-p3 probe C: `return Wrap { r: &local }` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â struct containing ref to
         // local would dangle on return. Same bug class as `return &local`,
         // wrapped in a struct. Catch before the direct-case check.
         if let ExprKind::StructLit { name, fields } = &expr.kind {
@@ -1494,7 +1494,7 @@ impl Checker {
                 }
             }
             StmtKind::Assign { target, value } => {
-                // Phase T1-3: detect self-reassign `s = f(s)` Ã¢â‚¬â€ set context flag
+                // Phase T1-3: detect self-reassign `s = f(s)` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â set context flag
                 let saved_reassign = self.reassign_target.take();
                 if let ExprKind::Path(tsegs) = &target.kind {
                     if tsegs.len() == 1 {
@@ -1641,9 +1641,9 @@ impl Checker {
                                 }
                             }
                             None => {
-                                // static mut globals Ã¢â‚¬â€ assignment always allowed (volatile in C)
+                                // static mut globals ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â assignment always allowed (volatile in C)
                                 if self.globals.contains_key(name) {
-                                    // known global Ã¢â‚¬â€ OK
+                                    // known global ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â OK
                                 } else {
                                 collector.emit(Diagnostic::error(
                                     format!("cannot assign to undefined name `{}`", name),
@@ -1692,7 +1692,7 @@ impl Checker {
                                 }
                             }
                             SemTy::Int | SemTy::Float | SemTy::F32 | SemTy::Bool | SemTy::Char => {
-                                // pointer-as-int / scalar element - (FFI boundary) Ã¢â‚¬â€ allow
+                                // pointer-as-int / scalar element - (FFI boundary) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â allow
                             }
                             SemTy::Error => {}
                             _ => {
@@ -2032,55 +2032,55 @@ impl Checker {
                 dst
             }
             ExprKind::Call { callee, args } => {
-                // atomic_* builtins Ã¢â‚¬â€ inline __atomic_* emission, no extern needed
+                // atomic_* builtins ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â inline __atomic_* emission, no extern needed
                 if let ExprKind::Path(asegs) = &callee.kind {
                     if asegs.len() == 1 {
                         let canonical_name = match asegs[0].as_str() {
-                            "পরমমান" => "abs",
-                            "বর্গমূল" => "sqrt",
-                            "ঘাত" => "pow",
-                            "সর্বনিম্ন" => "min",
-                            "সর্বোচ্চ" => "max",
-                            "সীমাবদ্ধ" => "clamp",
-                            "সাইন" => "sin",
-                            "কস" => "cos",
-                            "ট্যান" => "tan",
-                            "ফ্লোর" => "floor",
-                            "সিল" => "ceil",
-                            "রাউন্ড" => "round",
-                            "ফাইল_পড়ো" => "read_file",
-                            "ফাইল_লেখো" => "write_file",
-                            "আর্গুমেন্ট_সংখ্যা" => "args_count",
-                            "আর্গুমেন্ট_নাও" => "arg_at",
-                            "টিসিপি_শোনো" => "tcp_listen",
-                            "টিসিপি_গ্রহণ" => "tcp_accept",
-                            "টিসিপি_যুক্ত" => "tcp_connect",
-                            "টিসিপি_পড়ো" => "tcp_read",
-                            "টিসিপি_লেখো" => "tcp_write",
-                            "টিসিপি_বন্ধ" => "tcp_close",
-                            "এইচটিটিপি_উত্তর" => "http_response",
-                            "এইচটিটিপি_গেট" => "http_get",
-                            "এইচটিটিপি_পোস্ট" => "http_post",
-                            "এইচটিটিপিএস_গেট" => "https_get",
-                            "এইচটিটিপিএস_পোস্ট" => "https_post",
-                            "এসকিউএল_খোলো" => "sqlite_open",
-                            "এসকিউএল_চালাও" => "sqlite_exec",
-                            "এসকিউএল_খোঁজো" => "sqlite_query",
-                            "এসকিউএল_বন্ধ" => "sqlite_close",
-                            "এসকিউএল_প্রস্তুত" => "sqlite_prepare",
-                            "এসকিউএল_বাইন্ড_সংখ্যা" => "sqlite_bind_int",
-                            "এসকিউএল_বাইন্ড_স্ট্রিং" => "sqlite_bind_str",
-                            "এসকিউএল_ধাপ" => "sqlite_step",
-                            "এসকিউএল_সমাপ্ত" => "sqlite_finalize",
-                            "ডব্লিউএস_আপগ্রেড" => "ws_upgrade",
-                            "ডব্লিউএস_পাঠাও" => "ws_send",
-                            "ডব্লিউএস_পড়ো" => "ws_recv",
-                            "জেসন_নাও_স্ট্রিং" => "json_get_str",
-                            "জেসন_নাও_সংখ্যা" => "json_get_int",
-                            "জেসন_তালিকা_দৈর্ঘ্য" => "json_array_len",
-                            "জেসন_তালিকা_নাও" => "json_array_get",
-                            "জেসন_গড়ো_স্ট্রিং" => "json_obj_str",
-                            "জেসন_গড়ো_সংখ্যা" => "json_obj_int",
+                            "à¦ªà¦°à¦®à¦®à¦¾à¦¨" => "abs",
+                            "à¦¬à¦°à§à¦—à¦®à§‚à¦²" => "sqrt",
+                            "à¦˜à¦¾à¦¤" => "pow",
+                            "à¦¸à¦°à§à¦¬à¦¨à¦¿à¦®à§à¦¨" => "min",
+                            "à¦¸à¦°à§à¦¬à§‹à¦šà§à¦š" => "max",
+                            "à¦¸à§€à¦®à¦¾à¦¬à¦¦à§à¦§" => "clamp",
+                            "à¦¸à¦¾à¦‡à¦¨" => "sin",
+                            "à¦•à¦¸" => "cos",
+                            "à¦Ÿà§à¦¯à¦¾à¦¨" => "tan",
+                            "à¦«à§à¦²à§‹à¦°" => "floor",
+                            "à¦¸à¦¿à¦²" => "ceil",
+                            "à¦°à¦¾à¦‰à¦¨à§à¦¡" => "round",
+                            "à¦«à¦¾à¦‡à¦²_à¦ªà§œà§‹" => "read_file",
+                            "à¦«à¦¾à¦‡à¦²_à¦²à§‡à¦–à§‹" => "write_file",
+                            "à¦†à¦°à§à¦—à§à¦®à§‡à¦¨à§à¦Ÿ_à¦¸à¦‚à¦–à§à¦¯à¦¾" => "args_count",
+                            "à¦†à¦°à§à¦—à§à¦®à§‡à¦¨à§à¦Ÿ_à¦¨à¦¾à¦“" => "arg_at",
+                            "à¦Ÿà¦¿à¦¸à¦¿à¦ªà¦¿_à¦¶à§‹à¦¨à§‹" => "tcp_listen",
+                            "à¦Ÿà¦¿à¦¸à¦¿à¦ªà¦¿_à¦—à§à¦°à¦¹à¦£" => "tcp_accept",
+                            "à¦Ÿà¦¿à¦¸à¦¿à¦ªà¦¿_à¦¯à§à¦•à§à¦¤" => "tcp_connect",
+                            "à¦Ÿà¦¿à¦¸à¦¿à¦ªà¦¿_à¦ªà§œà§‹" => "tcp_read",
+                            "à¦Ÿà¦¿à¦¸à¦¿à¦ªà¦¿_à¦²à§‡à¦–à§‹" => "tcp_write",
+                            "à¦Ÿà¦¿à¦¸à¦¿à¦ªà¦¿_à¦¬à¦¨à§à¦§" => "tcp_close",
+                            "à¦à¦‡à¦šà¦Ÿà¦¿à¦Ÿà¦¿à¦ªà¦¿_à¦‰à¦¤à§à¦¤à¦°" => "http_response",
+                            "à¦à¦‡à¦šà¦Ÿà¦¿à¦Ÿà¦¿à¦ªà¦¿_à¦—à§‡à¦Ÿ" => "http_get",
+                            "à¦à¦‡à¦šà¦Ÿà¦¿à¦Ÿà¦¿à¦ªà¦¿_à¦ªà§‹à¦¸à§à¦Ÿ" => "http_post",
+                            "à¦à¦‡à¦šà¦Ÿà¦¿à¦Ÿà¦¿à¦ªà¦¿à¦à¦¸_à¦—à§‡à¦Ÿ" => "https_get",
+                            "à¦à¦‡à¦šà¦Ÿà¦¿à¦Ÿà¦¿à¦ªà¦¿à¦à¦¸_à¦ªà§‹à¦¸à§à¦Ÿ" => "https_post",
+                            "à¦à¦¸à¦•à¦¿à¦‰à¦à¦²_à¦–à§‹à¦²à§‹" => "sqlite_open",
+                            "à¦à¦¸à¦•à¦¿à¦‰à¦à¦²_à¦šà¦¾à¦²à¦¾à¦“" => "sqlite_exec",
+                            "à¦à¦¸à¦•à¦¿à¦‰à¦à¦²_à¦–à§‹à¦à¦œà§‹" => "sqlite_query",
+                            "à¦à¦¸à¦•à¦¿à¦‰à¦à¦²_à¦¬à¦¨à§à¦§" => "sqlite_close",
+                            "à¦à¦¸à¦•à¦¿à¦‰à¦à¦²_à¦ªà§à¦°à¦¸à§à¦¤à§à¦¤" => "sqlite_prepare",
+                            "à¦à¦¸à¦•à¦¿à¦‰à¦à¦²_à¦¬à¦¾à¦‡à¦¨à§à¦¡_à¦¸à¦‚à¦–à§à¦¯à¦¾" => "sqlite_bind_int",
+                            "à¦à¦¸à¦•à¦¿à¦‰à¦à¦²_à¦¬à¦¾à¦‡à¦¨à§à¦¡_à¦¸à§à¦Ÿà§à¦°à¦¿à¦‚" => "sqlite_bind_str",
+                            "à¦à¦¸à¦•à¦¿à¦‰à¦à¦²_à¦§à¦¾à¦ª" => "sqlite_step",
+                            "à¦à¦¸à¦•à¦¿à¦‰à¦à¦²_à¦¸à¦®à¦¾à¦ªà§à¦¤" => "sqlite_finalize",
+                            "à¦¡à¦¬à§à¦²à¦¿à¦‰à¦à¦¸_à¦†à¦ªà¦—à§à¦°à§‡à¦¡" => "ws_upgrade",
+                            "à¦¡à¦¬à§à¦²à¦¿à¦‰à¦à¦¸_à¦ªà¦¾à¦ à¦¾à¦“" => "ws_send",
+                            "à¦¡à¦¬à§à¦²à¦¿à¦‰à¦à¦¸_à¦ªà§œà§‹" => "ws_recv",
+                            "à¦œà§‡à¦¸à¦¨_à¦¨à¦¾à¦“_à¦¸à§à¦Ÿà§à¦°à¦¿à¦‚" => "json_get_str",
+                            "à¦œà§‡à¦¸à¦¨_à¦¨à¦¾à¦“_à¦¸à¦‚à¦–à§à¦¯à¦¾" => "json_get_int",
+                            "à¦œà§‡à¦¸à¦¨_à¦¤à¦¾à¦²à¦¿à¦•à¦¾_à¦¦à§ˆà¦°à§à¦˜à§à¦¯" => "json_array_len",
+                            "à¦œà§‡à¦¸à¦¨_à¦¤à¦¾à¦²à¦¿à¦•à¦¾_à¦¨à¦¾à¦“" => "json_array_get",
+                            "à¦œà§‡à¦¸à¦¨_à¦—à§œà§‹_à¦¸à§à¦Ÿà§à¦°à¦¿à¦‚" => "json_obj_str",
+                            "à¦œà§‡à¦¸à¦¨_à¦—à§œà§‹_à¦¸à¦‚à¦–à§à¦¯à¦¾" => "json_obj_int",
                             other => other,
                         };
                         match canonical_name {
@@ -3293,7 +3293,7 @@ impl Checker {
                     }
                 }
                 // Phase 3e: qualified call `module::fn(...)`
-                // Skip when `segs[0]` is an enum name Ã¢â‚¬â€ `E::V` is variant construction
+                // Skip when `segs[0]` is an enum name ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â `E::V` is variant construction
                 if let ExprKind::Path(csegs) = &callee.kind {
                     let is_enum_qualifier = csegs.len() == 2
                         && (self.enums.contains_key(&csegs[0])
@@ -3303,16 +3303,19 @@ impl Checker {
                         let fn_name = csegs[1].clone();
                         if matches!(
                             module.as_str(),
-                            "nn" | "নিউরাল" | "cnn" | "কনভ" | "snn" | "স্পাইক" | "onnx" | "অনিক্স" | "Tensor" | "টেনসর"
+                            "nn" | "à¦¨à¦¿à¦‰à¦°à¦¾à¦²" | "cnn" | "à¦•à¦¨à¦­" | "snn" | "à¦¸à§à¦ªà¦¾à¦‡à¦•" | "onnx" | "à¦…à¦¨à¦¿à¦•à§à¦¸" | "Tensor" | "à¦Ÿà§‡à¦¨à¦¸à¦°"
                         ) {
                             for a in args {
                                 let _ = self.check_expr(a, collector);
                             }
-                            if module == "Tensor" || module == "টেনসর" {
+                            if module == "Tensor" || module == "à¦Ÿà§‡à¦¨à¦¸à¦°" {
                                 return SemTy::Tensor {
                                     elem: Box::new(SemTy::F32),
                                     shape: vec![],
                                 };
+                            }
+                            if matches!(fn_name.as_str(), "Conv2d" | "Conv2d2d" | "MaxPool2d" | "MaxPool2d2d" | "LIFStep" | "LIFReset") {
+                                return SemTy::Tensor { elem: Box::new(SemTy::Float), shape: vec![] };
                             }
                             return SemTy::NeuralModule(format!("{}::{}", module, fn_name));
                         }
@@ -3513,7 +3516,7 @@ impl Checker {
                         return match method_name.as_str() {
                             "argmax" | "shape" | "len" => SemTy::Int,
                             _ => SemTy::Tensor {
-                                elem: Box::new(SemTy::F32),
+                                elem: Box::new(SemTy::Float),
                                 shape: vec![],
                             },
                         };
@@ -3872,12 +3875,16 @@ impl Checker {
             }
             ExprKind::Index { object, index } => {
                 let obj_ty = self.check_expr(object, collector);
+                // Tensor<T> index → T (e.g. Tensor<F32>[i] = F32)
+                if let SemTy::Tensor { elem, .. } = &obj_ty {
+                    return (**elem).clone();
+                }
                 let idx_ty = self.check_expr(index, collector);
                 if idx_ty != SemTy::Int && idx_ty != SemTy::Error {
                     collector.emit(Diagnostic::error("index must be int", expr.span));
                 }
                 // Element type = deref pointer/ref once. Vec_int
-                // (`data: *int` => SemTy::Ref(Int)) yields Int Ã¢â‚¬â€ same as
+                // (`data: *int` => SemTy::Ref(Int)) yields Int ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â same as
                 // the old hardcoded fallback, behavior preserved. For
                 // Vec_f64 and `*T` function parameters it propagates T.
                 match obj_ty {
@@ -3948,7 +3955,7 @@ impl Checker {
 
                 let body_ty = self.check_expr(body, collector);
                 // P5-polish-4 (sema): body `{ return e; }` has block-type
-                // Unit (no tail expr) — recover ret from last `return` stmt's
+                // Unit (no tail expr) â€” recover ret from last `return` stmt's
                 // expr while closure params are still in scope. Mirrors the
                 // codegen fix in c.rs::collect_closures_in_expr.
                 let inferred_or_actual_ret = match &body.kind {
@@ -4379,7 +4386,7 @@ impl Checker {
         if segs.len() == 1 {
             let name = &segs[0];
             if self.scopes.lookup(name).is_none()
-                && matches!(name.as_str(), "PI" | "E" | "TAU" | "পাই")
+                && matches!(name.as_str(), "PI" | "E" | "TAU" | "à¦ªà¦¾à¦‡")
             {
                 return SemTy::Float;
             }
@@ -4418,6 +4425,13 @@ impl Checker {
             if let Some(ty) = self.globals.get(name).cloned() {
                 return ty;
             }
+                // Builtin namespace (cnn/snn/onnx/nn) — return opaque NeuralModule type
+                if matches!(name.as_str(),
+                    "nn" | "নিউরাল" | "cnn" | "কনভ" | "snn" | "স্পাইক" | "onnx" | "অনিক্স" | "Tensor" | "টেনসর"
+                ) {
+                    return SemTy::NeuralModule(name.clone());
+                }
+
             collector.emit(Diagnostic::error(
                 format!("undefined name `{}`", name),
                 span,
