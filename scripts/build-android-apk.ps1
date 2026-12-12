@@ -35,7 +35,25 @@ if ($kotlinc_cmd) {
 # --- পূর্ণ পাথ প্রস্তুত ---
 $rootDir = (Get-Location).Path
 $workFull = Join-Path $rootDir "build_apk\tmp"
-$outApkFull = [IO.Path]::GetFullPath((Join-Path $rootDir $OutApk))
+# Robust path resolution — handles absolute + relative + mixed separators
+if ([string]::IsNullOrWhiteSpace($OutApk)) {
+    throw "OutApk is null or empty"
+}
+if ([string]::IsNullOrWhiteSpace($rootDir)) {
+    throw "rootDir is null or empty"
+}
+$OutApk  = $OutApk.Trim()
+$rootDir = $rootDir.Trim()
+try {
+    if ([System.IO.Path]::IsPathRooted($OutApk)) {
+        $outApkFull = [System.IO.Path]::GetFullPath($OutApk)
+    } else {
+        $outApkFull = [System.IO.Path]::GetFullPath((Join-Path $rootDir $OutApk))
+    }
+} catch {
+    Write-Host "DEBUG: OutApk='$OutApk' rootDir='$rootDir'" -ForegroundColor Yellow
+    throw "Path resolution failed: $($_.Exception.Message)"
+}
 $outApkDir = [IO.Path]::GetDirectoryName($outApkFull)
 
 if (Test-Path $workFull) { Remove-Item $workFull -Recurse -Force }
@@ -50,8 +68,26 @@ $base = [IO.Path]::GetFileNameWithoutExtension($astFull)
 $libCoreName = "${base}_jni"
 $soName = "lib${libCoreName}.so"
 
-& .\scripts\build-android-jni.ps1 -AstFile $astFull -JavaPackage $JavaPackage -JavaClass $JavaClass -OutName $soName
-if ($LASTEXITCODE -ne 0) { exit 1 }
+# JNI build — child এর stderr warning-গুলোকে error হিসেবে ধরব না
+$prevEAP = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+$jniOutput = & .\scripts\build-android-jni.ps1 -AstFile $astFull -JavaPackage $JavaPackage -JavaClass $JavaClass -OutName $soName 2>&1
+$jniExit = $LASTEXITCODE
+$ErrorActionPreference = $prevEAP
+
+# শুধু error থাকলে exit — warning ignore
+$errLines = @($jniOutput | Where-Object { "$_" -match 'error:|undefined reference' })
+if ($jniExit -ne 0 -or $errLines.Count -gt 0) {
+    Write-Host "JNI build failed:" -ForegroundColor Red
+    $errLines | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkRed }
+    exit 1
+}
+
+# .so file সত্যিই তৈরি হয়েছে?
+if (-not (Test-Path (Join-Path $astDir $soName))) {
+    Write-Host "JNI .so not created: $(Join-Path $astDir $soName)" -ForegroundColor Red
+    exit 1
+}
 
 $soPath = Join-Path $astDir $soName
 Copy-Item -LiteralPath $soPath -Destination "$workFull\lib\arm64-v8a\$soName" -Force

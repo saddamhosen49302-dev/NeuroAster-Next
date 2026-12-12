@@ -128,7 +128,7 @@ Write-Host "  Wrapped $wrapped function(s) -> $jni_c"
 
 # [3/4] Compile: Aster C + JNI wrapper -> one .so
 Write-Host "[3/4] C + JNI -> Android ARM64 .so: $so_file"
-& $clang -shared -fPIC -O2 -I"$ndk_root\toolchains\llvm\prebuilt\windows-x86_64\sysroot\usr\include" $c_file $jni_c -lm -o $so_file
+& $clang -shared -fPIC -O2 -w -I"$ndk_root\toolchains\llvm\prebuilt\windows-x86_64\sysroot\usr\include" $c_file $jni_c -lm -o $so_file
 if ($LASTEXITCODE -ne 0) { Write-Error "clang failed"; exit 1 }
 
 # [4/4] Verify

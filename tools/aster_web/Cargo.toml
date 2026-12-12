@@ -1,6 +1,6 @@
-[package]
+﻿[package]
 name = "aster_web"
-version = "0.1.0-alpha.50"
+version = "0.1.0-alpha.58"
 edition = "2021"
 
 [workspace]
