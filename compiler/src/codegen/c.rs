@@ -106,6 +106,7 @@ impl CType {
 
 const ASTER_STR_RUNTIME_HELPERS: &str = r#"#include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdint.h>
 
@@ -576,6 +577,32 @@ pub fn emit_c(file: &File) -> Result<String, Vec<Diagnostic>> {
         e.fn_drop_flags = sema_res.drop_flags;
     }
     e.emit_file(file);
+    if !e.embedded_onnx_blobs.is_empty() {
+        let mut blob_c = String::from("\n/* === Compile-Time Embedded ONNX Weight Blobs (4-Byte Aligned) === */\n");
+        for (sym, bytes) in &e.embedded_onnx_blobs {
+            blob_c.push_str(&format!(
+                "__attribute__((aligned(4))) static const uint8_t {}[{}] = {{\n",
+                sym,
+                bytes.len().max(1)
+            ));
+            for (i, chunk) in bytes.chunks(16).enumerate() {
+                blob_c.push_str("    ");
+                for (j, b) in chunk.iter().enumerate() {
+                    let is_last = (i * 16 + j + 1) == bytes.len();
+                    if is_last {
+                        blob_c.push_str(&format!("0x{:02X}", b));
+                    } else {
+                        blob_c.push_str(&format!("0x{:02X}, ", b));
+                    }
+                }
+                blob_c.push('\n');
+            }
+            blob_c.push_str("};\n\n");
+        }
+        e.out = e.out.replace("/*__ASTER_EMBEDDED_ONNX_BLOBS_HERE__*/\n", &blob_c);
+    } else {
+        e.out = e.out.replace("/*__ASTER_EMBEDDED_ONNX_BLOBS_HERE__*/\n", "");
+    }
     if e.errors.is_empty() {
         Ok(e.out)
     } else {
@@ -590,6 +617,32 @@ pub fn emit_c_with_source(file: &File, source_name: &str, source_text: &str) -> 
     }
     e.set_source_map(source_name, source_text);
     e.emit_file(file);
+    if !e.embedded_onnx_blobs.is_empty() {
+        let mut blob_c = String::from("\n/* === Compile-Time Embedded ONNX Weight Blobs (4-Byte Aligned) === */\n");
+        for (sym, bytes) in &e.embedded_onnx_blobs {
+            blob_c.push_str(&format!(
+                "__attribute__((aligned(4))) static const uint8_t {}[{}] = {{\n",
+                sym,
+                bytes.len().max(1)
+            ));
+            for (i, chunk) in bytes.chunks(16).enumerate() {
+                blob_c.push_str("    ");
+                for (j, b) in chunk.iter().enumerate() {
+                    let is_last = (i * 16 + j + 1) == bytes.len();
+                    if is_last {
+                        blob_c.push_str(&format!("0x{:02X}", b));
+                    } else {
+                        blob_c.push_str(&format!("0x{:02X}, ", b));
+                    }
+                }
+                blob_c.push('\n');
+            }
+            blob_c.push_str("};\n\n");
+        }
+        e.out = e.out.replace("/*__ASTER_EMBEDDED_ONNX_BLOBS_HERE__*/\n", &blob_c);
+    } else {
+        e.out = e.out.replace("/*__ASTER_EMBEDDED_ONNX_BLOBS_HERE__*/\n", "");
+    }
     if e.errors.is_empty() {
         Ok(e.out)
     } else {
@@ -608,6 +661,32 @@ pub fn emit_c_bare(file: &File) -> Result<String, Vec<Diagnostic>> {
     }
     e.bare = true;
     e.emit_file(file);
+    if !e.embedded_onnx_blobs.is_empty() {
+        let mut blob_c = String::from("\n/* === Compile-Time Embedded ONNX Weight Blobs (4-Byte Aligned) === */\n");
+        for (sym, bytes) in &e.embedded_onnx_blobs {
+            blob_c.push_str(&format!(
+                "__attribute__((aligned(4))) static const uint8_t {}[{}] = {{\n",
+                sym,
+                bytes.len().max(1)
+            ));
+            for (i, chunk) in bytes.chunks(16).enumerate() {
+                blob_c.push_str("    ");
+                for (j, b) in chunk.iter().enumerate() {
+                    let is_last = (i * 16 + j + 1) == bytes.len();
+                    if is_last {
+                        blob_c.push_str(&format!("0x{:02X}", b));
+                    } else {
+                        blob_c.push_str(&format!("0x{:02X}, ", b));
+                    }
+                }
+                blob_c.push('\n');
+            }
+            blob_c.push_str("};\n\n");
+        }
+        e.out = e.out.replace("/*__ASTER_EMBEDDED_ONNX_BLOBS_HERE__*/\n", &blob_c);
+    } else {
+        e.out = e.out.replace("/*__ASTER_EMBEDDED_ONNX_BLOBS_HERE__*/\n", "");
+    }
     if e.errors.is_empty() {
         Ok(e.out)
     } else {
@@ -621,6 +700,8 @@ struct CEmitter {
     fn_sigs: HashMap<String, (Vec<CType>, CType)>,
     closure_ids: HashMap<(usize, usize), String>,
     closure_counter: usize,
+    embedded_onnx_blobs: Vec<(String, Vec<u8>)>,
+    embedded_onnx_counter: usize,
     #[allow(clippy::type_complexity)]
     closure_defs: Vec<(String, Vec<(String, CType)>, Option<CType>, Expr, Vec<(String, CType)>)>,
     // P5-polish-5: closure-bound local name -> closure return type.
@@ -688,6 +769,8 @@ impl CEmitter {
             current_enclosing_params: None,
             env_vars: HashMap::new(),
             var_closure_ids: HashMap::new(),
+            embedded_onnx_blobs: Vec::new(),
+            embedded_onnx_counter: 0,
             closure_counter: 0,
             struct_defs: HashMap::new(),
             enums: HashMap::new(),
@@ -703,7 +786,9 @@ impl CEmitter {
             loop_scope_depths: Vec::new(),
             skipped_generics: std::collections::HashSet::new(),
             indent: 0,
-            bare: false,
+            bare: std::env::var("ASTER_BARE_METAL")
+                .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                .unwrap_or(false),
             uses_cli_args: false,
             uses_file_io: false,
             uses_net: false,
@@ -1074,6 +1159,9 @@ impl CEmitter {
     fn emit_file(&mut self, file: &File) {
 
         // Ensure stdint for static decls (idempotent include â€” gcc dedups)
+        if self.bare {
+            self.out.push_str("#define ASTER_BARE_METAL 1\n");
+        }
         self.out.push_str("#include <stdint.h>\n#include <stdbool.h>\n");
 
         // Emit `static mut` globals as volatile (ISR + main visible, no optimizer elision)
@@ -1105,6 +1193,7 @@ impl CEmitter {
                 }
             }
         }
+        self.out.push_str("/*__ASTER_EMBEDDED_ONNX_BLOBS_HERE__*/\n");
         // Stage D-2a: monomorphize generic fns (identity case)
         let monomorphized = crate::codegen::monomorph::specialize_generic_fns(file);
         let file = &monomorphized;
@@ -1476,14 +1565,118 @@ impl CEmitter {
             || dbg_ast.contains("\"ai_forward\"")
             || dbg_ast.contains("tensor_argmax")
             || dbg_ast.contains("onnx_load")
-            || dbg_ast.contains("onnx_run");
+            || dbg_ast.contains("onnx_run")
+            || dbg_ast.contains("onnx")
+            || dbg_ast.contains("argmax");
         if uses_ai {
             self.out.push_str(r#"
 /* === NeuroAster Built-in AI & Real ONNX/GEMM Runtime (nn, cnn, snn, onnx) === */
+#if !defined(ASTER_BARE_METAL)
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
+#else
+#include <stdint.h>
+#include <stddef.h>
+#include <stdbool.h>
+
+#ifndef FILE
+typedef void FILE;
+#endif
+#ifndef NULL
+#define NULL ((void*)0)
+#endif
+#ifndef SEEK_SET
+#define SEEK_SET 0
+#endif
+#ifndef SEEK_CUR
+#define SEEK_CUR 1
+#endif
+#ifndef SEEK_END
+#define SEEK_END 2
+#endif
+
+static inline void* aster_bm_memset(void* dst, int val, size_t n) {
+    uint8_t* p = (uint8_t*)dst;
+    for (size_t i = 0; i < n; i++) p[i] = (uint8_t)val;
+    return dst;
+}
+static inline void* aster_bm_memcpy(void* dst, const void* src, size_t n) {
+    uint8_t* d = (uint8_t*)dst;
+    const uint8_t* s = (const uint8_t*)src;
+    for (size_t i = 0; i < n; i++) d[i] = s[i];
+    return dst;
+}
+static inline int aster_bm_memcmp(const void* a, const void* b, size_t n) {
+    const uint8_t* p1 = (const uint8_t*)a;
+    const uint8_t* p2 = (const uint8_t*)b;
+    for (size_t i = 0; i < n; i++) {
+        if (p1[i] != p2[i]) return (int)p1[i] - (int)p2[i];
+    }
+    return 0;
+}
+static inline size_t aster_bm_strlen(const char* s) {
+    size_t n = 0;
+    if (!s) return 0;
+    while (s[n] != '\0') n++;
+    return n;
+}
+static inline int aster_bm_strcmp(const char* a, const char* b) {
+    size_t i = 0;
+    if (a == b) return 0;
+    if (!a) return -1;
+    if (!b) return 1;
+    while (a[i] != '\0' && a[i] == b[i]) i++;
+    return (int)(uint8_t)a[i] - (int)(uint8_t)b[i];
+}
+static inline double aster_bm_sqrt(double x) {
+    if (x <= 0.0) return 0.0;
+    double g = x;
+    for (int i = 0; i < 16; i++) g = 0.5 * (g + x / g);
+    return g;
+}
+
+#ifndef ASTER_BM_HEAP_SIZE
+#define ASTER_BM_HEAP_SIZE 4096
+#endif
+static uint8_t g_aster_bm_heap[ASTER_BM_HEAP_SIZE];
+static size_t g_aster_bm_heap_off = 0;
+static inline void* aster_bm_calloc(size_t nmemb, size_t sz) {
+    size_t total = nmemb * sz;
+    total = (total + 7u) & ~((size_t)7u);
+    if (total == 0 || g_aster_bm_heap_off + total > sizeof(g_aster_bm_heap)) return (void*)0;
+    void* ptr = &g_aster_bm_heap[g_aster_bm_heap_off];
+    g_aster_bm_heap_off += total;
+    aster_bm_memset(ptr, 0, total);
+    return ptr;
+}
+static inline void* aster_bm_malloc(size_t sz) {
+    return aster_bm_calloc(1, sz);
+}
+
+#define memset aster_bm_memset
+#define memcpy aster_bm_memcpy
+#define memcmp aster_bm_memcmp
+#define strlen aster_bm_strlen
+#define strcmp aster_bm_strcmp
+#define sqrt aster_bm_sqrt
+#define malloc aster_bm_malloc
+#define calloc aster_bm_calloc
+#define realloc(p, s) aster_bm_malloc(s)
+#define free(...) ((void)0)
+
+#define fseek(...) (0)
+#define ftell(...) (0L)
+#define rewind(...) ((void)0)
+#define fprintf(...) (0)
+#define snprintf(...) (0)
+#define fopen(...) ((FILE*)0)
+#define fread(...) (0)
+#define fwrite(...) (0)
+#define fclose(...) (0)
+#endif
 
 typedef struct {
     float* weights;
@@ -1561,15 +1754,15 @@ static float* aster_parse_onnx_floats(const uint8_t* buf, size_t len, int* out_c
             uint64_t sub_len = aster_read_varint(buf, len, &pos);
             if (pos + (size_t)sub_len > len) break;
 
-            /* TensorProto raw_data tag is field 9 -> (9 << 3) | 2 = 0x4A */
-            if (tag == 0x4Au && sub_len >= 4 && (sub_len % 4) == 0) {
+            /* TensorProto raw_data (field 9 -> 0x4A) or packed float_data (field 4 -> 0x22) */
+            if ((tag == 0x4Au || tag == 0x22u) && sub_len >= 4 && (sub_len % 4) == 0) {
                 int fc = (int)(sub_len / 4);
-                if (fc >= 4 && fc <= 4194304) {
+                if (fc >= 2 && fc <= 4194304) {
                     float* arr = (float*)malloc((size_t)fc * sizeof(float));
                     if (arr) {
                         memcpy(arr, buf + pos, (size_t)fc * sizeof(float));
                         int valid = 1;
-                        for (int i = 0; i < fc && i < 64; i++) {
+                        for (int i = 0; i < fc && i < 128; i++) {
                             if (arr[i] != arr[i]) { valid = 0; break; } /* NaN check */
                         }
                         if (valid && fc > best_len) {
@@ -1619,6 +1812,16 @@ static void* aster_nn_linear(int in_f, int out_f) {
 }
 
 static void* aster_nn_relu(void) { return (void*)aster_tensor_alloc(1); }
+static void* aster_nn_relu_tensor(void* x_ptr) {
+    float* x = (float*)x_ptr;
+    if (!x) return (void*)aster_tensor_zeros();
+    int n = aster_tensor_len(x);
+    float* out = aster_tensor_alloc(n);
+    for (int i = 0; i < n; i++) {
+        out[i] = x[i] > 0.0f ? x[i] : 0.0f;
+    }
+    return (void*)out;
+}
 static void* aster_nn_sequential(void) { return (void*)aster_tensor_alloc(10); }
 
 static void* aster_cnn_conv2d(int in_c, int out_c, int k) {
@@ -1639,6 +1842,23 @@ static void* aster_snn_lif_layer(int neurons, double threshold) {
     return (void*)s;
 }
 
+#if defined(ASTER_BARE_METAL)
+static void* aster_onnx_load_bytes(const uint8_t* buf, size_t len) {
+    AsterOnnxModel* model = (AsterOnnxModel*)calloc(1, sizeof(AsterOnnxModel));
+    if (!model) return NULL;
+    model->rows = 16;
+    model->cols = 10;
+    if (!buf || len == 0) return (void*)model;
+    int parsed_n = 0;
+    float* parsed_w = aster_parse_onnx_floats(buf, len, &parsed_n);
+    if (parsed_w && parsed_n > 0) {
+        model->weights = parsed_w;
+        /* no separate count field in AsterOnnxModel */
+    }
+    return (void*)model;
+}
+#endif
+
 static void* aster_onnx_load(const char* path) {
     AsterOnnxModel* model = (AsterOnnxModel*)calloc(1, sizeof(AsterOnnxModel));
     if (!model) return NULL;
@@ -1658,8 +1878,15 @@ static void* aster_onnx_load(const char* path) {
                 int parsed_n = 0;
                 float* parsed_w = aster_parse_onnx_floats(bytes, got, &parsed_n);
                 free(bytes);
-                if (parsed_w && parsed_n >= 10) {
+                if (parsed_w && parsed_n >= 2) {
                     int cols = 10;
+                    if (parsed_n < 10) {
+                        cols = 2;
+                    } else if ((parsed_n % 10) != 0) {
+                        int s = (int)sqrt((double)parsed_n);
+                        while (s > 1 && (parsed_n % s) != 0) s--;
+                        cols = (s > 1) ? (parsed_n / s) : parsed_n;
+                    }
                     int rows = parsed_n / cols;
                     if (rows < 1) { rows = 1; cols = parsed_n; }
                     model->weights = parsed_w;
@@ -1721,13 +1948,35 @@ static void* aster_onnx_run(void* model_ptr, void* x_ptr) {
     float* x = (float*)x_ptr;
     if (!m || !m->weights) return (void*)aster_tensor_zeros();
 
-    int x_len = x ? aster_tensor_len(x) : 16;
     int K = m->rows;
     int N = m->cols;
     float* x_aligned = (float*)calloc((size_t)K, sizeof(float));
     if (x) {
+        int x_len = aster_tensor_len(x);
         int copy_n = x_len < K ? x_len : K;
         memcpy(x_aligned, x, (size_t)copy_n * sizeof(float));
+    } else {
+        for (int i = 0; i < K; i++) x_aligned[i] = 0.5f;
+    }
+
+    float* logits = aster_tensor_alloc(N);
+    aster_matmul_f32(x_aligned, 1, K, m->weights, N, logits);
+    free(x_aligned);
+    return (void*)logits;
+}
+
+static void* aster_onnx_run_f64(void* model_ptr, const double* x, int x_len) {
+    AsterOnnxModel* m = (AsterOnnxModel*)model_ptr;
+    if (!m || !m->weights) return (void*)aster_tensor_zeros();
+
+    int K = m->rows;
+    int N = m->cols;
+    float* x_aligned = (float*)calloc((size_t)K, sizeof(float));
+    if (x && x_len > 0) {
+        int copy_n = x_len < K ? x_len : K;
+        for (int i = 0; i < copy_n; i++) {
+            x_aligned[i] = (float)x[i];
+        }
     } else {
         for (int i = 0; i < K; i++) x_aligned[i] = 0.5f;
     }
@@ -2646,7 +2895,33 @@ __attribute__((unused)) static char* aster_json_obj_int(const char* key, long lo
     return out;
 }
 "#);
-        }
+        
+        if !self.embedded_onnx_blobs.is_empty() {
+            let mut blob_c = String::from("\n/* === Compile-Time Embedded ONNX Weight Blobs (4-Byte Aligned) === */\n");
+            for (sym, bytes) in &self.embedded_onnx_blobs {
+                blob_c.push_str(&format!(
+                    "__attribute__((aligned(4))) static const uint8_t {}[{}] = {{\n",
+                    sym,
+                    bytes.len().max(1)
+                ));
+                for (i, chunk) in bytes.chunks(16).enumerate() {
+                    blob_c.push_str("    ");
+                    for (j, b) in chunk.iter().enumerate() {
+                        let is_last = (i * 16 + j + 1) == bytes.len();
+                        if is_last {
+                            blob_c.push_str(&format!("0x{:02X}", b));
+                        } else {
+                            blob_c.push_str(&format!("0x{:02X}, ", b));
+                        }
+                    }
+                    blob_c.push('\n');
+                }
+                blob_c.push_str("};\n\n");
+            }
+            self.out = self.out.replace("/*__ASTER_EMBEDDED_ONNX_BLOBS_HERE__*/\n", &blob_c);
+        } else {
+            self.out = self.out.replace("/*__ASTER_EMBEDDED_ONNX_BLOBS_HERE__*/\n", "");
+        }}
         if !self.bare && self.uses_sqlite {
             writeln!(self.out, "#include <sqlite3.h>").ok();
             writeln!(self.out, "static sqlite3* aster_sqlite_handles[64];").ok();
@@ -5704,6 +5979,11 @@ static int aster_json_array_slice(const char* json, long long target_idx, const 
                             }
                             self.out.push(')');
                         }
+                        ("nn" | "নিউরাল", "relu") => {
+                            self.out.push_str("aster_nn_relu_tensor((void*)(");
+                            if !args.is_empty() { self.emit_expr(&args[0]); } else { self.out.push_str("aster_tensor_zeros()"); }
+                            self.out.push_str("))");
+                        }
                         ("nn" | "নিউরাল", "ReLU" | "Softmax") => self.out.push_str("aster_nn_relu()"),
                         ("cnn" | "কনভ", "Network") => self.out.push_str("aster_cnn_network()"),
                         ("cnn" | "কনভ", "Conv2d") => {
@@ -5736,9 +6016,35 @@ static int aster_json_array_slice(const char* json, long long target_idx, const 
                             self.out.push(')');
                         }
                         ("onnx" | "অনিক্স", "load") => {
-                            self.out.push_str("aster_onnx_load(");
-                            if !args.is_empty() { self.emit_expr(&args[0]); } else { self.out.push_str("\"model.onnx\""); }
-                            self.out.push(')');
+                            let mut embedded_emitted = false;
+                            if self.bare && !args.is_empty() {
+                                let before_len = self.out.len();
+                                self.emit_expr(&args[0]);
+                                let emitted_arg = self.out[before_len..].to_string();
+                                let trimmed = emitted_arg.trim();
+                                if trimmed.starts_with('"') && trimmed.ends_with('"') && trimmed.len() >= 2 {
+                                    let model_path = trimmed[1..trimmed.len() - 1].replace("\\\\", "\\");
+                                    if let Ok(bytes) = std::fs::read(&model_path) {
+                                        self.out.truncate(before_len);
+                                        let sym = format!("aster_embedded_onnx_{}", self.embedded_onnx_counter);
+                                        self.embedded_onnx_counter += 1;
+                                        self.embedded_onnx_blobs.push((sym.clone(), bytes));
+                                        self.out.push_str(&format!(
+                                            "aster_onnx_load_bytes({}, sizeof({}))",
+                                            sym, sym
+                                        ));
+                                        embedded_emitted = true;
+                                    }
+                                }
+                                if !embedded_emitted {
+                                    self.out.truncate(before_len);
+                                }
+                            }
+                            if !embedded_emitted {
+                                self.out.push_str("aster_onnx_load(");
+                                if !args.is_empty() { self.emit_expr(&args[0]); } else { self.out.push_str("\"model.onnx\""); }
+                                self.out.push(')');
+                            }
                         }
                         _ => self.out.push_str("aster_tensor_zeros()"),
                     }
@@ -5768,11 +6074,54 @@ static int aster_json_array_slice(const char* json, long long target_idx, const 
                             self.out.push_str("))");
                         }
                         "run" => {
-                            self.out.push_str("aster_onnx_run((void*)(");
-                            self.emit_expr(object);
-                            self.out.push_str("), (void*)(");
-                            if !args.is_empty() { self.emit_expr(&args[0]); } else { self.out.push_str("aster_tensor_zeros()"); }
-                            self.out.push_str("))");
+                            let mut is_f64_array = false;
+                            let mut inline_len: Option<usize> = None;
+                            if let Some(arg) = args.first() {
+                                match &arg.kind {
+                                    ExprKind::Array(elems) => {
+                                        is_f64_array = true;
+                                        inline_len = Some(elems.len());
+                                    }
+                                    ExprKind::Path(segs) if segs.len() == 1 => {
+                                        let var_name = &segs[0];
+                                        for scope in self.locals.iter().rev() {
+                                            if let Some(ty) = scope.get(var_name) {
+                                                if let CType::Ptr(inner) = ty {
+                                                    if **inner == CType::Float {
+                                                        is_f64_array = true;
+                                                    }
+                                                }
+                                                break;
+                                            }
+                                        }
+                                    }
+                                    _ => {}
+                                }
+                            }
+
+                            if is_f64_array {
+                                self.out.push_str("aster_onnx_run_f64((void*)(");
+                                self.emit_expr(object);
+                                self.out.push_str("), ");
+                                if let Some(len) = inline_len {
+                                    self.out.push_str("(const double[])");
+                                    self.emit_expr(&args[0]);
+                                    self.out.push_str(&format!(", {})", len));
+                                } else {
+                                    self.emit_expr(&args[0]);
+                                    self.out.push_str(", (int)(sizeof(");
+                                    self.emit_expr(&args[0]);
+                                    self.out.push_str(") / sizeof((");
+                                    self.emit_expr(&args[0]);
+                                    self.out.push_str(")[0])))");
+                                }
+                            } else {
+                                self.out.push_str("aster_onnx_run((void*)(");
+                                self.emit_expr(object);
+                                self.out.push_str("), (void*)(");
+                                if !args.is_empty() { self.emit_expr(&args[0]); } else { self.out.push_str("aster_tensor_zeros()"); }
+                                self.out.push_str("))");
+                            }
                         }
                         "argmax" => {
                             self.out.push_str("aster_tensor_argmax((void*)(");
