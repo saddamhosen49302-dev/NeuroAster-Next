@@ -27,6 +27,7 @@ fn resolve_recursive(
         .map_err(|e| format!("failed to read module '{}': {}", file_path.display(), e))?;
     let base_dir = file_path.parent().unwrap_or_else(|| Path::new("."));
 
+    let src = src.trim_start_matches('\u{FEFF}');
     for raw_line in src.lines() {
         let trimmed = raw_line.trim();
         if let Some(target) = parse_import_line(trimmed) {

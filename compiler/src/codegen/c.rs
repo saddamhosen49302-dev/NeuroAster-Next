@@ -1163,6 +1163,143 @@ impl CEmitter {
             self.out.push_str("#define ASTER_BARE_METAL 1\n");
         }
         self.out.push_str("#include <stdint.h>\n#include <stdbool.h>\n");
+        if !self.bare {
+            self.out.push_str(r#"
+/* === NeuroAster Graphics & Window Runtime (Raylib-compatible / Portable Host) === */
+#if !defined(ASTER_BARE_METAL)
+#include <stdio.h>
+#if defined(__has_include)
+#if __has_include(<raylib.h>)
+#define ASTER_HAS_RAYLIB 1
+#include <raylib.h>
+#endif
+#endif
+
+static int g_aster_gfx_open = 0;
+static int g_aster_gfx_frame = 0;
+static int g_aster_gfx_max_frames = 5;
+static int g_aster_gfx_w = 800;
+static int g_aster_gfx_h = 600;
+
+static int aster_gfx_init_window(int w, int h, const char* title) {
+    g_aster_gfx_w = w > 0 ? w : 800;
+    g_aster_gfx_h = h > 0 ? h : 600;
+    g_aster_gfx_open = 1;
+    g_aster_gfx_frame = 0;
+#if defined(ASTER_HAS_RAYLIB)
+    InitWindow(g_aster_gfx_w, g_aster_gfx_h, title ? title : "NeuroAster App");
+    SetTargetFPS(60);
+#else
+    printf("[NeuroAster GFX] Window '%s' initialized (%dx%d)\n",
+           title ? title : "NeuroAster App", g_aster_gfx_w, g_aster_gfx_h);
+#endif
+    return 1;
+}
+
+static int aster_gfx_should_close(void) {
+#if defined(ASTER_HAS_RAYLIB)
+    return WindowShouldClose() ? 1 : 0;
+#else
+    if (!g_aster_gfx_open) return 1;
+    if (g_aster_gfx_frame >= g_aster_gfx_max_frames) return 1;
+    return 0;
+#endif
+}
+
+static int aster_gfx_begin_drawing(void) {
+#if defined(ASTER_HAS_RAYLIB)
+    BeginDrawing();
+#else
+    g_aster_gfx_frame++;
+#endif
+    return g_aster_gfx_frame;
+}
+
+static int aster_gfx_end_drawing(void) {
+#if defined(ASTER_HAS_RAYLIB)
+    EndDrawing();
+#endif
+    return 0;
+}
+
+static int aster_gfx_clear_bg(int r, int g, int b) {
+#if defined(ASTER_HAS_RAYLIB)
+    Color c = {
+        (unsigned char)(r < 0 ? 0 : (r > 255 ? 255 : r)),
+        (unsigned char)(g < 0 ? 0 : (g > 255 ? 255 : g)),
+        (unsigned char)(b < 0 ? 0 : (b > 255 ? 255 : b)),
+        255
+    };
+    ClearBackground(c);
+#else
+    (void)r; (void)g; (void)b;
+#endif
+    return 0;
+}
+
+static int aster_gfx_draw_rect(int x, int y, int w, int h, int r, int g, int b) {
+#if defined(ASTER_HAS_RAYLIB)
+    Color c = {
+        (unsigned char)(r < 0 ? 0 : (r > 255 ? 255 : r)),
+        (unsigned char)(g < 0 ? 0 : (g > 255 ? 255 : g)),
+        (unsigned char)(b < 0 ? 0 : (b > 255 ? 255 : b)),
+        255
+    };
+    DrawRectangle(x, y, w, h, c);
+#else
+    if (g_aster_gfx_frame == 1) {
+        printf("[GFX Rect] (%d,%d) %dx%d rgb(%d,%d,%d)\n", x, y, w, h, r, g, b);
+    }
+#endif
+    return 0;
+}
+
+static int aster_gfx_draw_circle(int cx, int cy, int radius, int r, int g, int b) {
+#if defined(ASTER_HAS_RAYLIB)
+    Color c = {
+        (unsigned char)(r < 0 ? 0 : (r > 255 ? 255 : r)),
+        (unsigned char)(g < 0 ? 0 : (g > 255 ? 255 : g)),
+        (unsigned char)(b < 0 ? 0 : (b > 255 ? 255 : b)),
+        255
+    };
+    DrawCircle(cx, cy, (float)radius, c);
+#else
+    if (g_aster_gfx_frame == 1) {
+        printf("[GFX Circle] center=(%d,%d) r=%d rgb(%d,%d,%d)\n", cx, cy, radius, r, g, b);
+    }
+#endif
+    return 0;
+}
+
+static int aster_gfx_draw_text(const char* text, int x, int y, int font_size, int r, int g, int b) {
+#if defined(ASTER_HAS_RAYLIB)
+    Color c = {
+        (unsigned char)(r < 0 ? 0 : (r > 255 ? 255 : r)),
+        (unsigned char)(g < 0 ? 0 : (g > 255 ? 255 : g)),
+        (unsigned char)(b < 0 ? 0 : (b > 255 ? 255 : b)),
+        255
+    };
+    DrawText(text ? text : "", x, y, font_size > 0 ? font_size : 20, c);
+#else
+    if (g_aster_gfx_frame == 1) {
+        printf("[GFX Text] '%s' at (%d,%d) size=%d rgb(%d,%d,%d)\n", text ? text : "", x, y, font_size, r, g, b);
+    }
+#endif
+    return 0;
+}
+
+static int aster_gfx_close_window(void) {
+    g_aster_gfx_open = 0;
+#if defined(ASTER_HAS_RAYLIB)
+    CloseWindow();
+#else
+    printf("[NeuroAster GFX] Window closed after %d frames\n", g_aster_gfx_frame);
+#endif
+    return 0;
+}
+#endif
+"#);
+        }
 
         // Emit `static mut` globals as volatile (ISR + main visible, no optimizer elision)
         for item in &file.items {
