@@ -1,0 +1,104 @@
+﻿fn clamp_pitch(p: float) -> float {
+    if p > 1.35 {
+        return 1.35;
+    }
+    if p < -1.10 {
+        return -1.10;
+    }
+    return p;
+}
+
+fn orbit_x(radius: float, yaw: float, pitch: float) -> float {
+    let cp = 1.0 - (pitch * pitch) * 0.5 + (pitch * pitch * pitch * pitch) / 24.0;
+    let sy = yaw - (yaw * yaw * yaw) / 6.0 + (yaw * yaw * yaw * yaw * yaw) / 120.0;
+    return radius * cp * sy;
+}
+
+fn orbit_y(radius: float, pitch: float) -> float {
+    let sp = pitch - (pitch * pitch * pitch) / 6.0 + (pitch * pitch * pitch * pitch * pitch) / 120.0;
+    let y = radius * sp;
+    if y < 0.8 {
+        return 0.8;
+    }
+    return y;
+}
+
+fn orbit_z(radius: float, yaw: float, pitch: float) -> float {
+    let cp = 1.0 - (pitch * pitch) * 0.5 + (pitch * pitch * pitch * pitch) / 24.0;
+    let cy = 1.0 - (yaw * yaw) * 0.5 + (yaw * yaw * yaw * yaw) / 24.0;
+    return radius * cp * cy;
+}
+
+fn main() -> int {
+    gfx::init_window(1152, 768, "NeuroAster 3D Mouse Drag Orbit Camera");
+
+    let mut yaw = 0.65;
+    let mut pitch = 0.45;
+    let mut radius = 11.0;
+
+    let mut dragging = 0;
+    let mut prev_mx: int = gfx::get_mouse_x();
+    let mut prev_my: int = gfx::get_mouse_y();
+
+    while gfx::should_close() == 0 {
+        let mx: int = gfx::get_mouse_x();
+        let my: int = gfx::get_mouse_y();
+
+        // Left mouse button (0) drag to rotate yaw & pitch
+        if gfx::is_mouse_down(0) == 1 {
+            if dragging == 1 {
+                let dx = (mx - prev_mx) as float;
+                let dy = (my - prev_my) as float;
+                yaw = yaw - dx * 0.008;
+                pitch = clamp_pitch(pitch + dy * 0.008);
+            }
+            dragging = 1;
+        } else {
+            dragging = 0;
+        }
+
+        prev_mx = mx;
+        prev_my = my;
+
+        // Optional W/S zoom in/out
+        if gfx::is_key_down(87) == 1 {
+            radius = radius - 0.12;
+            if radius < 4.0 { radius = 4.0; }
+        }
+        if gfx::is_key_down(83) == 1 {
+            radius = radius + 0.12;
+            if radius > 24.0 { radius = 24.0; }
+        }
+
+        // Wrap yaw smoothly within [-3.14159, 3.14159]
+        if yaw > 3.14159 { yaw = yaw - 6.28318; }
+        if yaw < -3.14159 { yaw = yaw + 6.28318; }
+
+        let cam_x = orbit_x(radius, yaw, pitch);
+        let cam_y = orbit_y(radius, pitch);
+        let cam_z = orbit_z(radius, yaw, pitch);
+
+        gfx::begin_drawing();
+        gfx::clear_bg(12, 16, 26);
+
+        gfx::begin_mode_3d(cam_x, cam_y, cam_z, 0.0, 1.0, 0.0);
+        gfx::draw_grid(20, 1.0);
+
+        // Central reference landmarks
+        gfx::draw_sphere(0.0, 1.6, 0.0, 1.2, 255, 110, 90);
+        gfx::draw_cube(-3.2, 1.0, 0.0, 2.0, 2.0, 2.0, 0, 210, 145);
+        gfx::draw_cylinder(3.2, 0.0, 0.0, 0.7, 1.0, 2.4, 24, 70, 155, 255);
+        gfx::draw_line_3d(-3.2, 2.0, 0.0, 0.0, 1.6, 0.0, 255, 215, 75);
+        gfx::draw_line_3d(0.0, 1.6, 0.0, 3.2, 2.4, 0.0, 255, 215, 75);
+
+        gfx::end_mode_3d();
+
+        gfx::draw_rect(14, 14, 470, 56, 22, 28, 42);
+        gfx::draw_text("Left-Click + Drag: Orbit 3D Camera | W / S: Zoom", 24, 22, 18, 245, 250, 255);
+        gfx::draw_text("Sphere + Cube + Cylinder Reference Scene", 24, 44, 14, 150, 215, 255);
+        gfx::end_drawing();
+    }
+
+    gfx::close_window();
+    return 0;
+}
