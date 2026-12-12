@@ -428,8 +428,39 @@ def run_cross_pipeline(raw_code: str, build_cross: bool = False):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def _send_json(self, payload, status=200):
+        raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_OPTIONS(self):
+        self._send_json({"ok": True}, 200)
+
     def do_GET(self):
         clean_path = self.path.split("?", 1)[0]
+        if clean_path == "/api/download":
+            from urllib.parse import parse_qs, urlparse
+            qs = parse_qs(urlparse(self.path).query)
+            job = re.sub(r"[^a-zA-Z0-9_-]", "", (qs.get("job") or [""])[0])
+            fname = Path((qs.get("file") or [""])[0]).name
+            fpath = BASE_DIR / "build_web" / job / fname
+            if job and fname and fpath.is_file():
+                raw = fpath.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+            self._send_json({"ok": False, "error": "Artifact not found"}, 404)
+            return
         if clean_path in ("", "/", "/chat.html", "/index.html"):
             html_file = BASE_DIR / "chat.html"
             if html_file.exists():
@@ -444,6 +475,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
+            clean_path = self.path.split("?", 1)[0]
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length) if length > 0 else b"{}"
             body = json.loads(raw.decode("utf-8", errors="replace")) if raw else {}
@@ -454,7 +486,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/compile-9":
                 result = compile_all_nine_targets(body.get("code", ""))
                 self._send_json(result, 200)
-            elif self.path == "/run":
+            elif clean_path in ("/run", "/api/run"):
                 result = compile_and_run(body.get("code", ""), body.get("target", "host"))
                 self._send_json(result, 200)
             elif self.path == "/api/build-win":
