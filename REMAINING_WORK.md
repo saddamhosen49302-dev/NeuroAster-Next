@@ -70,5 +70,5 @@
 | 3 | **ESP32 Real Image / ELF** (Xtensa & RISC-V) | 1 day | ESP32 IoT ecosystem | 🔴 open |
 | 4 | **Quantization & Advanced Layers Verification** (`int8`/QAT, LSTM/GRU, BatchNorm, MobileNetV2/LeNet) | 1 day | Edge ML completeness | ❓ open |
 | 5 | **Verilog `collect_used_primitives` inside `HwStmt::Match`** (`verilog.rs`) | 30 min | Primitives inside `match` arms | 🟢 open |
-| 6 | **16-Target Automated CI Verification** (scripts/test_16_targets.ps1) | 30 min | Zero-regression builds (42/42 passed) | 🟢 verified |
+| 6 | **49-Chip Automated CI Verification** (scripts/test_49_chips.ps1) | 30 min | Zero-regression builds (49/49 passed) | 🟢 verified |
 
