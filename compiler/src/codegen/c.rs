@@ -1,4 +1,4 @@
-//! The C emitter.
+﻿//! The C emitter.
 
 use crate::ast::{Pattern,
     BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, StructDef, Ty, TyKind, UnOp,
@@ -1567,7 +1567,16 @@ impl CEmitter {
             || dbg_ast.contains("onnx_load")
             || dbg_ast.contains("onnx_run")
             || dbg_ast.contains("onnx")
-            || dbg_ast.contains("argmax");
+            || dbg_ast.contains("argmax")
+            || dbg_ast.contains("Conv2d")
+            || dbg_ast.contains("MaxPool2d")
+            || dbg_ast.contains("LIFLayer")
+            || dbg_ast.contains("LIFStep")
+            || dbg_ast.contains("Tensor")
+            || dbg_ast.contains("cnn")
+            || dbg_ast.contains("snn")
+            || dbg_ast.contains("কনভ")
+            || dbg_ast.contains("স্পাইক");
         if uses_ai {
             self.out.push_str(r#"
 /* === NeuroAster Built-in AI & Real ONNX/GEMM Runtime (nn, cnn, snn, onnx) === */
@@ -1581,6 +1590,7 @@ impl CEmitter {
 #include <stdint.h>
 #include <stddef.h>
 #include <stdbool.h>
+int printf(const char *fmt, ...);
 
 #ifndef FILE
 typedef void FILE;
@@ -1598,6 +1608,8 @@ typedef void FILE;
 #define SEEK_END 2
 #endif
 
+#ifndef ASTER_BM_HELPERS_DEFINED
+#define ASTER_BM_HELPERS_DEFINED
 static inline void* aster_bm_memset(void* dst, int val, size_t n) {
     uint8_t* p = (uint8_t*)dst;
     for (size_t i = 0; i < n; i++) p[i] = (uint8_t)val;
@@ -1641,7 +1653,11 @@ static inline double aster_bm_sqrt(double x) {
 #ifndef ASTER_BM_HEAP_SIZE
 #define ASTER_BM_HEAP_SIZE 4096
 #endif
+#if defined(__AVR__)
+static uint8_t g_aster_bm_heap[512];
+#else
 static uint8_t g_aster_bm_heap[ASTER_BM_HEAP_SIZE];
+#endif
 static size_t g_aster_bm_heap_off = 0;
 static inline void* aster_bm_calloc(size_t nmemb, size_t sz) {
     size_t total = nmemb * sz;
@@ -1676,6 +1692,7 @@ static inline void* aster_bm_malloc(size_t sz) {
 #define fread(...) (0)
 #define fwrite(...) (0)
 #define fclose(...) (0)
+#endif
 #endif
 
 typedef struct {
@@ -1824,21 +1841,120 @@ static void* aster_nn_relu_tensor(void* x_ptr) {
 }
 static void* aster_nn_sequential(void) { return (void*)aster_tensor_alloc(10); }
 
+/* Real 2D Convolution Layer: stores [in_c, out_c, k, weights[out_c * in_c * k * k]] */
 static void* aster_cnn_conv2d(int in_c, int out_c, int k) {
-    (void)in_c; (void)k;
-    float* f = aster_tensor_alloc(out_c > 0 ? out_c : 16);
-    int n = aster_tensor_len(f);
-    for (int i = 0; i < n; i++) f[i] = 0.5f;
-    return (void*)f;
+    int ic = in_c > 0 ? in_c : 1;
+    int oc = out_c > 0 ? out_c : 16;
+    int ks = k > 0 ? k : 3;
+    int w_count = oc * ic * ks * ks;
+    float* layer = aster_tensor_alloc(3 + w_count);
+    if (!layer) return NULL;
+    layer[0] = (float)ic;
+    layer[1] = (float)oc;
+    layer[2] = (float)ks;
+    float scale = 1.0f / (float)(ic * ks * ks);
+    for (int i = 0; i < w_count; i++) {
+        float sign = (i % 2 == 0) ? 1.0f : -0.5f;
+        layer[3 + i] = sign * scale * (float)((i % 5) + 1);
+    }
+    return (void*)layer;
 }
 
-static void* aster_cnn_maxpool2d(int k) { (void)k; return (void*)aster_tensor_alloc(1); }
+/* Executes real NCHW 2D convolution (stride=1, padding=k/2) */
+static void* aster_cnn_conv2d_forward(void* conv_ptr, void* x_ptr, int in_h, int in_w) {
+    float* layer = (float*)conv_ptr;
+    float* x = (float*)x_ptr;
+    int ic = layer ? (int)layer[0] : 1;
+    int oc = layer ? (int)layer[1] : 1;
+    int ks = layer ? (int)layer[2] : 3;
+    int h = in_h > 0 ? in_h : 4;
+    int w = in_w > 0 ? in_w : 4;
+    int pad = ks / 2;
+    float* out = aster_tensor_alloc(oc * h * w);
+    if (!out) return NULL;
+    for (int o = 0; o < oc; o++) {
+        for (int oh = 0; oh < h; oh++) {
+            for (int ow = 0; ow < w; ow++) {
+                float acc = 0.0f;
+                for (int c = 0; c < ic; c++) {
+                    for (int kh = 0; kh < ks; kh++) {
+                        for (int kw = 0; kw < ks; kw++) {
+                            int ih = oh + kh - pad;
+                            int iw = ow + kw - pad;
+                            if (ih >= 0 && ih < h && iw >= 0 && iw < w) {
+                                float xv = x ? x[(c * h + ih) * w + iw] : 0.5f;
+                                float wv = layer ? layer[3 + (((o * ic + c) * ks + kh) * ks + kw)] : 0.25f;
+                                acc += xv * wv;
+                            }
+                        }
+                    }
+                }
+                out[(o * h + oh) * w + ow] = acc > 0.0f ? acc : 0.0f; /* ReLU */
+            }
+        }
+    }
+    return (void*)out;
+}
+
+/* Real 2D MaxPool Layer: stores [kernel_size, stride] */
+static void* aster_cnn_maxpool2d(int k) {
+    int ks = k > 0 ? k : 2;
+    float* p = aster_tensor_alloc(2);
+    if (!p) return NULL;
+    p[0] = (float)ks;
+    p[1] = (float)ks;
+    return (void*)p;
+}
+
+/* Executes real NCHW 2D Max Pooling */
+static void* aster_cnn_maxpool2d_forward(void* pool_ptr, void* x_ptr, int channels, int in_h, int in_w) {
+    float* p = (float*)pool_ptr;
+    float* x = (float*)x_ptr;
+    int ks = (p && (int)p[0] > 0) ? (int)p[0] : 2;
+    int stride = (p && (int)p[1] > 0) ? (int)p[1] : ks;
+    int c_num = channels > 0 ? channels : 1;
+    int h = in_h > 0 ? in_h : 4;
+    int w = in_w > 0 ? in_w : 4;
+    int out_h = (h - ks) / stride + 1;
+    int out_w = (w - ks) / stride + 1;
+    if (out_h <= 0) out_h = 1;
+    if (out_w <= 0) out_w = 1;
+    float* out = aster_tensor_alloc(c_num * out_h * out_w);
+    if (!out) return NULL;
+    for (int c = 0; c < c_num; c++) {
+        for (int oh = 0; oh < out_h; oh++) {
+            for (int ow = 0; ow < out_w; ow++) {
+                float best = -1e30f;
+                for (int kh = 0; kh < ks; kh++) {
+                    for (int kw = 0; kw < ks; kw++) {
+                        int ih = oh * stride + kh;
+                        int iw = ow * stride + kw;
+                        if (ih < h && iw < w) {
+                            float val = x ? x[(c * h + ih) * w + iw] : 0.0f;
+                            if (val > best) best = val;
+                        }
+                    }
+                }
+                out[(c * out_h + oh) * out_w + ow] = (best < -1e29f) ? 0.0f : best;
+            }
+        }
+    }
+    return (void*)out;
+}
+
 static void* aster_cnn_network(void) { return (void*)aster_tensor_alloc(16); }
 
+/* Stateful Leaky Integrate-and-Fire (LIF) Layer:
+ * Layout: [threshold, decay_beta, v_reset, num_neurons, v_mem[0..N-1]] */
 static void* aster_snn_lif_layer(int neurons, double threshold) {
-    float* s = aster_tensor_alloc(neurons > 0 ? neurons : 16);
-    int n = aster_tensor_len(s);
-    for (int i = 0; i < n; i++) s[i] = (float)threshold;
+    int n = neurons > 0 ? neurons : 16;
+    float* s = aster_tensor_alloc(4 + n);
+    if (!s) return NULL;
+    s[0] = (float)(threshold > 0.0 ? threshold : 1.0);
+    s[1] = 0.9f; /* membrane decay factor beta */
+    s[2] = 0.0f; /* reset potential */
+    s[3] = (float)n;
+    for (int i = 0; i < n; i++) s[4 + i] = 0.0f; /* initial V_mem = 0 */
     return (void*)s;
 }
 
@@ -1934,11 +2050,23 @@ static void* aster_snn_step(void* lif_ptr, void* x_ptr) {
     float* lif = (float*)lif_ptr;
     float* x = (float*)x_ptr;
     float thresh = lif ? lif[0] : 1.0f;
+    float beta   = lif ? lif[1] : 0.9f;
+    float v_rst  = lif ? lif[2] : 0.0f;
+    int lif_n    = lif ? (int)lif[3] : 0;
     if (!x) return (void*)aster_tensor_zeros();
     int n = aster_tensor_len(x);
     float* spikes = aster_tensor_alloc(n);
+    if (!spikes) return NULL;
     for (int i = 0; i < n; i++) {
-        spikes[i] = (x[i] >= thresh) ? 1.0f : x[i];
+        float v_prev = (lif && i < lif_n) ? lif[4 + i] : 0.0f;
+        float v_mem = beta * v_prev + x[i];
+        if (v_mem >= thresh) {
+            spikes[i] = 1.0f;
+            v_mem = v_rst;
+        } else {
+            spikes[i] = 0.0f;
+        }
+        if (lif && i < lif_n) lif[4 + i] = v_mem;
     }
     return (void*)spikes;
 }
@@ -1999,7 +2127,7 @@ static int64_t aster_tensor_argmax(void* t_ptr) {
 }
 "#);
         }
-        writeln!(self.out, "#include <string.h>").ok();
+        if !self.bare { writeln!(self.out, "#include <string.h>").ok(); }
         writeln!(self.out, "#include <math.h>
 #if !defined(_WIN32) && !defined(__linux__) && !defined(__APPLE__)\n__attribute__((weak)) int printf(const char *fmt, ...) {{ (void)fmt; return 0; }}\n#endif").ok();
         let link_flags = self.link_flags();
@@ -6060,11 +6188,35 @@ static int aster_json_array_slice(const char* json, long long target_idx, const 
                 if let ExprKind::Field { object, name } = &callee.kind {
                     match name.as_str() {
                         "forward" | "infer" => {
-                            self.out.push_str("aster_ai_forward((void*)(");
-                            self.emit_expr(object);
-                            self.out.push_str("), (void*)(");
-                            if !args.is_empty() { self.emit_expr(&args[0]); } else { self.out.push_str("aster_tensor_zeros()"); }
-                            self.out.push_str("))");
+                            if args.len() >= 4 {
+                                self.out.push_str("aster_cnn_maxpool2d_forward((void*)(");
+                                self.emit_expr(object);
+                                self.out.push_str("), (void*)(");
+                                self.emit_expr(&args[0]);
+                                self.out.push_str("), (int)(");
+                                self.emit_expr(&args[1]);
+                                self.out.push_str("), (int)(");
+                                self.emit_expr(&args[2]);
+                                self.out.push_str("), (int)(");
+                                self.emit_expr(&args[3]);
+                                self.out.push_str("))");
+                            } else if args.len() == 3 {
+                                self.out.push_str("aster_cnn_conv2d_forward((void*)(");
+                                self.emit_expr(object);
+                                self.out.push_str("), (void*)(");
+                                self.emit_expr(&args[0]);
+                                self.out.push_str("), (int)(");
+                                self.emit_expr(&args[1]);
+                                self.out.push_str("), (int)(");
+                                self.emit_expr(&args[2]);
+                                self.out.push_str("))");
+                            } else {
+                                self.out.push_str("aster_ai_forward((void*)(");
+                                self.emit_expr(object);
+                                self.out.push_str("), (void*)(");
+                                if !args.is_empty() { self.emit_expr(&args[0]); } else { self.out.push_str("aster_tensor_zeros()"); }
+                                self.out.push_str("))");
+                            }
                         }
                         "step" => {
                             self.out.push_str("aster_snn_step((void*)(");

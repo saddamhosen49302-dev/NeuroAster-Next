@@ -270,11 +270,15 @@ fn run() -> Result<(), String> {
                 .map_err(|e| format!("cannot write {}: {}", c_path.display(), e))?;
 
             let mut built_hex = false;
-            if let Ok(st) = std::process::Command::new("avr-gcc")
-                .args([&format!("-mmcu={}", target_mcu), "-Os", &format!("-DF_CPU={}", f_cpu)])
+            let avr_cc = cc.as_deref()
+                .map(|p| p.to_string_lossy().to_string())
+                .unwrap_or_else(|| "avr-gcc".to_string());
+            if let Ok(st) = std::process::Command::new(&avr_cc)
+                .args([&format!("-mmcu={}", target_mcu), "-Os", "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections", &format!("-DF_CPU={}", f_cpu)])
                 .arg("-I").arg(&mcu_dir)
                 .arg(&c_path)
                 .arg(&hal_c)
+                .arg("-lm")
                 .arg("-o").arg(&elf_path)
                 .status()
             {
@@ -300,10 +304,35 @@ fn run() -> Result<(), String> {
                 }
             }
             if !built_hex {
+                let raw_bin_path = req_out.with_extension("avr.bin");
+                if let Ok(st) = std::process::Command::new("zig")
+                    .args(["cc", "-target", "avr-freestanding-none", "-Os", "-c"])
+                    .arg("-I").arg(&mcu_dir)
+                    .arg(&c_path)
+                    .arg("-o").arg(&elf_path)
+                    .status()
+                {
+                    if st.success() {
+                        let _ = std::process::Command::new("zig")
+                            .args(["objcopy", "-O", "binary"])
+                            .arg(&elf_path)
+                            .arg(&raw_bin_path)
+                            .status();
+                        if let Ok(bin_bytes) = fs::read(&raw_bin_path) {
+                            let hex_text = bytes_to_intel_hex(&bin_bytes, 0x0000);
+                            if fs::write(&hex_path, &hex_text).is_ok() {
+                                built_hex = true;
+                                println!("wrote AVR ELF: {} and Intel HEX (via zig avr): {}", elf_path.display(), hex_path.display());
+                            }
+                        }
+                    }
+                }
+            }
+            if !built_hex {
                 if req_out != c_path {
                     fs::copy(&c_path, &req_out).ok();
                 }
-                println!("wrote AVR C source (MCU={}): {} (install avr-gcc for .elf/.hex)", target_mcu, c_path.display());
+                println!("wrote AVR C source (MCU={}): {} (install avr-gcc or zig for .elf/.hex)", target_mcu, c_path.display());
             }
         }
         Target::Wasm => {
@@ -393,16 +422,59 @@ fn run() -> Result<(), String> {
             arm_cmd.arg(&c_path).arg("-o").arg(&out_path);
               arm_cmd.args(["-lm", "-lgcc", "-lc", "-lnosys", "-specs=nosys.specs"]);
 
+            let elf_out = if out_path.extension().and_then(|e| e.to_str()) == Some("bin") {
+                out_path.with_extension("elf")
+            } else {
+                out_path.clone()
+            };
+            let bin_out = out_path.with_extension("bin");
+
             match arm_cmd.output() {
                 Ok(res) if res.status.success() => {
-                    println!("wrote STM32F4 ELF: {}", out_path.display());
+                    if elf_out != out_path {
+                        fs::copy(&out_path, &elf_out).ok();
+                    }
+                    let obj_ok = std::process::Command::new("arm-none-eabi-objcopy")
+                        .args(["-O", "binary"])
+                        .arg(&elf_out)
+                        .arg(&bin_out)
+                        .status()
+                        .map(|s| s.success())
+                        .unwrap_or(false);
+                    if obj_ok {
+                        println!("wrote ARM Cortex-M4 ELF: {} and Binary: {}", elf_out.display(), bin_out.display());
+                    } else {
+                        println!("wrote STM32F4 ELF: {} (install arm-none-eabi-objcopy for .bin)", elf_out.display());
+                    }
                 }
                 Ok(res) => {
                     let err = String::from_utf8_lossy(&res.stderr);
                     return Err(format!("arm-none-eabi-gcc failed:\n{}", err));
                 }
                 Err(_) => {
-                    println!("wrote {} (bare C; install arm-none-eabi-gcc to link .elf)", c_path.display());
+                    let mut zig_ok = false;
+                    if let Ok(st) = std::process::Command::new("zig")
+                        .args(["cc", "-target", "thumbv7em-freestanding-eabihf", "-mcpu=cortex_m4", "-O2", "-ffreestanding", "-c"])
+                        .arg("-I").arg(&mcu_dir)
+                        .arg(&c_path)
+                        .arg("-o").arg(&elf_out)
+                        .status()
+                    {
+                        if st.success() {
+                            let _ = std::process::Command::new("zig")
+                                .args(["objcopy", "-O", "binary"])
+                                .arg(&elf_out)
+                                .arg(&bin_out)
+                                .status();
+                            if bin_out.exists() {
+                                zig_ok = true;
+                                println!("wrote ARM Cortex-M4 ELF: {} and Binary (via zig): {}", elf_out.display(), bin_out.display());
+                            }
+                        }
+                    }
+                    if !zig_ok {
+                        println!("wrote {} (bare C; install arm-none-eabi-gcc or zig to link .elf/.bin)", c_path.display());
+                    }
                 }
             }
         }
