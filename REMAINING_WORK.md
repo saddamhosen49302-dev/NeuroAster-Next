@@ -26,6 +26,6 @@
 | Priority | Task | Scope / Details | Effort | Status |
 |---|---|---|---|---|
 | **P4** | **Hardware-in-the-Loop (HIL) Flash Verification** | Flash and verify serial/GPIO output on physical boards (ESP32-C3, STM32F4, RP2040, Arduino Uno/Mega, PIC) beyond binary/ELF format checks | 1-2 days | 🔴 open |
-| **P6** | **Bilingual Stdlib & Board Reference Docs** | Write Bangla + English API reference and board memory/pinout guides for `gfx::*`, `math::*`, `gpio::*`, `uart::*`, `plc::*`, and all 53 targets | 1 day | 🔴 open |
+| **P6** | **Bilingual Stdlib & Board Reference Docs** | Generated English & Bangla API + 53-board reference guides in `docs/STDLIB_AND_53_BOARDS.md` and `docs/STDLIB_AND_53_BOARDS.bn.md` | 1 day | 🟢 verified |
 | **P7** | **Auto-Cleanup & Size Cap for `build_web/`** | Added 30-min TTL cleanup, 25-job / 100 MB directory cap, and 32 MB per-artifact cap in `aster_server.py` | 1-2 hrs | 🟢 verified |
 | **P8** | **End-to-End Browser UI Smoke Check** | Verified live `GET /`, `POST /run` (`pic16`/`esp32c3`), `GET /api/download` (`200` + `Content-Disposition`), and `404` guard | 1 hr | 🟢 verified |
