@@ -1297,6 +1297,70 @@ static int aster_gfx_close_window(void) {
 #endif
     return 0;
 }
+
+static int aster_gfx_is_key_down(int key) {
+#if defined(ASTER_HAS_RAYLIB)
+    return IsKeyDown(key) ? 1 : 0;
+#else
+    if (g_aster_gfx_frame == 1 && (key == 87 || key == 262 || key == 32)) return 1;
+    return 0;
+#endif
+}
+
+static int aster_gfx_begin_mode_3d(double cx, double cy, double cz, double tx, double ty, double tz) {
+#if defined(ASTER_HAS_RAYLIB)
+    Camera3D cam = { 0 };
+    cam.position = (Vector3){ (float)cx, (float)cy, (float)cz };
+    cam.target = (Vector3){ (float)tx, (float)ty, (float)tz };
+    cam.up = (Vector3){ 0.0f, 1.0f, 0.0f };
+    cam.fovy = 45.0f;
+    cam.projection = CAMERA_PERSPECTIVE;
+    BeginMode3D(cam);
+#else
+    if (g_aster_gfx_frame == 1) {
+        printf("[GFX 3D Camera] pos=(%.2f, %.2f, %.2f) -> target=(%.2f, %.2f, %.2f)\n", cx, cy, cz, tx, ty, tz);
+    }
+#endif
+    return 0;
+}
+
+static int aster_gfx_end_mode_3d(void) {
+#if defined(ASTER_HAS_RAYLIB)
+    EndMode3D();
+#endif
+    return 0;
+}
+
+static int aster_gfx_draw_grid(int slices, double spacing) {
+#if defined(ASTER_HAS_RAYLIB)
+    DrawGrid(slices, (float)spacing);
+#else
+    if (g_aster_gfx_frame == 1) {
+        printf("[GFX 3D Grid] slices=%d spacing=%.2f\n", slices, spacing);
+    }
+#endif
+    return 0;
+}
+
+static int aster_gfx_draw_cube(double x, double y, double z, double w, double h, double d, int r, int g, int b) {
+#if defined(ASTER_HAS_RAYLIB)
+    Color c = {
+        (unsigned char)(r < 0 ? 0 : (r > 255 ? 255 : r)),
+        (unsigned char)(g < 0 ? 0 : (g > 255 ? 255 : g)),
+        (unsigned char)(b < 0 ? 0 : (b > 255 ? 255 : b)),
+        255
+    };
+    Vector3 pos = { (float)x, (float)y, (float)z };
+    DrawCube(pos, (float)w, (float)h, (float)d, c);
+    DrawCubeWires(pos, (float)w, (float)h, (float)d, BLACK);
+#else
+    if (g_aster_gfx_frame == 1) {
+        printf("[GFX 3D Cube] pos=(%.2f, %.2f, %.2f) size=(%.2f, %.2f, %.2f) rgb(%d,%d,%d)\n",
+               x, y, z, w, h, d, r, g, b);
+    }
+#endif
+    return 0;
+}
 #endif
 "#);
         }
@@ -1714,150 +1778,6 @@ static int aster_gfx_close_window(void) {
             || dbg_ast.contains("snn")
             || dbg_ast.contains("কনভ")
             || dbg_ast.contains("স্পাইক");
-        let uses_gfx = !self.bare && (
-            dbg_ast.contains("gfx")
-            || dbg_ast.contains("গ্রাফিক্স")
-            || dbg_ast.contains("init_window")
-            || dbg_ast.contains("draw_rect")
-            || dbg_ast.contains("draw_circle")
-            || dbg_ast.contains("উইন্ডো_খোলো")
-        );
-        if uses_gfx {
-            self.out.push_str(r#"
-/* === NeuroAster Graphics & Window Runtime (Raylib-compatible / Portable Host) === */
-#if !defined(ASTER_BARE_METAL)
-#if defined(__has_include)
-#if __has_include(<raylib.h>)
-#define ASTER_HAS_RAYLIB 1
-#include <raylib.h>
-#endif
-#endif
-
-static int g_aster_gfx_open = 0;
-static int g_aster_gfx_frame = 0;
-static int g_aster_gfx_max_frames = 5;
-static int g_aster_gfx_w = 800;
-static int g_aster_gfx_h = 600;
-
-static int aster_gfx_init_window(int w, int h, const char* title) {
-    g_aster_gfx_w = w > 0 ? w : 800;
-    g_aster_gfx_h = h > 0 ? h : 600;
-    g_aster_gfx_open = 1;
-    g_aster_gfx_frame = 0;
-#if defined(ASTER_HAS_RAYLIB)
-    InitWindow(g_aster_gfx_w, g_aster_gfx_h, title ? title : "NeuroAster App");
-    SetTargetFPS(60);
-#else
-    printf("[NeuroAster GFX] Window '%s' initialized (%dx%d)\n",
-           title ? title : "NeuroAster App", g_aster_gfx_w, g_aster_gfx_h);
-#endif
-    return 1;
-}
-
-static int aster_gfx_should_close(void) {
-#if defined(ASTER_HAS_RAYLIB)
-    return WindowShouldClose() ? 1 : 0;
-#else
-    if (!g_aster_gfx_open) return 1;
-    if (g_aster_gfx_frame >= g_aster_gfx_max_frames) return 1;
-    return 0;
-#endif
-}
-
-static int aster_gfx_begin_drawing(void) {
-#if defined(ASTER_HAS_RAYLIB)
-    BeginDrawing();
-#else
-    g_aster_gfx_frame++;
-#endif
-    return g_aster_gfx_frame;
-}
-
-static int aster_gfx_end_drawing(void) {
-#if defined(ASTER_HAS_RAYLIB)
-    EndDrawing();
-#endif
-    return 0;
-}
-
-static int aster_gfx_clear_bg(int r, int g, int b) {
-#if defined(ASTER_HAS_RAYLIB)
-    Color c = {
-        (unsigned char)(r < 0 ? 0 : (r > 255 ? 255 : r)),
-        (unsigned char)(g < 0 ? 0 : (g > 255 ? 255 : g)),
-        (unsigned char)(b < 0 ? 0 : (b > 255 ? 255 : b)),
-        255
-    };
-    ClearBackground(c);
-#else
-    (void)r; (void)g; (void)b;
-#endif
-    return 0;
-}
-
-static int aster_gfx_draw_rect(int x, int y, int w, int h, int r, int g, int b) {
-#if defined(ASTER_HAS_RAYLIB)
-    Color c = {
-        (unsigned char)(r < 0 ? 0 : (r > 255 ? 255 : r)),
-        (unsigned char)(g < 0 ? 0 : (g > 255 ? 255 : g)),
-        (unsigned char)(b < 0 ? 0 : (b > 255 ? 255 : b)),
-        255
-    };
-    DrawRectangle(x, y, w, h, c);
-#else
-    if (g_aster_gfx_frame == 1) {
-        printf("[GFX Rect] (%d,%d) %dx%d rgb(%d,%d,%d)\n", x, y, w, h, r, g, b);
-    }
-#endif
-    return 0;
-}
-
-static int aster_gfx_draw_circle(int cx, int cy, int radius, int r, int g, int b) {
-#if defined(ASTER_HAS_RAYLIB)
-    Color c = {
-        (unsigned char)(r < 0 ? 0 : (r > 255 ? 255 : r)),
-        (unsigned char)(g < 0 ? 0 : (g > 255 ? 255 : g)),
-        (unsigned char)(b < 0 ? 0 : (b > 255 ? 255 : b)),
-        255
-    };
-    DrawCircle(cx, cy, (float)radius, c);
-#else
-    if (g_aster_gfx_frame == 1) {
-        printf("[GFX Circle] center=(%d,%d) r=%d rgb(%d,%d,%d)\n", cx, cy, radius, r, g, b);
-    }
-#endif
-    return 0;
-}
-
-static int aster_gfx_draw_text(const char* text, int x, int y, int font_size, int r, int g, int b) {
-#if defined(ASTER_HAS_RAYLIB)
-    Color c = {
-        (unsigned char)(r < 0 ? 0 : (r > 255 ? 255 : r)),
-        (unsigned char)(g < 0 ? 0 : (g > 255 ? 255 : g)),
-        (unsigned char)(b < 0 ? 0 : (b > 255 ? 255 : b)),
-        255
-    };
-    DrawText(text ? text : "", x, y, font_size > 0 ? font_size : 20, c);
-#else
-    if (g_aster_gfx_frame == 1) {
-        printf("[GFX Text] '%s' at (%d,%d) size=%d rgb(%d,%d,%d)\n", text ? text : "", x, y, font_size, r, g, b);
-    }
-#endif
-    return 0;
-}
-
-static int aster_gfx_close_window(void) {
-    g_aster_gfx_open = 0;
-#if defined(ASTER_HAS_RAYLIB)
-    CloseWindow();
-#else
-    printf("[NeuroAster GFX] Window closed after %d frames\n", g_aster_gfx_frame);
-#endif
-    return 0;
-}
-#endif
-"#);
-        }
         if uses_ai {
             self.out.push_str(r#"
 /* === NeuroAster Built-in AI & Real ONNX/GEMM Runtime (nn, cnn, snn, onnx) === */
@@ -6985,6 +6905,11 @@ static int aster_json_array_slice(const char* json, long long target_idx, const 
                                 "draw_circle" | "বৃত্ত_আঁকো" => "aster_gfx_draw_circle",
                                 "draw_text" | "লেখা_আঁকো" => "aster_gfx_draw_text",
                                 "close_window" | "উইন্ডো_বন্ধ" => "aster_gfx_close_window",
+                                "is_key_down" | "কী_চাপা" => "aster_gfx_is_key_down",
+                                "begin_mode_3d" | "ত্রিমাত্রিক_শুরু" => "aster_gfx_begin_mode_3d",
+                                "end_mode_3d" | "ত্রিমাত্রিক_শেষ" => "aster_gfx_end_mode_3d",
+                                "draw_grid" | "গ্রিড_আঁকো" => "aster_gfx_draw_grid",
+                                "draw_cube" | "ঘনক_আঁকো" => "aster_gfx_draw_cube",
                                 _ => "aster_gfx_begin_drawing",
                             };
                             self.out.push_str(c_fn);
