@@ -1,5 +1,4 @@
-﻿pub mod builtin_sigs;
-//! # NeuroAster Compiler
+﻿//! # NeuroAster Compiler
 //!
 //! M1: lexer. M2: AST + Parser. M3: Semantic analysis. M4: C codegen.
 
@@ -24,6 +23,4 @@ pub use sema::{check, CheckResult, SemTy};
 
 pub mod format;
 pub mod symbols;
-
-
-
+pub mod builtin_sigs;
