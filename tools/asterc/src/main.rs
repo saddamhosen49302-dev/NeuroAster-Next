@@ -84,6 +84,7 @@ fn run() -> Result<(), String> {
     let mut libs: Vec<String> = Vec::new();
     let mut lib_dirs: Vec<String> = Vec::new();
     let mut format_mode = false;
+    let mut bundle_mode = false;
     let mut portable = false;
     let mut opt_level: Option<u8> = None;
 
@@ -119,6 +120,7 @@ fn run() -> Result<(), String> {
                 port = Some(v.clone());
             }
             "--link" | "--run" => emit = Emit::Exe,
+            "--bundle" => bundle_mode = true,
             "--cc" => {
                 i += 1;
                 let v = args.get(i).ok_or("--cc requires a path")?;
@@ -165,6 +167,26 @@ fn run() -> Result<(), String> {
     let src = aster_compiler::module_resolver::bundle_ast_imports(&input)?;
     // Normalize: strip UTF-8 BOM and CRLF so parser & renderer share byte offsets.
     let src = src.trim_start_matches('\u{FEFF}').replace("\r\n", "\n");
+
+    if bundle_mode {
+        let out_path = output.clone().unwrap_or_else(|| {
+            let stem = input.file_stem().and_then(|s| s.to_str()).unwrap_or("bundle");
+            input.with_file_name(format!("{}.bundled.ast", stem))
+        });
+        if out_path.extension().and_then(|e| e.to_str()) == Some("c") {
+            let file = aster_compiler::parser::parse_source(&src)
+                .map_err(|errs| format!("parse errors: {:?}", errs))?;
+            let c_code = aster_compiler::codegen::emit_c(&file)
+                .map_err(|errs| format!("codegen errors: {:?}", errs))?;
+            fs::write(&out_path, c_code)
+                .map_err(|e| format!("failed to write {}: {}", out_path.display(), e))?;
+        } else {
+            fs::write(&out_path, &src)
+                .map_err(|e| format!("failed to write {}: {}", out_path.display(), e))?;
+        }
+        println!("bundled -> {}", out_path.display());
+        return Ok(());
+    }
 
     if format_mode {
         match aster_compiler::parser::parse_source(&src) {
