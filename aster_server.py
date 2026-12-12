@@ -1,4 +1,6 @@
-﻿import json
+import time
+import shutil
+import json
 import re
 import subprocess
 import urllib.error
@@ -123,6 +125,42 @@ TARGET_EXT_MAP = {
     "esp32c3": ".elf", "esp32c6": ".elf", "esp32-riscv": ".elf",
 }
 
+
+BUILD_WEB_TTL_SEC = 1800
+BUILD_WEB_MAX_JOBS = 25
+BUILD_WEB_MAX_TOTAL_BYTES = 100 * 1024 * 1024
+BUILD_WEB_MAX_ARTIFACT_BYTES = 32 * 1024 * 1024
+
+def cleanup_build_web(base_dir: Path = BASE_DIR, ttl_sec: int = BUILD_WEB_TTL_SEC, max_jobs: int = BUILD_WEB_MAX_JOBS, max_total_bytes: int = BUILD_WEB_MAX_TOTAL_BYTES):
+    root = base_dir / "build_web"
+    if not root.exists():
+        return {"removed": 0, "remaining": 0, "total_bytes": 0}
+    now = time.time()
+    removed = 0
+    entries = []
+    for d in root.iterdir():
+        if not d.is_dir():
+            continue
+        try:
+            st = d.stat()
+            age = now - st.st_mtime
+            sz = sum(f.stat().st_size for f in d.rglob("*") if f.is_file())
+            if age > ttl_sec:
+                shutil.rmtree(d, ignore_errors=True)
+                removed += 1
+            else:
+                entries.append((st.st_mtime, sz, d))
+        except OSError:
+            pass
+    entries.sort(key=lambda x: x[0])  # oldest first
+    total_bytes = sum(x[1] for x in entries)
+    while entries and (len(entries) > max_jobs or total_bytes > max_total_bytes):
+        _, sz, oldest_dir = entries.pop(0)
+        shutil.rmtree(oldest_dir, ignore_errors=True)
+        total_bytes = max(0, total_bytes - sz)
+        removed += 1
+    return {"removed": removed, "remaining": len(entries), "total_bytes": total_bytes}
+
 def run_asterc_once(code: str, target: str = "host", asterc: Path = None):
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp_path = Path(tmpdir)
@@ -152,6 +190,7 @@ def run_asterc_once(code: str, target: str = "host", asterc: Path = None):
         else:
             ext = TARGET_EXT_MAP.get(target, ".bin")
             job_id = uuid.uuid4().hex[:8]
+            cleanup_build_web()
             web_dir = BASE_DIR / "build_web" / job_id
             web_dir.mkdir(parents=True, exist_ok=True)
             out_file = web_dir / f"firmware_{target}{ext}"
@@ -162,7 +201,10 @@ def run_asterc_once(code: str, target: str = "host", asterc: Path = None):
             preview = ""
             if ext in (".wat", ".S", ".st", ".v", ".ll", ".asm", ".hex", ".c") and out_file.exists():
                 preview = "\n\n--- Generated Output ---\n" + out_file.read_text(encoding="utf-8", errors="ignore")[:3000]
-            elif out_file.exists():
+            if out_file.exists() and out_file.stat().st_size > BUILD_WEB_MAX_ARTIFACT_BYTES:
+                out_file.unlink(missing_ok=True)
+                return False, f"target_{target}", f"Artifact exceeded {BUILD_WEB_MAX_ARTIFACT_BYTES // (1024*1024)} MB cap"
+            if out_file.exists() and ext in (".wat", ".S", ".st", ".v", ".ll", ".asm", ".hex", ".c"):
                 hdr = " ".join(f"{b:02X}" for b in out_file.read_bytes()[:16])
                 preview = f"\nArtifact: {out_file.name} ({out_file.stat().st_size} bytes) | Magic: {hdr}"
             dl_url = f"/api/download?job={job_id}&file={out_file.name}" if out_file.exists() else ""
@@ -445,6 +487,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         clean_path = self.path.split("?", 1)[0]
         if clean_path == "/api/download":
+            cleanup_build_web()
             from urllib.parse import parse_qs, urlparse
             qs = parse_qs(urlparse(self.path).query)
             job = re.sub(r"[^a-zA-Z0-9_-]", "", (qs.get("job") or [""])[0])
