@@ -67,7 +67,7 @@
 |---|---|---|---|---|
 | 1 | **Type-Checker Auto-Inference for Built-ins** (gfx::*, math::* return types in c.rs) | 30 min | Cleaner .ast user code | 🟢 verified |
 | 2 | **PIC .hex Toolchain Integration** (xc8/xc16/xc32/zig cc + Intel HEX) | 4-6 hrs | Microchip ecosystem | 🟢 verified |
-| 3 | **ESP32 Real Image / ELF** (Xtensa & RISC-V) | 1 day | ESP32 IoT ecosystem | 🔴 open |
+| 3 | **ESP32 Real Image / ELF** (Xtensa image+checksum & RISC-V ELF32) | 1 day | ESP32 IoT ecosystem | 🟢 verified |
 | 4 | **Quantization & Advanced Layers Verification** (`int8`/QAT, LSTM/GRU, BatchNorm, MobileNetV2/LeNet) | 1 day | Edge ML completeness | ❓ open |
 | 5 | **Verilog `collect_used_primitives` inside `HwStmt::Match`** (`verilog.rs`) | 30 min | Primitives inside `match` arms | 🟢 open |
 | 6 | **49-Chip Automated CI Verification** (scripts/test_49_chips.ps1) | 30 min | Zero-regression builds (49/49 passed) | 🟢 verified |

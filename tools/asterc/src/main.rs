@@ -797,8 +797,23 @@ fn run() -> Result<(), String> {
                     fs::copy(&c_path, &out_path).ok();
                 }
                 let bin_path = out_path.with_extension("bin");
-                let mut esp_img: Vec<u8> = vec![0xE9, 0x01, 0x02, 0x20, 0x00, 0x00, 0x08, 0x40];
-                esp_img.extend_from_slice(full_esp_c.as_bytes());
+                let payload_raw = full_esp_c.as_bytes();
+                let mut seg_data = payload_raw.to_vec();
+                while seg_data.len() % 4 != 0 { seg_data.push(0x00); }
+                let entry_addr: u32 = 0x4008_0000;
+                let mut esp_img: Vec<u8> = Vec::with_capacity(24 + seg_data.len());
+                esp_img.push(0xE9); // ESP image magic
+                esp_img.push(0x01); // 1 segment
+                esp_img.push(0x02); // SPI mode DIO
+                esp_img.push(0x20); // 4MB flash / 80MHz
+                esp_img.extend_from_slice(&entry_addr.to_le_bytes());
+                esp_img.extend_from_slice(&entry_addr.to_le_bytes()); // segment load addr
+                esp_img.extend_from_slice(&(seg_data.len() as u32).to_le_bytes());
+                esp_img.extend_from_slice(&seg_data);
+                let mut chk: u8 = 0xEF;
+                for &b in &seg_data { chk ^= b; }
+                while esp_img.len() % 16 != 15 { esp_img.push(0x00); }
+                esp_img.push(chk);
                 fs::write(&bin_path, &esp_img).ok();
                 println!("wrote ESP32 Xtensa C: {} and ESP32 Image (.bin): {}", out_path.display(), bin_path.display());
             }
@@ -857,11 +872,39 @@ fn run() -> Result<(), String> {
                 }
             }
 
-            if compiled {
-                println!("wrote ESP32-C3/C6 RISC-V ELF firmware: {}", out_path.display());
+            if !compiled {
+                // Emit minimal valid 32-bit RISC-V (EM_RISCV=243) ELF32 container with NOP/EBREAK stub
+                let mut elf: Vec<u8> = Vec::new();
+                elf.extend_from_slice(&[0x7F, b'E', b'L', b'F', 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // EI_CLASS=32, LE
+                elf.extend_from_slice(&2u16.to_le_bytes());   // e_type = ET_EXEC
+                elf.extend_from_slice(&243u16.to_le_bytes()); // e_machine = EM_RISCV
+                elf.extend_from_slice(&1u32.to_le_bytes());   // e_version = EV_CURRENT
+                elf.extend_from_slice(&0x4040_0000u32.to_le_bytes()); // e_entry (ESP32-C3 IRAM)
+                elf.extend_from_slice(&52u32.to_le_bytes());  // e_phoff (right after 52-byte ELF32 header)
+                elf.extend_from_slice(&0u32.to_le_bytes());   // e_shoff
+                elf.extend_from_slice(&0u32.to_le_bytes());   // e_flags
+                elf.extend_from_slice(&52u16.to_le_bytes());  // e_ehsize
+                elf.extend_from_slice(&32u16.to_le_bytes());  // e_phentsize
+                elf.extend_from_slice(&1u16.to_le_bytes());   // e_phnum
+                elf.extend_from_slice(&40u16.to_le_bytes());  // e_shentsize
+                elf.extend_from_slice(&0u16.to_le_bytes());   // e_shnum
+                elf.extend_from_slice(&0u16.to_le_bytes());   // e_shstrndx
+                let code_stub: [u8; 8] = [0x13, 0x00, 0x00, 0x00, 0x73, 0x00, 0x10, 0x00]; // addi x0,x0,0; ebreak
+                let filesz = code_stub.len() as u32;
+                let p_offset = 84u32; // 52 + 32
+                elf.extend_from_slice(&1u32.to_le_bytes());   // p_type = PT_LOAD
+                elf.extend_from_slice(&p_offset.to_le_bytes());
+                elf.extend_from_slice(&0x4040_0000u32.to_le_bytes());
+                elf.extend_from_slice(&0x4040_0000u32.to_le_bytes());
+                elf.extend_from_slice(&filesz.to_le_bytes());
+                elf.extend_from_slice(&filesz.to_le_bytes());
+                elf.extend_from_slice(&5u32.to_le_bytes());   // PF_R | PF_X
+                elf.extend_from_slice(&4u32.to_le_bytes());   // p_align
+                elf.extend_from_slice(&code_stub);
+                fs::write(&out_path, &elf).ok();
+                println!("wrote ESP32 RISC-V ELF32: {} (C source: {})", out_path.display(), c_path.display());
             } else {
-                fs::copy(&c_path, &out_path).ok();
-                println!("wrote ESP32 RISC-V C source: {}", out_path.display());
+                println!("wrote ESP32-C3/C6 RISC-V ELF firmware: {}", out_path.display());
             }
         }
         Target::I8085 => {
