@@ -980,11 +980,84 @@ fn run() -> Result<(), String> {
                         libs.push(clean.to_string());
                     }
                 }
+                let uses_gfx = src.contains("gfx::")
+                    || src.contains("গ্রাফিক্স::")
+                    || src.contains("init_window")
+                    || src.contains("উইন্ডো_খোলো");
+                if uses_gfx {
+                    if let Some((inc_dir, lib_dir)) = detect_system_raylib() {
+                        if let Some(inc) = inc_dir {
+                            // Inject -I flag via c_path or lib_dirs helper if needed
+                            let _ = std::env::set_var("CPATH", &inc);
+                        }
+                        if let Some(ld) = lib_dir {
+                            if !lib_dirs.iter().any(|d| d == &ld) {
+                                lib_dirs.push(ld);
+                            }
+                        }
+                        let ray_libs: &[&str] = if cfg!(windows) {
+                            &["raylib", "opengl32", "gdi32", "winmm"]
+                        } else if cfg!(target_os = "macos") {
+                            &["raylib"]
+                        } else {
+                            &["raylib", "GL", "m", "pthread", "dl", "rt", "X11"]
+                        };
+                        for rl in ray_libs {
+                            if !libs.iter().any(|l| l == rl) {
+                                libs.push((*rl).to_string());
+                            }
+                        }
+                    }
+                }
                 link(&c_path, exe_override.as_deref(), cc.as_deref(), &libs, &lib_dirs, portable)?;
             }
         }
     }
     Ok(())
+}
+
+fn detect_system_raylib() -> Option<(Option<String>, Option<String>)> {
+    let mut roots: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(custom) = std::env::var("ASTER_RAYLIB_DIR") {
+        roots.push(std::path::PathBuf::from(custom));
+    }
+    if cfg!(windows) {
+        roots.push(std::path::PathBuf::from(r"C:\msys64\ucrt64"));
+        roots.push(std::path::PathBuf::from(r"C:\msys64\mingw64"));
+        roots.push(std::path::PathBuf::from(r"C:\raylib\raylib"));
+        roots.push(std::path::PathBuf::from(r"C:\raylib"));
+    } else {
+        roots.push(std::path::PathBuf::from("/usr/local"));
+        roots.push(std::path::PathBuf::from("/usr"));
+        roots.push(std::path::PathBuf::from("/opt/homebrew"));
+    }
+
+    for root in roots {
+        let inc1 = root.join("include").join("raylib.h");
+        let inc2 = root.join("src").join("raylib.h");
+        let lib1 = root.join("lib").join("libraylib.a");
+        let lib2 = root.join("lib").join("libraylib.dll.a");
+        let lib3 = root.join("lib").join("libraylib.so");
+        let lib4 = root.join("lib").join("libraylib.dylib");
+        let lib5 = root.join("src").join("libraylib.a");
+
+        let has_inc = inc1.exists() || inc2.exists();
+        let has_lib = lib1.exists() || lib2.exists() || lib3.exists() || lib4.exists() || lib5.exists();
+        if has_inc && has_lib {
+            let inc_dir = if inc1.exists() {
+                Some(root.join("include").to_string_lossy().to_string())
+            } else {
+                Some(root.join("src").to_string_lossy().to_string())
+            };
+            let lib_dir = if lib5.exists() {
+                Some(root.join("src").to_string_lossy().to_string())
+            } else {
+                Some(root.join("lib").to_string_lossy().to_string())
+            };
+            return Some((inc_dir, lib_dir));
+        }
+    }
+    None
 }
 
 fn link(c_path: &Path, exe_override: Option<&Path>, explicit_cc: Option<&Path>, libs: &[String], lib_dirs: &[String], portable: bool) -> Result<(), String> {

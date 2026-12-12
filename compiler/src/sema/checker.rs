@@ -1,4 +1,4 @@
-//! The actual semantic checker implementation.
+﻿//! The actual semantic checker implementation.
 
 use std::sync::Arc;
 use super::context::{BorrowInfo, BorrowKind, OwnershipState, ScopeStack, VarInfo};
@@ -3303,10 +3303,13 @@ impl Checker {
                         let fn_name = csegs[1].clone();
                         if matches!(
                             module.as_str(),
-                            "nn" | "নিউরাল" | "cnn" | "কনভ" | "snn" | "স্পাইক" | "onnx" | "অনিক্স" | "Tensor" | "টেনসর"
+                            "nn" | "নিউরাল" | "cnn" | "কনভ" | "snn" | "স্পাইক" | "onnx" | "অনিক্স" | "Tensor" | "টেনসর" | "gfx" | "গ্রাফিক্স"
                         ) {
                             for a in args {
                                 let _ = self.check_expr(a, collector);
+                            }
+                            if module == "gfx" || module == "গ্রাফিক্স" {
+                                return SemTy::Int;
                             }
                             if module == "Tensor" || module == "টেনসর" {
                                 return SemTy::Tensor {
@@ -4427,7 +4430,7 @@ impl Checker {
             }
                 // Builtin namespace (cnn/snn/onnx/nn) — return opaque NeuralModule type
                 if matches!(name.as_str(),
-                    "nn" | "নিউরাল" | "cnn" | "কনভ" | "snn" | "স্পাইক" | "onnx" | "অনিক্স" | "Tensor" | "টেনসর"
+                    "nn" | "নিউরাল" | "cnn" | "কনভ" | "snn" | "স্পাইক" | "onnx" | "অনিক্স" | "Tensor" | "টেনসর" | "gfx" | "গ্রাফিক্স"
                 ) {
                     return SemTy::NeuralModule(name.clone());
                 }
