@@ -192,3 +192,6 @@ RELEASE_BENCHMARK_REPORT.md
 
 *.elf
 *.avr.c
+
+# Vendored native libraries (e.g. Raylib)
+third_party/

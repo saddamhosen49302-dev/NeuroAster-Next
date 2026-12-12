@@ -1005,28 +1005,29 @@ fn run() -> Result<(), String> {
                     || src.contains("গ্রাফিক্স::")
                     || src.contains("init_window")
                     || src.contains("উইন্ডো_খোলো");
-                if uses_gfx {
+                let wants_raylib = uses_gfx || libs.iter().any(|l| l.eq_ignore_ascii_case("raylib"));
+                if wants_raylib {
                     if let Some((inc_dir, lib_dir)) = detect_system_raylib() {
                         if let Some(inc) = inc_dir {
-                            // Inject -I flag via c_path or lib_dirs helper if needed
                             let _ = std::env::set_var("CPATH", &inc);
+                            let _ = std::env::set_var("C_INCLUDE_PATH", &inc);
                         }
                         if let Some(ld) = lib_dir {
                             if !lib_dirs.iter().any(|d| d == &ld) {
                                 lib_dirs.push(ld);
                             }
                         }
-                        let ray_libs: &[&str] = if cfg!(windows) {
-                            &["raylib", "opengl32", "gdi32", "winmm"]
-                        } else if cfg!(target_os = "macos") {
-                            &["raylib"]
-                        } else {
-                            &["raylib", "GL", "m", "pthread", "dl", "rt", "X11"]
-                        };
-                        for rl in ray_libs {
-                            if !libs.iter().any(|l| l == rl) {
-                                libs.push((*rl).to_string());
-                            }
+                    }
+                    let ray_libs: &[&str] = if cfg!(windows) {
+                        &["raylib", "opengl32", "gdi32", "winmm"]
+                    } else if cfg!(target_os = "macos") {
+                        &["raylib"]
+                    } else {
+                        &["raylib", "GL", "m", "pthread", "dl", "rt", "X11"]
+                    };
+                    for rl in ray_libs {
+                        if !libs.iter().any(|l| l.eq_ignore_ascii_case(rl)) {
+                            libs.push((*rl).to_string());
                         }
                     }
                 }
@@ -1038,6 +1039,36 @@ fn run() -> Result<(), String> {
 }
 
 fn detect_system_raylib() -> Option<(Option<String>, Option<String>)> {
+    // Auto-detect vendored Raylib under third_party/raylib* (1 or 2 levels deep)
+    for root_candidate in ["third_party", "../third_party", "../../third_party"] {
+        let p = std::path::Path::new(root_candidate);
+        if let Ok(entries) = std::fs::read_dir(p) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("").to_lowercase();
+                if path.is_dir() && name.starts_with("raylib") {
+                    let mut candidate_dirs = vec![path.clone()];
+                    if let Ok(sub_entries) = std::fs::read_dir(&path) {
+                        for sub in sub_entries.flatten() {
+                            if sub.path().is_dir() {
+                                candidate_dirs.push(sub.path());
+                            }
+                        }
+                    }
+                    for dir in candidate_dirs {
+                        let inc = dir.join("include");
+                        let lib = dir.join("lib");
+                        if inc.join("raylib.h").exists() && lib.exists() {
+                            return Some((
+                                Some(inc.to_string_lossy().to_string()),
+                                Some(lib.to_string_lossy().to_string()),
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
     let mut roots: Vec<std::path::PathBuf> = Vec::new();
     if let Ok(custom) = std::env::var("ASTER_RAYLIB_DIR") {
         roots.push(std::path::PathBuf::from(custom));
