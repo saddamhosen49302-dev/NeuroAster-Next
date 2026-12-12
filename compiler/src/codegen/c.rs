@@ -1361,6 +1361,84 @@ static int aster_gfx_draw_cube(double x, double y, double z, double w, double h,
 #endif
     return 0;
 }
+
+static int aster_gfx_draw_sphere(double x, double y, double z, double radius, int r, int g, int b) {
+#if defined(ASTER_HAS_RAYLIB)
+    Color c = {
+        (unsigned char)(r < 0 ? 0 : (r > 255 ? 255 : r)),
+        (unsigned char)(g < 0 ? 0 : (g > 255 ? 255 : g)),
+        (unsigned char)(b < 0 ? 0 : (b > 255 ? 255 : b)),
+        255
+    };
+    Vector3 pos = { (float)x, (float)y, (float)z };
+    DrawSphere(pos, (float)radius, c);
+    DrawSphereWires(pos, (float)radius, 12, 12, DARKGRAY);
+#else
+    if (g_aster_gfx_frame == 1) {
+        printf("[GFX 3D Sphere] pos=(%.2f, %.2f, %.2f) r=%.2f rgb(%d,%d,%d)\n", x, y, z, radius, r, g, b);
+    }
+#endif
+    return 0;
+}
+
+static int aster_gfx_draw_cylinder(double x, double y, double z, double radius_top, double radius_bottom, double height, int slices, int r, int g, int b) {
+#if defined(ASTER_HAS_RAYLIB)
+    Color c = {
+        (unsigned char)(r < 0 ? 0 : (r > 255 ? 255 : r)),
+        (unsigned char)(g < 0 ? 0 : (g > 255 ? 255 : g)),
+        (unsigned char)(b < 0 ? 0 : (b > 255 ? 255 : b)),
+        255
+    };
+    Vector3 pos = { (float)x, (float)y, (float)z };
+    int sl = slices > 2 ? slices : 16;
+    DrawCylinder(pos, (float)radius_top, (float)radius_bottom, (float)height, sl, c);
+    DrawCylinderWires(pos, (float)radius_top, (float)radius_bottom, (float)height, sl, BLACK);
+#else
+    if (g_aster_gfx_frame == 1) {
+        printf("[GFX 3D Cylinder] pos=(%.2f, %.2f, %.2f) rTop=%.2f rBot=%.2f h=%.2f rgb(%d,%d,%d)\n",
+               x, y, z, radius_top, radius_bottom, height, r, g, b);
+    }
+#endif
+    return 0;
+}
+
+static int aster_gfx_draw_line_3d(double x1, double y1, double z1, double x2, double y2, double z2, int r, int g, int b) {
+#if defined(ASTER_HAS_RAYLIB)
+    Color c = {
+        (unsigned char)(r < 0 ? 0 : (r > 255 ? 255 : r)),
+        (unsigned char)(g < 0 ? 0 : (g > 255 ? 255 : g)),
+        (unsigned char)(b < 0 ? 0 : (b > 255 ? 255 : b)),
+        255
+    };
+    DrawLine3D((Vector3){ (float)x1, (float)y1, (float)z1 }, (Vector3){ (float)x2, (float)y2, (float)z2 }, c);
+#endif
+    return 0;
+}
+
+static int aster_gfx_get_mouse_x(void) {
+#if defined(ASTER_HAS_RAYLIB)
+    return GetMouseX();
+#else
+    return g_aster_gfx_w / 2;
+#endif
+}
+
+static int aster_gfx_get_mouse_y(void) {
+#if defined(ASTER_HAS_RAYLIB)
+    return GetMouseY();
+#else
+    return g_aster_gfx_h / 2;
+#endif
+}
+
+static int aster_gfx_is_mouse_down(int button) {
+#if defined(ASTER_HAS_RAYLIB)
+    return IsMouseButtonDown(button) ? 1 : 0;
+#else
+    (void)button;
+    return 0;
+#endif
+}
 #endif
 "#);
         }
@@ -6910,6 +6988,12 @@ static int aster_json_array_slice(const char* json, long long target_idx, const 
                                 "end_mode_3d" | "ত্রিমাত্রিক_শেষ" => "aster_gfx_end_mode_3d",
                                 "draw_grid" | "গ্রিড_আঁকো" => "aster_gfx_draw_grid",
                                 "draw_cube" | "ঘনক_আঁকো" => "aster_gfx_draw_cube",
+                                "draw_sphere" | "গোলক_আঁকো" => "aster_gfx_draw_sphere",
+                                "draw_cylinder" | "সিলিন্ডার_আঁকো" => "aster_gfx_draw_cylinder",
+                                "draw_line_3d" | "ত্রিমাত্রিক_রেখা" => "aster_gfx_draw_line_3d",
+                                "get_mouse_x" | "মাউস_এক্স" => "aster_gfx_get_mouse_x",
+                                "get_mouse_y" | "মাউস_ওয়াই" => "aster_gfx_get_mouse_y",
+                                "is_mouse_down" | "মাউস_চাপা" => "aster_gfx_is_mouse_down",
                                 _ => "aster_gfx_begin_drawing",
                             };
                             self.out.push_str(c_fn);
