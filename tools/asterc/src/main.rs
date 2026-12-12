@@ -775,19 +775,50 @@ fn run() -> Result<(), String> {
             fs::write(&c_path, &full_esp_c)
                 .map_err(|e| format!("cannot write {}: {}", c_path.display(), e))?;
 
+            let ld_path = mcu_dir.join("esp32.ld");
             let mut compiled = false;
-            for tool in ["xtensa-esp32-elf-gcc", "xtensa-esp32s3-elf-gcc"] {
-                if let Ok(st) = std::process::Command::new(tool)
-                    .args(["-O2", "-ffreestanding"])
+            for (tool, objcopy) in [
+                ("xtensa-esp32-elf-gcc", "xtensa-esp32-elf-objcopy"),
+                ("xtensa-esp32s3-elf-gcc", "xtensa-esp32s3-elf-objcopy"),
+            ] {
+                let elf_tmp = out_path.with_extension("xtensa.elf");
+                let mut cmd = std::process::Command::new(tool);
+                cmd.args(["-O2", "-ffreestanding", "-nostartfiles", "-nostdlib", "-Wl,--entry=app_main"]);
+                if ld_path.exists() {
+                    cmd.arg("-T").arg(&ld_path);
+                }
+                if let Ok(st) = cmd
                     .arg("-I").arg(&mcu_dir)
                     .arg(&esp_hal_c)
                     .arg(&c_path)
-                    .arg("-o").arg(&out_path)
+                    .arg("-o").arg(&elf_tmp)
                     .status()
                 {
                     if st.success() {
                         compiled = true;
-                        println!("wrote ESP32 Xtensa ELF via {}: {}", tool, out_path.display());
+                        let bin_path = out_path.with_extension("bin");
+                        let esptool_ok = std::process::Command::new("esptool.py")
+                            .args(["--chip", "esp32", "elf2image", "--output"])
+                            .arg(&bin_path)
+                            .arg(&elf_tmp)
+                            .status()
+                            .map(|s| s.success())
+                            .unwrap_or(false);
+                        if !esptool_ok {
+                            let _ = std::process::Command::new(objcopy)
+                                .args(["-O", "binary"])
+                                .arg(&elf_tmp)
+                                .arg(&bin_path)
+                                .status();
+                        }
+                        if out_path.extension().and_then(|e| e.to_str()) == Some("bin") && bin_path.exists() {
+                            if out_path != bin_path {
+                                let _ = fs::copy(&bin_path, &out_path);
+                            }
+                        } else {
+                            let _ = fs::copy(&elf_tmp, &out_path);
+                        }
+                        println!("wrote ESP32 Xtensa linked image via {} + esp32.ld: {}", tool, out_path.display());
                         break;
                     }
                 }
