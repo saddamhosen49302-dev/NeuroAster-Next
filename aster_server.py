@@ -106,6 +106,23 @@ fn main() -> int {
     return s
 
 
+
+TARGET_EXT_MAP = {
+    "host": ".exe", "linux": ".elf", "linux-x64": ".elf", "linux-x86_64": ".elf",
+    "linux-arm64": ".elf", "pi": ".elf", "raspberrypi": ".elf", "pi-zero": ".elf",
+    "pizero": ".elf", "pi1": ".elf", "armv6": ".elf",
+    "android": ".so", "android-so": ".so", "android-apk": ".apk", "apk": ".apk",
+    "stm32": ".elf", "stm32f4": ".elf",
+    "pico": ".elf", "rp2040": ".elf", "pico-w": ".elf", "picow": ".elf", "pico2": ".elf", "rp2350": ".elf",
+    "bare": ".elf", "8085": ".asm", "i8085": ".asm", "mcs85": ".asm",
+    "verilog": ".v", "llvm": ".ll", "plc-st": ".st", "plc": ".st", "wasm": ".wat", "wat": ".wat",
+    "avr": ".S", "atmega328p": ".S", "atmega328": ".S", "avr128da48": ".S",
+    "uno": ".S", "nano": ".S", "mega": ".S", "leonardo": ".S", "atmega2560": ".S", "atmega32u4": ".S",
+    "pic": ".hex", "pic16": ".hex", "pic18": ".hex", "pic32": ".hex",
+    "esp32": ".bin", "esp32s3": ".bin", "esp32-xtensa": ".bin",
+    "esp32c3": ".elf", "esp32c6": ".elf", "esp32-riscv": ".elf",
+}
+
 def run_asterc_once(code: str, target: str = "host", asterc: Path = None):
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp_path = Path(tmpdir)
@@ -133,22 +150,23 @@ def run_asterc_once(code: str, target: str = "host", asterc: Path = None):
             out_text = ((run_res.stdout or "") + ("\n" + run_res.stderr if run_res.stderr else "")).strip()
             return (run_res.returncode == 0), "executed", out_text or "(কোনো আউটপুট প্রিন্ট হয়নি)"
         else:
-            if target in ("stm32", "stm32f4"):
-                out_elf = tmp_path / "firmware.elf"
-                res = subprocess.run([str(asterc), str(ast_file), "--target", "stm32f4", "-o", str(out_elf)], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=30)
-                if res.returncode != 0:
-                    return False, "target_stm32f4", (res.stderr or res.stdout or "STM32 compile error").strip()
-                c_gen = tmp_path / "firmware.stm32.c"
-                c_preview = c_gen.read_text(encoding="utf-8", errors="ignore")[:2500] if c_gen.exists() else ""
-                status_msg = (res.stdout or "STM32F4 Compiled OK").strip()
-                return True, "target_stm32f4", f"{status_msg}\n\n--- Generated Bare-Metal C ---\n{c_preview}"
-            ext_map = {"wasm": ".wat", "avr": ".S", "plc-st": ".st", "verilog": ".v"}
-            out_file = tmp_path / ("program" + ext_map.get(target, ".out"))
-            res = subprocess.run([str(asterc), str(ast_file), "--target", target, "-o", str(out_file)], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=30)
+            ext = TARGET_EXT_MAP.get(target, ".bin")
+            job_id = uuid.uuid4().hex[:8]
+            web_dir = BASE_DIR / "build_web" / job_id
+            web_dir.mkdir(parents=True, exist_ok=True)
+            out_file = web_dir / f"firmware_{target}{ext}"
+            res = subprocess.run([str(asterc), str(ast_file), "--target", target, "-o", str(out_file)], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=45)
             if res.returncode != 0:
                 return False, f"target_{target}", (res.stderr or res.stdout or "Compile error").strip()
-            generated = out_file.read_text(encoding="utf-8", errors="ignore") if out_file.exists() else (res.stdout or "Compiled OK")
-            return True, f"target_{target}", generated
+            status_msg = (res.stdout or res.stderr or f"{target} Compiled OK").strip()
+            preview = ""
+            if ext in (".wat", ".S", ".st", ".v", ".ll", ".asm", ".hex", ".c") and out_file.exists():
+                preview = "\n\n--- Generated Output ---\n" + out_file.read_text(encoding="utf-8", errors="ignore")[:3000]
+            elif out_file.exists():
+                hdr = " ".join(f"{b:02X}" for b in out_file.read_bytes()[:16])
+                preview = f"\nArtifact: {out_file.name} ({out_file.stat().st_size} bytes) | Magic: {hdr}"
+            dl_url = f"/api/download?job={job_id}&file={out_file.name}" if out_file.exists() else ""
+            return True, f"target_{target}", {"text": f"{status_msg}{preview}", "download_url": dl_url, "artifact_name": out_file.name if out_file.exists() else ""}
 
 
 def compile_and_run(code: str, target: str = "host"):
@@ -158,7 +176,9 @@ def compile_and_run(code: str, target: str = "host"):
 
     ok, stage, out = run_asterc_once(code, target, asterc)
     if ok:
-        return {"ok": True, "stage": stage, "output": out, "repaired_code": None}
+        if isinstance(out, dict):
+            return {"ok": True, "stage": stage, "output": out["text"], "download_url": out.get("download_url", ""), "artifact_name": out.get("artifact_name", ""), "repaired_code": None}
+        return {"ok": True, "stage": stage, "output": out, "download_url": "", "artifact_name": "", "repaired_code": None}
 
     repaired = deterministic_repair(code)
     if repaired != code:

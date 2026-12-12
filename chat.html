@@ -38,14 +38,74 @@
   <h1>NeuroAster Local Coder + Compiler Runner</h1>
   <div class="controls">
     <label for="target" style="font-size:12px;color:#cbd5e1;">Target:</label>
-    <select id="target">
-      <option value="host" selected>host (C + Run)</option>
-      <option value="wasm">wasm (.wat)</option>
-      <option value="avr">avr (.S)</option>
-      <option value="plc-st">plc-st (.st)</option>
-      <option value="verilog">verilog (.v)</option>
-        <option value="android">android (APK / ARM64)</option>
-        <option value="stm32f4">stm32f4 (ARM Cortex-M4)</option>
+        <select id="target">
+      <optgroup label="Host &amp; Desktop / SBC">
+        <option value="host" selected>host (Native C + Run)</option>
+        <option value="linux">linux (ELF)</option>
+        <option value="linux-x64">linux-x64</option>
+        <option value="linux-x86_64">linux-x86_64</option>
+        <option value="linux-arm64">linux-arm64</option>
+        <option value="pi">pi (Raspberry Pi)</option>
+        <option value="raspberrypi">raspberrypi</option>
+        <option value="pi-zero">pi-zero</option>
+        <option value="pizero">pizero</option>
+        <option value="pi1">pi1</option>
+        <option value="armv6">armv6</option>
+      </optgroup>
+      <optgroup label="Mobile (Android)">
+        <option value="android">android (.so)</option>
+        <option value="android-so">android-so</option>
+        <option value="android-apk">android-apk (.apk)</option>
+        <option value="apk">apk</option>
+      </optgroup>
+      <optgroup label="ESP32 (Xtensa &amp; RISC-V)">
+        <option value="esp32">esp32 (.bin)</option>
+        <option value="esp32s3">esp32s3 (.bin)</option>
+        <option value="esp32-xtensa">esp32-xtensa (.bin)</option>
+        <option value="esp32c3">esp32c3 (RISC-V .elf)</option>
+        <option value="esp32c6">esp32c6 (RISC-V .elf)</option>
+        <option value="esp32-riscv">esp32-riscv (.elf)</option>
+      </optgroup>
+      <optgroup label="ARM Cortex-M &amp; RP2040/RP2350">
+        <option value="stm32">stm32 (.elf)</option>
+        <option value="stm32f4">stm32f4 (Cortex-M4)</option>
+        <option value="pico">pico (RP2040)</option>
+        <option value="rp2040">rp2040</option>
+        <option value="pico-w">pico-w</option>
+        <option value="picow">picow</option>
+        <option value="pico2">pico2 (RP2350)</option>
+        <option value="rp2350">rp2350</option>
+        <option value="bare">bare (Bare-metal)</option>
+      </optgroup>
+      <optgroup label="Microchip PIC (.hex)">
+        <option value="pic">pic (.hex)</option>
+        <option value="pic16">pic16 (.hex)</option>
+        <option value="pic18">pic18 (.hex)</option>
+        <option value="pic32">pic32 (.hex)</option>
+      </optgroup>
+      <optgroup label="AVR / Arduino">
+        <option value="avr">avr (.S)</option>
+        <option value="atmega328p">atmega328p</option>
+        <option value="atmega328">atmega328</option>
+        <option value="avr128da48">avr128da48</option>
+        <option value="uno">uno (Arduino Uno)</option>
+        <option value="nano">nano (Arduino Nano)</option>
+        <option value="mega">mega (Arduino Mega)</option>
+        <option value="leonardo">leonardo</option>
+        <option value="atmega2560">atmega2560</option>
+        <option value="atmega32u4">atmega32u4</option>
+      </optgroup>
+      <optgroup label="HDL, Industrial PLC, Retro &amp; IR">
+        <option value="verilog">verilog (.v)</option>
+        <option value="plc-st">plc-st (IEC 61131-3 .st)</option>
+        <option value="plc">plc (.st)</option>
+        <option value="wasm">wasm (.wat)</option>
+        <option value="wat">wat (.wat)</option>
+        <option value="llvm">llvm (.ll)</option>
+        <option value="8085">8085 (Intel 8085)</option>
+        <option value="i8085">i8085</option>
+        <option value="mcs85">mcs85</option>
+      </optgroup>
     </select>
     <span class="badge">Model: neuroaster-coder</span>
   </div>
@@ -121,6 +181,20 @@ async function buildTargetArtifact(btn, mode) {
       body: JSON.stringify({ code })
     });
     const data = await res.json();
+
+    if (data && data.download_url) {
+      let dl = botCard.querySelector('.artifact-dl-link');
+      if (!dl) {
+        dl = document.createElement('a');
+        dl.className = 'btn artifact-dl-link';
+        dl.style.cssText = 'display:inline-block;margin-top:8px;background:#0ea5e9;color:#fff;text-decoration:none;padding:6px 12px;border-radius:6px;font-size:12px;';
+        (outBox || botCard).appendChild(dl);
+      }
+      dl.href = data.download_url;
+      dl.download = data.artifact_name || 'firmware.bin';
+      dl.textContent = 'Download ' + (data.artifact_name || 'Artifact');
+    }
+
     if (data.repaired_code && ta) {
       ta.value = data.repaired_code;
     }
