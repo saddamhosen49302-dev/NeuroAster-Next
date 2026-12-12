@@ -1,4 +1,5 @@
-﻿//! # NeuroAster Compiler
+﻿pub mod builtin_sigs;
+//! # NeuroAster Compiler
 //!
 //! M1: lexer. M2: AST + Parser. M3: Semantic analysis. M4: C codegen.
 
