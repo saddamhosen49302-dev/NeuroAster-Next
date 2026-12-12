@@ -841,7 +841,7 @@ fn run() -> Result<(), String> {
             let mut compiled = false;
             for rv_tool in ["riscv32-esp-elf-gcc", "riscv64-unknown-elf-gcc", "riscv32-unknown-elf-gcc"] {
                 if let Ok(st) = std::process::Command::new(rv_tool)
-                    .args(["-march=rv32imc", "-mabi=ilp32", "-O2", "-ffreestanding", "-T"])
+                    .args(["-march=rv32imc", "-mabi=ilp32", "-O2", "-ffreestanding", "-nostartfiles", "-nostdlib", "-Wl,--gc-sections", "-T"])
                     .arg(&linker_ld)
                     .arg("-I").arg(&mcu_dir)
                     .arg("-DASTER_BOARD_ESP32C3")
@@ -859,7 +859,7 @@ fn run() -> Result<(), String> {
             }
             if !compiled {
                 if let Ok(st) = std::process::Command::new("zig")
-                    .args(["cc", "-target", "riscv32-freestanding-none", "-mcpu=generic_rv32+m+c", "-O2", "-ffreestanding", "-Wl,-T"])
+                    .args(["cc", "-target", "riscv32-freestanding-none", "-mcpu=generic_rv32+m+c", "-O2", "-ffreestanding", "-T"])
                     .arg(&linker_ld)
                     .arg("-I").arg(&mcu_dir)
                     .arg(&startup_s)
