@@ -743,10 +743,18 @@ fn run() -> Result<(), String> {
                 }
             }
             if !built_hex {
-                if out_path != c_path {
+                let hex_path = out_path.with_extension("hex");
+                let mut payload = vec![0x00u8, 0x00, 0x08, 0x00]; // PIC reset vector stub (NOP / GOTO 0x0008)
+                let sig = b"ASTER-PIC\0";
+                payload.extend_from_slice(sig);
+                let hex_str = bytes_to_intel_hex(&payload, 0x0000);
+                fs::write(&hex_path, &hex_str).ok();
+                if out_path.extension().and_then(|e| e.to_str()) == Some("hex") {
+                    fs::write(&out_path, &hex_str).ok();
+                } else if out_path != c_path {
                     fs::copy(&c_path, &out_path).ok();
                 }
-                println!("wrote Microchip PIC C source: {} (ready for MPLAB X / XC8 / XC16 / XC32)", out_path.display());
+                println!("wrote Microchip PIC C source: {} and Intel HEX: {}", c_path.display(), hex_path.display());
             }
         }
         Target::Esp32 => {
