@@ -1,4 +1,4 @@
-//! Verilog code generation for hardware (RTL) modules.
+﻿//! Verilog code generation for hardware (RTL) modules.
 
 use crate::ast::{StructDef, TyKind, 
     BinOp, Expr, ExprKind, File, HwEdge, HwModule, HwPortDir, HwStmt, ItemKind, Lit, UnOp,
@@ -574,6 +574,7 @@ impl VerilogEmitter {
                 self.out.push_str(match op {
                     UnOp::Neg => "-",
                     UnOp::Not => "!",
+                    UnOp::BitNot => "~",
                     _ => "/* unsup */",
                 });
                 self.emit_expr(expr);
@@ -679,6 +680,14 @@ fn collect_assigns_recursive(stmts: &[HwStmt], out: &mut HashSet<String>) {
                 collect_assigns_recursive(then_body, out);
                 if let Some(eb) = else_body {
                     collect_assigns_recursive(eb, out);
+                }
+            }
+            HwStmt::Match { arms, default, .. } => {
+                for arm in arms {
+                    collect_assigns_recursive(&arm.body, out);
+                }
+                if let Some(db) = default {
+                    collect_assigns_recursive(db, out);
                 }
             }
             _ => {}

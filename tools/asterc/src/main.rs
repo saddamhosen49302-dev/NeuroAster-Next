@@ -373,8 +373,8 @@ fn run() -> Result<(), String> {
 
             let mut arm_cmd = std::process::Command::new("arm-none-eabi-gcc");
             arm_cmd.args([
-                "-mcpu=cortex-m4", "-mthumb", "-mfloat-abi=soft",
-                "-O2", "-ffreestanding", "-nostdlib", "-nostartfiles",
+                "-mcpu=cortex-m4", "-mthumb", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard",
+                "-O2", "-ffreestanding", "-nostartfiles",
                 "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
                 "-T",
             ])
@@ -391,6 +391,7 @@ fn run() -> Result<(), String> {
                 }
             }
             arm_cmd.arg(&c_path).arg("-o").arg(&out_path);
+              arm_cmd.args(["-lm", "-lgcc", "-lc", "-lnosys", "-specs=nosys.specs"]);
 
             match arm_cmd.output() {
                 Ok(res) if res.status.success() => {
@@ -424,13 +425,27 @@ fn run() -> Result<(), String> {
             let mcu_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .parent().unwrap().parent().unwrap()
                 .join("tools").join("mcu-rp2040");
-            let startup_s = mcu_dir.join("startup_rp2040.s");
-            let linker_ld = mcu_dir.join("rp2040.ld");
+            let startup_s = if matches!(target, Target::Pico2) {
+                mcu_dir.join("startup_rp2350.s")
+            } else {
+                mcu_dir.join("startup_rp2040.s")
+            };
+            let linker_ld = if matches!(target, Target::Pico2) {
+                mcu_dir.join("rp2350.ld")
+            } else {
+                mcu_dir.join("rp2040.ld")
+            };
 
             let mut arm_cmd = std::process::Command::new("arm-none-eabi-gcc");
+            let cpu_args: &[&str] = if matches!(target, Target::Pico2) {
+                &["-mcpu=cortex-m33", "-mthumb", "-mfpu=fpv5-sp-d16", "-mfloat-abi=hard"]
+            } else {
+                &["-mcpu=cortex-m0plus", "-mthumb", "-mfloat-abi=soft"]
+            };
+            arm_cmd.args(cpu_args);
             arm_cmd.args([
-                "-mcpu=cortex-m0plus", "-mthumb", "-mfloat-abi=soft", board_define,
-                "-O2", "-ffreestanding", "-nostdlib", "-nostartfiles",
+                board_define,
+                "-O2", "-ffreestanding", "-nostartfiles",
                 "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
                 "-T",
             ])
@@ -447,8 +462,12 @@ fn run() -> Result<(), String> {
                 }
             }
             arm_cmd.arg(&c_path).arg("-o").arg(&elf_path);
+            arm_cmd.args(["-lm", "-lc", "-lgcc", "-lnosys", "-specs=nosys.specs"]);
 
-            match arm_cmd.output() {
+
+            
+
+             match arm_cmd.output() {
                 Ok(res) if res.status.success() => {
                     println!("wrote {} ELF: {}", board_label, elf_path.display());
                     let bin_path = elf_path.with_extension("bin");
@@ -613,7 +632,7 @@ fn run() -> Result<(), String> {
                 let hex_path = out_path.with_extension("hex");
                 let pic32_ld = mcu_dir.join("pic32mx.ld");
                 if let Ok(st) = std::process::Command::new("zig")
-                    .args(["cc", "-target", "mipsel-freestanding-none", "-O2", "-ffreestanding", "-nostdlib", "-T"])
+                    .args(["cc", "-target", "mipsel-freestanding-none", "-O2", "-ffreestanding", "-T"])
                     .arg(&pic32_ld)
                     .arg("-I").arg(&mcu_dir)
                     .arg(&pic_hal_c)
@@ -706,7 +725,7 @@ fn run() -> Result<(), String> {
             let mut compiled = false;
             for rv_tool in ["riscv32-esp-elf-gcc", "riscv64-unknown-elf-gcc", "riscv32-unknown-elf-gcc"] {
                 if let Ok(st) = std::process::Command::new(rv_tool)
-                    .args(["-march=rv32imc", "-mabi=ilp32", "-O2", "-ffreestanding", "-nostdlib", "-T"])
+                    .args(["-march=rv32imc", "-mabi=ilp32", "-O2", "-ffreestanding", "-T"])
                     .arg(&linker_ld)
                     .arg("-I").arg(&mcu_dir)
                     .arg("-DASTER_BOARD_ESP32C3")
@@ -724,7 +743,7 @@ fn run() -> Result<(), String> {
             }
             if !compiled {
                 if let Ok(st) = std::process::Command::new("zig")
-                    .args(["cc", "-target", "riscv32-freestanding-none", "-mcpu=generic_rv32+m+c", "-O2", "-ffreestanding", "-nostdlib", "-Wl,-T"])
+                    .args(["cc", "-target", "riscv32-freestanding-none", "-mcpu=generic_rv32+m+c", "-O2", "-ffreestanding", "-Wl,-T"])
                     .arg(&linker_ld)
                     .arg("-I").arg(&mcu_dir)
                     .arg(&startup_s)
@@ -796,7 +815,7 @@ fn run() -> Result<(), String> {
                 let mut cmd = std::process::Command::new(tool);
                 cmd.args([
                     "-march=rv32i_zicsr", "-mabi=ilp32",
-                    "-Os", "-ffreestanding", "-nostdlib", "-nostartfiles",
+                    "-Os", "-ffreestanding", "-nostartfiles",
                     "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
                     "-T",
                 ])
@@ -814,6 +833,7 @@ fn run() -> Result<(), String> {
                     }
                 }
                 cmd.arg("-o").arg(&elf_path);
+                cmd.args(["-lgcc", "-lm", "-lc"]);
 
                 if let Ok(res) = cmd.output() {
                     if !res.status.success() {

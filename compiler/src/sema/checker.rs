@@ -1,4 +1,4 @@
-﻿//! The actual semantic checker implementation.
+//! The actual semantic checker implementation.
 
 use std::sync::Arc;
 use super::context::{BorrowInfo, BorrowKind, OwnershipState, ScopeStack, VarInfo};
@@ -2036,17 +2036,17 @@ impl Checker {
                 if let ExprKind::Path(asegs) = &callee.kind {
                     if asegs.len() == 1 {
                         let canonical_name = match asegs[0].as_str() {
-                            "à¦ªà¦°à¦®à¦®à¦¾à¦¨" => "abs",
+                            "পরমমান" => "abs",
                             "à¦¬à¦°à§à¦—à¦®à§‚à¦²" => "sqrt",
                             "à¦˜à¦¾à¦¤" => "pow",
-                            "à¦¸à¦°à§à¦¬à¦¨à¦¿à¦®à§à¦¨" => "min",
+                            "সর্বনিম্ন" => "min",
                             "à¦¸à¦°à§à¦¬à§‹à¦šà§à¦š" => "max",
                             "à¦¸à§€à¦®à¦¾à¦¬à¦¦à§à¦§" => "clamp",
                             "à¦¸à¦¾à¦‡à¦¨" => "sin",
                             "à¦•à¦¸" => "cos",
                             "à¦Ÿà§à¦¯à¦¾à¦¨" => "tan",
                             "à¦«à§à¦²à§‹à¦°" => "floor",
-                            "à¦¸à¦¿à¦²" => "ceil",
+                            "সিল" => "ceil",
                             "à¦°à¦¾à¦‰à¦¨à§à¦¡" => "round",
                             "à¦«à¦¾à¦‡à¦²_à¦ªà§œà§‹" => "read_file",
                             "à¦«à¦¾à¦‡à¦²_à¦²à§‡à¦–à§‹" => "write_file",
@@ -3303,12 +3303,12 @@ impl Checker {
                         let fn_name = csegs[1].clone();
                         if matches!(
                             module.as_str(),
-                            "nn" | "à¦¨à¦¿à¦‰à¦°à¦¾à¦²" | "cnn" | "à¦•à¦¨à¦­" | "snn" | "à¦¸à§à¦ªà¦¾à¦‡à¦•" | "onnx" | "à¦…à¦¨à¦¿à¦•à§à¦¸" | "Tensor" | "à¦Ÿà§‡à¦¨à¦¸à¦°"
+                            "nn" | "নিউরাল" | "cnn" | "কনভ" | "snn" | "স্পাইক" | "onnx" | "অনিক্স" | "Tensor" | "টেনসর"
                         ) {
                             for a in args {
                                 let _ = self.check_expr(a, collector);
                             }
-                            if module == "Tensor" || module == "à¦Ÿà§‡à¦¨à¦¸à¦°" {
+                            if module == "Tensor" || module == "টেনসর" {
                                 return SemTy::Tensor {
                                     elem: Box::new(SemTy::F32),
                                     shape: vec![],

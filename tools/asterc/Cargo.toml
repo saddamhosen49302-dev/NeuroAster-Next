@@ -1,4 +1,4 @@
-[package]
+﻿[package]
 name = "asterc"
 version.workspace = true
 edition.workspace = true
