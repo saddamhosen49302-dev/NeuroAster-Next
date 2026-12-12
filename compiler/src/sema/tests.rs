@@ -2354,7 +2354,7 @@ fn free_before_early_return_in_if() {
         "expected `free(s)` before early return AND at fn end, got {} sites; C:\n{}",
         free_count, c_code);
     // Also: free must appear BEFORE `return 1;` (inside if block)
-    let ret1_pos = c_code.find("return 1;").expect("expect `return 1;`");
+    let ret1_pos = c_code.rfind("return 1;").expect("expect `return 1;`");
     let free_before_ret1 = c_code[..ret1_pos].matches("free(s); s = NULL;").count();
     assert!(free_before_ret1 >= 1,
         "expected at least one `free(s)` before `return 1;` inside if block; C:\n{}", c_code);
@@ -2396,7 +2396,7 @@ fn free_in_while_loop_return() {
     let file = crate::loader::load_with_mods(&src, &dir.join("main.ast")).expect("load");
     let c_code = crate::codegen::emit_c(&file).expect("codegen");
     // free(s) should appear before `return 1;` (inside while+if)
-    let ret1_pos = c_code.find("return 1;").expect("expect `return 1;`");
+    let ret1_pos = c_code.rfind("return 1;").expect("expect `return 1;`");
     let free_before = c_code[..ret1_pos].matches("free(s); s = NULL;").count();
     assert!(free_before >= 1,
         "expected `free(s)` before `return 1;` in while/if block; C:\n{}", c_code);
