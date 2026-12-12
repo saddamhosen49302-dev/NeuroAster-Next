@@ -6,6 +6,7 @@
 #![warn(rust_2018_idioms)]
 
 pub mod manifest;
+pub mod module_resolver;
 pub mod static_safety;
 pub mod ast;
 pub mod codegen;

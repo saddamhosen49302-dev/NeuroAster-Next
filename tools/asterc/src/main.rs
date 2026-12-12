@@ -162,8 +162,7 @@ fn run() -> Result<(), String> {
     }
 
     let input = input.ok_or("no input file")?;
-    let src = fs::read_to_string(&input)
-        .map_err(|e| format!("cannot read {}: {}", input.display(), e))?;
+    let src = aster_compiler::module_resolver::bundle_ast_imports(&input)?;
     // Normalize: strip UTF-8 BOM and CRLF so parser & renderer share byte offsets.
     let src = src.trim_start_matches('\u{FEFF}').replace("\r\n", "\n");
 
