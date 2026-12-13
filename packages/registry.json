@@ -61,6 +61,36 @@
                                          "avr"
                                      ],
                          "sha256":  "ee48996b0f6fab014b592e9965c89da7a4423cfa4736eaf2c8a91f20c63a41c3"
+                     },
+                     {
+                         "version":  "0.1.0",
+                         "name":  "aster-crypto",
+                         "targets":  [
+                                         "native",
+                                         "wasm",
+                                         "rp2040",
+                                         "esp32",
+                                         "stm32",
+                                         "avr"
+                                     ],
+                         "description":  "Zero-alloc hashing, Base64 \u0026 constant-time crypto helpers for Aster (Host \u0026 MCU)",
+                         "path":  "packages/aster-crypto",
+                         "license":  "MIT"
+                     },
+                     {
+                         "version":  "0.1.0",
+                         "name":  "aster-net",
+                         "targets":  [
+                                         "native",
+                                         "wasm",
+                                         "rp2040",
+                                         "esp32",
+                                         "stm32",
+                                         "avr"
+                                     ],
+                         "description":  "Zero-alloc TCP/UDP socket wrappers, IPv4 \u0026 WebSocket framing helpers for Aster",
+                         "path":  "packages/aster-net",
+                         "license":  "MIT"
                      }
                  ]
 }
