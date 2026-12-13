@@ -395,6 +395,147 @@ fn verify_struct_lit_lifetimes(
 
     Ok(captured_origins)
 }
+#[derive(Clone, Debug)]
+struct ActiveBorrow {
+    holder: String,
+    target: String,
+    is_mut: bool,
+    last_use_idx: usize,
+}
+
+fn collect_expr_var_uses(expr: &crate::ast::Expr, idx: usize, last_uses: &mut std::collections::HashMap<String, usize>) {
+    use crate::ast::ExprKind;
+    if let Some(path) = field_path_from_expr(expr) {
+        let root = path.split('.').next().unwrap_or(&path).to_string();
+        last_uses.insert(root, idx);
+    }
+    match &expr.kind {
+        ExprKind::Call { callee, args } => {
+            collect_expr_var_uses(callee, idx, last_uses);
+            for a in args {
+                collect_expr_var_uses(a, idx, last_uses);
+            }
+        }
+        ExprKind::StructLit { fields, .. } => {
+            for (_, f) in fields {
+                collect_expr_var_uses(f, idx, last_uses);
+            }
+        }
+        ExprKind::Unary { expr: inner, .. } => {
+            collect_expr_var_uses(inner, idx, last_uses);
+        }
+        ExprKind::Binary { left, right, .. } => {
+            collect_expr_var_uses(left, idx, last_uses);
+            collect_expr_var_uses(right, idx, last_uses);
+        }
+        ExprKind::If { cond, then_block, else_branch } => {
+            collect_expr_var_uses(cond, idx, last_uses);
+            for s in &then_block.stmts {
+                collect_stmt_var_uses(s, idx, last_uses);
+            }
+            if let Some(t) = &then_block.tail {
+                collect_expr_var_uses(t, idx, last_uses);
+            }
+            if let Some(eb) = else_branch {
+                collect_expr_var_uses(eb, idx, last_uses);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn collect_stmt_var_uses(stmt: &crate::ast::Stmt, idx: usize, last_uses: &mut std::collections::HashMap<String, usize>) {
+    use crate::ast::StmtKind;
+    match &stmt.kind {
+        StmtKind::Let { init: Some(e), .. } | StmtKind::Expr(e) | StmtKind::Return(Some(e)) => {
+            collect_expr_var_uses(e, idx, last_uses);
+        }
+        StmtKind::Assign { target, value } => {
+            collect_expr_var_uses(target, idx, last_uses);
+            collect_expr_var_uses(value, idx, last_uses);
+        }
+        StmtKind::While { cond, body } => {
+            collect_expr_var_uses(cond, idx, last_uses);
+            for s in &body.stmts {
+                collect_stmt_var_uses(s, idx, last_uses);
+            }
+            if let Some(t) = &body.tail {
+                collect_expr_var_uses(t, idx, last_uses);
+            }
+        }
+        StmtKind::ForRange { start, end, body, .. } => {
+            collect_expr_var_uses(start, idx, last_uses);
+            collect_expr_var_uses(end, idx, last_uses);
+            for s in &body.stmts {
+                collect_stmt_var_uses(s, idx, last_uses);
+            }
+            if let Some(t) = &body.tail {
+                collect_expr_var_uses(t, idx, last_uses);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn verify_exclusive_mut_borrows(block: &crate::ast::Block) -> Result<(), String> {
+    use crate::ast::{ExprKind, StmtKind, UnOp};
+
+    let mut last_uses: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for (idx, stmt) in block.stmts.iter().enumerate() {
+        collect_stmt_var_uses(stmt, idx, &mut last_uses);
+    }
+    let tail_idx = block.stmts.len();
+    if let Some(tail_e) = &block.tail {
+        collect_expr_var_uses(tail_e, tail_idx, &mut last_uses);
+    }
+
+    let mut active_borrows: Vec<ActiveBorrow> = Vec::new();
+
+    for (idx, stmt) in block.stmts.iter().enumerate() {
+        active_borrows.retain(|b| b.last_use_idx >= idx);
+
+        if let StmtKind::Let { name, init: Some(init_e), .. } = &stmt.kind {
+            if let ExprKind::Unary { op, expr: inner } = &init_e.kind {
+                let is_mut = matches!(op, UnOp::RefMut);
+                let is_ref = matches!(op, UnOp::Ref | UnOp::RefMut);
+                if is_ref {
+                    if let Some(raw_target) = field_path_from_expr(inner) {
+                        let target = raw_target.split('.').next().unwrap_or(&raw_target).to_string();
+                        for existing in &active_borrows {
+                            if existing.target == target {
+                                if existing.is_mut && is_mut {
+                                    return Err(format!(
+                                        "[Borrow Error] cannot borrow `{}` as mutable more than once at a time (active mutable borrow `{}`)",
+                                        target, existing.holder
+                                    ));
+                                } else if existing.is_mut && !is_mut {
+                                    return Err(format!(
+                                        "[Borrow Error] cannot borrow `{}` as immutable because it is also borrowed as mutable by `{}`",
+                                        target, existing.holder
+                                    ));
+                                } else if !existing.is_mut && is_mut {
+                                    return Err(format!(
+                                        "[Borrow Error] cannot borrow `{}` as mutable because it is also borrowed as immutable by `{}`",
+                                        target, existing.holder
+                                    ));
+                                }
+                            }
+                        }
+                        let holder_last_use = *last_uses.get(name).unwrap_or(&idx);
+                        active_borrows.push(ActiveBorrow {
+                            holder: name.clone(),
+                            target,
+                            is_mut,
+                            last_use_idx: holder_last_use,
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(())
+}
 fn verify_expr_lifetimes(
     expr: &crate::ast::Expr,
     fn_sigs: &std::collections::HashMap<String, FnLifetimeInfo>,
@@ -616,6 +757,7 @@ fn verify_fn_lifetimes(
 ) -> Result<(), String> {
     use crate::nll_borrow_checker::{LifetimeContext, Place};
 
+    verify_exclusive_mut_borrows(&fn_sig.body)?;
     let mut initial_origins: std::collections::HashMap<String, Vec<crate::nll_borrow_checker::Place>> =
         std::collections::HashMap::new();
     for (p_name, _) in &fn_sig.params {
@@ -976,5 +1118,46 @@ mod explicit_lifetime_e2e_tests {
         "#;
         let errs2 = run_nll(loop_src).unwrap_err();
         assert!(errs2.iter().any(|d| d.message.contains("tmp")), "got: {:?}", errs2);
+    }
+
+    #[test]
+    fn e2e_mut_borrow_exclusivity() {
+        // কেস ১: একই সাথে দুটি &mut বোরো -> এরর
+        let double_mut = r#"
+            fn conflict_double_mut() {
+                let mut x = 10;
+                let r1 = &mut x;
+                let r2 = &mut x;
+                let use_r1 = r1;
+            }
+        "#;
+        let errs1 = run_nll(double_mut).unwrap_err();
+        assert!(errs1.iter().any(|d| d.message.contains("cannot borrow `x` as mutable more than once")), "got: {:?}", errs1);
+
+        // কেস ২: অ্যাক্টিভ &mut থাকা অবস্থায় & রিড বোরো -> এরর
+        let mut_and_shared = r#"
+            fn conflict_mut_shared() {
+                let mut x = 10;
+                let r1 = &mut x;
+                let r2 = &x;
+                let use_r1 = r1;
+            }
+        "#;
+        let errs2 = run_nll(mut_and_shared).unwrap_err();
+        assert!(errs2.iter().any(|d| d.message.contains("cannot borrow `x` as immutable because it is also borrowed as mutable")), "got: {:?}", errs2);
+
+        // কেস ৩: NLL অনুযায়ী r1-এর শেষ ব্যবহারের পর r2 = &mut x -> বৈধ (Ok)
+        let nll_seq_ok = r#"
+            fn valid_nll_sequential() {
+                let mut x = 10;
+                let r1 = &mut x;
+                let use_r1 = r1;
+                let r2 = &mut x;
+                let use_r2 = r2;
+            }
+        "#;
+        if let Err(errs3) = run_nll(nll_seq_ok) {
+            panic!("expected NLL sequential mut borrows to succeed, got: {:?}", errs3);
+        }
     }
 }
