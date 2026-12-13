@@ -1,4 +1,4 @@
-﻿use std::collections::HashSet;
+use std::collections::HashSet;
 
 pub type BlockId = usize;
 pub type VarId = String;
@@ -57,6 +57,42 @@ impl ControlFlowGraph {
         id
     }
 
+    fn successors(&self, bb_id: BlockId) -> Vec<BlockId> {
+        let mut succs = Vec::new();
+        if let Some(bb) = self.blocks.get(bb_id) {
+            match &bb.terminator {
+                Terminator::Goto(target) => {
+                    if *target < self.blocks.len() {
+                        succs.push(*target);
+                    }
+                }
+                Terminator::Branch { true_bb, false_bb, .. } => {
+                    if *true_bb < self.blocks.len() {
+                        succs.push(*true_bb);
+                    }
+                    if *false_bb < self.blocks.len() && !succs.contains(false_bb) {
+                        succs.push(*false_bb);
+                    }
+                }
+                Terminator::Return => {}
+            }
+        }
+        succs
+    }
+
+    fn predecessors(&self) -> Vec<Vec<BlockId>> {
+        let n = self.blocks.len();
+        let mut preds = vec![Vec::new(); n];
+        for bb in &self.blocks {
+            for succ in self.successors(bb.id) {
+                if !preds[succ].contains(&bb.id) {
+                    preds[succ].push(bb.id);
+                }
+            }
+        }
+        preds
+    }
+
     pub fn compute_liveness(&self) -> (Vec<HashSet<VarId>>, Vec<HashSet<VarId>>) {
         let n = self.blocks.len();
         let mut live_in = vec![HashSet::new(); n];
@@ -70,11 +106,17 @@ impl ControlFlowGraph {
                 let mut new_out = HashSet::new();
                 match &bb.terminator {
                     Terminator::Goto(target) => {
-                        new_out.extend(live_in[*target].clone());
+                        if *target < n {
+                            new_out.extend(live_in[*target].clone());
+                        }
                     }
                     Terminator::Branch { cond, true_bb, false_bb } => {
-                        new_out.extend(live_in[*true_bb].clone());
-                        new_out.extend(live_in[*false_bb].clone());
+                        if *true_bb < n {
+                            new_out.extend(live_in[*true_bb].clone());
+                        }
+                        if *false_bb < n {
+                            new_out.extend(live_in[*false_bb].clone());
+                        }
                         new_out.insert(cond.clone());
                     }
                     Terminator::Return => {}
@@ -106,8 +148,89 @@ impl ControlFlowGraph {
         (live_in, live_out)
     }
 
+    fn propagate_loans_across_blocks(
+        &self,
+        live_in: &[HashSet<VarId>],
+        live_out: &[HashSet<VarId>],
+    ) -> Vec<Vec<ActiveLoan>> {
+        let n = self.blocks.len();
+        let preds = self.predecessors();
+        let mut block_entry_loans: Vec<Vec<ActiveLoan>> = vec![Vec::new(); n];
+        let mut block_exit_loans: Vec<Vec<ActiveLoan>> = vec![Vec::new(); n];
+
+        let mut changed = true;
+        while changed {
+            changed = false;
+            for bb_id in 0..n {
+                let mut entry_set: Vec<ActiveLoan> = if preds[bb_id].is_empty() {
+                    Vec::new()
+                } else {
+                    let first_pred = preds[bb_id][0];
+                    block_exit_loans[first_pred]
+                        .iter()
+                        .filter(|loan| {
+                            preds[bb_id][1..].iter().all(|p| block_exit_loans[*p].contains(loan))
+                        })
+                        .cloned()
+                        .collect()
+                };
+
+                entry_set.retain(|loan| live_in[bb_id].contains(&loan.borrower));
+
+                let mut current_loans = entry_set.clone();
+                let bb = &self.blocks[bb_id];
+
+                let mut live_after_stmt = vec![HashSet::new(); bb.statements.len()];
+                let mut running_live = live_out[bb.id].clone();
+                for (idx, stmt) in bb.statements.iter().enumerate().rev() {
+                    live_after_stmt[idx] = running_live.clone();
+                    match stmt {
+                        Statement::Assign(v) => { running_live.remove(v); }
+                        Statement::Borrow { target, source, .. } => {
+                            running_live.remove(target);
+                            running_live.insert(source.clone());
+                        }
+                        Statement::Use(v) | Statement::Mutate(v) => {
+                            running_live.insert(v.clone());
+                        }
+                    }
+                }
+
+                for (idx, stmt) in bb.statements.iter().enumerate() {
+                    let live_now = &live_after_stmt[idx];
+                    current_loans.retain(|loan| live_now.contains(&loan.borrower));
+
+                    if let Statement::Borrow { target, source, kind } = stmt {
+                        let conflict = current_loans.iter().any(|loan| {
+                            loan.owner == *source
+                                && (*kind == BorrowKind::Mutable || loan.kind == BorrowKind::Mutable)
+                        });
+                        if !conflict {
+                            current_loans.push(ActiveLoan {
+                                borrower: target.clone(),
+                                owner: source.clone(),
+                                kind: kind.clone(),
+                            });
+                        }
+                    }
+                }
+
+                current_loans.retain(|loan| live_out[bb_id].contains(&loan.borrower));
+
+                if entry_set != block_entry_loans[bb_id] || current_loans != block_exit_loans[bb_id] {
+                    block_entry_loans[bb_id] = entry_set;
+                    block_exit_loans[bb_id] = current_loans;
+                    changed = true;
+                }
+            }
+        }
+
+        block_entry_loans
+    }
+
     pub fn check_borrows(&self) -> Result<(), String> {
-        let (_, live_out) = self.compute_liveness();
+        let (live_in, live_out) = self.compute_liveness();
+        let block_entry_loans = self.propagate_loans_across_blocks(&live_in, &live_out);
 
         for bb in &self.blocks {
             let mut live_after_stmt = vec![HashSet::new(); bb.statements.len()];
@@ -127,7 +250,11 @@ impl ControlFlowGraph {
                 }
             }
 
-            let mut active_loans: Vec<ActiveLoan> = Vec::new();
+            let mut active_loans: Vec<ActiveLoan> = block_entry_loans[bb.id]
+                .iter()
+                .filter(|loan| live_in[bb.id].contains(&loan.borrower))
+                .cloned()
+                .collect();
 
             for (idx, stmt) in bb.statements.iter().enumerate() {
                 let live_now = &live_after_stmt[idx];
@@ -210,11 +337,36 @@ mod tests {
                     source: "x".into(),
                     kind: BorrowKind::Mutable,
                 },
-                Statement::Mutate("x".into()), // r এখনো ভবিষ্যতে ব্যবহৃত হবে, তাই এরর দেবে
+                Statement::Mutate("x".into()),
                 Statement::Use("r".into()),
             ],
             Terminator::Return,
         );
+        assert!(cfg.check_borrows().is_err());
+    }
+
+    #[test]
+    fn test_cross_block_loan_propagation_conflict() {
+        let mut cfg = ControlFlowGraph::new();
+        let bb0 = cfg.add_block(
+            vec![
+                Statement::Assign("x".into()),
+                Statement::Borrow {
+                    target: "r".into(),
+                    source: "x".into(),
+                    kind: BorrowKind::Mutable,
+                },
+            ],
+            Terminator::Goto(1),
+        );
+        let bb1 = cfg.add_block(
+            vec![
+                Statement::Mutate("x".into()),
+                Statement::Use("r".into()),
+            ],
+            Terminator::Return,
+        );
+        cfg.blocks[bb0].terminator = Terminator::Goto(bb1);
         assert!(cfg.check_borrows().is_err());
     }
 }

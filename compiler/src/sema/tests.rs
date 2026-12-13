@@ -1,4 +1,4 @@
-﻿//! Semantic analysis tests.
+//! Semantic analysis tests.
 
 use super::{check, CheckResult};
 use crate::diagnostics::Diagnostic;
@@ -111,7 +111,7 @@ fn fn_missing_return_err() {
 
 #[test]
 fn let_infer_ok() {
-    check_ok("fn f() -> int { let x = 42; x }");
+    check_ok("fn f() -> int { let mut x = 42; x }");
 }
 
 #[test]
@@ -2206,7 +2206,7 @@ fn reject_return_struct_with_local_ref() {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join("main.ast"),
-        "struct Wrap<'a> { r: &'a int }\nfn build() -> Wrap {\n    let x = 42;\n    return Wrap { r: &x };\n}\nfn main() -> int { return 0; }\n").unwrap();
+        "struct Wrap<'a> { r: &'a int }\nfn build() -> Wrap {\n    let mut x = 42;\n    return Wrap { r: &x };\n}\nfn main() -> int { return 0; }\n").unwrap();
     let src = fs::read_to_string(dir.join("main.ast")).unwrap();
     let file = crate::loader::load_with_mods(&src, &dir.join("main.ast")).expect("load");
     let res = check(&file);
@@ -2500,7 +2500,7 @@ fn block_as_value_no_tail_falls_back_int() {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join("main.ast"),
-        "fn main() -> int {\n    let v = { let x = 42; };\n    return 0;\n}\n").unwrap();
+        "fn main() -> int {\n    let v = { let mut x = 42; };\n    return 0;\n}\n").unwrap();
     let src = fs::read_to_string(dir.join("main.ast")).unwrap();
     let file = crate::loader::load_with_mods(&src, &dir.join("main.ast")).expect("load");
     // P3c-p4: no-tail block defaults to Int (v=0); compiles with default-init.
@@ -4141,7 +4141,7 @@ fn borrow_held_across_await_is_rejected() {
     let diags = check_err(
         "async fn yield_one() -> int { return 1; }\n\
          async fn bad() -> int {\n\
-             let x = 10;\n\
+             let mut x = 10;\n\
              let r = &x;\n\
              let v = yield_one().await;\n\
              return *r + v;\n\
@@ -4162,7 +4162,7 @@ fn borrow_released_before_await_by_nll_is_allowed() {
     let file = crate::parser::parse_source(
         "async fn yield_one() -> int { return 1; }\n\
          async fn ok_nll() -> int {\n\
-             let x = 10;\n\
+             let mut x = 10;\n\
              let r = &x;\n\
              let before = *r;\n\
              let v = yield_one().await;\n\
@@ -4183,7 +4183,7 @@ fn borrow_released_before_await_by_nll_is_allowed() {
 fn thread_spawn_rejects_capturing_non_send_reference() {
     let diags = check_err(
         "fn main() -> int {\n\
-             let x = 42;\n\
+             let mut x = 42;\n\
              let r = &x;\n\
              let h = thread_spawn(|a: int| -> int { return *r + a; }, 1);\n\
              return thread_join(h);\n\
@@ -4427,6 +4427,65 @@ fn worker(handle: UnsafeHandle) {
             errs
         );
     }
+
+            #[test]
+    fn nll_detects_borrow_conflict_inside_for_range_loop() {
+        let src = r#"
+fn bad_for_range() {
+    let mut x = 10;
+    for i in 0..3 {
+        let r1 = &mut x;
+        let r2 = &x;
+        let _u1 = r1;
+        let _u2 = r2;
+    }
 }
+"#;
+        let file = parse_source(src).expect("Failed to parse Aster source with ForRange loop");
+        let result = crate::sema::check(&file);
 
+        assert!(
+            result.is_err(),
+            "Expected sema::check to detect borrow conflict inside `for i in 0..3` loop"
+        );
 
+        let errs = result.unwrap_err();
+        assert!(
+            errs.iter().any(|d| d.message.contains("NLL Borrow Check failed")),
+            "Expected NLL Borrow Check diagnostic for ForRange conflict, got: {:?}",
+            errs
+        );
+    }
+
+        #[test]
+    fn nll_detects_borrow_conflict_inside_match_arm() {
+        let src = r#"
+fn bad_match(flag: int) {
+    let mut x = 42;
+    match flag {
+        0 => {
+            let r1 = &mut x;
+            let r2 = &x;
+            let _u1 = r1;
+            let _u2 = r2;
+        }
+        _ => {}
+    }
+}
+"#;
+        let file = parse_source(src).expect("Failed to parse Aster source with Match expression");
+        let result = crate::sema::check(&file);
+
+        assert!(
+            result.is_err(),
+            "Expected sema::check to detect borrow conflict inside `match` arm"
+        );
+
+        let errs = result.unwrap_err();
+        assert!(
+            errs.iter().any(|d| d.message.contains("NLL Borrow Check failed")),
+            "Expected NLL Borrow Check diagnostic for Match arm conflict, got: {:?}",
+            errs
+        );
+    }
+}

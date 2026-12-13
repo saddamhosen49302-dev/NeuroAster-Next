@@ -1,4 +1,4 @@
-﻿use crate::diagnostics::Emitter;
+use crate::diagnostics::Emitter;
 use crate::ast::{Block, Expr, ExprKind, File, FnSig, ItemKind, Stmt, StmtKind, UnOp};
 use crate::cfg_builder::{CfgAstNode, CfgBuilder, CfgExpr};
 use crate::diagnostics::{Collector, Diagnostic};
@@ -124,6 +124,14 @@ fn lower_expr_as_nodes(expr: &Expr, out: &mut Vec<CfgAstNode>) {
                 else_branch: else_nodes,
             });
         }
+        ExprKind::Match { scrutinee, arms } => {
+            out.push(CfgAstNode::ExprStmt(lower_ast_expr(scrutinee)));
+            for arm in arms {
+                let mut arm_nodes = Vec::new();
+                lower_expr_as_nodes(&arm.body, &mut arm_nodes);
+                out.push(CfgAstNode::Block(arm_nodes));
+            }
+        }
         ExprKind::Block(blk) => {
             out.push(CfgAstNode::Block(lower_ast_block(blk)));
         }
@@ -168,9 +176,12 @@ fn lower_ast_stmt(stmt: &Stmt, out: &mut Vec<CfgAstNode>) {
                 name: name.clone(),
                 init: Some(lower_ast_expr(start)),
             });
+            let mut loop_body = Vec::new();
+            loop_body.push(CfgAstNode::ExprStmt(CfgExpr::Var(name.clone())));
+            loop_body.extend(lower_ast_block(body));
             out.push(CfgAstNode::While {
                 cond: lower_ast_expr(end),
-                body: lower_ast_block(body),
+                body: loop_body,
             });
         }
         StmtKind::Break(_) | StmtKind::Continue => {}
@@ -218,5 +229,3 @@ pub fn verify_file_nll(file: &File, collector: &mut Collector) {
         }
     }
 }
-
-
