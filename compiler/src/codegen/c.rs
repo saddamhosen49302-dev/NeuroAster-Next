@@ -1,4 +1,4 @@
-﻿//! The C emitter.
+//! The C emitter.
 
 use crate::ast::{Pattern,
     BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, StructDef, Ty, TyKind, UnOp,
@@ -182,7 +182,7 @@ __attribute__((unused)) static inline void aster_fast_free(void* p) {
 
 __attribute__((unused)) static char* aster_strdup(const char* s) {
     size_t n = strlen(s) + 1;
-    char* p = (char*)aster_col_malloc(n);
+    char* p = (char*)aster_fast_malloc(n);
     if (p) memcpy(p, s, n);
     return p;
 }

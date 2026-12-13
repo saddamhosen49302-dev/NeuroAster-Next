@@ -4297,3 +4297,136 @@ fn mutex_unfreed_before_fn_exit_is_rejected() {
     );
 }
 
+
+#[cfg(test)]
+mod nll_and_thread_safety_e2e_tests {
+    use crate::ast::{ItemKind, TyKind};
+    use crate::parser::parse_source;
+    use crate::sema::thread_safety::{verify_thread_transfer, TypeEnv};
+    use crate::sema::types::SemTy;
+
+    #[test]
+    fn nll_valid_early_release_after_last_use() {
+        let src = r#"
+fn consume_ref(v: &mut int) -> int {
+    return 1;
+}
+
+fn nll_early_release_ok() -> int {
+    let mut x: int = 10;
+    let r = &mut x;
+    let _res = consume_ref(r);
+    x = 25;
+    return x;
+}
+"#;
+        let file = parse_source(src).expect("Failed to parse valid NLL Aster source");
+        let result = crate::sema::check(&file);
+        assert!(
+            result.is_ok(),
+            "Expected NLL borrow check to pass after last use of `r`, got errors: {:?}",
+            result.err()
+        );
+    }
+
+    #[test]
+    fn nll_detects_conflict_while_borrow_still_live() {
+        let src = r#"
+fn consume_ref(v: &mut int) -> int {
+    return 1;
+}
+
+fn nll_conflict_should_fail() -> int {
+    let mut x: int = 10;
+    let r = &mut x;
+    x = 25;
+    let _res = consume_ref(r);
+    return x;
+}
+"#;
+        let file = parse_source(src).expect("Failed to parse conflicting NLL Aster source");
+        let result = crate::sema::check(&file);
+        assert!(
+            result.is_err(),
+            "Expected NLL borrow check to fail when `x` is mutated while `r` is still live"
+        );
+        let errs = result.unwrap_err();
+        assert!(
+            errs.iter().any(|d| d.message.contains("NLL Borrow Check failed") || d.message.contains("borrow")),
+            "Expected NLL borrow error diagnostic, got: {:?}",
+            errs
+        );
+    }
+
+    #[test]
+    fn thread_safety_send_sync_on_parsed_aster_structs() {
+        let src = r#"
+struct SafePacket {
+    id: int,
+    score: float,
+}
+
+struct UnsafeHandle {
+    ptr: RawPtr,
+}
+"#;
+        let file = parse_source(src).expect("Failed to parse Aster struct definitions");
+        let mut env = TypeEnv::new();
+
+        // পার্স করা AST থেকে Struct ফিল্ডগুলো TypeEnv-এ রেজিস্টার করা
+        for item in &file.items {
+            if let ItemKind::Struct(st) = &item.kind {
+                let mut field_tys = Vec::new();
+                for f in &st.fields {
+                    let sem_ty = match &f.ty.kind {
+                        TyKind::Path(segs) if segs.last().map(|s| s.as_str()) == Some("int") => SemTy::Int,
+                        TyKind::Path(segs) if segs.last().map(|s| s.as_str()) == Some("float") => SemTy::Float,
+                        TyKind::Path(segs) => SemTy::Struct(segs.last().cloned().unwrap_or_default()),
+                        _ => SemTy::Unit,
+                    };
+                    field_tys.push(sem_ty);
+                }
+                env.register_struct(&st.name, field_tys);
+            }
+        }
+
+        // SafePacket থ্রেডের মধ্যে পাঠানো এবং শেয়ার করা বৈধ
+        let safe_ty = SemTy::Struct("SafePacket".into());
+        assert!(verify_thread_transfer(&env, "pkt", &safe_ty, true).is_ok());
+
+        // UnsafeHandle (RawPtr থাকায়) অন্য থ্রেডে পাঠানো অবৈধ
+        let unsafe_ty = SemTy::Struct("UnsafeHandle".into());
+        let transfer_err = verify_thread_transfer(&env, "handle", &unsafe_ty, false);
+        assert!(transfer_err.is_err());
+        assert!(transfer_err.unwrap_err().contains("does not implement `Send`"));
+    }
+
+    #[test]
+    fn sema_check_catches_non_send_type_passed_to_spawn() {
+        let src = r#"
+struct UnsafeHandle {
+    ptr: RawPtr,
+}
+
+fn worker(handle: UnsafeHandle) {
+    spawn(handle);
+}
+"#;
+        let file = parse_source(src).expect("Failed to parse Aster source with spawn call");
+        let result = crate::sema::check(&file);
+
+        assert!(
+            result.is_err(),
+            "Expected sema::check to fail when a non-Send type (`UnsafeHandle`) is passed to `spawn`"
+        );
+
+        let errs = result.unwrap_err();
+        assert!(
+            errs.iter().any(|d| d.message.contains("cannot be sent across threads") || d.message.contains("does not implement `Send`")),
+            "Expected Send thread-safety diagnostic from sema::check, got: {:?}",
+            errs
+        );
+    }
+}
+
+

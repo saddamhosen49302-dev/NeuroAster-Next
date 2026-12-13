@@ -24,3 +24,9 @@ pub use sema::{check, CheckResult, SemTy};
 pub mod format;
 pub mod symbols;
 pub mod builtin_sigs;
+
+pub mod nll_borrow_checker;
+
+pub mod cfg_builder;
+
+pub mod ast_cfg_adapter;

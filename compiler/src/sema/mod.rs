@@ -4,6 +4,7 @@ mod checker;
 mod context;
 mod helpers;
 mod types;
+pub mod thread_safety;
 
 #[cfg(test)]
 mod tests;
@@ -38,6 +39,8 @@ pub fn check(file: &File) -> Result<CheckResult, Vec<Diagnostic>> {
     checker.collect_items(file, &mut collector);
     checker.validate_uses(file, &mut collector);
     checker.check_fns(file, &mut collector);
+    crate::ast_cfg_adapter::verify_file_nll(file, &mut collector);
+    crate::sema::thread_safety::verify_file_thread_safety(file, &mut collector);
 
     let drop_flags = checker.take_drop_flags();
     let globals = checker.into_globals();
@@ -110,3 +113,6 @@ fn partial_free(flag: bool) {
         );
     }
 }
+
+
+
