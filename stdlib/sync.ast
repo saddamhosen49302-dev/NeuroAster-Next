@@ -1,0 +1,81 @@
+// stdlib/sync.ast - Cross-platform Mutex, Thread & Atomic primitives
+
+fn aster_mutex_new() -> int;
+fn aster_mutex_lock(handle: int) -> int;
+fn aster_mutex_unlock(handle: int) -> int;
+fn aster_mutex_destroy(handle: int) -> unit;
+
+fn aster_atomic_new(initial: int) -> int;
+fn aster_atomic_load(handle: int) -> int;
+fn aster_atomic_store(handle: int, val: int) -> unit;
+fn aster_atomic_add(handle: int, delta: int) -> int;
+fn aster_atomic_destroy(handle: int) -> unit;
+
+fn aster_thread_yield() -> unit;
+fn aster_thread_hardware_concurrency() -> int;
+
+struct SyncMutex {
+    handle: int,
+}
+
+impl SyncMutex {
+    fn is_valid(self: &SyncMutex) -> bool {
+        return self.handle > 0;
+    }
+
+    fn lock(self: &SyncMutex) -> bool {
+        return aster_mutex_lock(self.handle) == 0;
+    }
+
+    fn unlock(self: &SyncMutex) -> bool {
+        return aster_mutex_unlock(self.handle) == 0;
+    }
+
+    fn destroy(self: &mut SyncMutex) -> unit {
+        if self.handle > 0 {
+            aster_mutex_destroy(self.handle);
+            self.handle = 0;
+        }
+    }
+}
+
+fn sync_mutex_create() -> SyncMutex {
+    return SyncMutex { handle: aster_mutex_new() };
+}
+
+struct AtomicInt {
+    handle: int,
+}
+
+impl AtomicInt {
+    fn load(self: &AtomicInt) -> int {
+        return aster_atomic_load(self.handle);
+    }
+
+    fn store(self: &AtomicInt, val: int) -> unit {
+        aster_atomic_store(self.handle, val);
+    }
+
+    fn fetch_add(self: &AtomicInt, delta: int) -> int {
+        return aster_atomic_add(self.handle, delta);
+    }
+
+    fn destroy(self: &mut AtomicInt) -> unit {
+        if self.handle > 0 {
+            aster_atomic_destroy(self.handle);
+            self.handle = 0;
+        }
+    }
+}
+
+fn atomic_int_new(initial: int) -> AtomicInt {
+    return AtomicInt { handle: aster_atomic_new(initial) };
+}
+
+fn thread_yield() -> unit {
+    aster_thread_yield();
+}
+
+fn thread_cpu_count() -> int {
+    return aster_thread_hardware_concurrency();
+}
