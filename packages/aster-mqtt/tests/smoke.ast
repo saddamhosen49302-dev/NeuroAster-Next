@@ -1,0 +1,8 @@
+fn main() -> int {
+    let hdr = mqtt_packet_header(3, 0, 1, 0);
+    if hdr == 50 && mqtt_qos_valid(1) == 1 && mqtt_topic_valid("aster/telemetry") == 1 {
+        print_int(hdr);
+        return 0;
+    }
+    return -1;
+}

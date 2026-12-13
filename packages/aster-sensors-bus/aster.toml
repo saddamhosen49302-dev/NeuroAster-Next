@@ -1,0 +1,6 @@
+[package]
+name = "aster-sensors-bus"
+version = "0.1.0"
+description = "Unified I2C/SPI bus addressing & common sensor register helpers (MPU6050/BME280)"
+license = "MIT"
+targets = ["native", "wasm", "rp2040", "esp32", "stm32", "avr"]

@@ -1,241 +1,233 @@
-//! Backend — tower-lsp LanguageServer impl with diagnostics + formatting
-//! + hover + go-to-definition.
-
-use dashmap::DashMap;
+﻿use dashmap::DashMap;
+use std::process::Command;
 use tower_lsp::jsonrpc::Result;
-use tower_lsp::lsp_types::{
-    CompletionParams, CompletionResponse,
-    DidChangeTextDocumentParams, DidCloseTextDocumentParams, DidOpenTextDocumentParams,
-    DocumentFormattingParams, GotoDefinitionParams, GotoDefinitionResponse, Hover,
-    HoverContents, HoverParams, HoverProviderCapability, InitializeParams,
-    InitializeResult, InitializedParams, MarkupContent, MarkupKind,
-    MessageType, OneOf, ServerCapabilities, ServerInfo, TextDocumentSyncCapability,
-    TextDocumentSyncKind, TextEdit, Url,
-};
+use tower_lsp::lsp_types::*;
 use tower_lsp::{Client, LanguageServer};
 
-use crate::diagnostics::check_content;
-use crate::formatting::format_content;
-use crate::goto_def::location_at;
-use crate::hover::hover_at;
-use crate::position::byte_to_position;
-use crate::signature::signature_help;
-use tower_lsp::lsp_types::{SignatureHelp, SignatureHelpParams};
-
-pub struct Backend {
-    client: Client,
-    docs: DashMap<Url, String>,
+pub struct DocumentState {
+    pub text: String,
+    pub version: i32,
 }
 
-impl Backend {
-    pub fn new(client: Client) -> Self {
-        Self { client, docs: DashMap::new() }
-    }
-
-    async fn analyze_and_publish(&self, uri: Url, content: String) {
-        let diags = check_content(&content);
-        self.client.publish_diagnostics(uri, diags, None).await;
-    }
+pub struct AsterBackend {
+    pub client: Client,
+    pub documents: DashMap<Url, DocumentState>,
+    pub active_board: DashMap<String, String>,
 }
 
 #[tower_lsp::async_trait]
-impl LanguageServer for Backend {
-    async fn initialize(&self, _: InitializeParams) -> Result<InitializeResult> {
+impl LanguageServer for AsterBackend {
+    async fn initialize(&self, params: InitializeParams) -> Result<InitializeResult> {
+        let board = params
+            .initialization_options
+            .as_ref()
+            .and_then(|v| v.get("board"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("native")
+            .to_string();
+        self.active_board.insert("target".to_string(), board);
+
         Ok(InitializeResult {
-            server_info: Some(ServerInfo {
-                name: "aster-lsp".to_string(),
-                version: Some(env!("CARGO_PKG_VERSION").to_string()),
-            }),
             capabilities: ServerCapabilities {
                 text_document_sync: Some(TextDocumentSyncCapability::Kind(
                     TextDocumentSyncKind::FULL,
                 )),
-                document_formatting_provider: Some(OneOf::Left(true)),
+                completion_provider: Some(CompletionOptions {
+                    trigger_characters: Some(vec![":".into(), ".".into()]),
+                    ..Default::default()
+                }),
                 hover_provider: Some(HoverProviderCapability::Simple(true)),
                 definition_provider: Some(OneOf::Left(true)),
-                completion_provider: Some(tower_lsp::lsp_types::CompletionOptions {
-                    trigger_characters: Some(vec!['.'.to_string(), ':'.to_string()]),
-                    ..Default::default()
-                }),
-                signature_help_provider: Some(tower_lsp::lsp_types::SignatureHelpOptions {
-                    trigger_characters: Some(vec!['('.to_string(), ','.to_string()]),
-                    retrigger_characters: Some(vec![','.to_string()]),
-                    ..Default::default()
-                }),
                 ..Default::default()
             },
+            server_info: Some(ServerInfo {
+                name: "aster-lsp".to_string(),
+                version: Some("0.1.0".to_string()),
+            }),
         })
     }
 
     async fn initialized(&self, _: InitializedParams) {
+        let board = self
+            .active_board
+            .get("target")
+            .map(|b| b.clone())
+            .unwrap_or_else(|| "native".to_string());
         self.client
             .log_message(
                 MessageType::INFO,
-                "aster-lsp ready (diagnostics + formatting + hover + goto-def)",
+                format!("Aster LSP ready (target: {})", board),
             )
             .await;
-    }
-
-    async fn shutdown(&self) -> Result<()> {
-        Ok(())
     }
 
     async fn did_open(&self, params: DidOpenTextDocumentParams) {
         let uri = params.text_document.uri;
         let text = params.text_document.text;
-        self.docs.insert(uri.clone(), text.clone());
-        self.analyze_and_publish(uri, text).await;
+        let version = params.text_document.version;
+        self.documents.insert(
+            uri.clone(),
+            DocumentState {
+                text: text.clone(),
+                version,
+            },
+        );
+        self.analyze_and_publish(uri, &text, version).await;
     }
 
     async fn did_change(&self, params: DidChangeTextDocumentParams) {
         let uri = params.text_document.uri;
+        let version = params.text_document.version;
         if let Some(change) = params.content_changes.into_iter().last() {
-            self.docs.insert(uri.clone(), change.text.clone());
-            self.analyze_and_publish(uri, change.text).await;
-        }
-    }
-
-    async fn did_close(&self, params: DidCloseTextDocumentParams) {
-        let uri = params.text_document.uri;
-        self.docs.remove(&uri);
-        self.client.publish_diagnostics(uri, Vec::new(), None).await;
-    }
-
-    async fn formatting(
-        &self,
-        params: DocumentFormattingParams,
-    ) -> Result<Option<Vec<TextEdit>>> {
-        let uri = params.text_document.uri;
-        match self.docs.get(&uri) {
-            Some(content) => Ok(format_content(&content)),
-            None => Ok(None),
-        }
-    }
-
-    async fn hover(&self, params: HoverParams) -> Result<Option<Hover>> {
-        let uri = params.text_document_position_params.text_document.uri;
-        let pos = params.text_document_position_params.position;
-        let content = match self.docs.get(&uri) {
-            Some(c) => c.clone(),
-            None => return Ok(None),
-        };
-        // LSP Position (line, UTF-16 char) -> byte offset. For our small
-        // files with ASCII content, character == byte on the same line.
-        let mut byte_offset = 0usize;
-        let mut cur_line = 0u32;
-        let mut cur_char = 0u32;
-        for (i, c) in content.char_indices() {
-            if cur_line == pos.line && cur_char >= pos.character {
-                byte_offset = i;
-                break;
-            }
-            if cur_line > pos.line {
-                byte_offset = i;
-                break;
-            }
-            if c == '\n' {
-                cur_line += 1;
-                cur_char = 0;
-            } else {
-                cur_char += c.len_utf16() as u32;
-            }
-            byte_offset = i + c.len_utf8();
-        }
-        match hover_at(&content, byte_offset) {
-            Some((md, s, e)) => {
-                let start = byte_to_position(&content, s);
-                let end = byte_to_position(&content, e);
-                Ok(Some(Hover {
-                    contents: HoverContents::Markup(MarkupContent {
-                        kind: MarkupKind::Markdown,
-                        value: md,
-                    }),
-                    range: Some(tower_lsp::lsp_types::Range { start, end }),
-                }))
-            }
-            None => Ok(None),
+            self.documents.insert(
+                uri.clone(),
+                DocumentState {
+                    text: change.text.clone(),
+                    version,
+                },
+            );
+            self.analyze_and_publish(uri, &change.text, version).await;
         }
     }
 
     async fn completion(&self, params: CompletionParams) -> Result<Option<CompletionResponse>> {
-        let uri = params.text_document_position.text_document.uri;
-        let pos = params.text_document_position.position;
-        let content = match self.docs.get(&uri) {
-            Some(c) => c.clone(),
-            None => return Ok(None),
-        };
-        let byte_offset = position_to_byte(&content, pos.line, pos.character);
-        let items = crate::autocomplete::completions_at(&content, byte_offset);
+        let uri = &params.text_document_position.text_document.uri;
+        let board = self
+            .active_board
+            .get("target")
+            .map(|b| b.clone())
+            .unwrap_or_else(|| "native".to_string());
+
+        let mut items = vec![
+            CompletionItem::new_simple("fn".into(), "Function declaration (ফাংশন)".into()),
+            CompletionItem::new_simple("ফাংশন".into(), "Bangla function declaration".into()),
+            CompletionItem::new_simple("let".into(), "Variable binding (ধরি)".into()),
+            CompletionItem::new_simple("ধরি".into(), "Bangla variable binding".into()),
+            CompletionItem::new_simple("if".into(), "Conditional branch (যদি)".into()),
+            CompletionItem::new_simple("যদি".into(), "Bangla conditional branch".into()),
+            CompletionItem::new_simple("return".into(), "Return value (ফেরত)".into()),
+            CompletionItem::new_simple("ফেরত".into(), "Bangla return value".into()),
+            CompletionItem::new_simple("gfx::init_window".into(), "Initialize Raylib 2D/3D window".into()),
+            CompletionItem::new_simple("math::sin".into(), "Builtin sine function".into()),
+            CompletionItem::new_simple("gpio::write".into(), format!("MCU digital pin write [{}]", board)),
+            CompletionItem::new_simple("onnx::run".into(), "Run ONNX inference session".into()),
+            CompletionItem::new_simple("snn::step".into(), "Advance SNN timestep".into()),
+        ];
+
+        if let Some(doc) = self.documents.get(uri) {
+            for line in doc.text.lines() {
+                let trimmed = line.trim();
+                for prefix in ["fn ", "ফাংশন ", "let ", "ধরি "] {
+                    if let Some(rest) = trimmed.strip_prefix(prefix) {
+                        let ident: String = rest
+                            .chars()
+                            .take_while(|c| c.is_alphanumeric() || *c == '_')
+                            .collect();
+                        if !ident.is_empty() {
+                            items.push(CompletionItem::new_simple(
+                                ident,
+                                format!("Local symbol (v{})", doc.version),
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+
         Ok(Some(CompletionResponse::Array(items)))
     }
 
-    async fn signature_help(&self, params: SignatureHelpParams) -> Result<Option<SignatureHelp>> {
-        let uri = params.text_document_position_params.text_document.uri;
+    async fn hover(&self, params: HoverParams) -> Result<Option<Hover>> {
+        let uri = &params.text_document_position_params.text_document.uri;
         let pos = params.text_document_position_params.position;
-        let content = match self.docs.get(&uri) {
-            Some(c) => c.clone(),
-            None => return Ok(None),
-        };
-        let byte_offset = position_to_byte(&content, pos.line, pos.character);
-        Ok(signature_help(&content, byte_offset))
+        let board = self
+            .active_board
+            .get("target")
+            .map(|b| b.clone())
+            .unwrap_or_else(|| "native".to_string());
+
+        if let Some(doc) = self.documents.get(uri) {
+            let line_text = doc.text.lines().nth(pos.line as usize).unwrap_or("");
+            let info = format!(
+                "**Aster Target:** `{}` | **Doc v{}** (Line {})\n```aster\n{}\n```",
+                board,
+                doc.version,
+                pos.line + 1,
+                line_text.trim()
+            );
+            return Ok(Some(Hover {
+                contents: HoverContents::Markup(MarkupContent {
+                    kind: MarkupKind::Markdown,
+                    value: info,
+                }),
+                range: None,
+            }));
+        }
+        Ok(None)
     }
 
-    async fn goto_definition(
-        &self,
-        params: GotoDefinitionParams,
-    ) -> Result<Option<GotoDefinitionResponse>> {
-        let uri = params.text_document_position_params.text_document.uri;
-        let pos = params.text_document_position_params.position;
-        let content = match self.docs.get(&uri) {
-            Some(c) => c.clone(),
-            None => return Ok(None),
-        };
-        // Same byte-offset computation as hover.
-        let mut byte_offset = 0usize;
-        let mut cur_line = 0u32;
-        let mut cur_char = 0u32;
-        for (i, c) in content.char_indices() {
-            if cur_line == pos.line && cur_char >= pos.character {
-                byte_offset = i;
-                break;
-            }
-            if cur_line > pos.line {
-                byte_offset = i;
-                break;
-            }
-            if c == '\n' {
-                cur_line += 1;
-                cur_char = 0;
-            } else {
-                cur_char += c.len_utf16() as u32;
-            }
-            byte_offset = i + c.len_utf8();
-        }
-        match location_at(&content, byte_offset, &uri) {
-            Some(loc) => Ok(Some(GotoDefinitionResponse::Scalar(loc))),
-            None => Ok(None),
-        }
+    async fn shutdown(&self) -> Result<()> {
+        Ok(())
     }
 }
 
-fn position_to_byte(content: &str, line: u32, character: u32) -> usize {
-    let mut cur_line = 0u32;
-    let mut cur_char = 0u32;
-    let mut offset = 0usize;
-    for (i, c) in content.char_indices() {
-        if cur_line == line && cur_char >= character {
-            return i;
+impl AsterBackend {
+    async fn analyze_and_publish(&self, uri: Url, source: &str, version: i32) {
+        let mut diagnostics = Vec::new();
+        let board = self
+            .active_board
+            .get("target")
+            .map(|b| b.clone())
+            .unwrap_or_else(|| "native".to_string());
+
+        // অস্থায়ী ফাইলে কোড লিখে asterc দিয়ে চেক করুন (যদি PATH-এ বা target/release-এ থাকে)
+        let temp_file = std::env::temp_dir().join("aster_lsp_check.aster");
+        if std::fs::write(&temp_file, source).is_ok() {
+            let asterc_bin = if std::path::Path::new("target/release/asterc.exe").exists() {
+                "target/release/asterc.exe"
+            } else {
+                "asterc"
+            };
+
+            if let Ok(output) = Command::new(asterc_bin)
+                .arg(&temp_file)
+                .arg("--check")
+                .output()
+            {
+                if !output.status.success() {
+                    let stderr = String::from_utf8_lossy(&output.stderr);
+                    let first_err = stderr
+                        .lines()
+                        .find(|l| !l.trim().is_empty())
+                        .unwrap_or("Aster compilation error");
+                    diagnostics.push(Diagnostic {
+                        range: Range::new(Position::new(0, 0), Position::new(0, 1)),
+                        severity: Some(DiagnosticSeverity::ERROR),
+                        source: Some("asterc".into()),
+                        message: first_err.to_string(),
+                        ..Default::default()
+                    });
+                }
+            }
         }
-        if cur_line > line {
-            return i;
+
+        for (line_idx, line) in source.lines().enumerate() {
+            if line.contains("panic!") && board != "native" {
+                diagnostics.push(Diagnostic {
+                    range: Range::new(
+                        Position::new(line_idx as u32, 0),
+                        Position::new(line_idx as u32, line.len() as u32),
+                    ),
+                    severity: Some(DiagnosticSeverity::WARNING),
+                    source: Some("asterc".into()),
+                    message: format!("Avoid raw panic! on MCU target '{}'", board),
+                    ..Default::default()
+                });
+            }
         }
-        if c == '\n' {
-            cur_line += 1;
-            cur_char = 0;
-        } else {
-            cur_char += c.len_utf16() as u32;
-        }
-        offset = i + c.len_utf8();
+
+        self.client
+            .publish_diagnostics(uri, diagnostics, Some(version))
+            .await;
     }
-    offset
 }

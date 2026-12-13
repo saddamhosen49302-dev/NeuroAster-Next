@@ -1,20 +1,13 @@
-[package]
+﻿[package]
 name = "aster-lsp"
-version.workspace = true
-edition.workspace = true
-authors.workspace = true
-license.workspace = true
-repository.workspace = true
-rust-version.workspace = true
-
-[[bin]]
-name = "aster-lsp"
-path = "src/main.rs"
+version = "0.1.0"
+edition = "2021"
 
 [dependencies]
-aster_compiler = { path = "../../compiler" }
-tower-lsp = { workspace = true }
-tokio = { workspace = true }
-serde = { workspace = true }
-serde_json = { workspace = true }
-dashmap = { workspace = true }
+tower-lsp = "0.20"
+tokio = { version = "1", features = ["full"] }
+dashmap = "6"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# আপনার মূল কম্পাইলার লাইব্রেরির সাথে যুক্ত করতে নিচের লাইনটি আনকমেন্ট করুন:
+# aster_compiler = { path = "../../compiler" }

@@ -1,0 +1,17 @@
+fn mqtt_packet_header(packet_type: int, dup: int, qos: int, retain: int) -> int {
+    return ((packet_type & 15) << 4) | ((dup & 1) << 3) | ((qos & 3) << 1) | (retain & 1);
+}
+
+fn mqtt_qos_valid(qos: int) -> int {
+    if qos == 0 || qos == 1 || qos == 2 {
+        return 1;
+    }
+    return 0;
+}
+
+fn mqtt_topic_valid(topic: string) -> int {
+    if strlen(topic) == 0 {
+        return 0;
+    }
+    return 1;
+}

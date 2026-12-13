@@ -1,0 +1,6 @@
+[package]
+name = "aster-http"
+version = "0.1.0"
+description = "Zero-alloc HTTP/1.1 status, method & header code helpers for Aster (Host & MCU)"
+license = "MIT"
+targets = ["native", "wasm", "rp2040", "esp32", "stm32", "avr"]

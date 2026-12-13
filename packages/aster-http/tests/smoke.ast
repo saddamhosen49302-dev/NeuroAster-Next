@@ -1,0 +1,7 @@
+fn main() -> int {
+    if http_ok_status(200) == 1 && http_is_redirect(302) == 1 && http_is_error(500) == 1 {
+        print_int(200);
+        return 0;
+    }
+    return -1;
+}

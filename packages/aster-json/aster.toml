@@ -1,0 +1,6 @@
+[package]
+name = "aster-json"
+version = "0.1.0"
+description = "Zero-alloc JSON token & structural validator for edge/IoT/AI payloads"
+license = "MIT"
+targets = ["native", "wasm", "rp2040", "esp32", "stm32", "avr"]

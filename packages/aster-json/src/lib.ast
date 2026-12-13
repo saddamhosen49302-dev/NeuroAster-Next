@@ -1,0 +1,19 @@
+fn json_is_object_open(ch: int) -> int {
+    if ch == 123 { return 1; }
+    return 0;
+}
+
+fn json_is_object_close(ch: int) -> int {
+    if ch == 125 { return 1; }
+    return 0;
+}
+
+fn json_is_array_open(ch: int) -> int {
+    if ch == 91 { return 1; }
+    return 0;
+}
+
+fn json_is_array_close(ch: int) -> int {
+    if ch == 93 { return 1; }
+    return 0;
+}
