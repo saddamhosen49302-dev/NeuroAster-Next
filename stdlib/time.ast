@@ -1,0 +1,18 @@
+fn aster_time_now_ms() -> int;
+fn aster_time_sleep_ms(ms: int) -> unit;
+
+fn time_now_ms() -> int {
+    return aster_time_now_ms();
+}
+
+fn time_sleep_ms(ms: int) -> unit {
+    aster_time_sleep_ms(ms);
+}
+
+fn time_elapsed_ms(start_ms: int) -> int {
+    let now = aster_time_now_ms();
+    if now >= start_ms {
+        return now - start_ms;
+    }
+    return 0;
+}

@@ -1,0 +1,10 @@
+fn opt_some_int(v: int) -> int { return v; }
+fn opt_none_int() -> int { return -1; }
+fn opt_is_some(code: int) -> bool { return code >= 0; }
+fn opt_is_none(code: int) -> bool { return code < 0; }
+fn opt_unwrap_or_int(val: int, is_present: bool, fallback: int) -> int {
+    if is_present {
+        return val;
+    }
+    return fallback;
+}

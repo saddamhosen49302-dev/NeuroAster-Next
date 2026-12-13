@@ -1,0 +1,9 @@
+fn res_ok_code() -> int { return 0; }
+fn res_err_code(err_id: int) -> int {
+    if err_id == 0 {
+        return 1;
+    }
+    return err_id;
+}
+fn res_is_ok(code: int) -> bool { return code == 0; }
+fn res_is_err(code: int) -> bool { return code != 0; }
