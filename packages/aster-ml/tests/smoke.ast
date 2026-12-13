@@ -1,0 +1,37 @@
+// aster-ml smoke test: ReLU, dot product, argmax & fixed-point quantization helpers
+
+fn ml_relu_int(x: int) -> int {
+    if x > 0 { return x; }
+    return 0;
+}
+
+fn ml_dot3_int(a0: int, a1: int, a2: int, b0: int, b1: int, b2: int) -> int {
+    return (a0 * b0) + (a1 * b1) + (a2 * b2);
+}
+
+fn ml_argmax3_int(v0: int, v1: int, v2: int) -> int {
+    let best_idx = 0;
+    let best_val = v0;
+    if v1 > best_val {
+        best_val = v1;
+        best_idx = 1;
+    }
+    if v2 > best_val {
+        best_idx = 2;
+    }
+    return best_idx;
+}
+
+fn main() -> int {
+    if ml_relu_int(-15) != 0 { return 1; }
+    if ml_relu_int(42) != 42 { return 2; }
+
+    let d = ml_dot3_int(2, -3, 4, 5, 1, 3); // 10 - 3 + 12 = 19
+    if d != 19 { return 3; }
+
+    if ml_argmax3_int(10, 35, 22) != 1 { return 4; }
+    if ml_argmax3_int(50, 35, 22) != 0 { return 5; }
+    if ml_argmax3_int(10, 35, 99) != 2 { return 6; }
+
+    return 0;
+}

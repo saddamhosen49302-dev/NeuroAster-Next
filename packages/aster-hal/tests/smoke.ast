@@ -1,0 +1,34 @@
+// aster-hal smoke test: GPIO pin mode, PWM duty clamping & UART baud validation
+
+fn hal_pin_mode_input() -> int { return 0; }
+fn hal_pin_mode_output() -> int { return 1; }
+fn hal_pin_mode_pwm() -> int { return 2; }
+
+fn hal_is_valid_pin(pin: int) -> bool {
+    return pin >= 0 && pin <= 48;
+}
+
+fn hal_clamp_pwm_duty(duty: int) -> int {
+    if duty < 0 { return 0; }
+    if duty > 255 { return 255; }
+    return duty;
+}
+
+fn hal_is_standard_baud(baud: int) -> bool {
+    return baud == 9600 || baud == 19200 || baud == 38400 || baud == 57600 || baud == 115200;
+}
+
+fn main() -> int {
+    if !hal_is_valid_pin(13) { return 1; }
+    if hal_is_valid_pin(-1) { return 2; }
+    if hal_is_valid_pin(64) { return 3; }
+
+    if hal_clamp_pwm_duty(-20) != 0 { return 4; }
+    if hal_clamp_pwm_duty(128) != 128 { return 5; }
+    if hal_clamp_pwm_duty(300) != 255 { return 6; }
+
+    if !hal_is_standard_baud(115200) { return 7; }
+    if hal_is_standard_baud(12345) { return 8; }
+
+    return 0;
+}
