@@ -1,0 +1,6 @@
+[package]
+name = "aster-net"
+version = "0.1.0"
+description = "Zero-alloc TCP/UDP socket wrappers, IPv4 & WebSocket framing helpers for Aster"
+license = "MIT"
+targets = ["native", "wasm", "rp2040", "esp32", "stm32", "avr"]

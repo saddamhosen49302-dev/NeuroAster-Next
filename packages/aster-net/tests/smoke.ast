@@ -1,0 +1,22 @@
+fn is_valid_port(port: int) -> bool {
+    return port >= 1 && port <= 65535;
+}
+
+fn ws_frame_header(fin: bool, opcode: int) -> int {
+    let fin_bit = if fin { 128 } else { 0 };
+    return fin_bit | (opcode & 15);
+}
+
+fn main() -> int {
+    if !is_valid_port(8080) {
+        return 1;
+    }
+    if is_valid_port(70000) {
+        return 2;
+    }
+    // FIN=true (0x80) + Text opcode (0x01) = 0x81 (129)
+    if ws_frame_header(true, 1) != 129 {
+        return 3;
+    }
+    return 0;
+}

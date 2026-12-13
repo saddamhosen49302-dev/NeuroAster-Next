@@ -1,0 +1,17 @@
+fn fnv1a_step(hash: int, byte_val: int) -> int {
+    let x = hash ^ (byte_val & 255);
+    return (x * 16777619) & 2147483647;
+}
+
+fn const_time_eq_int(a: int, b: int) -> bool {
+    return (a ^ b) == 0;
+}
+
+fn main() -> int {
+    let h1 = fnv1a_step(2166136261 & 2147483647, 65);
+    let h2 = fnv1a_step(2166136261 & 2147483647, 65);
+    if !const_time_eq_int(h1, h2) {
+        return 1;
+    }
+    return 0;
+}

@@ -1,0 +1,48 @@
+// aster-crypto: Cryptographic primitives & encoding utilities
+
+fn aster_crypto_sha256_hex(input: string) -> string;
+fn aster_crypto_hmac_sha256_hex(key: string, msg: string) -> string;
+fn aster_crypto_base64_encode(input: string) -> string;
+fn aster_crypto_base64_decode(b64: string) -> string;
+fn aster_crypto_random_bytes(buf: *int, len: int) -> int;
+
+// FNV-1a 32-bit fast non-cryptographic checksum
+fn fnv1a_step(hash: int, byte_val: int) -> int {
+    let x = hash ^ (byte_val & 255);
+    return (x * 16777619) & 2147483647;
+}
+
+// Constant-time integer tag comparison (prevents timing side-channels)
+fn const_time_eq_int(a: int, b: int) -> bool {
+    return (a ^ b) == 0;
+}
+
+// Base64 character validation
+fn is_valid_base64_char(ch: int) -> bool {
+    if ch >= 65 && ch <= 90 { return true; }   // 'A'..'Z'
+    if ch >= 97 && ch <= 122 { return true; }  // 'a'..'z'
+    if ch >= 48 && ch <= 57 { return true; }   // '0'..'9'
+    if ch == 43 || ch == 47 || ch == 61 { return true; } // '+', '/', '='
+    return false;
+}
+
+// SHA-256 hex digest length check (64 hex chars = 256 bits)
+fn is_valid_sha256_hex_len(len: int) -> bool {
+    return len == 64;
+}
+
+fn sha256_hex(input: string) -> string {
+    return aster_crypto_sha256_hex(input);
+}
+
+fn hmac_sha256_hex(key: string, msg: string) -> string {
+    return aster_crypto_hmac_sha256_hex(key, msg);
+}
+
+fn base64_encode(input: string) -> string {
+    return aster_crypto_base64_encode(input);
+}
+
+fn base64_decode(b64: string) -> string {
+    return aster_crypto_base64_decode(b64);
+}

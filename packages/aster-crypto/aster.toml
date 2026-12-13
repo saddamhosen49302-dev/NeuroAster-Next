@@ -1,0 +1,6 @@
+[package]
+name = "aster-crypto"
+version = "0.1.0"
+description = "Zero-alloc hashing, Base64 & constant-time crypto helpers for Aster (Host & MCU)"
+license = "MIT"
+targets = ["native", "wasm", "rp2040", "esp32", "stm32", "avr"]

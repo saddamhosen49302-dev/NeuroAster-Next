@@ -1,0 +1,61 @@
+// aster-net: TCP/UDP Socket & Network Protocol Helpers
+
+fn aster_net_tcp_connect(host: string, port: int) -> int;
+fn aster_net_tcp_listen(port: int, backlog: int) -> int;
+fn aster_net_tcp_accept(listener_fd: int) -> int;
+fn aster_net_tcp_send(fd: int, data: string) -> int;
+fn aster_net_tcp_recv(fd: int, max_bytes: int) -> string;
+fn aster_net_tcp_close(fd: int) -> unit;
+fn aster_net_udp_bind(port: int) -> int;
+
+struct TcpStream {
+    fd: int,
+}
+
+impl TcpStream {
+    fn is_connected(self: &TcpStream) -> bool {
+        return self.fd >= 0;
+    }
+
+    fn send(self: &TcpStream, data: string) -> int {
+        if self.fd < 0 {
+            return -1;
+        }
+        return aster_net_tcp_send(self.fd, data);
+    }
+
+    fn recv(self: &TcpStream, max_bytes: int) -> string {
+        return aster_net_tcp_recv(self.fd, max_bytes);
+    }
+
+    fn close(self: &mut TcpStream) -> unit {
+        if self.fd >= 0 {
+            aster_net_tcp_close(self.fd);
+            self.fd = -1;
+        }
+    }
+}
+
+fn tcp_connect(host: string, port: int) -> TcpStream {
+    let fd = aster_net_tcp_connect(host, port);
+    return TcpStream { fd: fd };
+}
+
+// Network validation & framing helpers
+fn is_valid_port(port: int) -> bool {
+    return port >= 1 && port <= 65535;
+}
+
+fn is_privileged_port(port: int) -> bool {
+    return port >= 1 && port <= 1023;
+}
+
+fn ipv4_pack(a: int, b: int, c: int, d: int) -> int {
+    return ((a & 255) << 24) | ((b & 255) << 16) | ((c & 255) << 8) | (d & 255);
+}
+
+// WebSocket first header byte (FIN + opcode: 1=Text, 2=Binary, 8=Close, 9=Ping, 10=Pong)
+fn ws_frame_header(fin: bool, opcode: int) -> int {
+    let fin_bit = if fin { 128 } else { 0 };
+    return fin_bit | (opcode & 15);
+}
