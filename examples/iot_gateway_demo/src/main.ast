@@ -1,0 +1,21 @@
+fn main() -> int {
+    // 1. I2C সেন্সর (MPU6050 / BME280) ঠিকানা ও তাপমাত্রা রূপান্তর
+    let imu_ok = i2c_addr_valid(mpu6050_default_addr());
+    let env_ok = i2c_addr_valid(bme280_default_addr());
+    let temp_c100 = raw_to_centi_c(294, 1, 10);
+
+    // 2. JSON ওপেনিং/ক্লোজিং টোকেন যাচাই
+    let json_ok = json_is_object_open(123) + json_is_object_close(125);
+
+    // 3. MQTT QoS ও টপিক ভ্যালিডেশন
+    let mqtt_ok = mqtt_qos_valid(1) + mqtt_topic_valid("aster/bhuapur/gateway-01");
+
+    // 4. HTTP গেটওয়ে স্ট্যাটাস চেক
+    let http_ok = http_ok_status(200);
+
+    if imu_ok == 1 && env_ok == 1 && json_ok == 2 && mqtt_ok == 2 && http_ok == 1 && temp_c100 == 2940 {
+        print_int(temp_c100);
+        return 0;
+    }
+    return -1;
+}

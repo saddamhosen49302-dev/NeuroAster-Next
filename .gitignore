@@ -195,3 +195,7 @@ RELEASE_BENCHMARK_REPORT.md
 
 # Vendored native libraries (e.g. Raylib)
 third_party/
+editors/vscode-aster/node_modules/
+editors/vscode-aster/out/
+editors/vscode-aster/*.vsix
+build_web/

@@ -1,0 +1,26 @@
+[
+    {
+        "name":  "aster-http",
+        "version":  "0.1.0",
+        "sha256":  "d454992d6f71bd4a464003bb84f9d4ada0a110c051efbf60b2e4c622d1e70e5a",
+        "source":  "packages/aster-http/src/lib.ast"
+    },
+    {
+        "name":  "aster-json",
+        "version":  "0.1.0",
+        "sha256":  "9d54d50f4240aa76824ff59fbf312e6e5f2c69901d9d05bbf71cab3fb392aaa0",
+        "source":  "packages/aster-json/src/lib.ast"
+    },
+    {
+        "name":  "aster-mqtt",
+        "version":  "0.1.0",
+        "sha256":  "4174221a705816a4b07b9464e2c0b18bbe09c5b287d52eac7fe6bc2d4229b8dd",
+        "source":  "packages/aster-mqtt/src/lib.ast"
+    },
+    {
+        "name":  "aster-sensors-bus",
+        "version":  "0.1.0",
+        "sha256":  "ee48996b0f6fab014b592e9965c89da7a4423cfa4736eaf2c8a91f20c63a41c3",
+        "source":  "packages/aster-sensors-bus/src/lib.ast"
+    }
+]

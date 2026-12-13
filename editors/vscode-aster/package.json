@@ -1,15 +1,21 @@
-﻿{
-  "name": "aster-lang",
-  "displayName": "Aster Language (Bangla & English)",
-  "description": "Syntax highlighting and language configuration for Aster (.ast / .aster)",
+{
+  "name": "vscode-aster",
+  "displayName": "Aster Language & MCU Studio",
   "version": "0.1.0",
-  "publisher": "neuroaster",
   "engines": {
     "vscode": "^1.85.0"
   },
   "categories": [
     "Programming Languages"
   ],
+  "activationEvents": [
+    "onLanguage:aster"
+  ],
+  "main": "./out/extension.js",
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
   "contributes": {
     "languages": [
       {
@@ -19,7 +25,6 @@
           "aster"
         ],
         "extensions": [
-          ".ast",
           ".aster"
         ],
         "configuration": "./language-configuration.json"
@@ -31,6 +36,29 @@
         "scopeName": "source.aster",
         "path": "./syntaxes/aster.tmLanguage.json"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "Aster Compiler",
+      "properties": {
+        "aster.lsp.path": {
+          "type": "string",
+          "default": "aster-lsp",
+          "description": "Path to the aster-lsp binary"
+        },
+        "aster.target.board": {
+          "type": "string",
+          "default": "native",
+          "description": "Active target board from 53 supported chips (e.g., esp32, rp2040, esp32c3, pic)"
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.3.0"
   }
 }

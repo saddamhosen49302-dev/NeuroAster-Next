@@ -1,0 +1,10 @@
+[package]
+name = "iot-gateway-demo"
+version = "0.1.0"
+entry = "src/main.ast"
+
+[dependencies]
+aster-http = "0.1.0"
+aster-json = "0.1.0"
+aster-mqtt = "0.1.0"
+aster-sensors-bus = "0.1.0"

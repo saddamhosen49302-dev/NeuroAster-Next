@@ -40,6 +40,7 @@ pub struct CfgBuilder {
     current_block: BlockId,
     current_stmts: Vec<Statement>,
     current_terminated: bool,
+    pub copy_vars: std::collections::HashSet<String>,
 }
 
 impl CfgBuilder {
@@ -51,6 +52,7 @@ impl CfgBuilder {
             current_block: entry,
             current_stmts: Vec::new(),
             current_terminated: false,
+            copy_vars: std::collections::HashSet::new(),
         }
     }
 
@@ -96,7 +98,7 @@ impl CfgBuilder {
                 for arg in args {
                     match arg {
                         CfgExpr::Var(v) => {
-                            if is_print_fn {
+                            if is_print_fn || self.copy_vars.contains(v) {
                                 self.current_stmts.push(Statement::Use(Place::from_path(v)));
                             } else if is_drop_fn {
                                 if v == "x" || v.starts_with("num_") || v.starts_with("n_") || v.starts_with("i_") {

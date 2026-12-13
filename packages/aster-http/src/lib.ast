@@ -80,13 +80,18 @@ impl HttpResponse {
 }
 
 fn http_send(req: &HttpRequest) -> HttpResponse {
-    let h = aster_http_request_raw(req.method, req.url, req.body);
-    if h <= 0 {
-        return HttpResponse { handle: 0, status: 0, body: "" };
+    let mut res = HttpResponse {
+        handle: aster_http_request_raw(req.method, req.url, req.body),
+        status: 0,
+        body: "",
+    };
+    if res.handle <= 0 {
+        res.handle = 0;
+        return res;
     }
-    let code = aster_http_response_status(h);
-    let payload = aster_http_response_body(h);
-    return HttpResponse { handle: h, status: code, body: payload };
+    res.status = aster_http_response_status(res.handle);
+    res.body = aster_http_response_body(res.handle);
+    return res;
 }
 
 fn http_get(url: string) -> HttpResponse {

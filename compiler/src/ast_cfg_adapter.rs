@@ -15,6 +15,131 @@ fn field_path_from_expr(expr: &Expr) -> Option<String> {
     }
 }
 
+fn is_copy_type_name(name: &str) -> bool {
+    matches!(
+        name.trim(),
+        "int" | "i64" | "i32" | "isize" | "uint" | "u64" | "u32" | "usize"
+            | "bool" | "float" | "f64" | "f32" | "char" | "unit" | "()"
+    )
+}
+
+fn is_copy_ast_ty(ty: &crate::ast::ty::Ty) -> bool {
+    let rendered = format!("{:?}", ty);
+    for prim in ["Int", "Bool", "Float", "F32", "Char", "Unit"] {
+        if rendered.contains(prim) && !rendered.contains("String") && !rendered.contains("Struct") && !rendered.contains("Ref") {
+            return true;
+        }
+    }
+    false
+}
+
+fn name_looks_copy(name: &str) -> bool {
+    let low = name.to_ascii_lowercase();
+    is_copy_type_name(&low)
+        || low.ends_with(".handle")
+        || low.ends_with(".status")
+        || low.ends_with(".code")
+        || low.ends_with(".id")
+        || low.ends_with(".fd")
+        || low.ends_with(".len")
+        || low.ends_with(".count")
+        || low.contains("status")
+        || low.contains("code")
+        || low.contains("handle")
+        || low.contains("len")
+        || low.contains("count")
+        || low.contains("is_")
+}
+
+fn expr_is_copy(expr: &Expr, copy_vars: &std::collections::HashSet<String>) -> bool {
+    let kind_dbg = format!("{:?}", expr.kind);
+    if kind_dbg.starts_with("Int(")
+        || kind_dbg.starts_with("Float(")
+        || kind_dbg.starts_with("Bool(")
+        || kind_dbg.starts_with("Char(")
+        || kind_dbg.starts_with("Literal(")
+    {
+        return true;
+    }
+
+    match &expr.kind {
+        ExprKind::Path(parts) if parts.len() == 1 => {
+            copy_vars.contains(&parts[0]) || name_looks_copy(&parts[0])
+        }
+        ExprKind::Field { .. } => {
+            if let Some(p) = field_path_from_expr(expr) {
+                copy_vars.contains(&p) || name_looks_copy(&p)
+            } else {
+                false
+            }
+        }
+        ExprKind::Paren(inner) => expr_is_copy(inner, copy_vars),
+        ExprKind::Unary { expr: inner, .. } => expr_is_copy(inner, copy_vars),
+        ExprKind::Binary { op, left, right } => {
+            let op_s = format!("{:?}", op);
+            if op_s.contains("Eq") || op_s.contains("Ne") || op_s.contains("Lt") || op_s.contains("Gt") || op_s.contains("And") || op_s.contains("Or") {
+                return true;
+            }
+            expr_is_copy(left, copy_vars) && expr_is_copy(right, copy_vars)
+        }
+        ExprKind::Call { callee, .. } => {
+            if let Some(name) = field_path_from_expr(callee) {
+                name_looks_copy(&name)
+            } else {
+                false
+            }
+        }
+        _ => false,
+    }
+}
+
+fn collect_copy_vars_from_block(block: &Block, copy_vars: &mut std::collections::HashSet<String>) {
+    for stmt in &block.stmts {
+        match &stmt.kind {
+            StmtKind::Let { name, ty, init, .. } => {
+                let mut is_cp = ty.as_ref().map(is_copy_ast_ty).unwrap_or(false);
+                if !is_cp {
+                    if let Some(init_expr) = init {
+                        is_cp = expr_is_copy(init_expr, copy_vars);
+                        // স্ট্রাক্ট লিটারাল ইনিশিয়ালাইজার হলে কপি ফিল্ডগুলো (যেমন res.handle) যুক্ত করা
+                        let init_dbg = format!("{:?}", init_expr);
+                        for field_tag in ["handle", "status", "code", "id", "fd", "len", "count"] {
+                            if init_dbg.contains(field_tag) {
+                                copy_vars.insert(format!("{}.{}", name, field_tag));
+                            }
+                        }
+                    }
+                }
+                if is_cp {
+                    copy_vars.insert(name.clone());
+                }
+            }
+            StmtKind::While { body, .. } | StmtKind::ForRange { body, .. } => {
+                collect_copy_vars_from_block(body, copy_vars);
+            }
+            StmtKind::Expr(expr) => collect_copy_vars_from_expr(expr, copy_vars),
+            _ => {}
+        }
+    }
+    if let Some(tail) = &block.tail {
+        collect_copy_vars_from_expr(tail, copy_vars);
+    }
+}
+
+fn collect_copy_vars_from_expr(expr: &Expr, copy_vars: &mut std::collections::HashSet<String>) {
+    match &expr.kind {
+        ExprKind::If { then_block, else_branch, .. } => {
+            collect_copy_vars_from_block(then_block, copy_vars);
+            if let Some(eb) = else_branch {
+                collect_copy_vars_from_expr(eb, copy_vars);
+            }
+        }
+        ExprKind::Block(b) => collect_copy_vars_from_block(b, copy_vars),
+        ExprKind::Paren(inner) => collect_copy_vars_from_expr(inner, copy_vars),
+        _ => {}
+    }
+}
+
 fn lower_block(block: &Block) -> Vec<CfgAstNode> {
     let mut out = Vec::new();
     for stmt in &block.stmts {
@@ -992,7 +1117,16 @@ pub fn verify_file_nll(file: &File, collector: &mut Collector) {
             }
             ItemKind::Fn(fn_sig) => {
                 let root_nodes = lower_block(&fn_sig.body);
-                let cfg = CfgBuilder::new().build(&root_nodes);
+                let mut copy_vars = std::collections::HashSet::new();
+                for (p_name, p_ty) in &fn_sig.params {
+                    if is_copy_ast_ty(p_ty) {
+                        copy_vars.insert(p_name.clone());
+                    }
+                }
+                collect_copy_vars_from_block(&fn_sig.body, &mut copy_vars);
+                let mut cfg_builder = CfgBuilder::new();
+                cfg_builder.copy_vars = copy_vars;
+                let cfg = cfg_builder.build(&root_nodes);
                 if let Err(msg) = cfg.check_borrows() {
                     collector.emit(Diagnostic::error(msg, fn_sig.body.span));
                 }

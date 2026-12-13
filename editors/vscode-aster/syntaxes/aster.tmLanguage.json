@@ -1,114 +1,36 @@
-﻿{
-  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
-  "name": "Aster",
+{
   "scopeName": "source.aster",
   "patterns": [
-    { "include": "#comments" },
-    { "include": "#strings" },
-    { "include": "#keywords" },
-    { "include": "#types" },
-    { "include": "#constants" },
-    { "include": "#functions" },
-    { "include": "#modules" },
-    { "include": "#numbers" },
-    { "include": "#operators" }
-  ],
-  "repository": {
-    "comments": {
+    {
+      "name": "comment.line.double-slash.aster",
+      "match": "//.*$"
+    },
+    {
+      "name": "string.quoted.double.aster",
+      "begin": "\"",
+      "end": "\"",
       "patterns": [
         {
-          "name": "comment.line.double-slash.aster",
-          "match": "//.*$"
-        },
-        {
-          "name": "comment.block.aster",
-          "begin": "/\\*",
-          "end": "\\*/"
+          "name": "constant.character.escape.aster",
+          "match": "\\\\."
         }
       ]
     },
-    "strings": {
-      "patterns": [
-        {
-          "name": "string.quoted.double.aster",
-          "begin": "\"",
-          "end": "\"",
-          "patterns": [
-            {
-              "name": "constant.character.escape.aster",
-              "match": "\\\\."
-            }
-          ]
-        }
-      ]
+    {
+      "name": "keyword.control.aster",
+      "match": "\\b(fn|let|mut|if|else|while|for|match|return|struct|enum|import|ফাংশন|ধরি|পরিবর্তনীয়|যদি|নতুবা|যতক্ষণ|জন্য|মিল|ফেরত|গঠন|আমদানি)\\b"
     },
-    "keywords": {
-      "patterns": [
-        {
-          "name": "keyword.control.aster",
-          "match": "(?<![\\w\\u0980-\\u09FF])(if|else|while|for|in|return|match|break|continue|যদি|নাহলে|যতক্ষণ|জন্য|মধ্যে|ফেরাও|মিল|থামো|চলো)(?![\\w\\u0980-\\u09FF])"
-        },
-        {
-          "name": "keyword.other.aster",
-          "match": "(?<![\\w\\u0980-\\u09FF])(fn|let|mut|const|pub|mod|import|extern|struct|enum|impl|কাজ|ধরি|পরিবর্তনীয়|ধ্রুবক|প্রকাশ্য|মডিউল|আনয়ন|বাহ্যিক|গঠন)(?![\\w\\u0980-\\u09FF])"
-        }
-      ]
+    {
+      "name": "storage.type.aster",
+      "match": "\\b(i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|str|tensor|পূর্ণসংখ্যা|দশমিক|বুলিয়ান|স্ট্রিং)\\b"
     },
-    "types": {
-      "patterns": [
-        {
-          "name": "storage.type.primitive.aster",
-          "match": "(?<![\\w\\u0980-\\u09FF])(u8|u16|u32|u64|i8|i16|i32|i64|f32|f64|bool|str|void|বাইট|পূর্ণসংখ্যা|দশমিক|বুলিয়ান|শব্দ|শূন্য)(?![\\w\\u0980-\\u09FF])"
-        }
-      ]
+    {
+      "name": "support.function.builtin.aster",
+      "match": "\\b(gfx|math|gpio|uart|spi|i2c|onnx|snn)::[a-zA-Z0-9_]+\\b"
     },
-    "constants": {
-      "patterns": [
-        {
-          "name": "constant.language.aster",
-          "match": "(?<![\\w\\u0980-\\u09FF])(true|false|HIGH|LOW|OUTPUT|INPUT|TOGGLE|সত্য|মিথ্যা|উচ্চ|নিম্ন|আউটপুট|ইনপুট|টগল)(?![\\w\\u0980-\\u09FF])"
-        }
-      ]
-    },
-    "modules": {
-      "patterns": [
-        {
-          "name": "entity.name.namespace.aster",
-          "match": "(?<![\\w\\u0980-\\u09FF])(std|hal|io|math|vec|string|tensor_nn|onnx_runtime)(?=::)"
-        }
-      ]
-    },
-    "functions": {
-      "patterns": [
-        {
-          "name": "entity.name.function.aster",
-          "match": "([a-zA-Z_\\u0980-\\u09FF][\\w\\u0980-\\u09FF]*)(?=\\s*\\()"
-        }
-      ]
-    },
-    "numbers": {
-      "patterns": [
-        {
-          "name": "constant.numeric.hex.aster",
-          "match": "\\b0[xX][0-9a-fA-F_]+\\b"
-        },
-        {
-          "name": "constant.numeric.binary.aster",
-          "match": "\\b0[bB][01_]+\\b"
-        },
-        {
-          "name": "constant.numeric.decimal.aster",
-          "match": "(?<![\\w\\u0980-\\u09FF])([0-9০-৯]+(?:\\.[0-9০-৯]+)?)(?![\\w\\u0980-\\u09FF])"
-        }
-      ]
-    },
-    "operators": {
-      "patterns": [
-        {
-          "name": "keyword.operator.aster",
-          "match": "(->|=>|::|==|!=|<=|>=|&&|\\|\\||[+\\-*/%=<>!&|^~])"
-        }
-      ]
+    {
+      "name": "constant.numeric.aster",
+      "match": "\\b[0-9]+(\\.[0-9]+)?\\b"
     }
-  }
+  ]
 }
