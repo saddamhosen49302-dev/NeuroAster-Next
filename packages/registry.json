@@ -91,6 +91,21 @@
                          "description":  "Zero-alloc TCP/UDP socket wrappers, IPv4 \u0026 WebSocket framing helpers for Aster",
                          "path":  "packages/aster-net",
                          "license":  "MIT"
+                     },
+                     {
+                         "name":  "aster-db",
+                         "version":  "0.1.0",
+                         "path":  "packages/aster-db",
+                         "description":  "Embedded key-value and SQLite database client wrappers \u0026 status helpers for Aster",
+                         "license":  "MIT",
+                         "targets":  [
+                                         "native",
+                                         "wasm",
+                                         "rp2040",
+                                         "esp32",
+                                         "stm32",
+                                         "avr"
+                                     ]
                      }
                  ]
 }

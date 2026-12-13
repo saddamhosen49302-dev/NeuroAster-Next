@@ -1,0 +1,86 @@
+// aster-db: Embedded database connection, KV & SQL query wrappers
+
+fn aster_db_open(path: string) -> int;
+fn aster_db_exec(handle: int, sql: string) -> int;
+fn aster_db_query_int(handle: int, sql: string, default_val: int) -> int;
+fn aster_db_query_str(handle: int, sql: string) -> string;
+fn aster_db_kv_set(handle: int, key: string, val: string) -> int;
+fn aster_db_kv_get(handle: int, key: string) -> string;
+fn aster_db_kv_del(handle: int, key: string) -> int;
+fn aster_db_close(handle: int) -> int;
+
+// DB operation result codes
+fn db_code_ok() -> int { return 0; }
+fn db_code_err() -> int { return -1; }
+fn db_code_not_found() -> int { return -2; }
+
+fn db_is_ok(code: int) -> bool {
+    return code >= 0;
+}
+
+struct DbConnection {
+    handle: int,
+    path: string,
+}
+
+impl DbConnection {
+    fn is_open(self: &DbConnection) -> bool {
+        return self.handle > 0;
+    }
+
+    fn exec(self: &DbConnection, sql: string) -> int {
+        if self.handle <= 0 {
+            return -1;
+        }
+        return aster_db_exec(self.handle, sql);
+    }
+
+    fn query_int(self: &DbConnection, sql: string, default_val: int) -> int {
+        if self.handle <= 0 {
+            return default_val;
+        }
+        return aster_db_query_int(self.handle, sql, default_val);
+    }
+
+    fn query_str(self: &DbConnection, sql: string) -> string {
+        if self.handle <= 0 {
+            return "";
+        }
+        return aster_db_query_str(self.handle, sql);
+    }
+
+    fn kv_set(self: &DbConnection, key: string, val: string) -> int {
+        if self.handle <= 0 {
+            return -1;
+        }
+        return aster_db_kv_set(self.handle, key, val);
+    }
+
+    fn kv_get(self: &DbConnection, key: string) -> string {
+        if self.handle <= 0 {
+            return "";
+        }
+        return aster_db_kv_get(self.handle, key);
+    }
+
+    fn kv_del(self: &DbConnection, key: string) -> int {
+        if self.handle <= 0 {
+            return -1;
+        }
+        return aster_db_kv_del(self.handle, key);
+    }
+
+    fn close(self: &mut DbConnection) -> int {
+        if self.handle > 0 {
+            let rc = aster_db_close(self.handle);
+            self.handle = 0;
+            return rc;
+        }
+        return 0;
+    }
+}
+
+fn db_open(path: string) -> DbConnection {
+    let h = aster_db_open(path);
+    return DbConnection { handle: h, path: path };
+}

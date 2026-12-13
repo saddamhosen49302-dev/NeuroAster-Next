@@ -1,0 +1,20 @@
+fn db_code_ok() -> int { return 0; }
+fn db_code_err() -> int { return -1; }
+fn db_code_not_found() -> int { return -2; }
+
+fn db_is_ok(code: int) -> bool {
+    return code >= 0;
+}
+
+fn main() -> int {
+    if !db_is_ok(db_code_ok()) {
+        return 1;
+    }
+    if db_is_ok(db_code_err()) {
+        return 2;
+    }
+    if db_is_ok(db_code_not_found()) {
+        return 3;
+    }
+    return 0;
+}

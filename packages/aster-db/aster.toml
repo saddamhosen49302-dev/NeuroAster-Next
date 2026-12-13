@@ -1,0 +1,6 @@
+[package]
+name = "aster-db"
+version = "0.1.0"
+description = "Embedded key-value and SQLite database client wrappers & status helpers for Aster"
+license = "MIT"
+targets = ["native", "wasm", "rp2040", "esp32", "stm32", "avr"]
