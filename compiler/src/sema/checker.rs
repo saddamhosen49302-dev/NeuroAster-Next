@@ -1,4 +1,4 @@
-﻿//! The actual semantic checker implementation.
+//! The actual semantic checker implementation.
 
 use std::sync::Arc;
 use super::context::{BorrowInfo, BorrowKind, OwnershipState, ScopeStack, VarInfo};
@@ -720,7 +720,7 @@ impl Checker {
                 collector.emit(Diagnostic::error("this type is not yet supported", ty.span));
                 SemTy::Error
             }
-            // Fixed-size array `[T; N]` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â element type T is the semty
+            // Fixed-size array `[T; N]` ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â element type T is the semty
             // (arrays decay to their element type for scalar ops).
             TyKind::Tensor { elem, shape } => SemTy::Tensor { elem: Box::new(self.ty_to_semty(elem, collector)), shape: shape.clone() },
             TyKind::Array(inner, _) => self.ty_to_semty(inner, collector),
@@ -863,12 +863,12 @@ impl Checker {
                 }
                 let module = path[0].clone();
                 let name = path[path.len() - 1].clone();
-                // Phase 3d: wildcard `use foo::*;` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â module must exist (any item with that source_module)
+                // Phase 3d: wildcard `use foo::*;` ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â module must exist (any item with that source_module)
                 if name == "*" {
                     let module_exists = items_exist.iter().any(|(m, _)| m.as_deref() == Some(module.as_str()));
                     if !module_exists {
                         collector.emit(Diagnostic::error(
-                            format!("`use {}::*` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â module `{}` has no items", module, module),
+                            format!("`use {}::*` ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â module `{}` has no items", module, module),
                             item.span,
                         ));
                     }
@@ -1176,7 +1176,7 @@ impl Checker {
                 }
             }
         }
-        // P3c-p3 probe C: `return Wrap { r: &local }` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â struct containing ref to
+        // P3c-p3 probe C: `return Wrap { r: &local }` ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â struct containing ref to
         // local would dangle on return. Same bug class as `return &local`,
         // wrapped in a struct. Catch before the direct-case check.
         if let ExprKind::StructLit { name, fields } = &expr.kind {
@@ -1494,7 +1494,7 @@ impl Checker {
                 }
             }
             StmtKind::Assign { target, value } => {
-                // Phase T1-3: detect self-reassign `s = f(s)` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â set context flag
+                // Phase T1-3: detect self-reassign `s = f(s)` ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â set context flag
                 let saved_reassign = self.reassign_target.take();
                 if let ExprKind::Path(tsegs) = &target.kind {
                     if tsegs.len() == 1 {
@@ -1604,11 +1604,10 @@ impl Checker {
                                     stmt.span,
                                 ));
                             }
-                            if info.state == OwnershipState::Moved {
-                                collector.emit(Diagnostic::error(
-                                    format!("cannot assign to `{}`: value already moved", name),
-                                    stmt.span,
-                                ));
+                            }
+                        if let Some(info_mut) = self.scopes.lookup_mut(name) {
+                            if matches!(info_mut.state, OwnershipState::Moved | OwnershipState::MaybeMoved) {
+                                info_mut.state = OwnershipState::Owned;
                             }
                         }
                         match self.scopes.lookup(name) {
@@ -1641,9 +1640,9 @@ impl Checker {
                                 }
                             }
                             None => {
-                                // static mut globals ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â assignment always allowed (volatile in C)
+                                // static mut globals ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â assignment always allowed (volatile in C)
                                 if self.globals.contains_key(name) {
-                                    // known global ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â OK
+                                    // known global ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â OK
                                 } else {
                                 collector.emit(Diagnostic::error(
                                     format!("cannot assign to undefined name `{}`", name),
@@ -1692,7 +1691,7 @@ impl Checker {
                                 }
                             }
                             SemTy::Int | SemTy::Float | SemTy::F32 | SemTy::Bool | SemTy::Char => {
-                                // pointer-as-int / scalar element - (FFI boundary) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â allow
+                                // pointer-as-int / scalar element - (FFI boundary) ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â allow
                             }
                             SemTy::Error => {}
                             _ => {
@@ -2032,55 +2031,55 @@ impl Checker {
                 dst
             }
             ExprKind::Call { callee, args } => {
-                // atomic_* builtins ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â inline __atomic_* emission, no extern needed
+                // atomic_* builtins ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â inline __atomic_* emission, no extern needed
                 if let ExprKind::Path(asegs) = &callee.kind {
                     if asegs.len() == 1 {
                         let canonical_name = match asegs[0].as_str() {
-                            "পরমমান" => "abs",
-                            "à¦¬à¦°à§à¦—à¦®à§‚à¦²" => "sqrt",
-                            "à¦˜à¦¾à¦¤" => "pow",
-                            "সর্বনিম্ন" => "min",
-                            "à¦¸à¦°à§à¦¬à§‹à¦šà§à¦š" => "max",
-                            "à¦¸à§€à¦®à¦¾à¦¬à¦¦à§à¦§" => "clamp",
-                            "à¦¸à¦¾à¦‡à¦¨" => "sin",
-                            "à¦•à¦¸" => "cos",
-                            "à¦Ÿà§à¦¯à¦¾à¦¨" => "tan",
-                            "à¦«à§à¦²à§‹à¦°" => "floor",
-                            "সিল" => "ceil",
-                            "à¦°à¦¾à¦‰à¦¨à§à¦¡" => "round",
-                            "à¦«à¦¾à¦‡à¦²_à¦ªà§œà§‹" => "read_file",
-                            "à¦«à¦¾à¦‡à¦²_à¦²à§‡à¦–à§‹" => "write_file",
-                            "à¦†à¦°à§à¦—à§à¦®à§‡à¦¨à§à¦Ÿ_à¦¸à¦‚à¦–à§à¦¯à¦¾" => "args_count",
-                            "à¦†à¦°à§à¦—à§à¦®à§‡à¦¨à§à¦Ÿ_à¦¨à¦¾à¦“" => "arg_at",
-                            "à¦Ÿà¦¿à¦¸à¦¿à¦ªà¦¿_à¦¶à§‹à¦¨à§‹" => "tcp_listen",
-                            "à¦Ÿà¦¿à¦¸à¦¿à¦ªà¦¿_à¦—à§à¦°à¦¹à¦£" => "tcp_accept",
-                            "à¦Ÿà¦¿à¦¸à¦¿à¦ªà¦¿_à¦¯à§à¦•à§à¦¤" => "tcp_connect",
-                            "à¦Ÿà¦¿à¦¸à¦¿à¦ªà¦¿_à¦ªà§œà§‹" => "tcp_read",
-                            "à¦Ÿà¦¿à¦¸à¦¿à¦ªà¦¿_à¦²à§‡à¦–à§‹" => "tcp_write",
-                            "à¦Ÿà¦¿à¦¸à¦¿à¦ªà¦¿_à¦¬à¦¨à§à¦§" => "tcp_close",
-                            "à¦à¦‡à¦šà¦Ÿà¦¿à¦Ÿà¦¿à¦ªà¦¿_à¦‰à¦¤à§à¦¤à¦°" => "http_response",
-                            "à¦à¦‡à¦šà¦Ÿà¦¿à¦Ÿà¦¿à¦ªà¦¿_à¦—à§‡à¦Ÿ" => "http_get",
-                            "à¦à¦‡à¦šà¦Ÿà¦¿à¦Ÿà¦¿à¦ªà¦¿_à¦ªà§‹à¦¸à§à¦Ÿ" => "http_post",
-                            "à¦à¦‡à¦šà¦Ÿà¦¿à¦Ÿà¦¿à¦ªà¦¿à¦à¦¸_à¦—à§‡à¦Ÿ" => "https_get",
-                            "à¦à¦‡à¦šà¦Ÿà¦¿à¦Ÿà¦¿à¦ªà¦¿à¦à¦¸_à¦ªà§‹à¦¸à§à¦Ÿ" => "https_post",
-                            "à¦à¦¸à¦•à¦¿à¦‰à¦à¦²_à¦–à§‹à¦²à§‹" => "sqlite_open",
-                            "à¦à¦¸à¦•à¦¿à¦‰à¦à¦²_à¦šà¦¾à¦²à¦¾à¦“" => "sqlite_exec",
-                            "à¦à¦¸à¦•à¦¿à¦‰à¦à¦²_à¦–à§‹à¦à¦œà§‹" => "sqlite_query",
-                            "à¦à¦¸à¦•à¦¿à¦‰à¦à¦²_à¦¬à¦¨à§à¦§" => "sqlite_close",
-                            "à¦à¦¸à¦•à¦¿à¦‰à¦à¦²_à¦ªà§à¦°à¦¸à§à¦¤à§à¦¤" => "sqlite_prepare",
-                            "à¦à¦¸à¦•à¦¿à¦‰à¦à¦²_à¦¬à¦¾à¦‡à¦¨à§à¦¡_à¦¸à¦‚à¦–à§à¦¯à¦¾" => "sqlite_bind_int",
-                            "à¦à¦¸à¦•à¦¿à¦‰à¦à¦²_à¦¬à¦¾à¦‡à¦¨à§à¦¡_à¦¸à§à¦Ÿà§à¦°à¦¿à¦‚" => "sqlite_bind_str",
-                            "à¦à¦¸à¦•à¦¿à¦‰à¦à¦²_à¦§à¦¾à¦ª" => "sqlite_step",
-                            "à¦à¦¸à¦•à¦¿à¦‰à¦à¦²_à¦¸à¦®à¦¾à¦ªà§à¦¤" => "sqlite_finalize",
-                            "à¦¡à¦¬à§à¦²à¦¿à¦‰à¦à¦¸_à¦†à¦ªà¦—à§à¦°à§‡à¦¡" => "ws_upgrade",
-                            "à¦¡à¦¬à§à¦²à¦¿à¦‰à¦à¦¸_à¦ªà¦¾à¦ à¦¾à¦“" => "ws_send",
-                            "à¦¡à¦¬à§à¦²à¦¿à¦‰à¦à¦¸_à¦ªà§œà§‹" => "ws_recv",
-                            "à¦œà§‡à¦¸à¦¨_à¦¨à¦¾à¦“_à¦¸à§à¦Ÿà§à¦°à¦¿à¦‚" => "json_get_str",
-                            "à¦œà§‡à¦¸à¦¨_à¦¨à¦¾à¦“_à¦¸à¦‚à¦–à§à¦¯à¦¾" => "json_get_int",
-                            "à¦œà§‡à¦¸à¦¨_à¦¤à¦¾à¦²à¦¿à¦•à¦¾_à¦¦à§ˆà¦°à§à¦˜à§à¦¯" => "json_array_len",
-                            "à¦œà§‡à¦¸à¦¨_à¦¤à¦¾à¦²à¦¿à¦•à¦¾_à¦¨à¦¾à¦“" => "json_array_get",
-                            "à¦œà§‡à¦¸à¦¨_à¦—à§œà§‹_à¦¸à§à¦Ÿà§à¦°à¦¿à¦‚" => "json_obj_str",
-                            "à¦œà§‡à¦¸à¦¨_à¦—à§œà§‹_à¦¸à¦‚à¦–à§à¦¯à¦¾" => "json_obj_int",
+                            "Ã Â¦ÂªÃ Â¦Â°Ã Â¦Â®Ã Â¦Â®Ã Â¦Â¾Ã Â¦Â¨" => "abs",
+                            "ÃƒÂ Ã‚Â¦Ã‚Â¬ÃƒÂ Ã‚Â¦Ã‚Â°ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã¢â‚¬â€ÃƒÂ Ã‚Â¦Ã‚Â®ÃƒÂ Ã‚Â§Ã¢â‚¬Å¡ÃƒÂ Ã‚Â¦Ã‚Â²" => "sqrt",
+                            "ÃƒÂ Ã‚Â¦Ã‹Å“ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã‚Â¤" => "pow",
+                            "Ã Â¦Â¸Ã Â¦Â°Ã Â§ÂÃ Â¦Â¬Ã Â¦Â¨Ã Â¦Â¿Ã Â¦Â®Ã Â§ÂÃ Â¦Â¨" => "min",
+                            "ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã‚Â°ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¬ÃƒÂ Ã‚Â§Ã¢â‚¬Â¹ÃƒÂ Ã‚Â¦Ã…Â¡ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã…Â¡" => "max",
+                            "ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â§Ã¢â€šÂ¬ÃƒÂ Ã‚Â¦Ã‚Â®ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã‚Â¬ÃƒÂ Ã‚Â¦Ã‚Â¦ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â§" => "clamp",
+                            "ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã‚Â¨" => "sin",
+                            "ÃƒÂ Ã‚Â¦Ã¢â‚¬Â¢ÃƒÂ Ã‚Â¦Ã‚Â¸" => "cos",
+                            "ÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¯ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã‚Â¨" => "tan",
+                            "ÃƒÂ Ã‚Â¦Ã‚Â«ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â²ÃƒÂ Ã‚Â§Ã¢â‚¬Â¹ÃƒÂ Ã‚Â¦Ã‚Â°" => "floor",
+                            "Ã Â¦Â¸Ã Â¦Â¿Ã Â¦Â²" => "ceil",
+                            "ÃƒÂ Ã‚Â¦Ã‚Â°ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã¢â‚¬Â°ÃƒÂ Ã‚Â¦Ã‚Â¨ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¡" => "round",
+                            "ÃƒÂ Ã‚Â¦Ã‚Â«ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã‚Â²_ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â§Ã…â€œÃƒÂ Ã‚Â§Ã¢â‚¬Â¹" => "read_file",
+                            "ÃƒÂ Ã‚Â¦Ã‚Â«ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã‚Â²_ÃƒÂ Ã‚Â¦Ã‚Â²ÃƒÂ Ã‚Â§Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã¢â‚¬â€œÃƒÂ Ã‚Â§Ã¢â‚¬Â¹" => "write_file",
+                            "ÃƒÂ Ã‚Â¦Ã¢â‚¬Â ÃƒÂ Ã‚Â¦Ã‚Â°ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã¢â‚¬â€ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â®ÃƒÂ Ã‚Â§Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã‚Â¨ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã…Â¸_ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã¢â‚¬Å¡ÃƒÂ Ã‚Â¦Ã¢â‚¬â€œÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¯ÃƒÂ Ã‚Â¦Ã‚Â¾" => "args_count",
+                            "ÃƒÂ Ã‚Â¦Ã¢â‚¬Â ÃƒÂ Ã‚Â¦Ã‚Â°ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã¢â‚¬â€ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â®ÃƒÂ Ã‚Â§Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã‚Â¨ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã…Â¸_ÃƒÂ Ã‚Â¦Ã‚Â¨ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã¢â‚¬Å“" => "arg_at",
+                            "ÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â¦Ã‚Â¿_ÃƒÂ Ã‚Â¦Ã‚Â¶ÃƒÂ Ã‚Â§Ã¢â‚¬Â¹ÃƒÂ Ã‚Â¦Ã‚Â¨ÃƒÂ Ã‚Â§Ã¢â‚¬Â¹" => "tcp_listen",
+                            "ÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â¦Ã‚Â¿_ÃƒÂ Ã‚Â¦Ã¢â‚¬â€ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â°ÃƒÂ Ã‚Â¦Ã‚Â¹ÃƒÂ Ã‚Â¦Ã‚Â£" => "tcp_accept",
+                            "ÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â¦Ã‚Â¿_ÃƒÂ Ã‚Â¦Ã‚Â¯ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã¢â‚¬Â¢ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¤" => "tcp_connect",
+                            "ÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â¦Ã‚Â¿_ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â§Ã…â€œÃƒÂ Ã‚Â§Ã¢â‚¬Â¹" => "tcp_read",
+                            "ÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â¦Ã‚Â¿_ÃƒÂ Ã‚Â¦Ã‚Â²ÃƒÂ Ã‚Â§Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã¢â‚¬â€œÃƒÂ Ã‚Â§Ã¢â‚¬Â¹" => "tcp_write",
+                            "ÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â¦Ã‚Â¿_ÃƒÂ Ã‚Â¦Ã‚Â¬ÃƒÂ Ã‚Â¦Ã‚Â¨ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â§" => "tcp_close",
+                            "ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã…Â¡ÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â¦Ã‚Â¿_ÃƒÂ Ã‚Â¦Ã¢â‚¬Â°ÃƒÂ Ã‚Â¦Ã‚Â¤ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¤ÃƒÂ Ã‚Â¦Ã‚Â°" => "http_response",
+                            "ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã…Â¡ÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â¦Ã‚Â¿_ÃƒÂ Ã‚Â¦Ã¢â‚¬â€ÃƒÂ Ã‚Â§Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã…Â¸" => "http_get",
+                            "ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã…Â¡ÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â¦Ã‚Â¿_ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â§Ã¢â‚¬Â¹ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã…Â¸" => "http_post",
+                            "ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã…Â¡ÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¸_ÃƒÂ Ã‚Â¦Ã¢â‚¬â€ÃƒÂ Ã‚Â§Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã…Â¸" => "https_get",
+                            "ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã…Â¡ÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¸_ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â§Ã¢â‚¬Â¹ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã…Â¸" => "https_post",
+                            "ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã¢â‚¬Â¢ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã¢â‚¬Â°ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â²_ÃƒÂ Ã‚Â¦Ã¢â‚¬â€œÃƒÂ Ã‚Â§Ã¢â‚¬Â¹ÃƒÂ Ã‚Â¦Ã‚Â²ÃƒÂ Ã‚Â§Ã¢â‚¬Â¹" => "sqlite_open",
+                            "ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã¢â‚¬Â¢ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã¢â‚¬Â°ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â²_ÃƒÂ Ã‚Â¦Ã…Â¡ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã‚Â²ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã¢â‚¬Å“" => "sqlite_exec",
+                            "ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã¢â‚¬Â¢ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã¢â‚¬Â°ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â²_ÃƒÂ Ã‚Â¦Ã¢â‚¬â€œÃƒÂ Ã‚Â§Ã¢â‚¬Â¹ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã…â€œÃƒÂ Ã‚Â§Ã¢â‚¬Â¹" => "sqlite_query",
+                            "ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã¢â‚¬Â¢ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã¢â‚¬Â°ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â²_ÃƒÂ Ã‚Â¦Ã‚Â¬ÃƒÂ Ã‚Â¦Ã‚Â¨ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â§" => "sqlite_close",
+                            "ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã¢â‚¬Â¢ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã¢â‚¬Â°ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â²_ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â°ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¤ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¤" => "sqlite_prepare",
+                            "ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã¢â‚¬Â¢ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã¢â‚¬Â°ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â²_ÃƒÂ Ã‚Â¦Ã‚Â¬ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã‚Â¨ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¡_ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã¢â‚¬Å¡ÃƒÂ Ã‚Â¦Ã¢â‚¬â€œÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¯ÃƒÂ Ã‚Â¦Ã‚Â¾" => "sqlite_bind_int",
+                            "ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã¢â‚¬Â¢ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã¢â‚¬Â°ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â²_ÃƒÂ Ã‚Â¦Ã‚Â¬ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã‚Â¨ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¡_ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â°ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã¢â‚¬Å¡" => "sqlite_bind_str",
+                            "ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã¢â‚¬Â¢ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã¢â‚¬Â°ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â²_ÃƒÂ Ã‚Â¦Ã‚Â§ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã‚Âª" => "sqlite_step",
+                            "ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã¢â‚¬Â¢ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã¢â‚¬Â°ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â²_ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã‚Â®ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¤" => "sqlite_finalize",
+                            "ÃƒÂ Ã‚Â¦Ã‚Â¡ÃƒÂ Ã‚Â¦Ã‚Â¬ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â²ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã¢â‚¬Â°ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¸_ÃƒÂ Ã‚Â¦Ã¢â‚¬Â ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â¦Ã¢â‚¬â€ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â°ÃƒÂ Ã‚Â§Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã‚Â¡" => "ws_upgrade",
+                            "ÃƒÂ Ã‚Â¦Ã‚Â¡ÃƒÂ Ã‚Â¦Ã‚Â¬ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â²ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã¢â‚¬Â°ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¸_ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã‚Â ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã¢â‚¬Å“" => "ws_send",
+                            "ÃƒÂ Ã‚Â¦Ã‚Â¡ÃƒÂ Ã‚Â¦Ã‚Â¬ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â²ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã¢â‚¬Â°ÃƒÂ Ã‚Â¦Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¸_ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â§Ã…â€œÃƒÂ Ã‚Â§Ã¢â‚¬Â¹" => "ws_recv",
+                            "ÃƒÂ Ã‚Â¦Ã…â€œÃƒÂ Ã‚Â§Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã‚Â¨_ÃƒÂ Ã‚Â¦Ã‚Â¨ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã¢â‚¬Å“_ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â°ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã¢â‚¬Å¡" => "json_get_str",
+                            "ÃƒÂ Ã‚Â¦Ã…â€œÃƒÂ Ã‚Â§Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã‚Â¨_ÃƒÂ Ã‚Â¦Ã‚Â¨ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã¢â‚¬Å“_ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã¢â‚¬Å¡ÃƒÂ Ã‚Â¦Ã¢â‚¬â€œÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¯ÃƒÂ Ã‚Â¦Ã‚Â¾" => "json_get_int",
+                            "ÃƒÂ Ã‚Â¦Ã…â€œÃƒÂ Ã‚Â§Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã‚Â¨_ÃƒÂ Ã‚Â¦Ã‚Â¤ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã‚Â²ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã¢â‚¬Â¢ÃƒÂ Ã‚Â¦Ã‚Â¾_ÃƒÂ Ã‚Â¦Ã‚Â¦ÃƒÂ Ã‚Â§Ã‹â€ ÃƒÂ Ã‚Â¦Ã‚Â°ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‹Å“ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¯" => "json_array_len",
+                            "ÃƒÂ Ã‚Â¦Ã…â€œÃƒÂ Ã‚Â§Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã‚Â¨_ÃƒÂ Ã‚Â¦Ã‚Â¤ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã‚Â²ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã¢â‚¬Â¢ÃƒÂ Ã‚Â¦Ã‚Â¾_ÃƒÂ Ã‚Â¦Ã‚Â¨ÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã¢â‚¬Å“" => "json_array_get",
+                            "ÃƒÂ Ã‚Â¦Ã…â€œÃƒÂ Ã‚Â§Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã‚Â¨_ÃƒÂ Ã‚Â¦Ã¢â‚¬â€ÃƒÂ Ã‚Â§Ã…â€œÃƒÂ Ã‚Â§Ã¢â‚¬Â¹_ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã…Â¸ÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â°ÃƒÂ Ã‚Â¦Ã‚Â¿ÃƒÂ Ã‚Â¦Ã¢â‚¬Å¡" => "json_obj_str",
+                            "ÃƒÂ Ã‚Â¦Ã…â€œÃƒÂ Ã‚Â§Ã¢â‚¬Â¡ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã‚Â¨_ÃƒÂ Ã‚Â¦Ã¢â‚¬â€ÃƒÂ Ã‚Â§Ã…â€œÃƒÂ Ã‚Â§Ã¢â‚¬Â¹_ÃƒÂ Ã‚Â¦Ã‚Â¸ÃƒÂ Ã‚Â¦Ã¢â‚¬Å¡ÃƒÂ Ã‚Â¦Ã¢â‚¬â€œÃƒÂ Ã‚Â§Ã‚ÂÃƒÂ Ã‚Â¦Ã‚Â¯ÃƒÂ Ã‚Â¦Ã‚Â¾" => "json_obj_int",
                             other => other,
                         };
                         match canonical_name {
@@ -3293,7 +3292,7 @@ impl Checker {
                     }
                 }
                 // Phase 3e: qualified call `module::fn(...)`
-                // Skip when `segs[0]` is an enum name ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â `E::V` is variant construction
+                // Skip when `segs[0]` is an enum name ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â `E::V` is variant construction
                 if let ExprKind::Path(csegs) = &callee.kind {
                     let is_enum_qualifier = csegs.len() == 2
                         && (self.enums.contains_key(&csegs[0])
@@ -3303,15 +3302,15 @@ impl Checker {
                         let fn_name = csegs[1].clone();
                         if matches!(
                             module.as_str(),
-                            "nn" | "নিউরাল" | "cnn" | "কনভ" | "snn" | "স্পাইক" | "onnx" | "অনিক্স" | "Tensor" | "টেনসর" | "gfx" | "গ্রাফিক্স"
+                            "nn" | "Ã Â¦Â¨Ã Â¦Â¿Ã Â¦â€°Ã Â¦Â°Ã Â¦Â¾Ã Â¦Â²" | "cnn" | "Ã Â¦â€¢Ã Â¦Â¨Ã Â¦Â­" | "snn" | "Ã Â¦Â¸Ã Â§ÂÃ Â¦ÂªÃ Â¦Â¾Ã Â¦â€¡Ã Â¦â€¢" | "onnx" | "Ã Â¦â€¦Ã Â¦Â¨Ã Â¦Â¿Ã Â¦â€¢Ã Â§ÂÃ Â¦Â¸" | "Tensor" | "Ã Â¦Å¸Ã Â§â€¡Ã Â¦Â¨Ã Â¦Â¸Ã Â¦Â°" | "gfx" | "Ã Â¦â€”Ã Â§ÂÃ Â¦Â°Ã Â¦Â¾Ã Â¦Â«Ã Â¦Â¿Ã Â¦â€¢Ã Â§ÂÃ Â¦Â¸"
                         ) {
                             for a in args {
                                 let _ = self.check_expr(a, collector);
                             }
-                            if module == "gfx" || module == "গ্রাফিক্স" {
+                            if module == "gfx" || module == "Ã Â¦â€”Ã Â§ÂÃ Â¦Â°Ã Â¦Â¾Ã Â¦Â«Ã Â¦Â¿Ã Â¦â€¢Ã Â§ÂÃ Â¦Â¸" {
                                 return SemTy::Int;
                             }
-                            if module == "Tensor" || module == "টেনসর" {
+                            if module == "Tensor" || module == "Ã Â¦Å¸Ã Â§â€¡Ã Â¦Â¨Ã Â¦Â¸Ã Â¦Â°" {
                                 return SemTy::Tensor {
                                     elem: Box::new(SemTy::F32),
                                     shape: vec![],
@@ -3878,7 +3877,7 @@ impl Checker {
             }
             ExprKind::Index { object, index } => {
                 let obj_ty = self.check_expr(object, collector);
-                // Tensor<T> index → T (e.g. Tensor<F32>[i] = F32)
+                // Tensor<T> index Ã¢â€ â€™ T (e.g. Tensor<F32>[i] = F32)
                 if let SemTy::Tensor { elem, .. } = &obj_ty {
                     return (**elem).clone();
                 }
@@ -3887,7 +3886,7 @@ impl Checker {
                     collector.emit(Diagnostic::error("index must be int", expr.span));
                 }
                 // Element type = deref pointer/ref once. Vec_int
-                // (`data: *int` => SemTy::Ref(Int)) yields Int ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â same as
+                // (`data: *int` => SemTy::Ref(Int)) yields Int ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â same as
                 // the old hardcoded fallback, behavior preserved. For
                 // Vec_f64 and `*T` function parameters it propagates T.
                 match obj_ty {
@@ -3958,7 +3957,7 @@ impl Checker {
 
                 let body_ty = self.check_expr(body, collector);
                 // P5-polish-4 (sema): body `{ return e; }` has block-type
-                // Unit (no tail expr) â€” recover ret from last `return` stmt's
+                // Unit (no tail expr) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â recover ret from last `return` stmt's
                 // expr while closure params are still in scope. Mirrors the
                 // codegen fix in c.rs::collect_closures_in_expr.
                 let inferred_or_actual_ret = match &body.kind {
@@ -4200,6 +4199,30 @@ impl Checker {
                     }
                 self.scopes.pop();
                 }
+                let mut arm_moved_vars: std::collections::HashSet<Arc<str>> = std::collections::HashSet::new();
+                for snap in &non_diverging_arm_snaps {
+                    for (k, st) in snap {
+                        if *st == OwnershipState::Moved || *st == OwnershipState::MaybeMoved {
+                            arm_moved_vars.insert(k.clone());
+                        }
+                    }
+                }
+                // propagate_any_arm_moved: diverging arm-Ã Â¦Â¸Ã Â¦Â¹ Ã Â¦â€¢Ã Â§â€¹Ã Â¦Â¨Ã Â§â€¹ Ã Â¦Â¶Ã Â¦Â¾Ã Â¦â€“Ã Â¦Â¾Ã Â§Å¸ move Ã Â¦Â¹Ã Â¦Â²Ã Â§â€¡ Ã Â¦ÂªÃ Â¦Â°Ã Â¦Â¬Ã Â¦Â°Ã Â§ÂÃ Â¦Â¤Ã Â§â‚¬ Ã Â¦â€¢Ã Â§â€¹Ã Â¦Â¡Ã Â§â€¡ MaybeMoved Ã Â¦Â¹Ã Â¦Â¿Ã Â¦Â¸Ã Â§â€¡Ã Â¦Â¬Ã Â§â€¡ Ã Â¦Â§Ã Â¦Â°Ã Â§â€¹
+                let mut any_moved_names: std::collections::HashSet<Arc<str>> = std::collections::HashSet::new();
+                for snap in &non_diverging_arm_snaps {
+                    for (k, st) in snap {
+                        if *st == OwnershipState::Moved || *st == OwnershipState::MaybeMoved {
+                            any_moved_names.insert(k.clone());
+                        }
+                    }
+                }
+                for name in any_moved_names {
+                    if let Some(info) = self.scopes.lookup_mut(&name) {
+                        if info.state == OwnershipState::Owned {
+                            info.state = OwnershipState::MaybeMoved;
+                        }
+                    }
+                }
                 if let Some(first_snap) = non_diverging_arm_snaps.first() {
                     let mut merged_match = first_snap.clone();
                     for other_snap in non_diverging_arm_snaps.iter().skip(1) {
@@ -4282,7 +4305,8 @@ impl Checker {
                 };
                 let then_locked = if then_diverges { None } else { Some(self.locked_mutexes.clone()) };
                 let then_unfreed = if then_diverges { None } else { Some(self.unfreed_mutexes.clone()) };
-                match else_branch {
+
+                let if_ty = match else_branch {
                     Some(e) => {
                         self.scopes.apply_merged_ownership_states(&pre_states, None, None, false);
                         self.record_current_maybe_moved();
@@ -4304,9 +4328,14 @@ impl Checker {
                         };
                         let else_locked = if else_diverges { None } else { Some(self.locked_mutexes.clone()) };
                         let else_unfreed = if else_diverges { None } else { Some(self.unfreed_mutexes.clone()) };
-                        self.scopes.apply_merged_ownership_states(&pre_states, then_states.as_ref(), else_states.as_ref(), true);
+                        let eff_then_states = if then_diverges { None } else { then_states.as_ref() };
+                        let eff_else_states = if else_diverges { None } else { else_states.as_ref() };
+                        let eff_then_fields = if then_diverges { None } else { then_fields.as_ref() };
+                        let eff_else_fields = if else_diverges { None } else { else_fields.as_ref() };
+                        let both_arms_live = !then_diverges && !else_diverges;
+                        self.scopes.apply_merged_ownership_states(&pre_states, eff_then_states, eff_else_states, both_arms_live);
                         self.record_current_maybe_moved();
-                        self.scopes.apply_merged_field_states(&pre_fields, then_fields.as_ref(), else_fields.as_ref(), true);
+                        self.scopes.apply_merged_field_states(&pre_fields, eff_then_fields, eff_else_fields, both_arms_live);
                         self.record_current_maybe_moved();
                         match (then_locked, else_locked) {
                             (Some(tl), Some(el)) => {
@@ -4330,9 +4359,11 @@ impl Checker {
                         then_ty
                     }
                     None => {
-                        self.scopes.apply_merged_ownership_states(&pre_states, then_states.as_ref(), None, false);
+                        let eff_then_states = if then_diverges { None } else { then_states.as_ref() };
+                        let eff_then_fields = if then_diverges { None } else { then_fields.as_ref() };
+                        self.scopes.apply_merged_ownership_states(&pre_states, eff_then_states, None, false);
                         self.record_current_maybe_moved();
-                        self.scopes.apply_merged_field_states(&pre_fields, then_fields.as_ref(), None, false);
+                        self.scopes.apply_merged_field_states(&pre_fields, eff_then_fields, None, false);
                         self.record_current_maybe_moved();
                         self.locked_mutexes = match then_locked {
                             Some(tl) => pre_locked.union(&tl).cloned().collect(),
@@ -4344,7 +4375,9 @@ impl Checker {
                         };
                         SemTy::Unit
                     }
-                }
+                };
+
+                if_ty
             }
         }
     }
@@ -4389,7 +4422,7 @@ impl Checker {
         if segs.len() == 1 {
             let name = &segs[0];
             if self.scopes.lookup(name).is_none()
-                && matches!(name.as_str(), "PI" | "E" | "TAU" | "à¦ªà¦¾à¦‡")
+                && matches!(name.as_str(), "PI" | "E" | "TAU" | "ÃƒÂ Ã‚Â¦Ã‚ÂªÃƒÂ Ã‚Â¦Ã‚Â¾ÃƒÂ Ã‚Â¦Ã¢â‚¬Â¡")
             {
                 return SemTy::Float;
             }
@@ -4428,9 +4461,9 @@ impl Checker {
             if let Some(ty) = self.globals.get(name).cloned() {
                 return ty;
             }
-                // Builtin namespace (cnn/snn/onnx/nn) — return opaque NeuralModule type
+                // Builtin namespace (cnn/snn/onnx/nn) Ã¢â‚¬â€ return opaque NeuralModule type
                 if matches!(name.as_str(),
-                    "nn" | "নিউরাল" | "cnn" | "কনভ" | "snn" | "স্পাইক" | "onnx" | "অনিক্স" | "Tensor" | "টেনসর" | "gfx" | "গ্রাফিক্স"
+                    "nn" | "Ã Â¦Â¨Ã Â¦Â¿Ã Â¦â€°Ã Â¦Â°Ã Â¦Â¾Ã Â¦Â²" | "cnn" | "Ã Â¦â€¢Ã Â¦Â¨Ã Â¦Â­" | "snn" | "Ã Â¦Â¸Ã Â§ÂÃ Â¦ÂªÃ Â¦Â¾Ã Â¦â€¡Ã Â¦â€¢" | "onnx" | "Ã Â¦â€¦Ã Â¦Â¨Ã Â¦Â¿Ã Â¦â€¢Ã Â§ÂÃ Â¦Â¸" | "Tensor" | "Ã Â¦Å¸Ã Â§â€¡Ã Â¦Â¨Ã Â¦Â¸Ã Â¦Â°" | "gfx" | "Ã Â¦â€”Ã Â§ÂÃ Â¦Â°Ã Â¦Â¾Ã Â¦Â«Ã Â¦Â¿Ã Â¦â€¢Ã Â§ÂÃ Â¦Â¸"
                 ) {
                     return SemTy::NeuralModule(name.clone());
                 }

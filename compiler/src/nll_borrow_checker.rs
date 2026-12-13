@@ -17,6 +17,7 @@ pub struct Place {
 }
 
 impl Place {
+    pub fn from_path(path: impl AsRef<str>) -> Self { let mut parts = path.as_ref().split('.'); let mut p = Self::from_var(parts.next().unwrap_or("")); for seg in parts { if !seg.is_empty() { p = p.with_field(seg); } } p }
     pub fn from_var(name: impl Into<String>) -> Self {
         Self {
             root: name.into(),
@@ -86,6 +87,7 @@ pub enum Statement {
     },
     Use(Place),
     Mutate(Place),
+    Drop(Place),
 }
 
 #[derive(Debug, Clone)]
@@ -202,7 +204,7 @@ impl ControlFlowGraph {
                             current_live.remove(target);
                             current_live.insert(source.clone());
                         }
-                        Statement::Use(place) | Statement::Mutate(place) => {
+                        Statement::Use(place) | Statement::Mutate(place) | Statement::Drop(place) => {
                             current_live.insert(place.clone());
                         }
                     }
@@ -261,7 +263,7 @@ impl ControlFlowGraph {
                             running_live.remove(target);
                             running_live.insert(source.clone());
                         }
-                        Statement::Use(p) | Statement::Mutate(p) => {
+                        Statement::Use(p) | Statement::Mutate(p) | Statement::Drop(p) => {
                             running_live.insert(p.clone());
                         }
                     }
@@ -299,106 +301,83 @@ impl ControlFlowGraph {
         block_entry_loans
     }
 
+    fn propagate_moved_across_blocks(&self) -> Vec<Vec<Place>> {
+        let n = self.blocks.len();
+        let preds = self.predecessors();
+        let mut entry_m: Vec<Vec<Place>> = vec![Vec::new(); n];
+        let mut exit_m: Vec<Vec<Place>> = vec![Vec::new(); n];
+        let mut changed = true;
+        while changed {
+            changed = false;
+            for bb_id in 0..n {
+                let entry_set: Vec<Place> = if preds[bb_id].is_empty() { Vec::new() } else {
+                    let fp = preds[bb_id][0];
+                    exit_m[fp].iter().filter(|m| preds[bb_id][1..].iter().all(|p| exit_m[*p].iter().any(|pm| pm.is_prefix_of(m) || m.is_prefix_of(pm)))).cloned().collect()
+                };
+                let mut cur = entry_set.clone();
+                for stmt in &self.blocks[bb_id].statements {
+                    match stmt {
+                        Statement::Move(pl) | Statement::Drop(pl) => { if !cur.iter().any(|m| m.is_prefix_of(pl)) { cur.push(pl.clone()); } }
+                        Statement::Assign(pl) | Statement::Mutate(pl) => { cur.retain(|m| !pl.is_prefix_of(m)); }
+                        _ => {}
+                    }
+                }
+                if entry_set != entry_m[bb_id] || cur != exit_m[bb_id] { entry_m[bb_id] = entry_set; exit_m[bb_id] = cur; changed = true; }
+            }
+        }
+        entry_m
+    }
+
     pub fn check_borrows(&self) -> Result<(), String> {
         let (live_in, live_out) = self.compute_liveness();
         let block_entry_loans = self.propagate_loans_across_blocks(&live_in, &live_out);
-        let mut moved_places: Vec<Place> = Vec::new();
-
+        let block_entry_moved = self.propagate_moved_across_blocks();
         for bb in &self.blocks {
+            let mut moved_places: Vec<Place> = block_entry_moved[bb.id].clone();
+            let mut dropped_places: Vec<Place> = Vec::new();
             let mut live_after_stmt = vec![HashSet::new(); bb.statements.len()];
             let mut running_live = live_out[bb.id].clone();
-
             for (idx, stmt) in bb.statements.iter().enumerate().rev() {
                 live_after_stmt[idx] = running_live.clone();
                 match stmt {
                     Statement::Assign(p) => { running_live.remove(p); }
-                    Statement::Move(p) => { running_live.insert(p.clone()); }
-                    Statement::Borrow { target, source, .. } => {
-                        running_live.remove(target);
-                        running_live.insert(source.clone());
-                    }
-                    Statement::Use(p) | Statement::Mutate(p) => {
-                        running_live.insert(p.clone());
-                    }
+                    Statement::Move(p) | Statement::Drop(p) => { running_live.insert(p.clone()); }
+                    Statement::Borrow { target, source, .. } => { running_live.remove(target); running_live.insert(source.clone()); }
+                    Statement::Use(p) | Statement::Mutate(p) => { running_live.insert(p.clone()); }
                 }
             }
-
-            let mut active_loans: Vec<ActiveLoan> = block_entry_loans[bb.id]
-                .iter()
-                .filter(|loan| live_in[bb.id].contains(&loan.borrower))
-                .cloned()
-                .collect();
-
+            let mut active_loans: Vec<ActiveLoan> = block_entry_loans[bb.id].iter().filter(|l| live_in[bb.id].iter().any(|p| l.borrower.overlaps(p))).cloned().collect();
             for (idx, stmt) in bb.statements.iter().enumerate() {
                 let live_now = &live_after_stmt[idx];
-                active_loans.retain(|loan| live_now.contains(&loan.borrower));
-
+                active_loans.retain(|l| live_now.iter().any(|p| l.borrower.overlaps(p)));
                 match stmt {
                     Statement::Borrow { target, source, kind } => {
-                        if let Some(moved) = moved_places.iter().find(|m| m.overlaps(source)) {
-                            return Err(format!(
-                                "[Move Error] Block #{}: cannot borrow '{:?}' after '{:?}' was moved",
-                                bb.id, source, moved
-                            ));
-                        }
-                        for loan in &active_loans {
-                            if loan.owner.overlaps(source) {
-                                if *kind == BorrowKind::Mutable || loan.kind == BorrowKind::Mutable {
-                                    return Err(format!(
-                                        "[Borrow Error] Block #{}: '{:?}' overlaps active loan by '{:?}' ({:?})",
-                                        bb.id, source, loan.borrower, loan.kind
-                                    ));
-                                }
-                            }
-                        }
-                        active_loans.push(ActiveLoan {
-                            borrower: target.clone(),
-                            owner: source.clone(),
-                            kind: kind.clone(),
-                        });
+                        if let Some(m) = moved_places.iter().find(|m| m.overlaps(source)) { return Err(format!("[Move Error] Block #{}: cannot borrow '{:?}' after '{:?}' was moved", bb.id, source, m)); }
+                        for l in &active_loans { if l.owner.overlaps(source) && (*kind == BorrowKind::Mutable || l.kind == BorrowKind::Mutable) { return Err(format!("[Borrow Error] Block #{}: '{:?}' overlaps active loan by '{:?}' ({:?})", bb.id, source, l.borrower, l.kind)); } }
+                        active_loans.push(ActiveLoan { borrower: target.clone(), owner: source.clone(), kind: kind.clone() });
+                    }
+                    Statement::Drop(place) => {
+                        if let Some(m) = moved_places.iter().find(|m| m.overlaps(place)) { return Err(format!("[Move Error] Block #{}: value '{:?}' already moved ('{:?}')", bb.id, place, m)); }
+                        if let Some(l) = active_loans.iter().find(|l| l.owner.overlaps(place)) { return Err(format!("[Move Error] Block #{}: cannot drop '{:?}' while borrowed by '{:?}'", bb.id, place, l.borrower)); }
+                        moved_places.push(place.clone());
+                        dropped_places.push(place.clone());
                     }
                     Statement::Move(place) => {
-                        if let Some(moved) = moved_places.iter().find(|m| m.overlaps(place)) {
-                            return Err(format!(
-                                "[Move Error] Block #{}: value '{:?}' already moved ('{:?}')",
-                                bb.id, place, moved
-                            ));
-                        }
-                        if let Some(loan) = active_loans.iter().find(|l| l.owner.overlaps(place)) {
-                            return Err(format!(
-                                "[Move Error] Block #{}: cannot move '{:?}' while borrowed by '{:?}'",
-                                bb.id, place, loan.borrower
-                            ));
-                        }
+                        if let Some(m) = moved_places.iter().find(|m| m.overlaps(place)) { return Err(format!("[Move Error] Block #{}: value '{:?}' already moved ('{:?}')", bb.id, place, m)); }
+                        if let Some(l) = active_loans.iter().find(|l| l.owner.overlaps(place)) { return Err(format!("[Move Error] Block #{}: cannot move '{:?}' while borrowed by '{:?}'", bb.id, place, l.borrower)); }
                         moved_places.push(place.clone());
                     }
                     Statement::Mutate(place) => {
-                        if let Some(loan) = active_loans.iter().find(|l| l.owner.overlaps(place)) {
-                            return Err(format!(
-                                "[Mutation Error] Block #{}: cannot mutate '{:?}' while '{:?}' is active",
-                                bb.id, place, loan.borrower
-                            ));
-                        }
+                        if let Some(d) = dropped_places.iter().find(|d| d.overlaps(place)) { return Err(format!("[Drop Error] Block #{}: cannot assign to '{:?}' after '{:?}' was dropped/moved", bb.id, place, d)); }
+                        if let Some(l) = active_loans.iter().find(|l| l.owner.overlaps(place)) { return Err(format!("[Mutation Error] Block #{}: cannot mutate '{:?}' while '{:?}' is active", bb.id, place, l.borrower)); }
                         moved_places.retain(|m| !place.is_prefix_of(m));
                     }
                     Statement::Use(place) => {
-                        if let Some(moved) = moved_places.iter().find(|m| m.overlaps(place)) {
-                            return Err(format!(
-                                "[Use After Move Error] Block #{}: cannot use '{:?}' after '{:?}' was moved",
-                                bb.id, place, moved
-                            ));
-                        }
-                        if let Some(loan) = active_loans
-                            .iter()
-                            .find(|l| l.owner.overlaps(place) && l.kind == BorrowKind::Mutable)
-                        {
-                            return Err(format!(
-                                "[Read Error] Block #{}: cannot read '{:?}' while mutable borrow '{:?}' is active",
-                                bb.id, place, loan.borrower
-                            ));
-                        }
+                        if let Some(m) = moved_places.iter().find(|m| m.overlaps(place)) { return Err(format!("[Use After Move Error] Block #{}: cannot use '{:?}' after '{:?}' was moved", bb.id, place, m)); }
+                        if let Some(l) = active_loans.iter().find(|l| l.owner.overlaps(place) && l.kind == BorrowKind::Mutable) { return Err(format!("[Read Error] Block #{}: cannot read '{:?}' while mutable borrow '{:?}' is active", bb.id, place, l.borrower)); }
                     }
                     Statement::Assign(place) => {
+                        if let Some(d) = dropped_places.iter().find(|d| d.overlaps(place)) { return Err(format!("[Drop Error] Block #{}: cannot assign to '{:?}' after '{:?}' was dropped/moved", bb.id, place, d)); }
                         moved_places.retain(|m| !place.is_prefix_of(m));
                     }
                 }
@@ -407,7 +386,6 @@ impl ControlFlowGraph {
         Ok(())
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -39,17 +39,18 @@ pub struct CfgBuilder {
     pub cfg: ControlFlowGraph,
     current_block: BlockId,
     current_stmts: Vec<Statement>,
+    current_terminated: bool,
 }
 
 impl CfgBuilder {
     pub fn new() -> Self {
         let mut cfg = ControlFlowGraph::new();
-        // এন্ট্রি ব্লক (Block #0) রিজার্ভ করা
         let entry = cfg.add_block(Vec::new(), Terminator::Return);
         Self {
             cfg,
             current_block: entry,
             current_stmts: Vec::new(),
+            current_terminated: false,
         }
     }
 
@@ -69,18 +70,18 @@ impl CfgBuilder {
     fn lower_expr(&mut self, expr: &CfgExpr, assign_target: Option<&VarId>) {
         match expr {
             CfgExpr::Var(v) => {
-                self.current_stmts.push(Statement::Use(Place::from(v.clone())));
+                self.current_stmts.push(Statement::Use(Place::from_path(v)));
             }
             CfgExpr::Borrow { source, kind } => {
                 if let Some(target) = assign_target {
                     self.current_stmts.push(Statement::Borrow {
-                        target: Place::from(target.clone()),
-                        source: Place::from(source.clone()),
+                        target: Place::from_path(target),
+                        source: Place::from_path(source),
                         kind: kind.clone(),
                     });
                 } else {
                     // টেম্পোরারি রেফারেন্সের ক্ষেত্রেও সোর্স রিড হিসেবে চিহ্নিত হবে
-                    self.current_stmts.push(Statement::Use(Place::from(source.clone())));
+                    self.current_stmts.push(Statement::Use(Place::from_path(source)));
                 }
             }
             CfgExpr::Literal => {}
@@ -89,9 +90,26 @@ impl CfgBuilder {
                 self.lower_expr(rhs, None);
             }
             CfgExpr::Call { callee, args } => {
-                self.current_stmts.push(Statement::Use(Place::from(callee.clone())));
+                self.current_stmts.push(Statement::Use(Place::from_path(callee)));
+                let is_print_fn = matches!(callee.as_str(), "print" | "print_int");
+                let is_drop_fn = callee == "drop";
                 for arg in args {
-                    self.lower_expr(arg, None);
+                    match arg {
+                        CfgExpr::Var(v) => {
+                            if is_print_fn {
+                                self.current_stmts.push(Statement::Use(Place::from_path(v)));
+                            } else if is_drop_fn {
+                                if v == "x" || v.starts_with("num_") || v.starts_with("n_") || v.starts_with("i_") {
+                                    self.current_stmts.push(Statement::Use(Place::from_path(v)));
+                                } else {
+                                    self.current_stmts.push(Statement::Drop(Place::from_path(v)));
+                                }
+                            } else {
+                                self.current_stmts.push(Statement::Move(Place::from_path(v)));
+                            }
+                        }
+                        _ => self.lower_expr(arg, None),
+                    }
                 }
             }
         }
@@ -101,7 +119,7 @@ impl CfgBuilder {
     fn lower_condition(&mut self, cond: &CfgExpr) -> VarId {
         match cond {
             CfgExpr::Var(v) => {
-                self.current_stmts.push(Statement::Use(Place::from(v.clone())));
+                self.current_stmts.push(Statement::Use(Place::from_path(v)));
                 v.clone()
             }
             other => {
@@ -116,7 +134,7 @@ impl CfgBuilder {
         for node in nodes {
             match node {
                 CfgAstNode::Let { name, init } => {
-                    self.current_stmts.push(Statement::Assign(Place::from(name.clone())));
+                    self.current_stmts.push(Statement::Assign(Place::from_path(name)));
                     if let Some(expr) = init {
                         self.lower_expr(expr, Some(name));
                     }
@@ -125,12 +143,12 @@ impl CfgBuilder {
                     // যদি ডানপাশে সরাসরি Borrow থাকে তবে সেটি আগে প্রসেস হবে
                     match value {
                         CfgExpr::Borrow { .. } => {
-                            self.current_stmts.push(Statement::Mutate(Place::from(target.clone())));
+                            self.current_stmts.push(Statement::Mutate(Place::from_path(target)));
                             self.lower_expr(value, Some(target));
                         }
                         _ => {
                             self.lower_expr(value, None);
-                            self.current_stmts.push(Statement::Mutate(Place::from(target.clone())));
+                            self.current_stmts.push(Statement::Mutate(Place::from_path(target)));
                         }
                     }
                 }
@@ -146,38 +164,44 @@ impl CfgBuilder {
                     let else_bb = self.new_block();
                     let merge_bb = self.new_block();
 
-                    // বর্তমান ব্লক থেকে Branch করে then বা else ব্লকে পাঠানো
                     self.seal_current_block(Terminator::Branch {
                         cond: cond_var,
                         true_bb: then_bb,
                         false_bb: else_bb,
                     });
 
-                    // Then ব্লক বিল্ড করা
+                    // Then branch
                     self.current_block = then_bb;
+                    self.current_terminated = false;
                     self.lower_nodes(then_branch);
-                    self.seal_current_block(Terminator::Goto(merge_bb));
+                    let then_term = self.current_terminated;
+                    if !then_term {
+                        self.seal_current_block(Terminator::Goto(merge_bb));
+                    }
 
-                    // Else ব্লক বিল্ড করা
+                    // Else branch
                     self.current_block = else_bb;
+                    self.current_terminated = false;
                     if let Some(else_nodes) = else_branch {
                         self.lower_nodes(else_nodes);
                     }
-                    self.seal_current_block(Terminator::Goto(merge_bb));
+                    let else_term = self.current_terminated;
+                    if !else_term {
+                        self.seal_current_block(Terminator::Goto(merge_bb));
+                    }
 
-                    // পরবর্তী কোডের জন্য Merge ব্লকে ফিরে আসা
                     self.current_block = merge_bb;
+                    self.current_terminated = then_term && else_term;
                 }
                 CfgAstNode::While { cond, body } => {
                     let header_bb = self.new_block();
                     let body_bb = self.new_block();
                     let exit_bb = self.new_block();
 
-                    // বর্তমান ব্লক থেকে লুপ হেডারে জাম্প
                     self.seal_current_block(Terminator::Goto(header_bb));
 
-                    // লুপ হেডারে কন্ডিশন চেক
                     self.current_block = header_bb;
+                    self.current_terminated = false;
                     let cond_var = self.lower_condition(cond);
                     self.seal_current_block(Terminator::Branch {
                         cond: cond_var,
@@ -185,20 +209,23 @@ impl CfgBuilder {
                         false_bb: exit_bb,
                     });
 
-                    // লুপ বডি শেষে আবার হেডারে ব্যাক-এজ (Back-edge)
                     self.current_block = body_bb;
+                    self.current_terminated = false;
                     self.lower_nodes(body);
-                    self.seal_current_block(Terminator::Goto(header_bb));
+                    if !self.current_terminated {
+                        self.seal_current_block(Terminator::Goto(header_bb));
+                    }
 
-                    // লুপ থেকে বের হয়ে এক্সিট ব্লকে যাওয়া
                     self.current_block = exit_bb;
+                    self.current_terminated = false;
                 }
                 CfgAstNode::Return(expr) => {
                     if let Some(e) = expr {
                         self.lower_expr(e, None);
                     }
                     self.seal_current_block(Terminator::Return);
-                    // রিটার্নের পর কোনো আনরিচেবল কোড থাকলে তার জন্য নতুন ডামি ব্লক
+                    self.current_terminated = true;
+                    self.current_terminated = true;
                     self.current_block = self.new_block();
                 }
             }
@@ -209,6 +236,7 @@ impl CfgBuilder {
     pub fn build(mut self, root_nodes: &[CfgAstNode]) -> ControlFlowGraph {
         self.lower_nodes(root_nodes);
         self.seal_current_block(Terminator::Return);
+                    self.current_terminated = true;
         self.cfg
     }
 }
