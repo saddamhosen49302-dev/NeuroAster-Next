@@ -1,19 +1,70 @@
+// aster-json: JSON token classification, structural validation, and payload helpers
+
+fn aster_json_parse_int_field(json_str: string, key: string, default_val: int) -> int;
+fn aster_json_parse_str_field(json_str: string, key: string) -> string;
+fn aster_json_escape_string(raw: string) -> string;
+
+// ASCII character & token helpers
+fn json_is_whitespace(ch: int) -> bool {
+    return ch == 32 || ch == 9 || ch == 10 || ch == 13; // ' ', '\t', '\n', '\r'
+}
+
+fn json_is_digit(ch: int) -> bool {
+    return ch >= 48 && ch <= 57; // '0'..'9'
+}
+
 fn json_is_object_open(ch: int) -> int {
-    if ch == 123 { return 1; }
+    if ch == 123 { return 1; } // '{'
     return 0;
 }
 
 fn json_is_object_close(ch: int) -> int {
-    if ch == 125 { return 1; }
+    if ch == 125 { return 1; } // '}'
     return 0;
 }
 
 fn json_is_array_open(ch: int) -> int {
-    if ch == 91 { return 1; }
+    if ch == 91 { return 1; } // '['
     return 0;
 }
 
 fn json_is_array_close(ch: int) -> int {
-    if ch == 93 { return 1; }
+    if ch == 93 { return 1; } // ']'
     return 0;
+}
+
+fn json_is_quote(ch: int) -> bool {
+    return ch == 34; // '"'
+}
+
+fn json_is_colon(ch: int) -> bool {
+    return ch == 58; // ':'
+}
+
+fn json_is_comma(ch: int) -> bool {
+    return ch == 44; // ','
+}
+
+// Bracket & brace balance check for streaming/partial JSON buffers
+fn json_update_depth(depth: int, ch: int) -> int {
+    if ch == 123 || ch == 91 {
+        return depth + 1;
+    }
+    if ch == 125 || ch == 93 {
+        return depth - 1;
+    }
+    return depth;
+}
+
+// Lookup & serialization wrappers
+fn json_get_int(json_str: string, key: string, default_val: int) -> int {
+    return aster_json_parse_int_field(json_str, key, default_val);
+}
+
+fn json_get_str(json_str: string, key: string) -> string {
+    return aster_json_parse_str_field(json_str, key);
+}
+
+fn json_escape(raw: string) -> string {
+    return aster_json_escape_string(raw);
 }
