@@ -529,3 +529,216 @@ mod tests {
         assert!(cfg.check_borrows().is_ok());
     }
 }
+// ============================================================================
+// Explicit Lifetime ('a, 'b: 'a, 'static) & Struct/Return Outlives Verifier
+// ============================================================================
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Region(pub String);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutlivesConstraint {
+    /// `sup` অঞ্চলটি অন্তত `sub` অঞ্চলের সমান দীর্ঘজীবী হতে হবে (`'sup: 'sub`)
+    pub sup: Region,
+    pub sub: Region,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct LifetimeContext {
+    pub param_regions: std::collections::HashMap<String, Region>,
+    pub return_region: Option<Region>,
+    pub place_regions: std::collections::HashMap<Place, Region>,
+    pub bounds: Vec<OutlivesConstraint>,
+    pub local_owners: std::collections::HashSet<String>,
+}
+
+impl LifetimeContext {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn register_local(&mut self, var: impl Into<String>) {
+        self.local_owners.insert(var.into());
+    }
+
+    pub fn bind_param_lifetime(&mut self, param: impl Into<String>, lt: impl Into<String>) {
+        self.param_regions.insert(param.into(), Region(lt.into()));
+    }
+
+    pub fn set_return_lifetime(&mut self, lt: impl Into<String>) {
+        self.return_region = Some(Region(lt.into()));
+    }
+
+    pub fn bind_place_lifetime(&mut self, place: Place, lt: impl Into<String>) {
+        self.place_regions.insert(place, Region(lt.into()));
+    }
+
+    pub fn add_outlives(&mut self, sup: impl Into<String>, sub: impl Into<String>, reason: impl Into<String>) {
+        self.bounds.push(OutlivesConstraint {
+            sup: Region(sup.into()),
+            sub: Region(sub.into()),
+            reason: reason.into(),
+        });
+    }
+
+    /// যাচাই করে `sup` অঞ্চলটি `sub` অঞ্চলকে কভার করতে পারে কি না (`'sup: 'sub`)
+    pub fn satisfies_outlives(&self, sup: &Region, sub: &Region) -> bool {
+        if sup == sub || sup.0 == "'static" {
+            return true;
+        }
+        let mut visited = std::collections::HashSet::new();
+        let mut queue = vec![sup.clone()];
+        while let Some(curr) = queue.pop() {
+            if &curr == sub {
+                return true;
+            }
+            if visited.insert(curr.clone()) {
+                for c in &self.bounds {
+                    if &c.sup == &curr {
+                        queue.push(c.sub.clone());
+                    }
+                }
+            }
+        }
+        false
+    }
+
+    /// স্ট্রাক্ট ফিল্ডে রেফারেন্স থাকলে স্ট্রাক্ট ডিক্লারেশনে সেই লাইফটাইম প্যারামিটার ঘোষিত আছে কি না যাচাই
+    pub fn validate_struct_lifetimes(
+        struct_name: &str,
+        declared_lifetimes: &[String],
+        field_ref_lifetimes: &[(String, Option<String>)],
+    ) -> Result<(), String> {
+        let declared: std::collections::HashSet<String> = declared_lifetimes
+            .iter()
+            .map(|s| if s.starts_with('\'') { s.clone() } else { format!("'{}", s) })
+            .collect();
+        for (field_name, ref_lt) in field_ref_lifetimes {
+            match ref_lt {
+                None => {
+                    return Err(format!(
+                        "[Lifetime Error] struct `{}` field `{}` is a reference without a lifetime specifier (try `struct {}<'a>`)",
+                        struct_name, field_name, struct_name
+                    ));
+                }
+                Some(raw_lt) => {
+                    let lt = if raw_lt.starts_with('\'') {
+                        raw_lt.clone()
+                    } else {
+                        format!("'{}", raw_lt)
+                    };
+                    if lt != "'static" && !declared.contains(&lt) {
+                        return Err(format!(
+                            "[Lifetime Error] undeclared lifetime `{}` on field `{}` of struct `{}`",
+                            lt, field_name, struct_name
+                        ));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+    pub fn verify_return_place(&self, returned: &Place, provenance_owners: &[Place]) -> Result<(), String> {
+        let Some(ret_region) = &self.return_region else {
+            return Ok(());
+        };
+
+        for owner in provenance_owners {
+            let root = owner.root.as_str();
+            if self.local_owners.contains(root) && !self.param_regions.contains_key(root) {
+                return Err(format!(
+                    "[Lifetime Error] cannot return value referencing local variable `{}` as `{}`",
+                    root, ret_region.0
+                ));
+            }
+            if let Some(owner_region) = self.param_regions.get(root) {
+                if !self.satisfies_outlives(owner_region, ret_region) {
+                    return Err(format!(
+                        "[Lifetime Error] parameter `{}` has lifetime `{}` which does not outlive return lifetime `{}`",
+                        root, owner_region.0, ret_region.0
+                    ));
+                }
+            }
+        }
+
+        if let Some(place_reg) = self.place_regions.get(returned) {
+            if !self.satisfies_outlives(place_reg, ret_region) {
+                return Err(format!(
+                    "[Lifetime Error] struct `{:?}` carries lifetime `{}` which is shorter than `{}`",
+                    returned, place_reg.0, ret_region.0
+                ));
+            }
+        }
+
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod explicit_lifetime_tests {
+    use super::*;
+
+    #[test]
+    fn lifetime_return_matching_param_ok() {
+        let mut ctx = LifetimeContext::new();
+        ctx.bind_param_lifetime("x", "'a");
+        ctx.set_return_lifetime("'a");
+        assert!(ctx.verify_return_place(&Place::from_var("ret"), &[Place::from_var("x")]).is_ok());
+    }
+
+    #[test]
+    fn lifetime_return_outlives_bound_ok() {
+        let mut ctx = LifetimeContext::new();
+        ctx.bind_param_lifetime("x", "'a");
+        ctx.bind_param_lifetime("y", "'b");
+        ctx.add_outlives("'b", "'a", "explicit where/generic bound 'b: 'a");
+        ctx.set_return_lifetime("'a");
+        assert!(ctx.verify_return_place(&Place::from_var("ret"), &[Place::from_var("y")]).is_ok());
+    }
+
+    #[test]
+    fn lifetime_return_shorter_param_rejected() {
+        let mut ctx = LifetimeContext::new();
+        ctx.bind_param_lifetime("x", "'a");
+        ctx.bind_param_lifetime("y", "'b");
+        ctx.set_return_lifetime("'a");
+        let err = ctx.verify_return_place(&Place::from_var("ret"), &[Place::from_var("y")]).unwrap_err();
+        assert!(err.contains("does not outlive return lifetime `'a`"));
+    }
+
+    #[test]
+    fn lifetime_return_local_dangling_rejected() {
+        let mut ctx = LifetimeContext::new();
+        ctx.register_local("local_val");
+        ctx.set_return_lifetime("'a");
+        let err = ctx
+            .verify_return_place(&Place::from_var("ret"), &[Place::from_var("local_val")])
+            .unwrap_err();
+        assert!(err.contains("referencing local variable `local_val`"));
+    }
+
+    #[test]
+    fn lifetime_struct_missing_specifier_rejected() {
+        let err = LifetimeContext::validate_struct_lifetimes(
+            "SliceView",
+            &[],
+            &[("head".to_string(), None)],
+        )
+        .unwrap_err();
+        assert!(err.contains("without a lifetime specifier"));
+    }
+
+    #[test]
+    fn lifetime_struct_declared_and_static_ok() {
+        assert!(LifetimeContext::validate_struct_lifetimes(
+            "SliceView",
+            &["'a".to_string()],
+            &[
+                ("head".to_string(), Some("'a".to_string())),
+                ("tag".to_string(), Some("'static".to_string())),
+            ],
+        )
+        .is_ok());
+    }
+}
