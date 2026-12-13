@@ -4425,3 +4425,39 @@ fn worker(handle: UnsafeHandle) {
 
     
 }
+
+#[test]
+fn rustc_parity_20_cases_suite() {
+    let cases: [(&str, &str, bool); 20] = [
+        ("01_nll_early_release", "fn main() -> int { let mut x = 10; let r = &x; let _u = *r; let m = &mut x; *m = 20; return *m; }", true),
+        ("02_conflicting_mut_borrow", "struct Holder { v: int } fn main() -> int { let mut h = Holder { v: 10 }; let r = &h; let m = &mut h; m.v = 20; return r.v + m.v; }", false),
+        ("03_use_after_move", "struct Boxed { v: int } fn consume(x: Boxed) -> int { return x.v; } fn main() -> int { let b = Boxed { v: 5 }; let _a = consume(b); return b.v; }", false),
+        ("04_disjoint_fields", "struct Pair { a: int, b: int } fn main() -> int { let mut p = Pair { a: 1, b: 2 }; let ra = &mut p.a; let rb = &mut p.b; *ra = 10; *rb = 20; return *ra + *rb; }", true),
+        ("05_diverging_if_move", "struct Boxed { v: int } fn consume(x: Boxed) -> int { return x.v; } fn main() -> int { let b = Boxed { v: 7 }; if true { let _k = consume(b); return 1; } return b.v; }", true),
+        ("06_loop_sequential_borrow", "fn main() -> int { let mut x = 1; for i in 0..3 { let r = &mut x; *r = *r + i; } return x; }", true),
+        ("07_reassign_after_move", "struct Boxed { v: int } fn consume(x: Boxed) -> int { return x.v; } fn main() -> int { let mut b = Boxed { v: 5 }; let _a = consume(b); b = Boxed { v: 9 }; return b.v; }", true),
+        ("08_move_while_borrowed", "struct Boxed { v: int } fn consume(x: Boxed) -> int { return x.v; } fn main() -> int { let b = Boxed { v: 4 }; let r = &b; let _m = consume(b); return r.v; }", false),
+        ("09_nested_field_borrow", "struct Inner { x: int, y: int } struct Outer { inner: Inner } fn main() -> int { let mut o = Outer { inner: Inner { x: 2, y: 3 } }; let rx = &mut o.inner.x; let ry = &mut o.inner.y; *rx = 10; *ry = 20; return *rx + *ry; }", true),
+        ("10_else_diverging_move", "struct Boxed { v: int } fn consume(x: Boxed) -> int { return x.v; } fn main() -> int { let b = Boxed { v: 8 }; if false { return 0; } else { let _k = consume(b); return 1; } }", true),
+        ("11_mut_borrow_while_shared", "struct Holder { v: int } fn main() -> int { let mut h = Holder { v: 3 }; let s1 = &h; let s2 = &h; let m = &mut h; m.v = 9; return s1.v + s2.v + m.v; }", false),
+        ("12_while_loop_move_and_reuse", "struct Boxed { v: int } fn consume(x: Boxed) -> int { return x.v; } fn main() -> int { let b = Boxed { v: 6 }; let mut i = 0; while i < 1 { let _k = consume(b); i = i + 1; } return b.v; }", false),
+        ("13_reborrow_after_mut_release", "fn main() -> int { let mut x = 2; { let m = &mut x; *m = 8; } let r1 = &x; let r2 = &x; return *r1 + *r2; }", true),
+        ("14_if_else_both_branches_move", "struct Boxed { v: int } fn consume(x: Boxed) -> int { return x.v; } fn main() -> int { let b = Boxed { v: 4 }; if true { let _a = consume(b); } else { let _c = consume(b); } return b.v; }", false),
+        ("15_if_one_branch_move_fallthrough", "struct Boxed { v: int } fn consume(x: Boxed) -> int { return x.v; } fn main() -> int { let b = Boxed { v: 4 }; if true { let _a = consume(b); } return b.v; }", false),
+        ("16_mut_field_plus_shared_other", "struct Pair { a: int, b: int } fn main() -> int { let mut p = Pair { a: 4, b: 6 }; let ra = &mut p.a; *ra = 14; let sb = &p.b; return *ra + *sb; }", true),
+        ("17_assign_restores_after_reinit", "struct Boxed { v: int } fn consume(x: Boxed) -> int { return x.v; } fn main() -> int { let mut b = Boxed { v: 1 }; let _a = consume(b); b = Boxed { v: 12 }; let _c = consume(b); return 12; }", true),
+        ("18_borrow_after_move_err", "struct Boxed { v: int } fn consume(x: Boxed) -> int { return x.v; } fn main() -> int { let b = Boxed { v: 5 }; let _a = consume(b); let r = &b; return r.v; }", false),
+        ("19_nested_struct_mut_and_read", "struct Inner { x: int } struct Outer { inner: Inner } fn main() -> int { let mut o = Outer { inner: Inner { x: 3 } }; { let rx = &mut o.inner.x; *rx = 11; } return o.inner.x; }", true),
+        ("20_early_return_skip_move", "struct Boxed { v: int } fn consume(x: Boxed) -> int { return x.v; } fn main() -> int { let b = Boxed { v: 15 }; if true { return b.v; } let _a = consume(b); return 0; }", true),
+    ];
+
+    for (name, src, expect_ok) in cases {
+        let file = parse_source(src).expect("parse error");
+        let actual_ok = super::check(&file).is_ok();
+        assert_eq!(
+            actual_ok, expect_ok,
+            "rustc parity mismatch on case {}: expected Ok={}, got Ok={}",
+            name, expect_ok, actual_ok
+        );
+    }
+}
