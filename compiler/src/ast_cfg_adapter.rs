@@ -499,10 +499,12 @@ fn verify_exclusive_mut_borrows(block: &crate::ast::Block) -> Result<(), String>
                 let is_mut = matches!(op, UnOp::RefMut);
                 let is_ref = matches!(op, UnOp::Ref | UnOp::RefMut);
                 if is_ref {
-                    if let Some(raw_target) = field_path_from_expr(inner) {
-                        let target = raw_target.split('.').next().unwrap_or(&raw_target).to_string();
+                    if let Some(target) = field_path_from_expr(inner) {
                         for existing in &active_borrows {
-                            if existing.target == target {
+                            let overlaps = existing.target == target
+                                || existing.target.starts_with(&format!("{}.", target))
+                                || target.starts_with(&format!("{}.", existing.target));
+                            if overlaps {
                                 if existing.is_mut && is_mut {
                                     return Err(format!(
                                         "[Borrow Error] cannot borrow `{}` as mutable more than once at a time (active mutable borrow `{}`)",
@@ -693,6 +695,8 @@ fn verify_block_lifetimes(
                     )?;
                     if !init_origins.is_empty() {
                         origins.insert(name.clone(), init_origins);
+                    } else {
+                        origins.remove(name);
                     }
                 }
             }
