@@ -1,10 +1,13 @@
+extern "C" {
+    fn aster_crypto_sha256_hex(data: string) -> string;
+    fn aster_crypto_hmac_sha256_hex(key: string, msg: string) -> string;
+    fn aster_crypto_base64_encode(data: string) -> string;
+    fn aster_crypto_base64_decode(b64: string) -> string;
+    fn aster_crypto_random_bytes(buf: *int, len: int) -> int;
+}
+
 // aster-crypto: Cryptographic primitives & encoding utilities
 
-fn aster_crypto_sha256_hex(input: string) -> string;
-fn aster_crypto_hmac_sha256_hex(key: string, msg: string) -> string;
-fn aster_crypto_base64_encode(input: string) -> string;
-fn aster_crypto_base64_decode(b64: string) -> string;
-fn aster_crypto_random_bytes(buf: *int, len: int) -> int;
 
 // FNV-1a 32-bit fast non-cryptographic checksum
 fn fnv1a_step(hash: int, byte_val: int) -> int {
@@ -31,16 +34,16 @@ fn is_valid_sha256_hex_len(len: int) -> bool {
     return len == 64;
 }
 
-fn sha256_hex(input: string) -> string {
-    return aster_crypto_sha256_hex(input);
+fn sha256_hex(data: string) -> string {
+    return aster_crypto_sha256_hex(data);
 }
 
 fn hmac_sha256_hex(key: string, msg: string) -> string {
     return aster_crypto_hmac_sha256_hex(key, msg);
 }
 
-fn base64_encode(input: string) -> string {
-    return aster_crypto_base64_encode(input);
+fn base64_encode(data: string) -> string {
+    return aster_crypto_base64_encode(data);
 }
 
 fn base64_decode(b64: string) -> string {

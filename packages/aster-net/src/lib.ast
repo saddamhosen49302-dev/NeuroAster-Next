@@ -1,12 +1,15 @@
+extern "C" {
+    fn aster_net_tcp_connect(host: string, port: int) -> int;
+    fn aster_net_tcp_listen(port: int, backlog: int) -> int;
+    fn aster_net_tcp_accept(listener_fd: int) -> int;
+    fn aster_net_tcp_send(fd: int, data: string) -> int;
+    fn aster_net_tcp_recv(fd: int, max_bytes: int) -> string;
+    fn aster_net_tcp_close(fd: int) -> unit;
+    fn aster_net_udp_bind(port: int) -> int;
+}
+
 // aster-net: TCP/UDP Socket & Network Protocol Helpers
 
-fn aster_net_tcp_connect(host: string, port: int) -> int;
-fn aster_net_tcp_listen(port: int, backlog: int) -> int;
-fn aster_net_tcp_accept(listener_fd: int) -> int;
-fn aster_net_tcp_send(fd: int, data: string) -> int;
-fn aster_net_tcp_recv(fd: int, max_bytes: int) -> string;
-fn aster_net_tcp_close(fd: int) -> unit;
-fn aster_net_udp_bind(port: int) -> int;
 
 struct TcpStream {
     fd: int,

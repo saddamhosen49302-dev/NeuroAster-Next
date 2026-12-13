@@ -1,13 +1,16 @@
+extern "C" {
+    fn aster_db_open(path: string) -> int;
+    fn aster_db_exec(handle: int, sql: string) -> int;
+    fn aster_db_query_int(handle: int, sql: string, default_val: int) -> int;
+    fn aster_db_query_str(handle: int, sql: string) -> string;
+    fn aster_db_kv_set(handle: int, key: string, val: string) -> int;
+    fn aster_db_kv_get(handle: int, key: string) -> string;
+    fn aster_db_kv_del(handle: int, key: string) -> int;
+    fn aster_db_close(handle: int) -> int;
+}
+
 // aster-db: Embedded database connection, KV & SQL query wrappers
 
-fn aster_db_open(path: string) -> int;
-fn aster_db_exec(handle: int, sql: string) -> int;
-fn aster_db_query_int(handle: int, sql: string, default_val: int) -> int;
-fn aster_db_query_str(handle: int, sql: string) -> string;
-fn aster_db_kv_set(handle: int, key: string, val: string) -> int;
-fn aster_db_kv_get(handle: int, key: string) -> string;
-fn aster_db_kv_del(handle: int, key: string) -> int;
-fn aster_db_close(handle: int) -> int;
 
 // DB operation result codes
 fn db_code_ok() -> int { return 0; }
@@ -82,5 +85,5 @@ impl DbConnection {
 
 fn db_open(path: string) -> DbConnection {
     let h = aster_db_open(path);
-    return DbConnection { handle: h, path: path };
+    return DbConnection { handle: h, path: "" };
 }

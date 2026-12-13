@@ -1,9 +1,12 @@
+extern "C" {
+    fn aster_http_request_raw(method: string, url: string, body: string) -> int;
+    fn aster_http_response_status(req_handle: int) -> int;
+    fn aster_http_response_body(req_handle: int) -> string;
+    fn aster_http_response_close(req_handle: int) -> unit;
+}
+
 // aster-http: HTTP/1.1 status/method/header helpers and Request/Response types
 
-fn aster_http_request_raw(method: string, url: string, body: string) -> int;
-fn aster_http_response_status(req_handle: int) -> int;
-fn aster_http_response_body(req_handle: int) -> string;
-fn aster_http_response_close(req_handle: int) -> unit;
 
 // HTTP status classification
 fn http_ok_status(code: int) -> int {

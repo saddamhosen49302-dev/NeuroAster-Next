@@ -10,8 +10,8 @@ fn ml_dot3_int(a0: int, a1: int, a2: int, b0: int, b1: int, b2: int) -> int {
 }
 
 fn ml_argmax3_int(v0: int, v1: int, v2: int) -> int {
-    let best_idx = 0;
-    let best_val = v0;
+    let mut best_idx = 0;
+    let mut best_val = v0;
     if v1 > best_val {
         best_val = v1;
         best_idx = 1;

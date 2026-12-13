@@ -1,8 +1,11 @@
+extern "C" {
+    fn aster_json_parse_int_field(json_str: string, key: string, default_val: int) -> int;
+    fn aster_json_parse_str_field(json_str: string, key: string) -> string;
+    fn aster_json_escape_string(raw: string) -> string;
+}
+
 // aster-json: JSON token classification, structural validation, and payload helpers
 
-fn aster_json_parse_int_field(json_str: string, key: string, default_val: int) -> int;
-fn aster_json_parse_str_field(json_str: string, key: string) -> string;
-fn aster_json_escape_string(raw: string) -> string;
 
 // ASCII character & token helpers
 fn json_is_whitespace(ch: int) -> bool {
