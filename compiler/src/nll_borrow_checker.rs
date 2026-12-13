@@ -4,21 +4,88 @@ pub type BlockId = usize;
 pub type VarId = String;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Projection {
+    Field(String),
+    Index,
+    Deref,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Place {
+    pub root: VarId,
+    pub projections: Vec<Projection>,
+}
+
+impl Place {
+    pub fn from_var(name: impl Into<String>) -> Self {
+        Self {
+            root: name.into(),
+            projections: Vec::new(),
+        }
+    }
+
+    pub fn with_field(mut self, field: impl Into<String>) -> Self {
+        self.projections.push(Projection::Field(field.into()));
+        self
+    }
+
+    pub fn with_index(mut self) -> Self {
+        self.projections.push(Projection::Index);
+        self
+    }
+
+    pub fn with_deref(mut self) -> Self {
+        self.projections.push(Projection::Deref);
+        self
+    }
+
+    pub fn is_prefix_of(&self, other: &Place) -> bool {
+        if self.root != other.root {
+            return false;
+        }
+        if self.projections.len() > other.projections.len() {
+            return false;
+        }
+        self.projections
+            .iter()
+            .zip(other.projections.iter())
+            .all(|(a, b)| a == b)
+    }
+
+    pub fn overlaps(&self, other: &Place) -> bool {
+        self.is_prefix_of(other) || other.is_prefix_of(self)
+    }
+}
+
+impl From<&str> for Place {
+    fn from(s: &str) -> Self {
+        Place::from_var(s)
+    }
+}
+
+impl From<String> for Place {
+    fn from(s: String) -> Self {
+        Place::from_var(s)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum BorrowKind {
-    Shared,  // &x
-    Mutable, // &mut x
+    Shared,  // &x / &p.field
+    Mutable, // &mut x / &mut p.field
 }
 
 #[derive(Debug, Clone)]
 pub enum Statement {
-    Assign(VarId),
+    Assign(Place),
+    Move(Place),
     Borrow {
-        target: VarId,
-        source: VarId,
+        target: Place,
+        source: Place,
         kind: BorrowKind,
     },
-    Use(VarId),
-    Mutate(VarId),
+    Use(Place),
+    Mutate(Place),
 }
 
 #[derive(Debug, Clone)]
@@ -41,8 +108,8 @@ pub struct ControlFlowGraph {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ActiveLoan {
-    pub borrower: VarId,
-    pub owner: VarId,
+    pub borrower: Place,
+    pub owner: Place,
     pub kind: BorrowKind,
 }
 
@@ -93,7 +160,7 @@ impl ControlFlowGraph {
         preds
     }
 
-    pub fn compute_liveness(&self) -> (Vec<HashSet<VarId>>, Vec<HashSet<VarId>>) {
+    pub fn compute_liveness(&self) -> (Vec<HashSet<Place>>, Vec<HashSet<Place>>) {
         let n = self.blocks.len();
         let mut live_in = vec![HashSet::new(); n];
         let mut live_out = vec![HashSet::new(); n];
@@ -117,7 +184,7 @@ impl ControlFlowGraph {
                         if *false_bb < n {
                             new_out.extend(live_in[*false_bb].clone());
                         }
-                        new_out.insert(cond.clone());
+                        new_out.insert(Place::from_var(cond.clone()));
                     }
                     Terminator::Return => {}
                 }
@@ -125,15 +192,18 @@ impl ControlFlowGraph {
                 let mut current_live = new_out.clone();
                 for stmt in bb.statements.iter().rev() {
                     match stmt {
-                        Statement::Assign(var) => {
-                            current_live.remove(var);
+                        Statement::Assign(place) => {
+                            current_live.remove(place);
+                        }
+                        Statement::Move(place) => {
+                            current_live.insert(place.clone());
                         }
                         Statement::Borrow { target, source, .. } => {
                             current_live.remove(target);
                             current_live.insert(source.clone());
                         }
-                        Statement::Use(var) | Statement::Mutate(var) => {
-                            current_live.insert(var.clone());
+                        Statement::Use(place) | Statement::Mutate(place) => {
+                            current_live.insert(place.clone());
                         }
                     }
                 }
@@ -150,8 +220,8 @@ impl ControlFlowGraph {
 
     fn propagate_loans_across_blocks(
         &self,
-        live_in: &[HashSet<VarId>],
-        live_out: &[HashSet<VarId>],
+        live_in: &[HashSet<Place>],
+        live_out: &[HashSet<Place>],
     ) -> Vec<Vec<ActiveLoan>> {
         let n = self.blocks.len();
         let preds = self.predecessors();
@@ -185,13 +255,14 @@ impl ControlFlowGraph {
                 for (idx, stmt) in bb.statements.iter().enumerate().rev() {
                     live_after_stmt[idx] = running_live.clone();
                     match stmt {
-                        Statement::Assign(v) => { running_live.remove(v); }
+                        Statement::Assign(p) => { running_live.remove(p); }
+                        Statement::Move(p) => { running_live.insert(p.clone()); }
                         Statement::Borrow { target, source, .. } => {
                             running_live.remove(target);
                             running_live.insert(source.clone());
                         }
-                        Statement::Use(v) | Statement::Mutate(v) => {
-                            running_live.insert(v.clone());
+                        Statement::Use(p) | Statement::Mutate(p) => {
+                            running_live.insert(p.clone());
                         }
                     }
                 }
@@ -202,7 +273,7 @@ impl ControlFlowGraph {
 
                     if let Statement::Borrow { target, source, kind } = stmt {
                         let conflict = current_loans.iter().any(|loan| {
-                            loan.owner == *source
+                            loan.owner.overlaps(source)
                                 && (*kind == BorrowKind::Mutable || loan.kind == BorrowKind::Mutable)
                         });
                         if !conflict {
@@ -231,6 +302,7 @@ impl ControlFlowGraph {
     pub fn check_borrows(&self) -> Result<(), String> {
         let (live_in, live_out) = self.compute_liveness();
         let block_entry_loans = self.propagate_loans_across_blocks(&live_in, &live_out);
+        let mut moved_places: Vec<Place> = Vec::new();
 
         for bb in &self.blocks {
             let mut live_after_stmt = vec![HashSet::new(); bb.statements.len()];
@@ -239,13 +311,14 @@ impl ControlFlowGraph {
             for (idx, stmt) in bb.statements.iter().enumerate().rev() {
                 live_after_stmt[idx] = running_live.clone();
                 match stmt {
-                    Statement::Assign(v) => { running_live.remove(v); }
+                    Statement::Assign(p) => { running_live.remove(p); }
+                    Statement::Move(p) => { running_live.insert(p.clone()); }
                     Statement::Borrow { target, source, .. } => {
                         running_live.remove(target);
                         running_live.insert(source.clone());
                     }
-                    Statement::Use(v) | Statement::Mutate(v) => {
-                        running_live.insert(v.clone());
+                    Statement::Use(p) | Statement::Mutate(p) => {
+                        running_live.insert(p.clone());
                     }
                 }
             }
@@ -262,11 +335,17 @@ impl ControlFlowGraph {
 
                 match stmt {
                     Statement::Borrow { target, source, kind } => {
+                        if let Some(moved) = moved_places.iter().find(|m| m.overlaps(source)) {
+                            return Err(format!(
+                                "[Move Error] Block #{}: cannot borrow '{:?}' after '{:?}' was moved",
+                                bb.id, source, moved
+                            ));
+                        }
                         for loan in &active_loans {
-                            if loan.owner == *source {
+                            if loan.owner.overlaps(source) {
                                 if *kind == BorrowKind::Mutable || loan.kind == BorrowKind::Mutable {
                                     return Err(format!(
-                                        "[Borrow Error] Block #{}: '{}' is already borrowed by '{}' as {:?}",
+                                        "[Borrow Error] Block #{}: '{:?}' overlaps active loan by '{:?}' ({:?})",
                                         bb.id, source, loan.borrower, loan.kind
                                     ));
                                 }
@@ -278,23 +357,50 @@ impl ControlFlowGraph {
                             kind: kind.clone(),
                         });
                     }
-                    Statement::Mutate(var) => {
-                        if let Some(loan) = active_loans.iter().find(|l| l.owner == *var) {
+                    Statement::Move(place) => {
+                        if let Some(moved) = moved_places.iter().find(|m| m.overlaps(place)) {
                             return Err(format!(
-                                "[Mutation Error] Block #{}: cannot mutate '{}' while '{}' is active",
-                                bb.id, var, loan.borrower
+                                "[Move Error] Block #{}: value '{:?}' already moved ('{:?}')",
+                                bb.id, place, moved
+                            ));
+                        }
+                        if let Some(loan) = active_loans.iter().find(|l| l.owner.overlaps(place)) {
+                            return Err(format!(
+                                "[Move Error] Block #{}: cannot move '{:?}' while borrowed by '{:?}'",
+                                bb.id, place, loan.borrower
+                            ));
+                        }
+                        moved_places.push(place.clone());
+                    }
+                    Statement::Mutate(place) => {
+                        if let Some(loan) = active_loans.iter().find(|l| l.owner.overlaps(place)) {
+                            return Err(format!(
+                                "[Mutation Error] Block #{}: cannot mutate '{:?}' while '{:?}' is active",
+                                bb.id, place, loan.borrower
+                            ));
+                        }
+                        moved_places.retain(|m| !place.is_prefix_of(m));
+                    }
+                    Statement::Use(place) => {
+                        if let Some(moved) = moved_places.iter().find(|m| m.overlaps(place)) {
+                            return Err(format!(
+                                "[Use After Move Error] Block #{}: cannot use '{:?}' after '{:?}' was moved",
+                                bb.id, place, moved
+                            ));
+                        }
+                        if let Some(loan) = active_loans
+                            .iter()
+                            .find(|l| l.owner.overlaps(place) && l.kind == BorrowKind::Mutable)
+                        {
+                            return Err(format!(
+                                "[Read Error] Block #{}: cannot read '{:?}' while mutable borrow '{:?}' is active",
+                                bb.id, place, loan.borrower
                             ));
                         }
                     }
-                    Statement::Use(var) => {
-                        if let Some(loan) = active_loans.iter().find(|l| l.owner == *var && l.kind == BorrowKind::Mutable) {
-                            return Err(format!(
-                                "[Read Error] Block #{}: cannot read '{}' while mutable borrow '{}' is active",
-                                bb.id, var, loan.borrower
-                            ));
-                        }
+                    Statement::Assign(place) => {
+                        moved_places.retain(|m| !place.is_prefix_of(m));
                     }
-                    Statement::Assign(_) => {}
                 }
             }
         }
@@ -368,5 +474,80 @@ mod tests {
         );
         cfg.blocks[bb0].terminator = Terminator::Goto(bb1);
         assert!(cfg.check_borrows().is_err());
+    }
+
+    #[test]
+    fn test_disjoint_struct_fields_allowed() {
+        let mut cfg = ControlFlowGraph::new();
+        let p_x = Place::from_var("p").with_field("x");
+        let p_y = Place::from_var("p").with_field("y");
+        cfg.add_block(
+            vec![
+                Statement::Assign("p".into()),
+                Statement::Borrow {
+                    target: "rx".into(),
+                    source: p_x,
+                    kind: BorrowKind::Mutable,
+                },
+                Statement::Borrow {
+                    target: "ry".into(),
+                    source: p_y,
+                    kind: BorrowKind::Mutable,
+                },
+                Statement::Use("rx".into()),
+                Statement::Use("ry".into()),
+            ],
+            Terminator::Return,
+        );
+        assert!(cfg.check_borrows().is_ok());
+    }
+
+    #[test]
+    fn test_overlapping_field_and_root_conflict() {
+        let mut cfg = ControlFlowGraph::new();
+        let p_x = Place::from_var("p").with_field("x");
+        cfg.add_block(
+            vec![
+                Statement::Assign("p".into()),
+                Statement::Borrow {
+                    target: "rx".into(),
+                    source: p_x,
+                    kind: BorrowKind::Mutable,
+                },
+                Statement::Mutate("p".into()),
+                Statement::Use("rx".into()),
+            ],
+            Terminator::Return,
+        );
+        assert!(cfg.check_borrows().is_err());
+    }
+
+    #[test]
+    fn test_move_and_use_after_move_detected() {
+        let mut cfg = ControlFlowGraph::new();
+        cfg.add_block(
+            vec![
+                Statement::Assign("val".into()),
+                Statement::Move("val".into()),
+                Statement::Use("val".into()),
+            ],
+            Terminator::Return,
+        );
+        assert!(cfg.check_borrows().is_err());
+    }
+
+    #[test]
+    fn test_reassign_restores_moved_place() {
+        let mut cfg = ControlFlowGraph::new();
+        cfg.add_block(
+            vec![
+                Statement::Assign("val".into()),
+                Statement::Move("val".into()),
+                Statement::Assign("val".into()),
+                Statement::Use("val".into()),
+            ],
+            Terminator::Return,
+        );
+        assert!(cfg.check_borrows().is_ok());
     }
 }

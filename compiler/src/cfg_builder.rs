@@ -1,4 +1,4 @@
-﻿use crate::nll_borrow_checker::{BlockId, BorrowKind, ControlFlowGraph, Statement, Terminator, VarId};
+use crate::nll_borrow_checker::{BlockId, BorrowKind, ControlFlowGraph, Statement, Terminator, VarId, Place};
 
 /// CFG বিল্ডারের জন্য লাইটওয়েট এক্সপ্রেশন রিপ্রেজেন্টেশন
 #[derive(Debug, Clone)]
@@ -69,18 +69,18 @@ impl CfgBuilder {
     fn lower_expr(&mut self, expr: &CfgExpr, assign_target: Option<&VarId>) {
         match expr {
             CfgExpr::Var(v) => {
-                self.current_stmts.push(Statement::Use(v.clone()));
+                self.current_stmts.push(Statement::Use(Place::from(v.clone())));
             }
             CfgExpr::Borrow { source, kind } => {
                 if let Some(target) = assign_target {
                     self.current_stmts.push(Statement::Borrow {
-                        target: target.clone(),
-                        source: source.clone(),
+                        target: Place::from(target.clone()),
+                        source: Place::from(source.clone()),
                         kind: kind.clone(),
                     });
                 } else {
                     // টেম্পোরারি রেফারেন্সের ক্ষেত্রেও সোর্স রিড হিসেবে চিহ্নিত হবে
-                    self.current_stmts.push(Statement::Use(source.clone()));
+                    self.current_stmts.push(Statement::Use(Place::from(source.clone())));
                 }
             }
             CfgExpr::Literal => {}
@@ -89,7 +89,7 @@ impl CfgBuilder {
                 self.lower_expr(rhs, None);
             }
             CfgExpr::Call { callee, args } => {
-                self.current_stmts.push(Statement::Use(callee.clone()));
+                self.current_stmts.push(Statement::Use(Place::from(callee.clone())));
                 for arg in args {
                     self.lower_expr(arg, None);
                 }
@@ -101,7 +101,7 @@ impl CfgBuilder {
     fn lower_condition(&mut self, cond: &CfgExpr) -> VarId {
         match cond {
             CfgExpr::Var(v) => {
-                self.current_stmts.push(Statement::Use(v.clone()));
+                self.current_stmts.push(Statement::Use(Place::from(v.clone())));
                 v.clone()
             }
             other => {
@@ -116,7 +116,7 @@ impl CfgBuilder {
         for node in nodes {
             match node {
                 CfgAstNode::Let { name, init } => {
-                    self.current_stmts.push(Statement::Assign(name.clone()));
+                    self.current_stmts.push(Statement::Assign(Place::from(name.clone())));
                     if let Some(expr) = init {
                         self.lower_expr(expr, Some(name));
                     }
@@ -125,12 +125,12 @@ impl CfgBuilder {
                     // যদি ডানপাশে সরাসরি Borrow থাকে তবে সেটি আগে প্রসেস হবে
                     match value {
                         CfgExpr::Borrow { .. } => {
-                            self.current_stmts.push(Statement::Mutate(target.clone()));
+                            self.current_stmts.push(Statement::Mutate(Place::from(target.clone())));
                             self.lower_expr(value, Some(target));
                         }
                         _ => {
                             self.lower_expr(value, None);
-                            self.current_stmts.push(Statement::Mutate(target.clone()));
+                            self.current_stmts.push(Statement::Mutate(Place::from(target.clone())));
                         }
                     }
                 }
