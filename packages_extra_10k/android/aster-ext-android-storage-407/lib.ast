@@ -1,0 +1,4 @@
+﻿fn ext_fn_407(x: int) -> int {
+    return x + 407;
+}
+

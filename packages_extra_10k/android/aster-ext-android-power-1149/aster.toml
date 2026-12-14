@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-android-power-1149"
+version = "0.1.0"
+target = "android"
+domain = "power"

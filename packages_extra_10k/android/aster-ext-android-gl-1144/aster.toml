@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-android-gl-1144"
+version = "0.1.0"
+target = "android"
+domain = "gl"

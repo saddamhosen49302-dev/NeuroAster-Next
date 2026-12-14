@@ -1,0 +1,4 @@
+﻿fn ext_fn_537(x: int) -> int {
+    return x + 537;
+}
+

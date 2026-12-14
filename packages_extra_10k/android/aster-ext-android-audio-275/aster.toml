@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-android-audio-275"
+version = "0.1.0"
+target = "android"
+domain = "audio"

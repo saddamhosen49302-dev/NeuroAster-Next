@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-android-jni-400"
+version = "0.1.0"
+target = "android"
+domain = "jni"

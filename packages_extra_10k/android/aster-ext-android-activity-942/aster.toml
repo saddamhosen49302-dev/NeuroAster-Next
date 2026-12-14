@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-android-activity-942"
+version = "0.1.0"
+target = "android"
+domain = "activity"

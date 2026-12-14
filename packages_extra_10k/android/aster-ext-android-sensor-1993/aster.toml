@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-android-sensor-1993"
+version = "0.1.0"
+target = "android"
+domain = "sensor"

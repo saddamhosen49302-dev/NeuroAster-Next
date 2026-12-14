@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-android-ui-1378"
+version = "0.1.0"
+target = "android"
+domain = "ui"

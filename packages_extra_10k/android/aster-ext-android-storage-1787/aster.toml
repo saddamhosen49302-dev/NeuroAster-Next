@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-android-storage-1787"
+version = "0.1.0"
+target = "android"
+domain = "storage"

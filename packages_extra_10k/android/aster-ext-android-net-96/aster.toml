@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-android-net-96"
+version = "0.1.0"
+target = "android"
+domain = "net"
