@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-mcu-adc-1305"
+version = "0.1.0"
+target = "mcu"
+domain = "adc"

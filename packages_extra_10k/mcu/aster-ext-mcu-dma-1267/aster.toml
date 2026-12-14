@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-mcu-dma-1267"
+version = "0.1.0"
+target = "mcu"
+domain = "dma"

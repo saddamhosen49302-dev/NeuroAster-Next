@@ -1,0 +1,2 @@
+﻿int aster_ext_mcu_719(int x) { return x + 719; }
+

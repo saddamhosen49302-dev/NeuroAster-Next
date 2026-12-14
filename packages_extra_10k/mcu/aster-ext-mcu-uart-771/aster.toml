@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-mcu-uart-771"
+version = "0.1.0"
+target = "mcu"
+domain = "uart"

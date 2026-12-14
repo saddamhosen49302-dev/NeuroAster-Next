@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-mcu-rtos-1878"
+version = "0.1.0"
+target = "mcu"
+domain = "rtos"

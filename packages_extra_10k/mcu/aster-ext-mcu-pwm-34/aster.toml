@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-mcu-pwm-34"
+version = "0.1.0"
+target = "mcu"
+domain = "pwm"

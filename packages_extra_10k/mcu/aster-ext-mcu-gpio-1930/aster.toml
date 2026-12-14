@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-mcu-gpio-1930"
+version = "0.1.0"
+target = "mcu"
+domain = "gpio"

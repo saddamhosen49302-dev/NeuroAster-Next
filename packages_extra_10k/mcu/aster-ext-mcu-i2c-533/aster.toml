@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-mcu-i2c-533"
+version = "0.1.0"
+target = "mcu"
+domain = "i2c"

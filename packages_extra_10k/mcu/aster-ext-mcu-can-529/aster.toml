@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-mcu-can-529"
+version = "0.1.0"
+target = "mcu"
+domain = "can"

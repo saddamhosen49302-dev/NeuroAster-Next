@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-mcu-timer-76"
+version = "0.1.0"
+target = "mcu"
+domain = "timer"

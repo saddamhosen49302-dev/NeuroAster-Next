@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-mcu-spi-1382"
+version = "0.1.0"
+target = "mcu"
+domain = "spi"
