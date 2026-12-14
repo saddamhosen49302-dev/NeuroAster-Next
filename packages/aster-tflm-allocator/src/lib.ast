@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-tflm-allocator (micro_allocator.h)
+fn tflm_allocator_binding_ready() -> int { return 1; }

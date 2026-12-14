@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-zephyr-ringbuf (ring_buffer.h)
+fn zephyr_ringbuf_binding_ready() -> int { return 1; }

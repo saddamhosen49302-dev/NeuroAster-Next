@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-tinyusb-hid (hid_device.h)
+fn tinyusb_hid_binding_ready() -> int { return 1; }

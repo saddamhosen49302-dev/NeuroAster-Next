@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-nuttx-i2c (i2c_master.h)
+fn nuttx_i2c_binding_ready() -> int { return 1; }

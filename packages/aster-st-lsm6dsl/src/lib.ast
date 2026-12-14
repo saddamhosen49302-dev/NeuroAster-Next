@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-st-lsm6dsl (lsm6dsl_reg.h)
+fn st_lsm6dsl_binding_ready() -> int { return 1; }

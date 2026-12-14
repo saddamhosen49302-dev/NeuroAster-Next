@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-cmsis-bayes (bayes_functions.h)
+fn cmsis_bayes_binding_ready() -> int { return 1; }

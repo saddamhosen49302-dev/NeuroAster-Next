@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-freertos-portable (portable.h)
+fn freertos_portable_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-zephyr-ble-gatt (gatt.h)
+fn zephyr_ble_gatt_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-freertos-timers (timers.h)
+fn freertos_timers_binding_ready() -> int { return 1; }

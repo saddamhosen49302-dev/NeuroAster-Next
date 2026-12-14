@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-st-lps22hb (lps22hb_reg.h)
+fn st_lps22hb_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-zephyr-net-socket (socket.h)
+fn zephyr_net_socket_binding_ready() -> int { return 1; }

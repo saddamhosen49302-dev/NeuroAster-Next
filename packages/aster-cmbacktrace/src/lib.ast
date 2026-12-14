@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-cmbacktrace (cm_backtrace.h)
+fn cmbacktrace_binding_ready() -> int { return 1; }

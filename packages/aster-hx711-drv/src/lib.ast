@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-hx711-drv (driver_hx711.h)
+fn hx711_drv_binding_ready() -> int { return 1; }

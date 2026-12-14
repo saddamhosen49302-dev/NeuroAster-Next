@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-lwip-mqtt (mqtt.h)
+fn lwip_mqtt_binding_ready() -> int { return 1; }

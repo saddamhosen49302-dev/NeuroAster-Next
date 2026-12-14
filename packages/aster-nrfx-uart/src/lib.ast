@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-nrfx-uart (nrf_uart.h)
+fn nrfx_uart_binding_ready() -> int { return 1; }

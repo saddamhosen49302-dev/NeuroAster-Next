@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-pico-clocks (clocks.h)
+fn pico_clocks_binding_ready() -> int { return 1; }

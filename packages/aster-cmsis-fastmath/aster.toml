@@ -1,0 +1,7 @@
+[package]
+name = "aster-cmsis-fastmath"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/fast_math_functions.h"

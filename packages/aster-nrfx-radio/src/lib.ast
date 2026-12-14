@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-nrfx-radio (nrf_radio.h)
+fn nrfx_radio_binding_ready() -> int { return 1; }

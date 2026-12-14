@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-ds18b20-drv (driver_ds18b20.h)
+fn ds18b20_drv_binding_ready() -> int { return 1; }

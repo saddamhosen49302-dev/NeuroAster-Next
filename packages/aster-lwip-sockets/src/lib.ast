@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-lwip-sockets (sockets.h)
+fn lwip_sockets_binding_ready() -> int { return 1; }

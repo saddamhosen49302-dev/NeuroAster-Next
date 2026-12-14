@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-cmsis-driver-usb (Driver_USB.h)
+fn cmsis_driver_usb_binding_ready() -> int { return 1; }

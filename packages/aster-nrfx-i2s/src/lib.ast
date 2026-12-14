@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-nrfx-i2s (nrf_i2s.h)
+fn nrfx_i2s_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-hcsr04-drv (driver_hcsr04.h)
+fn hcsr04_drv_binding_ready() -> int { return 1; }

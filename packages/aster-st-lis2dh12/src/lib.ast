@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-st-lis2dh12 (lis2dh12_reg.h)
+fn st_lis2dh12_binding_ready() -> int { return 1; }

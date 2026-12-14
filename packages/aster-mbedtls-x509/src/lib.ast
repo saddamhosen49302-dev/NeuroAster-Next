@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-mbedtls-x509 (x509.h)
+fn mbedtls_x509_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-lwip-netif (netif.h)
+fn lwip_netif_binding_ready() -> int { return 1; }

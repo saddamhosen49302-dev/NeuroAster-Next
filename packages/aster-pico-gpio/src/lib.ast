@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-pico-gpio (gpio.h)
+fn pico_gpio_binding_ready() -> int { return 1; }

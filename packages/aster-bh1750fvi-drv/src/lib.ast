@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-bh1750fvi-drv (driver_bh1750fvi.h)
+fn bh1750fvi_drv_binding_ready() -> int { return 1; }

@@ -1,0 +1,7 @@
+[package]
+name = "aster-cmsis-cm55"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/core_cm55.h"

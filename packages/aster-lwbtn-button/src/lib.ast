@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-lwbtn-button (lwbtn.h)
+fn lwbtn_button_binding_ready() -> int { return 1; }

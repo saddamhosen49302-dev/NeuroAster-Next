@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-multi-button (multi_button.h)
+fn multi_button_binding_ready() -> int { return 1; }

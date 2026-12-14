@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-stm32-adc (stm32f4xx_hal_adc.h)
+fn stm32_adc_binding_ready() -> int { return 1; }

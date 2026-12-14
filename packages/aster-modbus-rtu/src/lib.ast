@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-modbus-rtu (modbus-rtu.h)
+fn modbus_rtu_binding_ready() -> int { return 1; }

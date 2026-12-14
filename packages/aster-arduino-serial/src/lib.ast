@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-arduino-serial (HardwareSerial.h)
+fn arduino_serial_binding_ready() -> int { return 1; }

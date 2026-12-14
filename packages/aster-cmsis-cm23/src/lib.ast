@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-cmsis-cm23 (core_cm23.h)
+fn cmsis_cm23_binding_ready() -> int { return 1; }

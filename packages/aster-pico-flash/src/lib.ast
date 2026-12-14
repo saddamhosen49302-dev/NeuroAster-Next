@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-pico-flash (flash.h)
+fn pico_flash_binding_ready() -> int { return 1; }

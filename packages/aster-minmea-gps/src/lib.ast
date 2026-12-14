@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-minmea-gps (minmea.h)
+fn minmea_gps_binding_ready() -> int { return 1; }

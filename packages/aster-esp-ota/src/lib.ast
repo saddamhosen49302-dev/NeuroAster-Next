@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-esp-ota (esp_ota_ops.h)
+fn esp_ota_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-nuttx-usbdev (usbdev.h)
+fn nuttx_usbdev_binding_ready() -> int { return 1; }

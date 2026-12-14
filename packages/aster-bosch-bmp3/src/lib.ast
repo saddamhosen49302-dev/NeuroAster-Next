@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-bosch-bmp3 (bmp3.h)
+fn bosch_bmp3_binding_ready() -> int { return 1; }

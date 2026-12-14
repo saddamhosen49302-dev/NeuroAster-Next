@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-st-lps25hb (lps25hb_reg.h)
+fn st_lps25hb_binding_ready() -> int { return 1; }

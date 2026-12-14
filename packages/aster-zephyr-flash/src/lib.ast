@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-zephyr-flash (flash.h)
+fn zephyr_flash_binding_ready() -> int { return 1; }

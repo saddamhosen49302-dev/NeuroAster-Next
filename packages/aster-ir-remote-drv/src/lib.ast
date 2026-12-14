@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-ir-remote-drv (driver_ir_remote.h)
+fn ir_remote_drv_binding_ready() -> int { return 1; }

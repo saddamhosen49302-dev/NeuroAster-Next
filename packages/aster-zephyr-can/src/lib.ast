@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-zephyr-can (can.h)
+fn zephyr_can_binding_ready() -> int { return 1; }

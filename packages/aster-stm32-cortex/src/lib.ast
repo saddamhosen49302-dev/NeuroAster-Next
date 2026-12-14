@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-stm32-cortex (stm32f4xx_hal_cortex.h)
+fn stm32_cortex_binding_ready() -> int { return 1; }

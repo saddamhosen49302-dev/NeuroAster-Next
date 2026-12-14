@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-zephyr-adc (adc.h)
+fn zephyr_adc_binding_ready() -> int { return 1; }

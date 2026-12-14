@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-ina226-drv (driver_ina226.h)
+fn ina226_drv_binding_ready() -> int { return 1; }

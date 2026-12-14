@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-stm32-can (stm32f4xx_hal_can.h)
+fn stm32_can_binding_ready() -> int { return 1; }

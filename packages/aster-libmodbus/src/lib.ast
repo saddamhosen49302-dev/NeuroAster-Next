@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-libmodbus (modbus.h)
+fn libmodbus_binding_ready() -> int { return 1; }

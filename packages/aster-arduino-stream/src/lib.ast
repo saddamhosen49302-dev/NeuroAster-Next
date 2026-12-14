@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-arduino-stream (Stream.h)
+fn arduino_stream_binding_ready() -> int { return 1; }

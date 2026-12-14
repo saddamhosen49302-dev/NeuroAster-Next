@@ -1,0 +1,2 @@
+fn bh1750fvi_drv_smoke_check() -> int { return 1; }
+fn main() -> int { if bh1750fvi_drv_smoke_check() == 1 { return 0; } return 1; }

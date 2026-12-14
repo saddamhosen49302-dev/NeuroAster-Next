@@ -1,0 +1,2 @@
+fn unity_embedded_smoke_check() -> int { return 1; }
+fn main() -> int { if unity_embedded_smoke_check() == 1 { return 0; } return 1; }

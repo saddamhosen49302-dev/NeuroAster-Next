@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-stm32-i2s (stm32f4xx_hal_i2s.h)
+fn stm32_i2s_binding_ready() -> int { return 1; }

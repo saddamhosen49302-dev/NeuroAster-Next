@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-tflm-op-resolver (micro_mutable_op_resolver.h)
+fn tflm_op_resolver_binding_ready() -> int { return 1; }

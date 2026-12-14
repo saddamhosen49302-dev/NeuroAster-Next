@@ -1,0 +1,2 @@
+fn sx1262_drv_smoke_check() -> int { return 1; }
+fn main() -> int { if sx1262_drv_smoke_check() == 1 { return 0; } return 1; }

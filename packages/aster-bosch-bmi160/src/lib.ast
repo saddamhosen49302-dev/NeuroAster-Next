@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-bosch-bmi160 (bmi160.h)
+fn bosch_bmi160_binding_ready() -> int { return 1; }

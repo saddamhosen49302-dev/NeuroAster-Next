@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-mpu9250-drv (driver_mpu9250.h)
+fn mpu9250_drv_binding_ready() -> int { return 1; }

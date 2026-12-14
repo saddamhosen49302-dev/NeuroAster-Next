@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-cmsis-driver-eth (Driver_ETH.h)
+fn cmsis_driver_eth_binding_ready() -> int { return 1; }

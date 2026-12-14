@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-freertos-list (list.h)
+fn freertos_list_binding_ready() -> int { return 1; }

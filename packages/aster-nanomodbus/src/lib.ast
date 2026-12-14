@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-nanomodbus (nanomodbus.h)
+fn nanomodbus_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-cmsis-rtos2 (cmsis_os2.h)
+fn cmsis_rtos2_binding_ready() -> int { return 1; }

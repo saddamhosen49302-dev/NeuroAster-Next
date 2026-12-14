@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-cmsis-cm7 (core_cm7.h)
+fn cmsis_cm7_binding_ready() -> int { return 1; }

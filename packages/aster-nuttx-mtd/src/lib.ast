@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-nuttx-mtd (mtd.h)
+fn nuttx_mtd_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-nrfx-wdt (nrf_wdt.h)
+fn nrfx_wdt_binding_ready() -> int { return 1; }

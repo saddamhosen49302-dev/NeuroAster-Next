@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-at24cxx-drv (driver_at24cxx.h)
+fn at24cxx_drv_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-w25qxx-drv (driver_w25qxx.h)
+fn w25qxx_drv_binding_ready() -> int { return 1; }

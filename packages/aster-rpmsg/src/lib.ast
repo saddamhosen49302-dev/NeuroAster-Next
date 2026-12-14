@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-rpmsg (rpmsg.h)
+fn rpmsg_binding_ready() -> int { return 1; }

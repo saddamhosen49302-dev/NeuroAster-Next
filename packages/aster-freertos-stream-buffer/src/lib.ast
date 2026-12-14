@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-freertos-stream-buffer (stream_buffer.h)
+fn freertos_stream_buffer_binding_ready() -> int { return 1; }

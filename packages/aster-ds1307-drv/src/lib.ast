@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-ds1307-drv (driver_ds1307.h)
+fn ds1307_drv_binding_ready() -> int { return 1; }

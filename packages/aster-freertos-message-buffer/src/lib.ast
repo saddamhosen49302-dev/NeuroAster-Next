@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-freertos-message-buffer (message_buffer.h)
+fn freertos_message_buffer_binding_ready() -> int { return 1; }

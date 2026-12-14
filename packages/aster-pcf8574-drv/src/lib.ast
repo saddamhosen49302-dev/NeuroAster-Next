@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-pcf8574-drv (driver_pcf8574.h)
+fn pcf8574_drv_binding_ready() -> int { return 1; }

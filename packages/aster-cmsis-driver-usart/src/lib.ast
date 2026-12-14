@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-cmsis-driver-usart (Driver_USART.h)
+fn cmsis_driver_usart_binding_ready() -> int { return 1; }

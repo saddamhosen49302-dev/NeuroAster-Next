@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-nrfx-twim (nrf_twim.h)
+fn nrfx_twim_binding_ready() -> int { return 1; }

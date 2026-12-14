@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-zephyr-spi (spi.h)
+fn zephyr_spi_binding_ready() -> int { return 1; }

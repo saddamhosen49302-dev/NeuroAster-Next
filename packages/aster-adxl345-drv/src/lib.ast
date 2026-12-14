@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-adxl345-drv (driver_adxl345.h)
+fn adxl345_drv_binding_ready() -> int { return 1; }

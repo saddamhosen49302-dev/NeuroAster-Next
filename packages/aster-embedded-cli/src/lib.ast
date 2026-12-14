@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-embedded-cli (embedded_cli.h)
+fn embedded_cli_binding_ready() -> int { return 1; }

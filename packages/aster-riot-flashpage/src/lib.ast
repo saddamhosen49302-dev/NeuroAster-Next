@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-riot-flashpage (flashpage.h)
+fn riot_flashpage_binding_ready() -> int { return 1; }

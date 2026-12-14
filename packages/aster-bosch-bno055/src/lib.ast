@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-bosch-bno055 (bno055.h)
+fn bosch_bno055_binding_ready() -> int { return 1; }

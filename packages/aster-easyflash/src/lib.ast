@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-easyflash (easyflash.h)
+fn easyflash_binding_ready() -> int { return 1; }

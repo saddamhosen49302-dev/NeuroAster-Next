@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-stm32-rcc (stm32f4xx_hal_rcc.h)
+fn stm32_rcc_binding_ready() -> int { return 1; }

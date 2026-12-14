@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-esp-system (esp_system.h)
+fn esp_system_binding_ready() -> int { return 1; }

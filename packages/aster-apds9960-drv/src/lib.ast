@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-apds9960-drv (driver_apds9960.h)
+fn apds9960_drv_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-stm32-wwdg (stm32f4xx_hal_wwdg.h)
+fn stm32_wwdg_binding_ready() -> int { return 1; }

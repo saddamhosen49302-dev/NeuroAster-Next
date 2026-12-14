@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-cmsis-svm (svm_functions.h)
+fn cmsis_svm_binding_ready() -> int { return 1; }

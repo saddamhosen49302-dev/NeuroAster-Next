@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-tflm-kernels (micro_ops.h)
+fn tflm_kernels_binding_ready() -> int { return 1; }

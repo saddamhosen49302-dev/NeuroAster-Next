@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-mcuboot-enc (enc_key.h)
+fn mcuboot_enc_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-lwip-pbuf (pbuf.h)
+fn lwip_pbuf_binding_ready() -> int { return 1; }

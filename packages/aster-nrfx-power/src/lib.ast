@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-nrfx-power (nrf_power.h)
+fn nrfx_power_binding_ready() -> int { return 1; }

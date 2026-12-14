@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-arduino-common (Common.h)
+fn arduino_common_binding_ready() -> int { return 1; }

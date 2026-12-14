@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-mfrc522-drv (driver_mfrc522.h)
+fn mfrc522_drv_binding_ready() -> int { return 1; }

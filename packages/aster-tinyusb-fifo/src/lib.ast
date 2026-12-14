@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-tinyusb-fifo (tusb_fifo.h)
+fn tinyusb_fifo_binding_ready() -> int { return 1; }

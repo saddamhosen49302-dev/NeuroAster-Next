@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-ringbuffer-c (ringbuffer.h)
+fn ringbuffer_c_binding_ready() -> int { return 1; }

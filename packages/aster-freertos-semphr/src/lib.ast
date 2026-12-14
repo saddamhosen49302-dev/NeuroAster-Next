@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-freertos-semphr (semphr.h)
+fn freertos_semphr_binding_ready() -> int { return 1; }

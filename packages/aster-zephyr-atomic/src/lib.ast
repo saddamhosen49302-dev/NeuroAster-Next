@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-zephyr-atomic (atomic.h)
+fn zephyr_atomic_binding_ready() -> int { return 1; }

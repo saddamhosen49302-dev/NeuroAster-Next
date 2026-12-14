@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-stm32-tim (stm32f4xx_hal_tim.h)
+fn stm32_tim_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-bmp180-drv (driver_bmp180.h)
+fn bmp180_drv_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-sgp30-drv (driver_sgp30.h)
+fn sgp30_drv_binding_ready() -> int { return 1; }

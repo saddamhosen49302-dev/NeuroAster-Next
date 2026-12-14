@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-modbus-tcp (modbus-tcp.h)
+fn modbus_tcp_binding_ready() -> int { return 1; }

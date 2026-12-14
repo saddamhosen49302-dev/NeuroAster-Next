@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-tsl2561-drv (driver_tsl2561.h)
+fn tsl2561_drv_binding_ready() -> int { return 1; }

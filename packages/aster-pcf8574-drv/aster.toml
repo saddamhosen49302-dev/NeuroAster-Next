@@ -1,0 +1,7 @@
+[package]
+name = "aster-pcf8574-drv"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/driver_pcf8574.h"

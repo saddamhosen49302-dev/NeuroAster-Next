@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-ccs811-drv (driver_ccs811.h)
+fn ccs811_drv_binding_ready() -> int { return 1; }

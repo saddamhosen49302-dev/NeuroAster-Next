@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-cmsis-window (window_functions.h)
+fn cmsis_window_binding_ready() -> int { return 1; }

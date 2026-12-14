@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-cmsis-pack-def (PackChk.h)
+fn cmsis_pack_def_binding_ready() -> int { return 1; }

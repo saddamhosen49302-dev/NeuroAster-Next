@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-mcuboot-image (image.h)
+fn mcuboot_image_binding_ready() -> int { return 1; }

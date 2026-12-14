@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-zephyr-ble (bluetooth.h)
+fn zephyr_ble_binding_ready() -> int { return 1; }

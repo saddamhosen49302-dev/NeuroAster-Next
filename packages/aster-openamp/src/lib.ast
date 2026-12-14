@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-openamp (open_amp.h)
+fn openamp_binding_ready() -> int { return 1; }

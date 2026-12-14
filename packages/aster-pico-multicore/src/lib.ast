@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-pico-multicore (multicore.h)
+fn pico_multicore_binding_ready() -> int { return 1; }

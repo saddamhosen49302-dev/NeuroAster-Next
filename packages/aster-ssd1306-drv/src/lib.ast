@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-ssd1306-drv (driver_ssd1306.h)
+fn ssd1306_drv_binding_ready() -> int { return 1; }

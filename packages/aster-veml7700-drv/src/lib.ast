@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-veml7700-drv (driver_veml7700.h)
+fn veml7700_drv_binding_ready() -> int { return 1; }

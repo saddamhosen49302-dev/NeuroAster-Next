@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-nrfx-clock (nrf_clock.h)
+fn nrfx_clock_binding_ready() -> int { return 1; }

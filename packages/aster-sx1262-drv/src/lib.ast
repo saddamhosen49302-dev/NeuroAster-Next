@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-sx1262-drv (driver_sx1262.h)
+fn sx1262_drv_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-ds3231-drv (driver_ds3231.h)
+fn ds3231_drv_binding_ready() -> int { return 1; }

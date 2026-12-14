@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-arduino-core (ArduinoAPI.h)
+fn arduino_core_binding_ready() -> int { return 1; }

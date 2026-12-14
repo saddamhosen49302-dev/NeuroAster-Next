@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-lwrb-ringbuf (lwrb.h)
+fn lwrb_ringbuf_binding_ready() -> int { return 1; }

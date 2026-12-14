@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-tinyusb-vendor (vendor_device.h)
+fn tinyusb_vendor_binding_ready() -> int { return 1; }

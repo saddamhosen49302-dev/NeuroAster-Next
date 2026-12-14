@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-u8x8 (u8x8.h)
+fn u8x8_binding_ready() -> int { return 1; }

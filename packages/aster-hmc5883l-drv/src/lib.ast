@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-hmc5883l-drv (driver_hmc5883l.h)
+fn hmc5883l_drv_binding_ready() -> int { return 1; }

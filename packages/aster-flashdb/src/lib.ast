@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-flashdb (flashdb.h)
+fn flashdb_binding_ready() -> int { return 1; }

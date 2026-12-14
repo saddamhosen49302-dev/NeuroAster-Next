@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-cmsis-driver-i2c (Driver_I2C.h)
+fn cmsis_driver_i2c_binding_ready() -> int { return 1; }

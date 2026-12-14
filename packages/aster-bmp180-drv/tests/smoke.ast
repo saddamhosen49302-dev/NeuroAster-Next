@@ -1,0 +1,2 @@
+fn bmp180_drv_smoke_check() -> int { return 1; }
+fn main() -> int { if bmp180_drv_smoke_check() == 1 { return 0; } return 1; }

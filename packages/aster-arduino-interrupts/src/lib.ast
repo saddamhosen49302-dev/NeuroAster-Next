@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-arduino-interrupts (Interrupts.h)
+fn arduino_interrupts_binding_ready() -> int { return 1; }

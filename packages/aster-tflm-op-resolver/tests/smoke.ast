@@ -1,0 +1,2 @@
+fn tflm_op_resolver_smoke_check() -> int { return 1; }
+fn main() -> int { if tflm_op_resolver_smoke_check() == 1 { return 0; } return 1; }

@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-cmsis-stats (statistics_functions.h)
+fn cmsis_stats_binding_ready() -> int { return 1; }

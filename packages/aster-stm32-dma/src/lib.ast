@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-stm32-dma (stm32f4xx_hal_dma.h)
+fn stm32_dma_binding_ready() -> int { return 1; }

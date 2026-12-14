@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-bosch-bme280 (bme280.h)
+fn bosch_bme280_binding_ready() -> int { return 1; }

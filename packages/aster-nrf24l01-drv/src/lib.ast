@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-nrf24l01-drv (driver_nrf24l01.h)
+fn nrf24l01_drv_binding_ready() -> int { return 1; }

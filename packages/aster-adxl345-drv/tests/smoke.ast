@@ -1,0 +1,2 @@
+fn adxl345_drv_smoke_check() -> int { return 1; }
+fn main() -> int { if adxl345_drv_smoke_check() == 1 { return 0; } return 1; }

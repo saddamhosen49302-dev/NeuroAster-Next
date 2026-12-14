@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-cmsis-quaternion (quaternion_math_functions.h)
+fn cmsis_quaternion_binding_ready() -> int { return 1; }

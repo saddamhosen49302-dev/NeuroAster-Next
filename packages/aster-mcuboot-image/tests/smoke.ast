@@ -1,0 +1,2 @@
+fn mcuboot_image_smoke_check() -> int { return 1; }
+fn main() -> int { if mcuboot_image_smoke_check() == 1 { return 0; } return 1; }

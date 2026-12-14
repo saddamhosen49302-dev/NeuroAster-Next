@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-pca9685-drv (driver_pca9685.h)
+fn pca9685_drv_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-pico-divider (divider.h)
+fn pico_divider_binding_ready() -> int { return 1; }

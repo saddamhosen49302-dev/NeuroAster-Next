@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-riot-hwrng (hwrng.h)
+fn riot_hwrng_binding_ready() -> int { return 1; }

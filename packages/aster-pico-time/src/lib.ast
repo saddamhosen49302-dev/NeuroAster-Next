@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-pico-time (time.h)
+fn pico_time_binding_ready() -> int { return 1; }

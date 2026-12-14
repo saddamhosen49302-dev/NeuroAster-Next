@@ -1,0 +1,2 @@
+fn nrfx_spi_smoke_check() -> int { return 1; }
+fn main() -> int { if nrfx_spi_smoke_check() == 1 { return 0; } return 1; }

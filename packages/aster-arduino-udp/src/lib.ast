@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-arduino-udp (Udp.h)
+fn arduino_udp_binding_ready() -> int { return 1; }

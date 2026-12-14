@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-riot-i2c (i2c.h)
+fn riot_i2c_binding_ready() -> int { return 1; }

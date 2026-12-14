@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-mpu6050-drv (driver_mpu6050.h)
+fn mpu6050_drv_binding_ready() -> int { return 1; }

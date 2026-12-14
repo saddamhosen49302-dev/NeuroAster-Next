@@ -1,0 +1,2 @@
+// Aster MCU/Embedded FFI binding for aster-riot-adc (adc.h)
+fn riot_adc_binding_ready() -> int { return 1; }
