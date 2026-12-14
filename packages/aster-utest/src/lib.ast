@@ -1,18 +1,11 @@
 // Auto-generated Aster FFI binding for aster-utest
 extern "C" {
-    fn f() -> int;
-    fn utest_mul_div(QuadPart: int, arg_1: int, arg_2: int) -> int;
-    fn _(t: int) -> int;
     fn utest_type_printer(c: int) -> int;
-    fn strncpy(dst: int, src: int, size: int) -> int;
-    fn utest_fabs(d: float) -> int;
+    fn utest_fabs(d: float) -> float;
     fn utest_isnan(d: float) -> int;
     fn utest_should_filter_test(filter: int, testcase: int) -> int;
     fn utest_test_state_cmp(lhs: int, rhs: int) -> int;
-    fn fopen(filename: int, mode: int) -> int;
-    fn utest_main(argc: int, arg_1: int) -> int;
-    fn UTEST_CAST(int: int, failed: int) -> int;
-    fn UTEST_STATE() -> int;
+    fn utest_main(argc: int, argv: int) -> int;
 }
 
 fn utest_binding_ready() -> int {
