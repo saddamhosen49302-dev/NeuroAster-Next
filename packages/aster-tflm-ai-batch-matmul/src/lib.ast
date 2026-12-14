@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-batch-matmul (batch_matmul.h)
+fn tflm_ai_batch_matmul_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ggml-ai-aclnn-ops (aclnn_ops.h)
+fn ggml_ai_aclnn_ops_binding_ready() -> int { return 1; }

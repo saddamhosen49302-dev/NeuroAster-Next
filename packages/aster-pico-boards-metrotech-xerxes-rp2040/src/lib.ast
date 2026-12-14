@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-metrotech-xerxes-rp2040 (metrotech_xerxes_rp2040.h)
+fn pico_boards_metrotech_xerxes_rp2040_binding_ready() -> int { return 1; }

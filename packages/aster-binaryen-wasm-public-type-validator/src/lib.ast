@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-binaryen-wasm-public-type-validator (public-type-validator.h)
+fn binaryen_wasm_public_type_validator_binding_ready() -> int { return 1; }

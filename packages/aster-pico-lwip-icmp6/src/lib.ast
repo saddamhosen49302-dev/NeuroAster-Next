@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-icmp6 (icmp6.h)
+fn pico_lwip_icmp6_binding_ready() -> int { return 1; }

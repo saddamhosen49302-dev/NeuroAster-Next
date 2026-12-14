@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-soldered-nula-max-rp2350 (soldered_nula_max_rp2350.h)
+fn pico_boards_soldered_nula_max_rp2350_binding_ready() -> int { return 1; }

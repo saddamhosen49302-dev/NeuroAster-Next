@@ -1,0 +1,7 @@
+[package]
+name = "aster-onnx-core-softmax-12-13"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/softmax_12_13.h"

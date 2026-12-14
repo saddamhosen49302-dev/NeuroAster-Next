@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-common-binary-info (binary_info.h)
+fn pico_common_binary_info_binding_ready() -> int { return 1; }

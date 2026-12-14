@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-pico-w (pico_w.h)
+fn pico_boards_pico_w_binding_ready() -> int { return 1; }

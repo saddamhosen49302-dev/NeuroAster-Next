@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-lwiperf (lwiperf.h)
+fn pico_lwip_lwiperf_binding_ready() -> int { return 1; }

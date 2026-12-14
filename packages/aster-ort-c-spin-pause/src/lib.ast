@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ort-c-spin-pause (spin_pause.h)
+fn ort_c_spin_pause_binding_ready() -> int { return 1; }

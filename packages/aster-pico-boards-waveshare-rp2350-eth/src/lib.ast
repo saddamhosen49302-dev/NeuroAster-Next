@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-waveshare-rp2350-eth (waveshare_rp2350_eth.h)
+fn pico_boards_waveshare_rp2350_eth_binding_ready() -> int { return 1; }

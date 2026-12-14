@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-extras-audio-i2s (audio_i2s.h)
+fn pico_extras_audio_i2s_binding_ready() -> int { return 1; }

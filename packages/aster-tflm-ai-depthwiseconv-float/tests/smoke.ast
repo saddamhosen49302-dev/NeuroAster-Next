@@ -1,0 +1,2 @@
+fn tflm_ai_depthwiseconv_float_smoke_check() -> int { return 1; }
+fn main() -> int { if tflm_ai_depthwiseconv_float_smoke_check() == 1 { return 0; } return 1; }

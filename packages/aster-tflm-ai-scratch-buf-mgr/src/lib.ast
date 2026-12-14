@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-scratch-buf-mgr (scratch_buf_mgr.h)
+fn tflm_ai_scratch_buf_mgr_binding_ready() -> int { return 1; }

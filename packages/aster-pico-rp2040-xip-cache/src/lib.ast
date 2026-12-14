@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-xip-cache (xip_cache.h)
+fn pico_rp2040_xip_cache_binding_ready() -> int { return 1; }

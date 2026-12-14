@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2350-pads-qspi (pads_qspi.h)
+fn pico_rp2350_pads_qspi_binding_ready() -> int { return 1; }

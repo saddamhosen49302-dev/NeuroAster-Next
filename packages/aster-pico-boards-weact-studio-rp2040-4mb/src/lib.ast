@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-weact-studio-rp2040-4mb (weact_studio_rp2040_4mb.h)
+fn pico_boards_weact_studio_rp2040_4mb_binding_ready() -> int { return 1; }

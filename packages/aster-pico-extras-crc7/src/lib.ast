@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-extras-crc7 (crc7.h)
+fn pico_extras_crc7_binding_ready() -> int { return 1; }

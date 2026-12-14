@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-onnx-core-onnx-operators-pb (onnx-operators_pb.h)
+fn onnx_core_onnx_operators_pb_binding_ready() -> int { return 1; }

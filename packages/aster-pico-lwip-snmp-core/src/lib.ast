@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-snmp-core (snmp_core.h)
+fn pico_lwip_snmp_core_binding_ready() -> int { return 1; }

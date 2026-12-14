@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-mdns-out (mdns_out.h)
+fn pico_lwip_mdns_out_binding_ready() -> int { return 1; }

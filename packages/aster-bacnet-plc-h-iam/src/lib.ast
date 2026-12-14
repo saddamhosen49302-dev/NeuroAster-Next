@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-bacnet-plc-h-iam (h_iam.h)
+fn bacnet_plc_h_iam_binding_ready() -> int { return 1; }

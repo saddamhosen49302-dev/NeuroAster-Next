@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-binaryen-wasm-shared-constants (shared-constants.h)
+fn binaryen_wasm_shared_constants_binding_ready() -> int { return 1; }

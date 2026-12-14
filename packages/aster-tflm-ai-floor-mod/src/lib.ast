@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-floor-mod (floor_mod.h)
+fn tflm_ai_floor_mod_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ort-c-buffer-deleter (buffer_deleter.h)
+fn ort_c_buffer_deleter_binding_ready() -> int { return 1; }

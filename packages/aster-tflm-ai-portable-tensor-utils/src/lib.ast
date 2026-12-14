@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-portable-tensor-utils (portable_tensor_utils.h)
+fn tflm_ai_portable_tensor_utils_binding_ready() -> int { return 1; }

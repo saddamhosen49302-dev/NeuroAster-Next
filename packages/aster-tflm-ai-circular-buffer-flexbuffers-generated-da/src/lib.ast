@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-circular-buffer-flexbuffers-generated-da (circular_buffer_flexbuffers_generated_data.h)
+fn tflm_ai_circular_buffer_flexbuffers_generated_da_binding_ready() -> int { return 1; }

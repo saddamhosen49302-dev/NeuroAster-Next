@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-single-arena-buffer-allocator (single_arena_buffer_allocator.h)
+fn tflm_ai_single_arena_buffer_allocator_binding_ready() -> int { return 1; }

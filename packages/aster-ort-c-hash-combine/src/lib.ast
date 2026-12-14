@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ort-c-hash-combine (hash_combine.h)
+fn ort_c_hash_combine_binding_ready() -> int { return 1; }

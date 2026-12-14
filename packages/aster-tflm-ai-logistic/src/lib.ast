@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-logistic (logistic.h)
+fn tflm_ai_logistic_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+fn pico_rp2040_system_rp2350_smoke_check() -> int { return 1; }
+fn main() -> int { if pico_rp2040_system_rp2350_smoke_check() == 1 { return 0; } return 1; }

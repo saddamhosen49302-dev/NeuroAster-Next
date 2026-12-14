@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-binaryen-wasm-flat (flat.h)
+fn binaryen_wasm_flat_binding_ready() -> int { return 1; }

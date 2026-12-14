@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ort-c-traceloggingconfig (TraceLoggingConfig.h)
+fn ort_c_traceloggingconfig_binding_ready() -> int { return 1; }

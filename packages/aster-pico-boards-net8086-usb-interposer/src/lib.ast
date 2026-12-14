@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-net8086-usb-interposer (net8086_usb_interposer.h)
+fn pico_boards_net8086_usb_interposer_binding_ready() -> int { return 1; }

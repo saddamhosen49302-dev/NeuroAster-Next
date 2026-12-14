@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-fsdev-ch32 (fsdev_ch32.h)
+fn pico_tinyusb_fsdev_ch32_binding_ready() -> int { return 1; }

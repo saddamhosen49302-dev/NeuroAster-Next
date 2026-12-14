@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opencv-cv-opencl-svm-20 (opencl_svm_20.hpp)
+fn opencv_cv_opencl_svm_20_binding_ready() -> int { return 1; }

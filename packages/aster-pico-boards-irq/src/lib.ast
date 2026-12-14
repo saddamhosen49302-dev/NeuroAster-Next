@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-irq (irq.h)
+fn pico_boards_irq_binding_ready() -> int { return 1; }

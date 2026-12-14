@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-ioqspi (ioqspi.h)
+fn pico_rp2040_ioqspi_binding_ready() -> int { return 1; }

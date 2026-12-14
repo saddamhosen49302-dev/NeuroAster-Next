@@ -1,0 +1,7 @@
+[package]
+name = "aster-ggml-ai-spine-mem-pool"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/spine_mem_pool.h"

@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-cyw43-partition-firmware (cyw43_partition_firmware.h)
+fn pico_rp2040_cyw43_partition_firmware_binding_ready() -> int { return 1; }

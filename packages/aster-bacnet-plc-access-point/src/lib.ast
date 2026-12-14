@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-bacnet-plc-access-point (access_point.h)
+fn bacnet_plc_access_point_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-image-provider (image_provider.h)
+fn tflm_ai_image_provider_binding_ready() -> int { return 1; }

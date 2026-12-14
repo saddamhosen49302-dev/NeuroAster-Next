@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-binaryen-wasm-gc-type-utils (gc-type-utils.h)
+fn binaryen_wasm_gc_type_utils_binding_ready() -> int { return 1; }

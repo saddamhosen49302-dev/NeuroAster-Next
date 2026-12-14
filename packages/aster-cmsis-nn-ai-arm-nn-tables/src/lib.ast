@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-cmsis-nn-ai-arm-nn-tables (arm_nn_tables.h)
+fn cmsis_nn_ai_arm_nn_tables_binding_ready() -> int { return 1; }

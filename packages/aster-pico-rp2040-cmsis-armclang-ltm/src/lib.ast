@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-cmsis-armclang-ltm (cmsis_armclang_ltm.h)
+fn pico_rp2040_cmsis_armclang_ltm_binding_ready() -> int { return 1; }

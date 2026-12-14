@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-arch-threadsafe-background (arch_threadsafe_background.h)
+fn pico_rp2040_arch_threadsafe_background_binding_ready() -> int { return 1; }

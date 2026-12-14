@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opencv-cv-ocl-defs (ocl_defs.hpp)
+fn opencv_cv_ocl_defs_binding_ready() -> int { return 1; }

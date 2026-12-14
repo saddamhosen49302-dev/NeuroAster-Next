@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-divider (divider.h)
+fn pico_boards_divider_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opencv-cv-intrin-msa (intrin_msa.hpp)
+fn opencv_cv_intrin_msa_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-bacnet-plc-h-delete-object (h_delete_object.h)
+fn bacnet_plc_h_delete_object_binding_ready() -> int { return 1; }

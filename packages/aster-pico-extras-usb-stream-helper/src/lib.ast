@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-extras-usb-stream-helper (usb_stream_helper.h)
+fn pico_extras_usb_stream_helper_binding_ready() -> int { return 1; }

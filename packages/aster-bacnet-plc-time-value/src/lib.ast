@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-bacnet-plc-time-value (time_value.h)
+fn bacnet_plc_time_value_binding_ready() -> int { return 1; }

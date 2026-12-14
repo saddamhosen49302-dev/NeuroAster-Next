@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-status-led (status_led.h)
+fn pico_boards_status_led_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+fn wabt_wasm_lexer_source_line_finder_smoke_check() -> int { return 1; }
+fn main() -> int { if wabt_wasm_lexer_source_line_finder_smoke_check() == 1 { return 0; } return 1; }

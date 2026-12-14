@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-altcp-proxyconnect (altcp_proxyconnect.h)
+fn pico_lwip_altcp_proxyconnect_binding_ready() -> int { return 1; }

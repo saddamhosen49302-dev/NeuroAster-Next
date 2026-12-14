@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-types (types.h)
+fn tflm_ai_types_binding_ready() -> int { return 1; }

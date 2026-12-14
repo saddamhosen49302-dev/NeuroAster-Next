@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-snmp-snmpv2-framework (snmp_snmpv2_framework.h)
+fn pico_lwip_snmp_snmpv2_framework_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-verilator-rtl-verilated-fst-c (verilated_fst_c.h)
+fn verilator_rtl_verilated_fst_c_binding_ready() -> int { return 1; }

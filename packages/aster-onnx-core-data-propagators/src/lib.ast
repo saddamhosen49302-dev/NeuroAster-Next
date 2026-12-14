@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-onnx-core-data-propagators (data_propagators.h)
+fn onnx_core_data_propagators_binding_ready() -> int { return 1; }

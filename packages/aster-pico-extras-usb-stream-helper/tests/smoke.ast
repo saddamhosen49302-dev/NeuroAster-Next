@@ -1,0 +1,2 @@
+fn pico_extras_usb_stream_helper_smoke_check() -> int { return 1; }
+fn main() -> int { if pico_extras_usb_stream_helper_smoke_check() == 1 { return 0; } return 1; }

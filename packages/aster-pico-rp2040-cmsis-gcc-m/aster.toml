@@ -1,0 +1,7 @@
+[package]
+name = "aster-pico-rp2040-cmsis-gcc-m"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/cmsis_gcc_m.h"

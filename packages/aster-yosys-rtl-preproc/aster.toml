@@ -1,0 +1,7 @@
+[package]
+name = "aster-yosys-rtl-preproc"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/preproc.h"

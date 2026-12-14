@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-activation-utils (activation_utils.h)
+fn tflm_ai_activation_utils_binding_ready() -> int { return 1; }

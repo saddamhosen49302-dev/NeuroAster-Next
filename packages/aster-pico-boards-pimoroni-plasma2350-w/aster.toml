@@ -1,0 +1,7 @@
+[package]
+name = "aster-pico-boards-pimoroni-plasma2350-w"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/pimoroni_plasma2350_w.h"

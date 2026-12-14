@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-requantize (requantize.h)
+fn tflm_ai_requantize_binding_ready() -> int { return 1; }

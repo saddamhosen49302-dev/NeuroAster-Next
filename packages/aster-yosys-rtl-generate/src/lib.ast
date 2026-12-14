@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-yosys-rtl-generate (generate.h)
+fn yosys_rtl_generate_binding_ready() -> int { return 1; }

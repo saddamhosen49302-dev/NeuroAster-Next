@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-waveshare-rp2040-power-management-ha (waveshare_rp2040_power_management_hat_b.h)
+fn pico_boards_waveshare_rp2040_power_management_ha_binding_ready() -> int { return 1; }

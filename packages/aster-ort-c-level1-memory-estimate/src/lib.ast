@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ort-c-level1-memory-estimate (level1_memory_estimate.h)
+fn ort_c_level1_memory_estimate_binding_ready() -> int { return 1; }

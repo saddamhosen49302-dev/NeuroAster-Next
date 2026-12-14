@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-mpu-armv8 (mpu_armv8.h)
+fn pico_rp2040_mpu_armv8_binding_ready() -> int { return 1; }

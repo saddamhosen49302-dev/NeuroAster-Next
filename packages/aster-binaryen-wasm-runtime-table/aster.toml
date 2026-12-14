@@ -1,0 +1,7 @@
+[package]
+name = "aster-binaryen-wasm-runtime-table"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/runtime-table.h"

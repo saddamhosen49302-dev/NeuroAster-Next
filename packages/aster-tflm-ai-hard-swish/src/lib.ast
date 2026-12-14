@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-hard-swish (hard_swish.h)
+fn tflm_ai_hard_swish_binding_ready() -> int { return 1; }

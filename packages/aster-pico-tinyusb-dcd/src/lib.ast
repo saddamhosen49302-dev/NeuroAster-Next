@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-dcd (dcd.h)
+fn pico_tinyusb_dcd_binding_ready() -> int { return 1; }

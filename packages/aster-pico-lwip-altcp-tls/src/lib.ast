@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-altcp-tls (altcp_tls.h)
+fn pico_lwip_altcp_tls_binding_ready() -> int { return 1; }

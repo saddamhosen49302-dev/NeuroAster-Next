@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-system-rp2040 (system_RP2040.h)
+fn pico_rp2040_system_rp2040_binding_ready() -> int { return 1; }

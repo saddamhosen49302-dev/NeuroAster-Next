@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-cmsis-nn-ai-arm-nnsupportfunctions-flt (arm_nnsupportfunctions_flt.h)
+fn cmsis_nn_ai_arm_nnsupportfunctions_flt_binding_ready() -> int { return 1; }

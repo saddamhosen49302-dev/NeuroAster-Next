@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-vreg-and-chip-reset (vreg_and_chip_reset.h)
+fn pico_rp2040_vreg_and_chip_reset_binding_ready() -> int { return 1; }

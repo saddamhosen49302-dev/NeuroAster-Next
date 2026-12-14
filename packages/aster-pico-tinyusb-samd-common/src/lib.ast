@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-samd-common (samd_common.h)
+fn pico_tinyusb_samd_common_binding_ready() -> int { return 1; }

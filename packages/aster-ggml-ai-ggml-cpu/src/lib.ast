@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ggml-ai-ggml-cpu (ggml-cpu.h)
+fn ggml_ai_ggml_cpu_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-input-data (input_data.h)
+fn tflm_ai_input_data_binding_ready() -> int { return 1; }

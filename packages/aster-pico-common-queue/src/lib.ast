@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-common-queue (queue.h)
+fn pico_common_queue_binding_ready() -> int { return 1; }

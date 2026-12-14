@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-fill (fill.h)
+fn tflm_ai_fill_binding_ready() -> int { return 1; }

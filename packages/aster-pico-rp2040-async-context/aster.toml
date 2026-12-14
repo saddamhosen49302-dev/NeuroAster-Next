@@ -1,0 +1,7 @@
+[package]
+name = "aster-pico-rp2040-async-context"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/async_context.h"

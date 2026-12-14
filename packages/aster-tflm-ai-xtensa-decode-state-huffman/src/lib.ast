@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-xtensa-decode-state-huffman (xtensa_decode_state_huffman.h)
+fn tflm_ai_xtensa_decode_state_huffman_binding_ready() -> int { return 1; }

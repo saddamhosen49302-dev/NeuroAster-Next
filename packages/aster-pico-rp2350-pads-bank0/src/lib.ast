@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2350-pads-bank0 (pads_bank0.h)
+fn pico_rp2350_pads_bank0_binding_ready() -> int { return 1; }

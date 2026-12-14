@@ -1,0 +1,7 @@
+[package]
+name = "aster-pico-tinyusb-hcd-lpc-ip3516"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/hcd_lpc_ip3516.h"

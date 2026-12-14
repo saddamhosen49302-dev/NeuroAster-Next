@@ -1,0 +1,7 @@
+[package]
+name = "aster-pico-boards-eelectronicparts-picomini-16mb"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/eelectronicparts_picomini_16mb.h"

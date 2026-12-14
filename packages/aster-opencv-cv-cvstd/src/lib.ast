@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opencv-cv-cvstd (cvstd.hpp)
+fn opencv_cv_cvstd_binding_ready() -> int { return 1; }

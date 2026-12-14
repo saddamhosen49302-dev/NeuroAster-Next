@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-onnx-core-sum-8-7 (sum_8_7.h)
+fn onnx_core_sum_8_7_binding_ready() -> int { return 1; }

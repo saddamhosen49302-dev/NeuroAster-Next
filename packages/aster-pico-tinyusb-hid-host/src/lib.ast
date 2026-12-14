@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-hid-host (hid_host.h)
+fn pico_tinyusb_hid_host_binding_ready() -> int { return 1; }

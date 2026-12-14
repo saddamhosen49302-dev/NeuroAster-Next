@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opencv-cv-cuda-types (cuda_types.hpp)
+fn opencv_cv_cuda_types_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-vgaboard (vgaboard.h)
+fn pico_boards_vgaboard_binding_ready() -> int { return 1; }

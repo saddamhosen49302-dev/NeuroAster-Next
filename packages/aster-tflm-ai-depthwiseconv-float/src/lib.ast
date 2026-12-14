@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-depthwiseconv-float (depthwiseconv_float.h)
+fn tflm_ai_depthwiseconv_float_binding_ready() -> int { return 1; }

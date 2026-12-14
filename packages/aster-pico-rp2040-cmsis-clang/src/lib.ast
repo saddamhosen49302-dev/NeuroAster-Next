@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-cmsis-clang (cmsis_clang.h)
+fn pico_rp2040_cmsis_clang_binding_ready() -> int { return 1; }

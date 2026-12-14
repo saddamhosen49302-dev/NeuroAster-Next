@@ -1,0 +1,7 @@
+[package]
+name = "aster-pico-boards-olimex-rp2350-xxl"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/olimex_rp2350_xxl.h"

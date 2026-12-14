@@ -1,0 +1,7 @@
+[package]
+name = "aster-pico-rp2040-xip"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/xip.h"

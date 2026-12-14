@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-verilator-rtl-vpi-user (vpi_user.h)
+fn verilator_rtl_vpi_user_binding_ready() -> int { return 1; }

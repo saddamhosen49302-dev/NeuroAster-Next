@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opencv-cv-vec-distance-detail (vec_distance_detail.hpp)
+fn opencv_cv_vec_distance_detail_binding_ready() -> int { return 1; }

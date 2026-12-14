@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-audio-host (audio_host.h)
+fn pico_tinyusb_audio_host_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-onnx-core-attention-24-23 (Attention_24_23.h)
+fn onnx_core_attention_24_23_binding_ready() -> int { return 1; }

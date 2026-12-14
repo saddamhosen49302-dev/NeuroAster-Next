@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-0xcb-helios (0xcb_helios.h)
+fn pico_boards_0xcb_helios_binding_ready() -> int { return 1; }

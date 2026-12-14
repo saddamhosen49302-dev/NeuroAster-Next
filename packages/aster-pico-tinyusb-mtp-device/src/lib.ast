@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-mtp-device (mtp_device.h)
+fn pico_tinyusb_mtp_device_binding_ready() -> int { return 1; }

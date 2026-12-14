@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-extras-sample-encoding (sample_encoding.h)
+fn pico_extras_sample_encoding_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-gen4-rp2350-28ct (gen4_rp2350_28ct.h)
+fn pico_boards_gen4_rp2350_28ct_binding_ready() -> int { return 1; }

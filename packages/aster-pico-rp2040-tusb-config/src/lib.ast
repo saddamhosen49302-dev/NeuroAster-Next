@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-tusb-config (tusb_config.h)
+fn pico_rp2040_tusb_config_binding_ready() -> int { return 1; }

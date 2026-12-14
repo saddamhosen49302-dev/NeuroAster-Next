@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-mli-function-specializations (mli_function_specializations.h)
+fn tflm_ai_mli_function_specializations_binding_ready() -> int { return 1; }

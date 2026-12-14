@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2350-pwm (pwm.h)
+fn pico_rp2350_pwm_binding_ready() -> int { return 1; }

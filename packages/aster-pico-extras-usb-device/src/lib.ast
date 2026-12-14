@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-extras-usb-device (usb_device.h)
+fn pico_extras_usb_device_binding_ready() -> int { return 1; }

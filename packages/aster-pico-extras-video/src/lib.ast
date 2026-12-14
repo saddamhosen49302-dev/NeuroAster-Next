@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-extras-video (video.h)
+fn pico_extras_video_binding_ready() -> int { return 1; }

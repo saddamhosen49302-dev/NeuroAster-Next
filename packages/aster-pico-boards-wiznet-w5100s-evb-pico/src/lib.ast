@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-wiznet-w5100s-evb-pico (wiznet_w5100s_evb_pico.h)
+fn pico_boards_wiznet_w5100s_evb_pico_binding_ready() -> int { return 1; }

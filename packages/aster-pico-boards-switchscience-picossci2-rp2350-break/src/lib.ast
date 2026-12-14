@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-switchscience-picossci2-rp2350-break (switchscience_picossci2_rp2350_breakout.h)
+fn pico_boards_switchscience_picossci2_rp2350_break_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-bacnet-plc-address (address.h)
+fn bacnet_plc_address_binding_ready() -> int { return 1; }

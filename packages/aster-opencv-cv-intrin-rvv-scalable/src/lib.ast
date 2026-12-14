@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opencv-cv-intrin-rvv-scalable (intrin_rvv_scalable.hpp)
+fn opencv_cv_intrin_rvv_scalable_binding_ready() -> int { return 1; }

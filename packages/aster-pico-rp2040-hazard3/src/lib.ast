@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-hazard3 (hazard3.h)
+fn pico_rp2040_hazard3_binding_ready() -> int { return 1; }

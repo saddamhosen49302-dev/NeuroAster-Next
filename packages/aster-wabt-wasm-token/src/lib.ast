@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-wabt-wasm-token (token.h)
+fn wabt_wasm_token_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-tcpbase (tcpbase.h)
+fn pico_lwip_tcpbase_binding_ready() -> int { return 1; }

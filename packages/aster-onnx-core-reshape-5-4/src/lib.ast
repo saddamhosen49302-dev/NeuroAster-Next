@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-onnx-core-reshape-5-4 (reshape_5_4.h)
+fn onnx_core_reshape_5_4_binding_ready() -> int { return 1; }

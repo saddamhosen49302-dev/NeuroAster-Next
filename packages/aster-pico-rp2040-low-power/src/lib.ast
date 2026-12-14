@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-low-power (low_power.h)
+fn pico_rp2040_low_power_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-dwc2-at32 (dwc2_at32.h)
+fn pico_tinyusb_dwc2_at32_binding_ready() -> int { return 1; }

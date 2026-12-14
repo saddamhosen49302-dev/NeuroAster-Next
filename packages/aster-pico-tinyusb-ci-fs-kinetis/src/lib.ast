@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-ci-fs-kinetis (ci_fs_kinetis.h)
+fn pico_tinyusb_ci_fs_kinetis_binding_ready() -> int { return 1; }

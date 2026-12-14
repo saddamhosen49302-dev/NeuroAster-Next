@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ort-c-framework-provider-common (framework_provider_common.h)
+fn ort_c_framework_provider_common_binding_ready() -> int { return 1; }

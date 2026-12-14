@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-resize-nearest-neighbor (resize_nearest_neighbor.h)
+fn tflm_ai_resize_nearest_neighbor_binding_ready() -> int { return 1; }

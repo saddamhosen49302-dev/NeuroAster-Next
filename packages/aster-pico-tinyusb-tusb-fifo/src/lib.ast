@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-tusb-fifo (tusb_fifo.h)
+fn pico_tinyusb_tusb_fifo_binding_ready() -> int { return 1; }

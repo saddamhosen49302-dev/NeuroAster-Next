@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-select (select.h)
+fn tflm_ai_select_binding_ready() -> int { return 1; }

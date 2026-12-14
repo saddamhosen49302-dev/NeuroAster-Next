@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-arduino-nano-rp2040-connect (arduino_nano_rp2040_connect.h)
+fn pico_boards_arduino_nano_rp2040_connect_binding_ready() -> int { return 1; }

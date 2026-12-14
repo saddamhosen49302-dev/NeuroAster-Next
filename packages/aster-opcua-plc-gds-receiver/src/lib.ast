@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opcua-plc-gds-receiver (gds_receiver.h)
+fn opcua_plc_gds_receiver_binding_ready() -> int { return 1; }

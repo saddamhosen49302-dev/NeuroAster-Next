@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-melopero-perpetuo-rp2350-lora (melopero_perpetuo_rp2350_lora.h)
+fn pico_boards_melopero_perpetuo_rp2350_lora_binding_ready() -> int { return 1; }

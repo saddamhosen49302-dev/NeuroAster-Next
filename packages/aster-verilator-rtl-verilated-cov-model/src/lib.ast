@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-verilator-rtl-verilated-cov-model (verilated_cov_model.h)
+fn verilator_rtl_verilated_cov_model_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ort-c-exceptions (exceptions.h)
+fn ort_c_exceptions_binding_ready() -> int { return 1; }

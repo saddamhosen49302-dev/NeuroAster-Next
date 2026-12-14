@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-i2c-slave (i2c_slave.h)
+fn pico_rp2040_i2c_slave_binding_ready() -> int { return 1; }

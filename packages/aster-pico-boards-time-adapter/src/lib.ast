@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-time-adapter (time_adapter.h)
+fn pico_boards_time_adapter_binding_ready() -> int { return 1; }

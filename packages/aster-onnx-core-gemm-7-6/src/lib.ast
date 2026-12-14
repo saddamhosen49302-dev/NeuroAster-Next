@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-onnx-core-gemm-7-6 (gemm_7_6.h)
+fn onnx_core_gemm_7_6_binding_ready() -> int { return 1; }

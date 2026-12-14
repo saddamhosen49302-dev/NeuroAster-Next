@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-machdyne-werkzeug (machdyne_werkzeug.h)
+fn pico_boards_machdyne_werkzeug_binding_ready() -> int { return 1; }

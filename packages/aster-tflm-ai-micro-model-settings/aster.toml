@@ -1,0 +1,7 @@
+[package]
+name = "aster-tflm-ai-micro-model-settings"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/micro_model_settings.h"

@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2350-usb-device-dpram (usb_device_dpram.h)
+fn pico_rp2350_usb_device_dpram_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-etharp (etharp.h)
+fn pico_lwip_etharp_binding_ready() -> int { return 1; }

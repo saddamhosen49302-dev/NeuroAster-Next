@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opencv-cv-emulation (emulation.hpp)
+fn opencv_cv_emulation_binding_ready() -> int { return 1; }

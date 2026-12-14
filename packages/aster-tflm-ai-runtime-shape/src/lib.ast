@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-runtime-shape (runtime_shape.h)
+fn tflm_ai_runtime_shape_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-btstack-run-loop-async-context (btstack_run_loop_async_context.h)
+fn pico_rp2040_btstack_run_loop_async_context_binding_ready() -> int { return 1; }

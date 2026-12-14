@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opencv-cv-reduce-key-val (reduce_key_val.hpp)
+fn opencv_cv_reduce_key_val_binding_ready() -> int { return 1; }

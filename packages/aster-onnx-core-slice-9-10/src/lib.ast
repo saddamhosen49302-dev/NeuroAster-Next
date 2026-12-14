@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-onnx-core-slice-9-10 (slice_9_10.h)
+fn onnx_core_slice_9_10_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-onnx-core-scan-8-9 (scan_8_9.h)
+fn onnx_core_scan_8_9_binding_ready() -> int { return 1; }

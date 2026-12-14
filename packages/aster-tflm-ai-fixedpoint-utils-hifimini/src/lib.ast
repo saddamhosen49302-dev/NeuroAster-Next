@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-fixedpoint-utils-hifimini (fixedpoint_utils_hifimini.h)
+fn tflm_ai_fixedpoint_utils_hifimini_binding_ready() -> int { return 1; }

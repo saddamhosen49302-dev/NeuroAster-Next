@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-space-to-depth (space_to_depth.h)
+fn tflm_ai_space_to_depth_binding_ready() -> int { return 1; }

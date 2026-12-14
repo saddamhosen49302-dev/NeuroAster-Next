@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-waveshare-rp2350-lcd-0-96 (waveshare_rp2350_lcd_0.96.h)
+fn pico_boards_waveshare_rp2350_lcd_0_96_binding_ready() -> int { return 1; }

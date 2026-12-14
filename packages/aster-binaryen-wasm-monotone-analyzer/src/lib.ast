@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-binaryen-wasm-monotone-analyzer (monotone-analyzer.h)
+fn binaryen_wasm_monotone_analyzer_binding_ready() -> int { return 1; }

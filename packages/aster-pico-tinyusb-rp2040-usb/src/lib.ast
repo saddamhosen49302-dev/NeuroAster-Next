@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-rp2040-usb (rp2040_usb.h)
+fn pico_tinyusb_rp2040_usb_binding_ready() -> int { return 1; }

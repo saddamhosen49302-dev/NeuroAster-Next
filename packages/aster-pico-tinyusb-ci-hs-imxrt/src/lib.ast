@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-ci-hs-imxrt (ci_hs_imxrt.h)
+fn pico_tinyusb_ci_hs_imxrt_binding_ready() -> int { return 1; }

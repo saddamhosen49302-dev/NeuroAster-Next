@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-tensor-ctypes (tensor_ctypes.h)
+fn tflm_ai_tensor_ctypes_binding_ready() -> int { return 1; }

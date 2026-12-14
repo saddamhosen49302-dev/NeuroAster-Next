@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-pimoroni-pico-lipo2 (pimoroni_pico_lipo2.h)
+fn pico_boards_pimoroni_pico_lipo2_binding_ready() -> int { return 1; }

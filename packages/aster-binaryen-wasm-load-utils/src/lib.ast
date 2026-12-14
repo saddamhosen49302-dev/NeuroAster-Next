@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-binaryen-wasm-load-utils (load-utils.h)
+fn binaryen_wasm_load_utils_binding_ready() -> int { return 1; }

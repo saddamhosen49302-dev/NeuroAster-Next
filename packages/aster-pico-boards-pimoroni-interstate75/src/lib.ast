@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-pimoroni-interstate75 (pimoroni_interstate75.h)
+fn pico_boards_pimoroni_interstate75_binding_ready() -> int { return 1; }

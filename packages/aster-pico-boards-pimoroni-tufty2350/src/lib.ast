@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-pimoroni-tufty2350 (pimoroni_tufty2350.h)
+fn pico_boards_pimoroni_tufty2350_binding_ready() -> int { return 1; }

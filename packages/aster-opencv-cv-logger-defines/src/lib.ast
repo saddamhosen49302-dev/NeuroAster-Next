@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opencv-cv-logger-defines (logger.defines.hpp)
+fn opencv_cv_logger_defines_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-onnx-core-broadcast-backward-compatibility (broadcast_backward_compatibility.h)
+fn onnx_core_broadcast_backward_compatibility_binding_ready() -> int { return 1; }

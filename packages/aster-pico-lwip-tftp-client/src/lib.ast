@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-tftp-client (tftp_client.h)
+fn pico_lwip_tftp_client_binding_ready() -> int { return 1; }

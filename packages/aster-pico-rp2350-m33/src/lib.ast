@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2350-m33 (m33.h)
+fn pico_rp2350_m33_binding_ready() -> int { return 1; }

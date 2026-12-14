@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-ip4-frag (ip4_frag.h)
+fn pico_lwip_ip4_frag_binding_ready() -> int { return 1; }

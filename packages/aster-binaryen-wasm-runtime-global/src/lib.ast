@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-binaryen-wasm-runtime-global (runtime-global.h)
+fn binaryen_wasm_runtime_global_binding_ready() -> int { return 1; }

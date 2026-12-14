@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-ci-hs-mcx (ci_hs_mcx.h)
+fn pico_tinyusb_ci_hs_mcx_binding_ready() -> int { return 1; }

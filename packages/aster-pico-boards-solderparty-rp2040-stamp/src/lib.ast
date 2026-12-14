@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-solderparty-rp2040-stamp (solderparty_rp2040_stamp.h)
+fn pico_boards_solderparty_rp2040_stamp_binding_ready() -> int { return 1; }

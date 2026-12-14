@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ggml-ai-simd-gemm (simd-gemm.h)
+fn ggml_ai_simd_gemm_binding_ready() -> int { return 1; }

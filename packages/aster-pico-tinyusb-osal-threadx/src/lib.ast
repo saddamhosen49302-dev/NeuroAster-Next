@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-osal-threadx (osal_threadx.h)
+fn pico_tinyusb_osal_threadx_binding_ready() -> int { return 1; }

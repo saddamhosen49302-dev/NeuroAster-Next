@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-switchscience-picossci2-tiny (switchscience_picossci2_tiny.h)
+fn pico_boards_switchscience_picossci2_tiny_binding_ready() -> int { return 1; }

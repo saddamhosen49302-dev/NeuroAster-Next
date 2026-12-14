@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-common-picoboot (picoboot.h)
+fn pico_common_picoboot_binding_ready() -> int { return 1; }

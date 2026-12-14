@@ -1,0 +1,7 @@
+[package]
+name = "aster-opencv-cv-opencl-core"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/opencl_core.hpp"

@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-onnx-core-reduce-log-sum-27-28 (reduce_log_sum_27_28.h)
+fn onnx_core_reduce_log_sum_27_28_binding_ready() -> int { return 1; }

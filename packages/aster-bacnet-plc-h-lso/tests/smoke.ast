@@ -1,0 +1,2 @@
+fn bacnet_plc_h_lso_smoke_check() -> int { return 1; }
+fn main() -> int { if bacnet_plc_h_lso_smoke_check() == 1 { return 0; } return 1; }

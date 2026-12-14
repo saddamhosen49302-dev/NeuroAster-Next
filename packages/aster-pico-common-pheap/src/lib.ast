@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-common-pheap (pheap.h)
+fn pico_common_pheap_binding_ready() -> int { return 1; }

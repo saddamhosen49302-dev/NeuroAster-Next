@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-common-assert (assert.h)
+fn pico_common_assert_binding_ready() -> int { return 1; }

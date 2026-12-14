@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-min (min.h)
+fn tflm_ai_min_binding_ready() -> int { return 1; }

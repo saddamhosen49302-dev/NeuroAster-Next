@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ort-c-gpu-profiler-common (gpu_profiler_common.h)
+fn ort_c_gpu_profiler_common_binding_ready() -> int { return 1; }

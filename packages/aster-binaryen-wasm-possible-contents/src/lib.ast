@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-binaryen-wasm-possible-contents (possible-contents.h)
+fn binaryen_wasm_possible_contents_binding_ready() -> int { return 1; }

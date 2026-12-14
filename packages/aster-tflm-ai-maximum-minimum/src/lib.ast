@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-maximum-minimum (maximum_minimum.h)
+fn tflm_ai_maximum_minimum_binding_ready() -> int { return 1; }

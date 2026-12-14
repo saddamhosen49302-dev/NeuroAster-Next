@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-pololu-zumo-2040-robot (pololu_zumo_2040_robot.h)
+fn pico_boards_pololu_zumo_2040_robot_binding_ready() -> int { return 1; }

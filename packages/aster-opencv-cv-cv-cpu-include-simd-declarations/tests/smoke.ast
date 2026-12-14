@@ -1,0 +1,2 @@
+fn opencv_cv_cv_cpu_include_simd_declarations_smoke_check() -> int { return 1; }
+fn main() -> int { if opencv_cv_cv_cpu_include_simd_declarations_smoke_check() == 1 { return 0; } return 1; }

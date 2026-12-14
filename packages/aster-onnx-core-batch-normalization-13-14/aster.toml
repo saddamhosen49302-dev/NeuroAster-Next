@@ -1,0 +1,7 @@
+[package]
+name = "aster-onnx-core-batch-normalization-13-14"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/batch_normalization_13_14.h"

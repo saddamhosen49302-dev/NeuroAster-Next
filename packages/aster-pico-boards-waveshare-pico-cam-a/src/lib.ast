@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-waveshare-pico-cam-a (waveshare_pico_cam_a.h)
+fn pico_boards_waveshare_pico_cam_a_binding_ready() -> int { return 1; }

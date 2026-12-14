@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-video (video.h)
+fn pico_tinyusb_video_binding_ready() -> int { return 1; }

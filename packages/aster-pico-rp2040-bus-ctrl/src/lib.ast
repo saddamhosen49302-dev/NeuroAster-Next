@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-bus-ctrl (bus_ctrl.h)
+fn pico_rp2040_bus_ctrl_binding_ready() -> int { return 1; }

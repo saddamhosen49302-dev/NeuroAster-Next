@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-hellbender-2350a-devboard (hellbender_2350A_devboard.h)
+fn pico_boards_hellbender_2350a_devboard_binding_ready() -> int { return 1; }

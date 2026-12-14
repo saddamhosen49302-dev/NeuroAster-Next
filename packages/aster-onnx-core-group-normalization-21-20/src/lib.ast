@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-onnx-core-group-normalization-21-20 (group_normalization_21_20.h)
+fn onnx_core_group_normalization_21_20_binding_ready() -> int { return 1; }

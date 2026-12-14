@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-inet-chksum (inet_chksum.h)
+fn pico_lwip_inet_chksum_binding_ready() -> int { return 1; }

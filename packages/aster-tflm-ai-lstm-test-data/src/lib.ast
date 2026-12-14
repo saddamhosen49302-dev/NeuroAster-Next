@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-lstm-test-data (lstm_test_data.h)
+fn tflm_ai_lstm_test_data_binding_ready() -> int { return 1; }

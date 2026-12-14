@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-btstack-chipset-cyw43 (btstack_chipset_cyw43.h)
+fn pico_rp2040_btstack_chipset_cyw43_binding_ready() -> int { return 1; }

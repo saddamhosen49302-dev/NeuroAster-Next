@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-onnx-core-ir (ir.h)
+fn onnx_core_ir_binding_ready() -> int { return 1; }

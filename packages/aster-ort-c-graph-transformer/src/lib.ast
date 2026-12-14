@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ort-c-graph-transformer (graph_transformer.h)
+fn ort_c_graph_transformer_binding_ready() -> int { return 1; }

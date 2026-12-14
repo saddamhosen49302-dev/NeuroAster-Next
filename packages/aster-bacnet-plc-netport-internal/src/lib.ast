@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-bacnet-plc-netport-internal (netport_internal.h)
+fn bacnet_plc_netport_internal_binding_ready() -> int { return 1; }

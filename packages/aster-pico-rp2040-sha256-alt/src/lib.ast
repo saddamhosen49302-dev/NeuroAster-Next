@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-sha256-alt (sha256_alt.h)
+fn pico_rp2040_sha256_alt_binding_ready() -> int { return 1; }

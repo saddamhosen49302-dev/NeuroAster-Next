@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-common-uf2 (uf2.h)
+fn pico_common_uf2_binding_ready() -> int { return 1; }

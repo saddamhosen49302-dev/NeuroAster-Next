@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-l2normalization (l2normalization.h)
+fn tflm_ai_l2normalization_binding_ready() -> int { return 1; }

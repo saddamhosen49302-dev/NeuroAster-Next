@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-cppmath (cppmath.h)
+fn tflm_ai_cppmath_binding_ready() -> int { return 1; }

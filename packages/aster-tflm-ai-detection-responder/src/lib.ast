@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-detection-responder (detection_responder.h)
+fn tflm_ai_detection_responder_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-extras-sd-card (sd_card.h)
+fn pico_extras_sd_card_binding_ready() -> int { return 1; }

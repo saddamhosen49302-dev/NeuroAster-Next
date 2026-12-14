@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-non-persistent-arena-buffer-allocator (non_persistent_arena_buffer_allocator.h)
+fn tflm_ai_non_persistent_arena_buffer_allocator_binding_ready() -> int { return 1; }

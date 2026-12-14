@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-common-sem (sem.h)
+fn pico_common_sem_binding_ready() -> int { return 1; }

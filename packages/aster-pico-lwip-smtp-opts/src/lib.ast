@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-smtp-opts (smtp_opts.h)
+fn pico_lwip_smtp_opts_binding_ready() -> int { return 1; }

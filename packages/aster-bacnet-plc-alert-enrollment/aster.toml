@@ -1,0 +1,7 @@
+[package]
+name = "aster-bacnet-plc-alert-enrollment"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/alert_enrollment.h"

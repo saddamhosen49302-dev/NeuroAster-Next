@@ -1,0 +1,7 @@
+[package]
+name = "aster-onnx-core-implementation"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/implementation.h"

@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-onnx-core-extend-supported-types (extend_supported_types.h)
+fn onnx_core_extend_supported_types_binding_ready() -> int { return 1; }

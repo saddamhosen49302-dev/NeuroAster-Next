@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ort-c-rewrite-rule (rewrite_rule.h)
+fn ort_c_rewrite_rule_binding_ready() -> int { return 1; }

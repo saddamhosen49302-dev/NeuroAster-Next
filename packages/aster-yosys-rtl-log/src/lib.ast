@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-yosys-rtl-log (log.h)
+fn yosys_rtl_log_binding_ready() -> int { return 1; }

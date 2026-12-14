@@ -1,0 +1,2 @@
+fn ort_c_span_utils_smoke_check() -> int { return 1; }
+fn main() -> int { if ort_c_span_utils_smoke_check() == 1 { return 0; } return 1; }

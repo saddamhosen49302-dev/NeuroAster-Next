@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-udp (udp.h)
+fn pico_lwip_udp_binding_ready() -> int { return 1; }

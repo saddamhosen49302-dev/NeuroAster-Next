@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-waveshare-rp2040-one (waveshare_rp2040_one.h)
+fn pico_boards_waveshare_rp2040_one_binding_ready() -> int { return 1; }

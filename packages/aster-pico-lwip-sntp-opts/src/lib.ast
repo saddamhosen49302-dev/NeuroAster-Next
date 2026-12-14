@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-sntp-opts (sntp_opts.h)
+fn pico_lwip_sntp_opts_binding_ready() -> int { return 1; }

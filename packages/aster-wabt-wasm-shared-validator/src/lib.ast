@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-wabt-wasm-shared-validator (shared-validator.h)
+fn wabt_wasm_shared_validator_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-musb-def (musb_def.h)
+fn pico_tinyusb_musb_def_binding_ready() -> int { return 1; }

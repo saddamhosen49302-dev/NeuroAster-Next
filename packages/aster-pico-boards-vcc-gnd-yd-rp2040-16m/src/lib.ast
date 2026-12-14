@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-vcc-gnd-yd-rp2040-16m (vcc-gnd_yd-rp2040_16m.h)
+fn pico_boards_vcc_gnd_yd_rp2040_16m_binding_ready() -> int { return 1; }

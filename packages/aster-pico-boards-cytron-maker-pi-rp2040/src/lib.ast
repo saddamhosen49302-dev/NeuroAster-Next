@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-cytron-maker-pi-rp2040 (cytron_maker_pi_rp2040.h)
+fn pico_boards_cytron_maker_pi_rp2040_binding_ready() -> int { return 1; }

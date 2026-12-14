@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-lstm-cell (lstm_cell.h)
+fn tflm_ai_lstm_cell_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opcua-plc-alarms-conditions (alarms_conditions.h)
+fn opcua_plc_alarms_conditions_binding_ready() -> int { return 1; }

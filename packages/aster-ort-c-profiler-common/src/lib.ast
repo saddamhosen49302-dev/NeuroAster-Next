@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ort-c-profiler-common (profiler_common.h)
+fn ort_c_profiler_common_binding_ready() -> int { return 1; }

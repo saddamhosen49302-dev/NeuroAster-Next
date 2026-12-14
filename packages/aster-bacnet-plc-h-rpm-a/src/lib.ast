@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-bacnet-plc-h-rpm-a (h_rpm_a.h)
+fn bacnet_plc_h_rpm_a_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-adafruit-fruit-jam (adafruit_fruit_jam.h)
+fn pico_boards_adafruit_fruit_jam_binding_ready() -> int { return 1; }

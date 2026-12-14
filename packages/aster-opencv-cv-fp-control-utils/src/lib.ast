@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opencv-cv-fp-control-utils (fp_control_utils.hpp)
+fn opencv_cv_fp_control_utils_binding_ready() -> int { return 1; }

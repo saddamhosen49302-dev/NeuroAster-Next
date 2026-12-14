@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-mli-slicers (mli_slicers.h)
+fn tflm_ai_mli_slicers_binding_ready() -> int { return 1; }

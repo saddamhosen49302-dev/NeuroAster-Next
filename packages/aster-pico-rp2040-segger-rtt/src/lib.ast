@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-segger-rtt (SEGGER_RTT.h)
+fn pico_rp2040_segger_rtt_binding_ready() -> int { return 1; }

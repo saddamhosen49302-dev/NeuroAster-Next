@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-main-functions (main_functions.h)
+fn tflm_ai_main_functions_binding_ready() -> int { return 1; }

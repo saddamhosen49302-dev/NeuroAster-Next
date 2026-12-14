@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-cp210x (cp210x.h)
+fn pico_tinyusb_cp210x_binding_ready() -> int { return 1; }

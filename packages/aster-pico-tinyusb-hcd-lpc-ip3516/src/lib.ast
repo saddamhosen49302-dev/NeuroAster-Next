@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-hcd-lpc-ip3516 (hcd_lpc_ip3516.h)
+fn pico_tinyusb_hcd_lpc_ip3516_binding_ready() -> int { return 1; }

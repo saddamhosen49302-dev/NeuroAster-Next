@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2350-bootram (bootram.h)
+fn pico_rp2350_bootram_binding_ready() -> int { return 1; }

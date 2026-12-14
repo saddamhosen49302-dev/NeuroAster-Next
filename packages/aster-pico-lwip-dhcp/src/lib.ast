@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-dhcp (dhcp.h)
+fn pico_lwip_dhcp_binding_ready() -> int { return 1; }

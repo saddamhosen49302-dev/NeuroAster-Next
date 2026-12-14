@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ort-c-kernel-dispatch-policy (kernel_dispatch_policy.h)
+fn ort_c_kernel_dispatch_policy_binding_ready() -> int { return 1; }

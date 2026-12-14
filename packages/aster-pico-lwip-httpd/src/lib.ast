@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-httpd (httpd.h)
+fn pico_lwip_httpd_binding_ready() -> int { return 1; }

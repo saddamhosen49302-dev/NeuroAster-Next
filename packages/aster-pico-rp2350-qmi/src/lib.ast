@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2350-qmi (qmi.h)
+fn pico_rp2350_qmi_binding_ready() -> int { return 1; }

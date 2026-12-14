@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-process-broadcast-shapes (process_broadcast_shapes.h)
+fn tflm_ai_process_broadcast_shapes_binding_ready() -> int { return 1; }

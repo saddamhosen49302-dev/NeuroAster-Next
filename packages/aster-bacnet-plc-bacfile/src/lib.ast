@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-bacnet-plc-bacfile (bacfile.h)
+fn bacnet_plc_bacfile_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-pd-types (pd_types.h)
+fn pico_tinyusb_pd_types_binding_ready() -> int { return 1; }

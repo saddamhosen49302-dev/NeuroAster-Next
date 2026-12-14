@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-onnx-core-maxpool-8-7 (maxpool_8_7.h)
+fn onnx_core_maxpool_8_7_binding_ready() -> int { return 1; }

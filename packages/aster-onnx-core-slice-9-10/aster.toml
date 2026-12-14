@@ -1,0 +1,7 @@
+[package]
+name = "aster-onnx-core-slice-9-10"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/slice_9_10.h"

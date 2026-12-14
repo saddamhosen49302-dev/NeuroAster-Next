@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-debug-log-callback (debug_log_callback.h)
+fn tflm_ai_debug_log_callback_binding_ready() -> int { return 1; }

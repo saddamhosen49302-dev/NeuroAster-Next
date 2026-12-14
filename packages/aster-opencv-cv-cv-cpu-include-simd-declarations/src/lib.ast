@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opencv-cv-cv-cpu-include-simd-declarations (cv_cpu_include_simd_declarations.hpp)
+fn opencv_cv_cv_cpu_include_simd_declarations_binding_ready() -> int { return 1; }

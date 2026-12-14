@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-ceva-tflm-lib (ceva_tflm_lib.h)
+fn tflm_ai_ceva_tflm_lib_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-api-msg (api_msg.h)
+fn pico_lwip_api_msg_binding_ready() -> int { return 1; }

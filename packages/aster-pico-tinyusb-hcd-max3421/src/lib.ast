@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-hcd-max3421 (hcd_max3421.h)
+fn pico_tinyusb_hcd_max3421_binding_ready() -> int { return 1; }

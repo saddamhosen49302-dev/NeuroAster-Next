@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-fixedpoint (fixedpoint.h)
+fn tflm_ai_fixedpoint_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-binary-function (binary_function.h)
+fn tflm_ai_binary_function_binding_ready() -> int { return 1; }

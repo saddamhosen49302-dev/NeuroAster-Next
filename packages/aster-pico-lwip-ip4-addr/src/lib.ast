@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-ip4-addr (ip4_addr.h)
+fn pico_lwip_ip4_addr_binding_ready() -> int { return 1; }

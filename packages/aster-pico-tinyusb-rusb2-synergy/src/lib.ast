@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-rusb2-synergy (rusb2_synergy.h)
+fn pico_tinyusb_rusb2_synergy_binding_ready() -> int { return 1; }

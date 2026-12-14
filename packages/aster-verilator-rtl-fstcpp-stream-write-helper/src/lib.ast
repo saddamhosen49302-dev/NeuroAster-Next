@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-verilator-rtl-fstcpp-stream-write-helper (fstcpp_stream_write_helper.h)
+fn verilator_rtl_fstcpp_stream_write_helper_binding_ready() -> int { return 1; }

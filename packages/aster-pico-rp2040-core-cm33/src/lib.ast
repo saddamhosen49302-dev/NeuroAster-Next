@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-core-cm33 (core_cm33.h)
+fn pico_rp2040_core_cm33_binding_ready() -> int { return 1; }

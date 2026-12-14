@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-autoip (autoip.h)
+fn pico_lwip_autoip_binding_ready() -> int { return 1; }

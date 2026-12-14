@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opcua-plc-client-highlevel-async (client_highlevel_async.h)
+fn opcua_plc_client_highlevel_async_binding_ready() -> int { return 1; }

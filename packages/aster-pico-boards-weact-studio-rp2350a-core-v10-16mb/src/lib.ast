@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-weact-studio-rp2350a-core-v10-16mb (weact_studio_rp2350a_core_v10_16mb.h)
+fn pico_boards_weact_studio_rp2350a_core_v10_16mb_binding_ready() -> int { return 1; }

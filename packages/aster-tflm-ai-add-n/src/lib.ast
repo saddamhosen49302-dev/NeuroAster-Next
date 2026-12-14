@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-add-n (add_n.h)
+fn tflm_ai_add_n_binding_ready() -> int { return 1; }

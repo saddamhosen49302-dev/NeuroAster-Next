@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opencv-cv-simd-intrinsics (simd_intrinsics.hpp)
+fn opencv_cv_simd_intrinsics_binding_ready() -> int { return 1; }

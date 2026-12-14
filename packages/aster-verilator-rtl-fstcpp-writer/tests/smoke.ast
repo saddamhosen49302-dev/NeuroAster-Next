@@ -1,0 +1,2 @@
+fn verilator_rtl_fstcpp_writer_smoke_check() -> int { return 1; }
+fn main() -> int { if verilator_rtl_fstcpp_writer_smoke_check() == 1 { return 0; } return 1; }

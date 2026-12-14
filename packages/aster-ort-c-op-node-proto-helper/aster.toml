@@ -1,0 +1,7 @@
+[package]
+name = "aster-ort-c-op-node-proto-helper"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/op_node_proto_helper.h"

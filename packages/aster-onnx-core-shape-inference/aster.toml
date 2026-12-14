@@ -1,0 +1,7 @@
+[package]
+name = "aster-onnx-core-shape-inference"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/shape_inference.h"

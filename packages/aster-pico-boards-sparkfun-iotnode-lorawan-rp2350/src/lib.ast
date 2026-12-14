@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-sparkfun-iotnode-lorawan-rp2350 (sparkfun_iotnode_lorawan_rp2350.h)
+fn pico_boards_sparkfun_iotnode_lorawan_rp2350_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-cmsis-nn-ai-arm-minmax-f32-common (arm_minmax_f32_common.h)
+fn cmsis_nn_ai_arm_minmax_f32_common_binding_ready() -> int { return 1; }

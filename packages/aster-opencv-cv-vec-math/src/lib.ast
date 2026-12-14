@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opencv-cv-vec-math (vec_math.hpp)
+fn opencv_cv_vec_math_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-sparkfun-thingplus-rp2350 (sparkfun_thingplus_rp2350.h)
+fn pico_boards_sparkfun_thingplus_rp2350_binding_ready() -> int { return 1; }

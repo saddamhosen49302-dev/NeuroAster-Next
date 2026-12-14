@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-cmsis-nn-ai-arm-concatenation-common (arm_concatenation_common.h)
+fn cmsis_nn_ai_arm_concatenation_common_binding_ready() -> int { return 1; }

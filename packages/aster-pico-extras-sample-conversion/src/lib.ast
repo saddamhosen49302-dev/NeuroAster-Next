@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-extras-sample-conversion (sample_conversion.h)
+fn pico_extras_sample_conversion_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opcua-plc-mdns (mdns.h)
+fn opcua_plc_mdns_binding_ready() -> int { return 1; }

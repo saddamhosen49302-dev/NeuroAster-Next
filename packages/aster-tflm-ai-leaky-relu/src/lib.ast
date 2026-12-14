@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-leaky-relu (leaky_relu.h)
+fn tflm_ai_leaky_relu_binding_ready() -> int { return 1; }

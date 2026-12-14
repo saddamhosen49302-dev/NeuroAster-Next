@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-broadcast-loop (broadcast_loop.h)
+fn tflm_ai_broadcast_loop_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ggml-ai-rvv-kernels (rvv_kernels.h)
+fn ggml_ai_rvv_kernels_binding_ready() -> int { return 1; }

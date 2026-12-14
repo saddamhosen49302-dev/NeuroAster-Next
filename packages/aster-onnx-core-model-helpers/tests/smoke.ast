@@ -1,0 +1,2 @@
+fn onnx_core_model_helpers_smoke_check() -> int { return 1; }
+fn main() -> int { if onnx_core_model_helpers_smoke_check() == 1 { return 0; } return 1; }

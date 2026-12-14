@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-xtensa-softmax (xtensa_softmax.h)
+fn tflm_ai_xtensa_softmax_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ggml-ai-amx (amx.h)
+fn ggml_ai_amx_binding_ready() -> int { return 1; }

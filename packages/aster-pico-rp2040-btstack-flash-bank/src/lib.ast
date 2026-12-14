@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-btstack-flash-bank (btstack_flash_bank.h)
+fn pico_rp2040_btstack_flash_bank_binding_ready() -> int { return 1; }

@@ -1,0 +1,7 @@
+[package]
+name = "aster-pico-boards-sparkfun-thingplus-rp2350"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/sparkfun_thingplus_rp2350.h"

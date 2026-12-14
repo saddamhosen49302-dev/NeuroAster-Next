@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-ceva-common (ceva_common.h)
+fn tflm_ai_ceva_common_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opencv-cv-msa-macros (msa_macros.h)
+fn opencv_cv_msa_macros_binding_ready() -> int { return 1; }

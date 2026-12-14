@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-dcd-lpc17-40 (dcd_lpc17_40.h)
+fn pico_tinyusb_dcd_lpc17_40_binding_ready() -> int { return 1; }

@@ -1,0 +1,7 @@
+[package]
+name = "aster-pico-boards-eetree-gamekit-rp2040"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/eetree_gamekit_rp2040.h"

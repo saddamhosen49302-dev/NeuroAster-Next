@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-eelectronicparts-picomini-4mb (eelectronicparts_picomini_4mb.h)
+fn pico_boards_eelectronicparts_picomini_4mb_binding_ready() -> int { return 1; }

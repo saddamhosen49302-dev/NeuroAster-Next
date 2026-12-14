@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-extras-virtual-disk (virtual_disk.h)
+fn pico_extras_virtual_disk_binding_ready() -> int { return 1; }

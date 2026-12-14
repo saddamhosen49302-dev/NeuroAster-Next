@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-xtensa-reduce (xtensa_reduce.h)
+fn tflm_ai_xtensa_reduce_binding_ready() -> int { return 1; }

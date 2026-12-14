@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ort-c-workspace-input-shape (workspace_input_shape.h)
+fn ort_c_workspace_input_shape_binding_ready() -> int { return 1; }

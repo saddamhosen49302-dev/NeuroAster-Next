@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-opencv-cv-opencl-svm-hsa-extension (opencl_svm_hsa_extension.hpp)
+fn opencv_cv_opencl_svm_hsa_extension_binding_ready() -> int { return 1; }

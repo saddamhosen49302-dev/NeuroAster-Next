@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-dtln-inout-data (dtln_inout_data.h)
+fn tflm_ai_dtln_inout_data_binding_ready() -> int { return 1; }

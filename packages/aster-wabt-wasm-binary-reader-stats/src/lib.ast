@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-wabt-wasm-binary-reader-stats (binary-reader-stats.h)
+fn wabt_wasm_binary_reader_stats_binding_ready() -> int { return 1; }

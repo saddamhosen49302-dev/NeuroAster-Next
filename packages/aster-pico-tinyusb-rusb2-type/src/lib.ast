@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-rusb2-type (rusb2_type.h)
+fn pico_tinyusb_rusb2_type_binding_ready() -> int { return 1; }

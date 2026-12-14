@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-tflm-ai-network-model (network_model.h)
+fn tflm_ai_network_model_binding_ready() -> int { return 1; }

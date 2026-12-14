@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-lwip-mem-priv (mem_priv.h)
+fn pico_lwip_mem_priv_binding_ready() -> int { return 1; }

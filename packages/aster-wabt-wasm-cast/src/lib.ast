@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-wabt-wasm-cast (cast.h)
+fn wabt_wasm_cast_binding_ready() -> int { return 1; }

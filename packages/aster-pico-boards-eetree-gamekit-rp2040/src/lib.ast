@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-boards-eetree-gamekit-rp2040 (eetree_gamekit_rp2040.h)
+fn pico_boards_eetree_gamekit_rp2040_binding_ready() -> int { return 1; }

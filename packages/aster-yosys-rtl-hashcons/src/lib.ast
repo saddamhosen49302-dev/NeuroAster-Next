@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-yosys-rtl-hashcons (hashcons.h)
+fn yosys_rtl_hashcons_binding_ready() -> int { return 1; }

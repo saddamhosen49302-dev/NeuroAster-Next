@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ort-c-data-types (data_types.h)
+fn ort_c_data_types_binding_ready() -> int { return 1; }

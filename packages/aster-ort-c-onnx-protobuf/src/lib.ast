@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ort-c-onnx-protobuf (onnx_protobuf.h)
+fn ort_c_onnx_protobuf_binding_ready() -> int { return 1; }

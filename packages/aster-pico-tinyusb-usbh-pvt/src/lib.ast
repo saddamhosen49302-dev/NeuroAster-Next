@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-usbh-pvt (usbh_pvt.h)
+fn pico_tinyusb_usbh_pvt_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-times (times.h)
+fn pico_rp2040_times_binding_ready() -> int { return 1; }

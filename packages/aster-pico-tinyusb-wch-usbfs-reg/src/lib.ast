@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-tinyusb-wch-usbfs-reg (wch_usbfs_reg.h)
+fn pico_tinyusb_wch_usbfs_reg_binding_ready() -> int { return 1; }

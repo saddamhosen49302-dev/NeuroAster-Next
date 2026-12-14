@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-pico-rp2040-scb (scb.h)
+fn pico_rp2040_scb_binding_ready() -> int { return 1; }

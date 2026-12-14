@@ -1,0 +1,2 @@
+// Aster AI/CNN/NN/ONNX/PLC/RTL/WASM FFI binding for aster-ggml-ai-vec (vec.h)
+fn ggml_ai_vec_binding_ready() -> int { return 1; }

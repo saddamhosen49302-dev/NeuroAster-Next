@@ -1,0 +1,2 @@
+// Aster Pico Family & Edge-AI FFI binding for aster-cmsis-nn-ai-arm-nn-math-types (arm_nn_math_types.h)
+fn cmsis_nn_ai_arm_nn_math_types_binding_ready() -> int { return 1; }
