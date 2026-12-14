@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-ai-tensor-1800"
+version = "0.1.0"
+target = "ai"
+domain = "tensor"

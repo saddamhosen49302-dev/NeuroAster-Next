@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-ai-attn-1822"
+version = "0.1.0"
+target = "ai"
+domain = "attn"

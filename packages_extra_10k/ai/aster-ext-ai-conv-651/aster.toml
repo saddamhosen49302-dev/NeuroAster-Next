@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-ai-conv-651"
+version = "0.1.0"
+target = "ai"
+domain = "conv"

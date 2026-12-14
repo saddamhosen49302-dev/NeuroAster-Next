@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-ai-graph-1787"
+version = "0.1.0"
+target = "ai"
+domain = "graph"

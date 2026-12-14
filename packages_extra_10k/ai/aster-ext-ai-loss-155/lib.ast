@@ -1,0 +1,4 @@
+﻿fn ext_fn_155(x: int) -> int {
+    return x + 155;
+}
+

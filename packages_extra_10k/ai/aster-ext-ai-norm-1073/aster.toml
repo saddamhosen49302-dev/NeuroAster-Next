@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-ai-norm-1073"
+version = "0.1.0"
+target = "ai"
+domain = "norm"

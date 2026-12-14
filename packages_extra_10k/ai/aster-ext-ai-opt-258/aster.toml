@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-ai-opt-258"
+version = "0.1.0"
+target = "ai"
+domain = "opt"

@@ -1,0 +1,4 @@
+﻿fn ext_fn_999(x: int) -> int {
+    return x + 999;
+}
+
