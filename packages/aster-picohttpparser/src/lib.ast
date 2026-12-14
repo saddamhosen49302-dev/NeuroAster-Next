@@ -1,0 +1,12 @@
+// Auto-generated Aster FFI binding for aster-picohttpparser
+extern "C" {
+    fn phr_parse_request(buf: int, len: int, method: int, method_len: int, path: int, path_len: int, minor_version: int, headers: int, num_headers: int, last_len: int) -> int;
+    fn phr_parse_response(_buf: int, len: int, minor_version: int, status: int, msg: int, msg_len: int, headers: int, num_headers: int, last_len: int) -> int;
+    fn phr_parse_headers(buf: int, len: int, headers: int, num_headers: int, last_len: int) -> int;
+    fn phr_decode_chunked(decoder: int, buf: int, bufsz: int) -> int;
+    fn phr_decode_chunked_is_in_data(decoder: int) -> int;
+}
+
+fn picohttpparser_binding_ready() -> int {
+    return 1;
+}

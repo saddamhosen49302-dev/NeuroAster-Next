@@ -1,0 +1,12 @@
+// Auto-generated Aster FFI binding for aster-stb-hexwave
+extern "C" {
+    fn hexwave_init(width: int, oversample: int, user_buffer: int) -> int;
+    fn hexwave_shutdown(user_buffer: int) -> int;
+    fn hexwave_create(hex: int, reflect: int, peak_time: float, half_height: float, zero_wait: float) -> int;
+    fn hexwave_change(hex: int, reflect: int, peak_time: float, half_height: float, zero_wait: float) -> int;
+    fn hexwave_generate_samples(arg_0: int, num_samples: int, hex: int, freq: float) -> int;
+}
+
+fn stb_hexwave_binding_ready() -> int {
+    return 1;
+}

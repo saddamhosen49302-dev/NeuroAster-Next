@@ -1,0 +1,6 @@
+// Auto-generated Aster FFI binding for aster-mpack
+// Header-only / macro C library: mpack.h
+
+fn mpack_binding_ready() -> int {
+    return 1;
+}

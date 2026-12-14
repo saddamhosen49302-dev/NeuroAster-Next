@@ -1,0 +1,22 @@
+// Auto-generated Aster FFI binding for aster-stb-voxel-render
+extern "C" {
+    fn stbvox_init_mesh_maker(mm: int) -> int;
+    fn stbvox_set_buffer(mm: int, mesh: int, slot: int, buffer: int, len: int) -> int;
+    fn stbvox_get_buffer_count(mm: int) -> int;
+    fn stbvox_get_buffer_size_per_quad(mm: int, slot: int) -> int;
+    fn stbvox_set_default_mesh(mm: int, mesh: int) -> int;
+    fn stbvox_set_input_stride(mm: int, x_stride_in_elements: int, y_stride_in_elements: int) -> int;
+    fn stbvox_set_input_range(mm: int, x0: int, y0: int, z0: int, x1: int, y1: int, z1: int) -> int;
+    fn stbvox_make_mesh(mm: int) -> int;
+    fn stbvox_get_quad_count(mm: int, mesh: int) -> int;
+    fn stbvox_set_mesh_coordinates(mm: int, x: int, y: int, z: int) -> int;
+    fn stbvox_get_bounds(mm: int, arg_1: int) -> int;
+    fn stbvox_get_transform(mm: int, arg_1: int) -> int;
+    fn stbvox_reset_buffers(mm: int) -> int;
+    fn stbvox_get_uniform_info(info: int, uniform: int) -> int;
+    fn stbvox_make_12_split_mesh_for_face(mm: int, rotate: int, STBVOX_FACE_up: int, v_off: int, pos: int, basevert: int, arg_6: int, mesh: int, ht: int) -> int;
+}
+
+fn stb_voxel_render_binding_ready() -> int {
+    return 1;
+}

@@ -1,0 +1,21 @@
+// Auto-generated Aster FFI binding for aster-microtar
+extern "C" {
+    fn mtar_strerror(err: int) -> int;
+    fn mtar_open(tar: int, filename: int, mode: int) -> int;
+    fn mtar_close(tar: int) -> int;
+    fn mtar_seek(tar: int, pos: int) -> int;
+    fn mtar_rewind(tar: int) -> int;
+    fn mtar_next(tar: int) -> int;
+    fn mtar_find(tar: int, name: int, h: int) -> int;
+    fn mtar_read_header(tar: int, h: int) -> int;
+    fn mtar_read_data(tar: int, ptr: int, size: int) -> int;
+    fn mtar_write_header(tar: int, h: int) -> int;
+    fn mtar_write_file_header(tar: int, name: int, size: int) -> int;
+    fn mtar_write_dir_header(tar: int, name: int) -> int;
+    fn mtar_write_data(tar: int, data: int, size: int) -> int;
+    fn mtar_finalize(tar: int) -> int;
+}
+
+fn microtar_binding_ready() -> int {
+    return 1;
+}

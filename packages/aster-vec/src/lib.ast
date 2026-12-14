@@ -1,0 +1,15 @@
+// Auto-generated Aster FFI binding for aster-vec
+extern "C" {
+    fn vec_expand_(data: int, length: int, capacity: int, memsz: int) -> int;
+    fn vec_reserve_(data: int, length: int, capacity: int, memsz: int, n: int) -> int;
+    fn vec_reserve_po2_(data: int, length: int, capacity: int, memsz: int, n: int) -> int;
+    fn vec_compact_(data: int, length: int, capacity: int, memsz: int) -> int;
+    fn vec_insert_(data: int, length: int, capacity: int, memsz: int, idx: int) -> int;
+    fn vec_splice_(data: int, length: int, capacity: int, memsz: int, start: int, count: int);
+    fn vec_swapsplice_(data: int, length: int, capacity: int, memsz: int, start: int, count: int);
+    fn vec_swap_(data: int, length: int, capacity: int, memsz: int, idx1: int, idx2: int);
+}
+
+fn vec_binding_ready() -> int {
+    return 1;
+}

@@ -1,0 +1,12 @@
+// Auto-generated Aster FFI binding for aster-minimp3
+extern "C" {
+    fn mp3dec_init(dec: int);
+    fn mp3dec_f32_to_s16(arg_0: int, out: int, num_samples: int);
+    fn mp3dec_decode_frame(dec: int, mp3: int, mp3_bytes: int, pcm: int, info: int) -> int;
+    fn L3_imdct36(grbuf: int, overlap: int, arg_2: int, n_long_bands: int) -> int;
+    fn hdr_frame_samples(hdr: int) -> int;
+}
+
+fn minimp3_binding_ready() -> int {
+    return 1;
+}

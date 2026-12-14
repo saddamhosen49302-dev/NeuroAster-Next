@@ -1,0 +1,6 @@
+// Auto-generated Aster FFI binding for aster-c-vector
+// Header-only / macro C library: cvector.h
+
+fn c_vector_binding_ready() -> int {
+    return 1;
+}

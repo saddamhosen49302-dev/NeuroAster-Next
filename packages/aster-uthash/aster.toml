@@ -1,0 +1,8 @@
+[package]
+name = "aster-uthash"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for uthash"
+
+[native]
+header = "native/uthash.h"

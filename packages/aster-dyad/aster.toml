@@ -1,0 +1,8 @@
+[package]
+name = "aster-dyad"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for dyad"
+
+[native]
+header = "native/dyad.h"

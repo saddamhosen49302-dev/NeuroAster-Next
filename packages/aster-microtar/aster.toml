@@ -1,0 +1,8 @@
+[package]
+name = "aster-microtar"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for microtar"
+
+[native]
+header = "native/microtar.h"

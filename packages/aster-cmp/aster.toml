@@ -1,0 +1,8 @@
+[package]
+name = "aster-cmp"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for cmp"
+
+[native]
+header = "native/cmp.h"

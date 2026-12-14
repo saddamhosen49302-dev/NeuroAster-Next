@@ -1,0 +1,47 @@
+// Auto-generated Aster FFI binding for aster-cmark
+extern "C" {
+    fn cmark_node_is_block(node: int) -> int;
+    fn cmark_node_is_inline(node: int) -> int;
+    fn cmark_node_is_leaf(node: int) -> int;
+    fn cmark_node_free(node: int) -> int;
+    fn cmark_iter_free(iter: int) -> int;
+    fn cmark_iter_next(iter: int) -> int;
+    fn cmark_iter_get_event_type(iter: int) -> int;
+    fn cmark_iter_reset(iter: int, current: int, event_type: int) -> int;
+    fn cmark_node_set_user_data(node: int, user_data: int) -> int;
+    fn cmark_node_get_type(node: int) -> int;
+    fn cmark_node_set_literal(node: int, content: int) -> int;
+    fn cmark_node_get_heading_level(node: int) -> int;
+    fn cmark_node_set_heading_level(node: int, level: int) -> int;
+    fn cmark_node_get_list_type(node: int) -> int;
+    fn cmark_node_set_list_type(node: int, arg_1: int) -> int;
+    fn cmark_node_get_list_delim(node: int) -> int;
+    fn cmark_node_set_list_delim(node: int, delim: int) -> int;
+    fn cmark_node_get_list_start(node: int) -> int;
+    fn cmark_node_set_list_start(node: int, start: int) -> int;
+    fn cmark_node_get_list_tight(node: int) -> int;
+    fn cmark_node_set_list_tight(node: int, tight: int) -> int;
+    fn cmark_node_set_fence_info(node: int, info: int) -> int;
+    fn cmark_node_set_url(node: int, url: int) -> int;
+    fn cmark_node_set_title(node: int, title: int) -> int;
+    fn cmark_node_set_on_enter(node: int, on_enter: int) -> int;
+    fn cmark_node_set_on_exit(node: int, on_exit: int) -> int;
+    fn cmark_node_get_start_line(node: int) -> int;
+    fn cmark_node_get_start_column(node: int) -> int;
+    fn cmark_node_get_end_line(node: int) -> int;
+    fn cmark_node_get_end_column(node: int) -> int;
+    fn cmark_node_unlink(node: int) -> int;
+    fn cmark_node_insert_before(node: int, sibling: int) -> int;
+    fn cmark_node_insert_after(node: int, sibling: int) -> int;
+    fn cmark_node_replace(oldnode: int, newnode: int) -> int;
+    fn cmark_node_prepend_child(node: int, child: int) -> int;
+    fn cmark_node_append_child(node: int, child: int) -> int;
+    fn cmark_consolidate_text_nodes(root: int) -> int;
+    fn cmark_parser_free(parser: int) -> int;
+    fn cmark_parser_feed(parser: int, buffer: int, len: int) -> int;
+    fn cmark_version() -> int;
+}
+
+fn cmark_binding_ready() -> int {
+    return 1;
+}

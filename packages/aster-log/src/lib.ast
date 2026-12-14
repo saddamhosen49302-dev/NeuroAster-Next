@@ -1,0 +1,13 @@
+// Auto-generated Aster FFI binding for aster-log
+extern "C" {
+    fn log_level_string(level: int) -> int;
+    fn log_set_lock(arg_0: int, udata: int);
+    fn log_set_level(level: int);
+    fn log_set_quiet(enable: bool);
+    fn log_add_callback(arg_0: int, udata: int, level: int) -> int;
+    fn log_add_fp(fp: int, level: int) -> int;
+}
+
+fn log_binding_ready() -> int {
+    return 1;
+}

@@ -1,0 +1,10 @@
+// Auto-generated Aster FFI binding for aster-stb-dxt
+extern "C" {
+    fn stb_compress_dxt_block(dest: int, src_rgba_four_bytes_per_pixel: int, alpha: int, mode: int) -> int;
+    fn stb_compress_bc4_block(dest: int, src_r_one_byte_per_pixel: int) -> int;
+    fn stb_compress_bc5_block(dest: int, src_rg_two_byte_per_pixel: int) -> int;
+}
+
+fn stb_dxt_binding_ready() -> int {
+    return 1;
+}

@@ -1,0 +1,8 @@
+[package]
+name = "aster-map"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for map"
+
+[native]
+header = "native/map.h"

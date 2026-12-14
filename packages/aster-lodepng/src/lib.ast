@@ -1,0 +1,47 @@
+// Auto-generated Aster FFI binding for aster-lodepng
+extern "C" {
+    fn lodepng_decode_memory(out: int, w: int, h: int, arg_3: int, insize: int, colortype: int, bitdepth: int) -> int;
+    fn lodepng_decode32(out: int, w: int, h: int, arg_3: int, insize: int) -> int;
+    fn lodepng_decode24(out: int, w: int, h: int, arg_3: int, insize: int) -> int;
+    fn lodepng_decode_file(out: int, w: int, h: int, filename: int, colortype: int, bitdepth: int) -> int;
+    fn lodepng_decode32_file(out: int, w: int, h: int, filename: int) -> int;
+    fn lodepng_decode24_file(out: int, w: int, h: int, filename: int) -> int;
+    fn lodepng_encode_memory(out: int, outsize: int, image: int, w: int, h: int, colortype: int, bitdepth: int) -> int;
+    fn lodepng_encode32(out: int, outsize: int, image: int, w: int, h: int) -> int;
+    fn lodepng_encode24(out: int, outsize: int, image: int, w: int, h: int) -> int;
+    fn lodepng_encode_file(filename: int, image: int, w: int, h: int, colortype: int, bitdepth: int) -> int;
+    fn lodepng_encode32_file(filename: int, image: int, w: int, h: int) -> int;
+    fn lodepng_encode24_file(filename: int, image: int, w: int, h: int) -> int;
+    fn decode(out: int, w: int, h: int, arg_3: int, insize: int, LCT_RGBA: int, arg_6: int) -> int;
+    fn encode(out: int, arg_1: int, w: int, h: int, LCT_RGBA: int, arg_5: int) -> int;
+    fn lodepng_error_text(code: int) -> int;
+    fn lodepng_decompress_settings_init(settings: int);
+    fn lodepng_compress_settings_init(settings: int);
+    fn lodepng_color_mode_init(info: int);
+    fn lodepng_color_mode_cleanup(info: int);
+    fn lodepng_color_mode_copy(dest: int, source: int) -> int;
+    fn lodepng_color_mode_make(colortype: int, bitdepth: int) -> int;
+    fn lodepng_palette_clear(info: int);
+    fn lodepng_palette_add(info: int, r: int, g: int, b: int, a: int) -> int;
+    fn lodepng_get_bpp(info: int) -> int;
+    fn lodepng_get_channels(info: int) -> int;
+    fn lodepng_is_greyscale_type(info: int) -> int;
+    fn lodepng_is_alpha_type(info: int) -> int;
+    fn lodepng_is_palette_type(info: int) -> int;
+    fn lodepng_has_palette_alpha(info: int) -> int;
+    fn lodepng_can_have_alpha(info: int) -> int;
+    fn lodepng_get_raw_size(w: int, h: int, color: int) -> int;
+    fn lodepng_info_init(info: int);
+    fn lodepng_info_cleanup(info: int);
+    fn lodepng_info_copy(dest: int, source: int) -> int;
+    fn lodepng_add_text(info: int, key: int, str: int) -> int;
+    fn lodepng_clear_text(info: int);
+    fn lodepng_add_itext(info: int, key: int, langtag: int, transkey: int, str: int) -> int;
+    fn lodepng_clear_itext(info: int);
+    fn lodepng_set_icc(info: int, name: int, profile: int, profile_size: int) -> int;
+    fn lodepng_clear_icc(info: int);
+}
+
+fn lodepng_binding_ready() -> int {
+    return 1;
+}

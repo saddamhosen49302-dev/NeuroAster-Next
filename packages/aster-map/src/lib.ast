@@ -1,0 +1,11 @@
+// Auto-generated Aster FFI binding for aster-map
+extern "C" {
+    fn map_deinit_(m: int);
+    fn map_set_(m: int, key: int, value: int, vsize: int) -> int;
+    fn map_remove_(m: int, key: int);
+    fn map_iter_() -> int;
+}
+
+fn map_binding_ready() -> int {
+    return 1;
+}

@@ -1,0 +1,47 @@
+// Auto-generated Aster FFI binding for aster-cmp
+extern "C" {
+    fn cmp_init(ctx: int, buf: int, read: int, skip: int, write: int);
+    fn cmp_version() -> int;
+    fn cmp_mp_version() -> int;
+    fn cmp_strerror(ctx: int) -> int;
+    fn cmp_write_integer(ctx: int, d: int) -> bool;
+    fn cmp_write_uinteger(ctx: int, u: int) -> bool;
+    fn cmp_write_decimal(ctx: int, d: float) -> bool;
+    fn cmp_write_nil(ctx: int) -> bool;
+    fn cmp_write_true(ctx: int) -> bool;
+    fn cmp_write_false(ctx: int) -> bool;
+    fn cmp_write_bool(ctx: int, b: bool) -> bool;
+    fn cmp_write_u8_as_bool(ctx: int, b: int) -> bool;
+    fn cmp_write_str(ctx: int, data: int, size: int) -> bool;
+    fn cmp_write_str_v4(ctx: int, data: int, size: int) -> bool;
+    fn cmp_write_str_marker(ctx: int, size: int) -> bool;
+    fn cmp_write_str_marker_v4(ctx: int, size: int) -> bool;
+    fn cmp_write_bin(ctx: int, data: int, size: int) -> bool;
+    fn cmp_write_bin_marker(ctx: int, size: int) -> bool;
+    fn cmp_write_array(ctx: int, size: int) -> bool;
+    fn cmp_write_map(ctx: int, size: int) -> bool;
+    fn cmp_write_ext(ctx: int, arg_1: int, size: int, data: int) -> bool;
+    fn cmp_write_ext_marker(ctx: int, arg_1: int, size: int) -> bool;
+    fn cmp_write_object(ctx: int, obj: int) -> bool;
+    fn cmp_write_object_v4(ctx: int, obj: int) -> bool;
+    fn cmp_read_char(ctx: int, c: int) -> bool;
+    fn cmp_read_short(ctx: int, s: int) -> bool;
+    fn cmp_read_int(ctx: int, i: int) -> bool;
+    fn cmp_read_long(ctx: int, d: int) -> bool;
+    fn cmp_read_integer(ctx: int, d: int) -> bool;
+    fn cmp_read_uchar(ctx: int, c: int) -> bool;
+    fn cmp_read_ushort(ctx: int, s: int) -> bool;
+    fn cmp_read_uint(ctx: int, i: int) -> bool;
+    fn cmp_read_ulong(ctx: int, u: int) -> bool;
+    fn cmp_read_uinteger(ctx: int, u: int) -> bool;
+    fn cmp_read_decimal(ctx: int, d: int) -> bool;
+    fn cmp_read_nil(ctx: int) -> bool;
+    fn cmp_read_bool(ctx: int, b: int) -> bool;
+    fn cmp_read_bool_as_u8(ctx: int, b: int) -> bool;
+    fn cmp_read_str_size(ctx: int, size: int) -> bool;
+    fn cmp_read_str(ctx: int, data: int, size: int) -> bool;
+}
+
+fn cmp_binding_ready() -> int {
+    return 1;
+}

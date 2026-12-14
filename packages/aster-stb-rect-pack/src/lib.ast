@@ -1,0 +1,11 @@
+// Auto-generated Aster FFI binding for aster-stb-rect-pack
+extern "C" {
+    fn stbrp_pack_rects(context: int, rects: int, num_rects: int) -> int;
+    fn stbrp_init_target(context: int, width: int, height: int, nodes: int, num_nodes: int) -> int;
+    fn stbrp_setup_allow_out_of_mem(context: int, allow_out_of_mem: int) -> int;
+    fn stbrp_setup_heuristic(context: int, heuristic: int) -> int;
+}
+
+fn stb_rect_pack_binding_ready() -> int {
+    return 1;
+}

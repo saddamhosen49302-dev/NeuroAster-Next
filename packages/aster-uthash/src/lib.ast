@@ -1,0 +1,6 @@
+// Auto-generated Aster FFI binding for aster-uthash
+// Header-only / macro C library: uthash.h
+
+fn uthash_binding_ready() -> int {
+    return 1;
+}

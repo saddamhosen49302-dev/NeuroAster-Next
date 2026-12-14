@@ -1,0 +1,8 @@
+[package]
+name = "aster-minimp3"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for minimp3"
+
+[native]
+header = "native/minimp3.h"

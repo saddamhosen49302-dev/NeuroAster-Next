@@ -1,0 +1,32 @@
+// Auto-generated Aster FFI binding for aster-dyad
+extern "C" {
+    fn dyad_init();
+    fn dyad_update();
+    fn dyad_shutdown();
+    fn dyad_getTime() -> float;
+    fn dyad_getStreamCount() -> int;
+    fn dyad_setTickInterval(seconds: float);
+    fn dyad_setUpdateTimeout(seconds: float);
+    fn dyad_atPanic(func: int) -> int;
+    fn dyad_listen(stream: int, port: int) -> int;
+    fn dyad_listenEx(stream: int, host: int, port: int, backlog: int) -> int;
+    fn dyad_connect(stream: int, host: int, port: int) -> int;
+    fn dyad_addListener(stream: int, event: int, callback: int, udata: int);
+    fn dyad_removeListener(stream: int, event: int, callback: int, udata: int);
+    fn dyad_removeAllListeners(stream: int, event: int);
+    fn dyad_end(stream: int);
+    fn dyad_close(stream: int);
+    fn dyad_write(stream: int, data: int, size: int);
+    fn dyad_vwritef(stream: int, fmt: int, args: int);
+    fn dyad_setTimeout(stream: int, seconds: float);
+    fn dyad_setNoDelay(stream: int, opt: int);
+    fn dyad_getState(stream: int) -> int;
+    fn dyad_getPort(stream: int) -> int;
+    fn dyad_getBytesSent(stream: int) -> int;
+    fn dyad_getBytesReceived(stream: int) -> int;
+    fn dyad_getSocket(stream: int) -> int;
+}
+
+fn dyad_binding_ready() -> int {
+    return 1;
+}

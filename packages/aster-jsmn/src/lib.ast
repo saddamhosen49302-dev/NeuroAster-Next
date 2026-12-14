@@ -1,0 +1,9 @@
+// Auto-generated Aster FFI binding for aster-jsmn
+extern "C" {
+    fn jsmn_init(parser: int) -> int;
+    fn jsmn_parse(parser: int, js: int, len: int, tokens: int, num_tokens: int) -> int;
+}
+
+fn jsmn_binding_ready() -> int {
+    return 1;
+}

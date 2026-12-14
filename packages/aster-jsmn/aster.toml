@@ -1,0 +1,8 @@
+[package]
+name = "aster-jsmn"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for jsmn"
+
+[native]
+header = "native/jsmn.h"

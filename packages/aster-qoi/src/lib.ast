@@ -1,0 +1,8 @@
+// Auto-generated Aster FFI binding for aster-qoi
+extern "C" {
+    fn qoi_write(filename: int, data: int, desc: int) -> int;
+}
+
+fn qoi_binding_ready() -> int {
+    return 1;
+}
