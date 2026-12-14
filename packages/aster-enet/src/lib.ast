@@ -1,0 +1,47 @@
+// Auto-generated Aster FFI binding for aster-enet
+extern "C" {
+    fn enet_initialize() -> int;
+    fn enet_initialize_with_callbacks(version: int, inits: int) -> int;
+    fn enet_deinitialize();
+    fn enet_linked_version() -> int;
+    fn enet_time_get() -> int;
+    fn enet_time_set(enet_uint32: int);
+    fn enet_socket_create(ENetSocketType: int) -> int;
+    fn enet_socket_bind(ENetSocket: int, arg_1: int) -> int;
+    fn enet_socket_get_address(ENetSocket: int, arg_1: int) -> int;
+    fn enet_socket_listen(ENetSocket: int, int: int) -> int;
+    fn enet_socket_accept(ENetSocket: int, arg_1: int) -> int;
+    fn enet_socket_connect(ENetSocket: int, arg_1: int) -> int;
+    fn enet_socket_send(ENetSocket: int, arg_1: int, arg_2: int, size_t: int) -> int;
+    fn enet_socket_receive(ENetSocket: int, arg_1: int, arg_2: int, size_t: int) -> int;
+    fn enet_socket_wait(ENetSocket: int, arg_1: int, enet_uint32: int) -> int;
+    fn enet_socket_set_option(ENetSocket: int, ENetSocketOption: int, int: int) -> int;
+    fn enet_socket_get_option(ENetSocket: int, ENetSocketOption: int, arg_2: int) -> int;
+    fn enet_socket_shutdown(ENetSocket: int, ENetSocketShutdown: int) -> int;
+    fn enet_socket_destroy(ENetSocket: int);
+    fn enet_socketset_select(ENetSocket: int, arg_1: int, arg_2: int, enet_uint32: int) -> int;
+    fn enet_address_set_host_ip(address: int, hostName: int) -> int;
+    fn enet_address_set_host(address: int, hostName: int) -> int;
+    fn enet_address_get_host_ip(address: int, hostName: int, nameLength: int) -> int;
+    fn enet_address_get_host(address: int, hostName: int, nameLength: int) -> int;
+    fn enet_packet_create(arg_0: int, size_t: int, enet_uint32: int) -> int;
+    fn enet_packet_destroy(arg_0: int);
+    fn enet_packet_resize(arg_0: int, size_t: int) -> int;
+    fn enet_crc32(arg_0: int, size_t: int) -> int;
+    fn enet_host_create(arg_0: int, size_t: int, arg_2: int, enet_uint32: int, arg_4: int) -> int;
+    fn enet_host_destroy(arg_0: int);
+    fn enet_host_connect(arg_0: int, arg_1: int, size_t: int, enet_uint32: int) -> int;
+    fn enet_host_check_events(arg_0: int, arg_1: int) -> int;
+    fn enet_host_service(arg_0: int, arg_1: int, enet_uint32: int) -> int;
+    fn enet_host_flush(arg_0: int);
+    fn enet_host_broadcast(arg_0: int, enet_uint8: int, arg_2: int);
+    fn enet_host_compress(arg_0: int, arg_1: int);
+    fn enet_host_compress_with_range_coder(host: int) -> int;
+    fn enet_host_channel_limit(arg_0: int, size_t: int);
+    fn enet_host_bandwidth_limit(arg_0: int, enet_uint32: int, arg_2: int);
+    fn enet_host_bandwidth_throttle(arg_0: int);
+}
+
+fn enet_binding_ready() -> int {
+    return 1;
+}

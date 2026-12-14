@@ -1,0 +1,8 @@
+[package]
+name = "aster-raymath"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for raymath"
+
+[native]
+header = "native/raymath.h"

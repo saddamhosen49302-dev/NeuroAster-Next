@@ -1,0 +1,31 @@
+// Auto-generated Aster FFI binding for aster-raymath
+extern "C" {
+    fn Vector2Add(lhs: int, rhs: int) -> int;
+    fn Vector2Subtract(lhs: int, rhs: int) -> int;
+    fn Vector2Scale(rhs: int, lhs: int) -> int;
+    fn Vector2Multiply(lhs: int, rhs: int) -> int;
+    fn Vector2Transform(lhs: int, rhs: int) -> int;
+    fn Vector2Divide(lhs: int, rhs: int) -> int;
+    fn Vector3Add(lhs: int, rhs: int) -> int;
+    fn Vector3Subtract(lhs: int, rhs: int) -> int;
+    fn Vector3Scale(rhs: int, lhs: int) -> int;
+    fn Vector3Multiply(lhs: int, rhs: int) -> int;
+    fn Vector3Transform(lhs: int, rhs: int) -> int;
+    fn Vector3Divide(lhs: int, rhs: int) -> int;
+    fn Vector4Add(lhs: int, rhs: int) -> int;
+    fn Vector4Subtract(lhs: int, rhs: int) -> int;
+    fn Vector4Scale(rhs: int, lhs: int) -> int;
+    fn Vector4Multiply(lhs: int, rhs: int) -> int;
+    fn Vector4Divide(lhs: int, rhs: int) -> int;
+    fn QuaternionAddValue(lhs: int, rhs: int) -> int;
+    fn QuaternionSubtractValue(lhs: int, rhs: int) -> int;
+    fn QuaternionTransform(lhs: int, rhs: int) -> int;
+    fn MatrixAdd(lhs: int, rhs: int) -> int;
+    fn MatrixSubtract(lhs: int, rhs: int) -> int;
+    fn MatrixMultiply(lhs: int, rhs: int) -> int;
+    fn MatrixMultiplyValue(lhs: int, value: int) -> int;
+}
+
+fn raymath_binding_ready() -> int {
+    return 1;
+}

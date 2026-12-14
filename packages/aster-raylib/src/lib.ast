@@ -1,0 +1,47 @@
+// Auto-generated Aster FFI binding for aster-raylib
+extern "C" {
+    fn InitWindow(width: int, height: int, title: int);
+    fn CloseWindow();
+    fn WindowShouldClose() -> bool;
+    fn IsWindowReady() -> bool;
+    fn IsWindowFullscreen() -> bool;
+    fn IsWindowHidden() -> bool;
+    fn IsWindowMinimized() -> bool;
+    fn IsWindowMaximized() -> bool;
+    fn IsWindowFocused() -> bool;
+    fn IsWindowResized() -> bool;
+    fn IsWindowState(flag: int) -> bool;
+    fn SetWindowState(flags: int);
+    fn ClearWindowState(flags: int);
+    fn ToggleFullscreen();
+    fn ToggleBorderlessWindowed();
+    fn MaximizeWindow();
+    fn MinimizeWindow();
+    fn RestoreWindow();
+    fn SetWindowIcon(image: int);
+    fn SetWindowIcons(images: int, count: int);
+    fn SetWindowTitle(title: int);
+    fn SetWindowPosition(x: int, y: int);
+    fn SetWindowMonitor(monitor: int);
+    fn SetWindowMinSize(width: int, height: int);
+    fn SetWindowMaxSize(width: int, height: int);
+    fn SetWindowSize(width: int, height: int);
+    fn SetWindowOpacity(opacity: float);
+    fn SetWindowFocused();
+    fn GetScreenWidth() -> int;
+    fn GetScreenHeight() -> int;
+    fn GetRenderWidth() -> int;
+    fn GetRenderHeight() -> int;
+    fn GetMonitorCount() -> int;
+    fn GetCurrentMonitor() -> int;
+    fn GetMonitorPosition(monitor: int) -> int;
+    fn GetMonitorWidth(monitor: int) -> int;
+    fn GetMonitorHeight(monitor: int) -> int;
+    fn GetMonitorPhysicalWidth(monitor: int) -> int;
+    fn GetMonitorPhysicalHeight(monitor: int) -> int;
+    fn GetMonitorRefreshRate(monitor: int) -> int;
+}
+
+fn raylib_binding_ready() -> int {
+    return 1;
+}

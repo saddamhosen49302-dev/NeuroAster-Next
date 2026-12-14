@@ -1,0 +1,21 @@
+// Auto-generated Aster FFI binding for aster-chipmunk
+extern "C" {
+    fn cpMomentForCircle(m: int, r1: int, r2: int, offset: int) -> int;
+    fn cpAreaForCircle(r1: int, r2: int) -> int;
+    fn cpMomentForSegment(m: int, a: int, b: int, radius: int) -> int;
+    fn cpAreaForSegment(a: int, b: int, radius: int) -> int;
+    fn cpMomentForPoly(m: int, count: int, verts: int, offset: int, radius: int) -> int;
+    fn cpAreaForPoly(count: int, verts: int, radius: int) -> int;
+    fn cpCentroidForPoly(count: int, verts: int) -> int;
+    fn cpMomentForBox(m: int, width: int, height: int) -> int;
+    fn cpMomentForBox2(m: int, arg_1: int) -> int;
+    fn cpConvexHull(count: int, verts: int, result: int, first: int, tol: int) -> int;
+    fn cpSpacePointQuery_b(space: int, point: int, maxDistance: int, filter: int, block: int);
+    fn cpSpaceSegmentQuery_b(space: int, start: int, end: int, radius: int, filter: int, block: int);
+    fn cpSpaceBBQuery_b(space: int, bb: int, filter: int, block: int);
+    fn cpSpaceShapeQuery_b(space: int, shape: int, block: int) -> int;
+}
+
+fn chipmunk_binding_ready() -> int {
+    return 1;
+}

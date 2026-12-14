@@ -1,0 +1,6 @@
+// Auto-generated Aster FFI binding for aster-lua
+// Header-only / macro C library: lua.h
+
+fn lua_binding_ready() -> int {
+    return 1;
+}

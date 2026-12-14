@@ -1,0 +1,8 @@
+[package]
+name = "aster-sokol-app"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for sokol-app"
+
+[native]
+header = "native/sokol_app.h"

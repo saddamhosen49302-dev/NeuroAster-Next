@@ -1,0 +1,13 @@
+// Auto-generated Aster FFI binding for aster-ringbuf
+extern "C" {
+    fn ring_buffer_init(buffer: int, buf: int, buf_size: int);
+    fn ring_buffer_queue(buffer: int, data: int);
+    fn ring_buffer_queue_arr(buffer: int, data: int, size: int);
+    fn ring_buffer_dequeue(buffer: int, data: int) -> int;
+    fn ring_buffer_dequeue_arr(buffer: int, data: int, len: int) -> int;
+    fn ring_buffer_peek(buffer: int, data: int, index: int) -> int;
+}
+
+fn ringbuf_binding_ready() -> int {
+    return 1;
+}

@@ -1,0 +1,8 @@
+[package]
+name = "aster-duktape"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for duktape"
+
+[native]
+header = "native/duktape.h.in"

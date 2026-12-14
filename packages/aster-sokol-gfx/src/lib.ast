@@ -1,0 +1,47 @@
+// Auto-generated Aster FFI binding for aster-sokol-gfx
+extern "C" {
+    fn sg_setup(desc: int);
+    fn sg_shutdown();
+    fn sg_isvalid() -> bool;
+    fn sg_reset_state_cache();
+    fn sg_install_trace_hooks(trace_hooks: int) -> int;
+    fn sg_push_debug_group(name: int);
+    fn sg_pop_debug_group();
+    fn sg_add_commit_listener(listener: int) -> bool;
+    fn sg_remove_commit_listener(listener: int) -> bool;
+    fn sg_make_buffer(desc: int) -> int;
+    fn sg_make_image(desc: int) -> int;
+    fn sg_make_sampler(desc: int) -> int;
+    fn sg_make_shader(desc: int) -> int;
+    fn sg_make_pipeline(desc: int) -> int;
+    fn sg_make_view(desc: int) -> int;
+    fn sg_destroy_buffer(buf: int);
+    fn sg_destroy_image(img: int);
+    fn sg_destroy_sampler(smp: int);
+    fn sg_destroy_shader(shd: int);
+    fn sg_destroy_pipeline(pip: int);
+    fn sg_destroy_view(view: int);
+    fn sg_begin_pass(pass: int);
+    fn sg_apply_viewport(x: int, y: int, width: int, height: int, origin_top_left: bool);
+    fn sg_apply_viewportf(x: float, y: float, width: float, height: float, origin_top_left: bool);
+    fn sg_apply_scissor_rect(x: int, y: int, width: int, height: int, origin_top_left: bool);
+    fn sg_apply_scissor_rectf(x: float, y: float, width: float, height: float, origin_top_left: bool);
+    fn sg_apply_pipeline(pip: int);
+    fn sg_apply_bindings(bindings: int);
+    fn sg_apply_uniforms(ub_slot: int, data: int);
+    fn sg_draw(base_element: int, num_elements: int, num_instances: int);
+    fn sg_draw_ex(base_element: int, num_elements: int, num_instances: int, base_vertex: int, base_instance: int);
+    fn sg_draw_indirect(buf: int, offset: int);
+    fn sg_dispatch(num_groups_x: int, num_groups_y: int, num_groups_z: int);
+    fn sg_dispatch_indirect(buf: int, offset: int);
+    fn sg_end_pass();
+    fn sg_commit();
+    fn sg_write_buffer_transient(desc: int);
+    fn sg_write_image_transient(desc: int);
+    fn sg_write_buffer_unsealed(desc: int);
+    fn sg_write_image_unsealed(desc: int);
+}
+
+fn sokol_gfx_binding_ready() -> int {
+    return 1;
+}

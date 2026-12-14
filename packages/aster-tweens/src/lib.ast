@@ -1,0 +1,38 @@
+// Auto-generated Aster FFI binding for aster-tweens
+extern "C" {
+    fn LinearInterpolation(p: int) -> int;
+    fn QuadraticEaseIn(p: int) -> int;
+    fn QuadraticEaseOut(p: int) -> int;
+    fn QuadraticEaseInOut(p: int) -> int;
+    fn CubicEaseIn(p: int) -> int;
+    fn CubicEaseOut(p: int) -> int;
+    fn CubicEaseInOut(p: int) -> int;
+    fn QuarticEaseIn(p: int) -> int;
+    fn QuarticEaseOut(p: int) -> int;
+    fn QuarticEaseInOut(p: int) -> int;
+    fn QuinticEaseIn(p: int) -> int;
+    fn QuinticEaseOut(p: int) -> int;
+    fn QuinticEaseInOut(p: int) -> int;
+    fn SineEaseIn(p: int) -> int;
+    fn SineEaseOut(p: int) -> int;
+    fn SineEaseInOut(p: int) -> int;
+    fn CircularEaseIn(p: int) -> int;
+    fn CircularEaseOut(p: int) -> int;
+    fn CircularEaseInOut(p: int) -> int;
+    fn ExponentialEaseIn(p: int) -> int;
+    fn ExponentialEaseOut(p: int) -> int;
+    fn ExponentialEaseInOut(p: int) -> int;
+    fn ElasticEaseIn(p: int) -> int;
+    fn ElasticEaseOut(p: int) -> int;
+    fn ElasticEaseInOut(p: int) -> int;
+    fn BackEaseIn(p: int) -> int;
+    fn BackEaseOut(p: int) -> int;
+    fn BackEaseInOut(p: int) -> int;
+    fn BounceEaseIn(p: int) -> int;
+    fn BounceEaseOut(p: int) -> int;
+    fn BounceEaseInOut(p: int) -> int;
+}
+
+fn tweens_binding_ready() -> int {
+    return 1;
+}

@@ -1,0 +1,27 @@
+// Auto-generated Aster FFI binding for aster-sokol-audio
+extern "C" {
+    fn saudio_setup(desc: int);
+    fn saudio_shutdown();
+    fn saudio_isvalid() -> bool;
+    fn saudio_userdata() -> int;
+    fn saudio_query_desc() -> int;
+    fn saudio_sample_rate() -> int;
+    fn saudio_buffer_frames() -> int;
+    fn saudio_channels() -> int;
+    fn saudio_suspended() -> bool;
+    fn saudio_expect() -> int;
+    fn saudio_push(frames: int, num_frames: int) -> int;
+    fn _saudio_dummy_backend_init() -> int;
+    fn _saudio_pulseaudio_backend_init() -> int;
+    fn _saudio_alsa_backend_init() -> int;
+    fn _saudio_wasapi_backend_init() -> int;
+    fn _saudio_webaudio_backend_init() -> int;
+    fn _saudio_aaudio_backend_init() -> int;
+    fn _saudio_coreaudio_backend_init() -> int;
+    fn _saudio_vita_backend_init() -> int;
+    fn _saudio_n3ds_backend_init() -> int;
+}
+
+fn sokol_audio_binding_ready() -> int {
+    return 1;
+}

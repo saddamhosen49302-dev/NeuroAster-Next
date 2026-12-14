@@ -1,0 +1,8 @@
+[package]
+name = "aster-sokol-audio"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for sokol-audio"
+
+[native]
+header = "native/sokol_audio.h"

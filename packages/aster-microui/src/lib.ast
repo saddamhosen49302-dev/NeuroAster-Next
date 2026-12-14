@@ -1,0 +1,47 @@
+// Auto-generated Aster FFI binding for aster-microui
+extern "C" {
+    fn mu_vec2(x: int, y: int) -> int;
+    fn mu_rect(x: int, y: int, w: int, h: int) -> int;
+    fn mu_color(r: int, g: int, b: int, a: int) -> int;
+    fn mu_init(ctx: int);
+    fn mu_begin(ctx: int);
+    fn mu_end(ctx: int);
+    fn mu_set_focus(ctx: int, id: int);
+    fn mu_get_id(ctx: int, data: int, size: int) -> int;
+    fn mu_push_id(ctx: int, data: int, size: int);
+    fn mu_pop_id(ctx: int);
+    fn mu_push_clip_rect(ctx: int, rect: int);
+    fn mu_pop_clip_rect(ctx: int);
+    fn mu_get_clip_rect(ctx: int) -> int;
+    fn mu_check_clip(ctx: int, r: int) -> int;
+    fn mu_get_current_container(ctx: int) -> int;
+    fn mu_get_container(ctx: int, name: int) -> int;
+    fn mu_bring_to_front(ctx: int, cnt: int);
+    fn mu_pool_init(ctx: int, items: int, len: int, id: int) -> int;
+    fn mu_pool_get(ctx: int, items: int, len: int, id: int) -> int;
+    fn mu_pool_update(ctx: int, items: int, idx: int);
+    fn mu_input_mousemove(ctx: int, x: int, y: int);
+    fn mu_input_mousedown(ctx: int, x: int, y: int, btn: int);
+    fn mu_input_mouseup(ctx: int, x: int, y: int, btn: int);
+    fn mu_input_scroll(ctx: int, x: int, y: int);
+    fn mu_input_keydown(ctx: int, key: int);
+    fn mu_input_keyup(ctx: int, key: int);
+    fn mu_input_text(ctx: int, text: int);
+    fn mu_push_command(ctx: int, arg_1: int, size: int) -> int;
+    fn mu_next_command(ctx: int, cmd: int) -> int;
+    fn mu_set_clip(ctx: int, rect: int);
+    fn mu_draw_rect(ctx: int, rect: int, color: int);
+    fn mu_draw_box(ctx: int, rect: int, color: int);
+    fn mu_draw_text(ctx: int, font: int, str: int, len: int, pos: int, color: int);
+    fn mu_draw_icon(ctx: int, id: int, rect: int, color: int);
+    fn mu_layout_row(ctx: int, items: int, widths: int, height: int);
+    fn mu_layout_width(ctx: int, width: int);
+    fn mu_layout_height(ctx: int, height: int);
+    fn mu_layout_begin_column(ctx: int);
+    fn mu_layout_end_column(ctx: int);
+    fn mu_layout_set_next(ctx: int, r: int, relative: int);
+}
+
+fn microui_binding_ready() -> int {
+    return 1;
+}

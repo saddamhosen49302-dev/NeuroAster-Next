@@ -1,0 +1,8 @@
+[package]
+name = "aster-microui"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for microui"
+
+[native]
+header = "native/microui.h"

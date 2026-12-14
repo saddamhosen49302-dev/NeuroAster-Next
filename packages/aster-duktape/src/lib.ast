@@ -1,0 +1,47 @@
+// Auto-generated Aster FFI binding for aster-duktape
+extern "C" {
+    fn duk_destroy_heap(ctx: int);
+    fn duk_suspend(ctx: int, state: int);
+    fn duk_resume(ctx: int, state: int);
+    fn duk_free_raw(ctx: int, ptr: int);
+    fn duk_free(ctx: int, ptr: int);
+    fn duk_get_memory_functions(ctx: int, out_funcs: int);
+    fn duk_gc(ctx: int, flags: int);
+    fn duk_is_strict_call(ctx: int) -> int;
+    fn duk_is_constructor_call(ctx: int) -> int;
+    fn duk_normalize_index(ctx: int, idx: int) -> int;
+    fn duk_require_normalize_index(ctx: int, idx: int) -> int;
+    fn duk_is_valid_index(ctx: int, idx: int) -> int;
+    fn duk_require_valid_index(ctx: int, idx: int);
+    fn duk_get_top(ctx: int) -> int;
+    fn duk_set_top(ctx: int, idx: int);
+    fn duk_get_top_index(ctx: int) -> int;
+    fn duk_require_top_index(ctx: int) -> int;
+    fn duk_check_stack(ctx: int, extra: int) -> int;
+    fn duk_require_stack(ctx: int, extra: int);
+    fn duk_check_stack_top(ctx: int, top: int) -> int;
+    fn duk_require_stack_top(ctx: int, top: int);
+    fn duk_swap(ctx: int, idx1: int, idx2: int);
+    fn duk_swap_top(ctx: int, idx: int);
+    fn duk_dup(ctx: int, from_idx: int);
+    fn duk_dup_top(ctx: int);
+    fn duk_insert(ctx: int, to_idx: int);
+    fn duk_pull(ctx: int, from_idx: int);
+    fn duk_replace(ctx: int, to_idx: int);
+    fn duk_copy(ctx: int, from_idx: int, to_idx: int);
+    fn duk_remove(ctx: int, idx: int);
+    fn duk_xcopymove_raw(to_ctx: int, from_ctx: int, count: int, is_copy: int);
+    fn duk_push_undefined(ctx: int);
+    fn duk_push_null(ctx: int);
+    fn duk_push_boolean(ctx: int, val: int);
+    fn duk_push_true(ctx: int);
+    fn duk_push_false(ctx: int);
+    fn duk_push_number(ctx: int, val: int);
+    fn duk_push_nan(ctx: int);
+    fn duk_push_int(ctx: int, val: int);
+    fn duk_push_uint(ctx: int, val: int);
+}
+
+fn duktape_binding_ready() -> int {
+    return 1;
+}

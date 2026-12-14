@@ -1,0 +1,8 @@
+[package]
+name = "aster-wren"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for wren"
+
+[native]
+header = "native/wren.h"

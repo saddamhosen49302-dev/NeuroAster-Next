@@ -1,0 +1,17 @@
+// Auto-generated Aster FFI binding for aster-sokol-time
+extern "C" {
+    fn stm_setup();
+    fn stm_now() -> int;
+    fn stm_diff(new_ticks: int, old_ticks: int) -> int;
+    fn stm_since(start_ticks: int) -> int;
+    fn stm_laptime(last_time: int) -> int;
+    fn stm_round_to_common_refresh_rate(frame_ticks: int) -> int;
+    fn stm_sec(ticks: int) -> float;
+    fn stm_ms(ticks: int) -> float;
+    fn stm_us(ticks: int) -> float;
+    fn stm_ns(ticks: int) -> float;
+}
+
+fn sokol_time_binding_ready() -> int {
+    return 1;
+}

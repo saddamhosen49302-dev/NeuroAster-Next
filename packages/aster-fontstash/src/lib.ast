@@ -1,0 +1,41 @@
+// Auto-generated Aster FFI binding for aster-fontstash
+extern "C" {
+    fn fonsCreateInternal(params: int) -> int;
+    fn fonsDeleteInternal(s: int) -> int;
+    fn fonsGetAtlasSize(s: int, width: int, height: int) -> int;
+    fn fonsExpandAtlas(s: int, width: int, height: int) -> int;
+    fn fonsResetAtlas(stash: int, width: int, height: int) -> int;
+    fn fonsAddFont(s: int, name: int, path: int) -> int;
+    fn fonsAddFontMem(s: int, name: int, data: int, ndata: int, freeData: int) -> int;
+    fn fonsGetFontByName(s: int, name: int) -> int;
+    fn fonsAddFallbackFont(stash: int, base: int, fallback: int) -> int;
+    fn fonsPushState(s: int) -> int;
+    fn fonsPopState(s: int) -> int;
+    fn fonsClearState(s: int) -> int;
+    fn fonsSetSize(s: int, size: float) -> int;
+    fn fonsSetColor(s: int, color: int) -> int;
+    fn fonsSetSpacing(s: int, spacing: float) -> int;
+    fn fonsSetBlur(s: int, blur: float) -> int;
+    fn fonsSetAlign(s: int, align: int) -> int;
+    fn fonsSetFont(s: int, font: int) -> int;
+    fn fonsDrawText(s: int, x: float, y: float, string: int, end: int) -> int;
+    fn fonsTextBounds(s: int, x: float, y: float, string: int, end: int, bounds: int) -> int;
+    fn fonsLineBounds(s: int, y: float, miny: int, maxy: int) -> int;
+    fn fonsVertMetrics(s: int, ascender: int, descender: int, lineh: int) -> int;
+    fn fonsTextIterInit(stash: int, iter: int, x: float, y: float, str: int, end: int) -> int;
+    fn fonsTextIterNext(stash: int, iter: int, quad: int) -> int;
+    fn fonsGetTextureData(stash: int, width: int, height: int) -> int;
+    fn fonsValidateTexture(s: int, dirty: int) -> int;
+    fn fonsDrawDebug(s: int, x: float, y: float) -> int;
+    fn FT_Get_Char_Index(font: int, codepoint: int) -> int;
+    fn fons__tmpalloc(size: int, up: int) -> int;
+    fn fons__tmpfree(ptr: int, up: int) -> int;
+    fn stbtt_ScaleForPixelHeight(font: int, size: int) -> int;
+    fn stbtt_FindGlyphIndex(font: int, codepoint: int) -> int;
+    fn stbtt_GetGlyphKernAdvance(font: int, glyph1: int, glyph2: int) -> int;
+    fn fopen(filename: int, mode: int) -> int;
+}
+
+fn fontstash_binding_ready() -> int {
+    return 1;
+}

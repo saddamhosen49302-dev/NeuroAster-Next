@@ -1,0 +1,47 @@
+// Auto-generated Aster FFI binding for aster-cbor
+extern "C" {
+    fn cbor_encoder_init(encoder: int, buffer: int, size: int, flags: int);
+    fn cbor_encoder_init_writer(encoder: int, writer: int, arg_2: int);
+    fn cbor_encode_uint(encoder: int, value: int) -> int;
+    fn cbor_encode_int(encoder: int, value: int) -> int;
+    fn cbor_encode_negative_int(encoder: int, absolute_value: int) -> int;
+    fn cbor_encode_simple_value(encoder: int, value: int) -> int;
+    fn cbor_encode_tag(encoder: int, tag: int) -> int;
+    fn cbor_encode_text_string(encoder: int, string: int, length: int) -> int;
+    fn cbor_encode_byte_string(encoder: int, string: int, length: int) -> int;
+    fn cbor_encode_floating_point(encoder: int, fpType: int, value: int) -> int;
+    fn cbor_encode_raw(encoder: int, raw: int, length: int) -> int;
+    fn cbor_encode_float_as_half_float(encoder: int, value: float) -> int;
+    fn cbor_encoder_create_array(parentEncoder: int, arrayEncoder: int, length: int) -> int;
+    fn cbor_encoder_create_map(parentEncoder: int, mapEncoder: int, length: int) -> int;
+    fn cbor_encoder_close_container(parentEncoder: int, containerEncoder: int) -> int;
+    fn cbor_encoder_close_container_checked(parentEncoder: int, containerEncoder: int) -> int;
+    fn cbor_parser_init(buffer: int, size: int, flags: int, parser: int, it: int) -> int;
+    fn cbor_parser_init_reader(ops: int, parser: int, it: int, token: int) -> int;
+    fn cbor_value_validate_basic(it: int) -> int;
+    fn cbor_value_reparse(it: int) -> int;
+    fn cbor_value_advance_fixed(it: int) -> int;
+    fn cbor_value_advance(it: int) -> int;
+    fn cbor_value_enter_container(it: int, recursed: int) -> int;
+    fn cbor_value_leave_container(it: int, recursed: int) -> int;
+    fn _cbor_value_decode_int64_internal(value: int) -> int;
+    fn cbor_value_get_int64_checked(value: int, result: int) -> int;
+    fn cbor_value_get_int_checked(value: int, result: int) -> int;
+    fn cbor_value_skip_tag(it: int) -> int;
+    fn _cbor_value_copy_string(value: int, buffer: int, buflen: int, next: int) -> int;
+    fn _cbor_value_dup_string(value: int, buffer: int, buflen: int, next: int) -> int;
+    fn cbor_value_calculate_string_length(value: int, length: int) -> int;
+    fn _cbor_value_get_string_chunk_size(value: int, len: int) -> int;
+    fn _cbor_value_begin_string_iteration(value: int) -> int;
+    fn _cbor_value_finish_string_iteration(value: int) -> int;
+    fn _cbor_value_get_string_chunk(value: int, bufferptr: int, len: int, next: int) -> int;
+    fn cbor_value_text_string_equals(value: int, string: int, result: int) -> int;
+    fn cbor_value_map_find_value(map: int, string: int, element: int) -> int;
+    fn cbor_value_get_half_float_as_float(value: int, result: int) -> int;
+    fn cbor_value_validate(it: int, flags: int) -> int;
+    fn cbor_value_to_pretty_stream(streamFunction: int, token: int, value: int, flags: int) -> int;
+}
+
+fn cbor_binding_ready() -> int {
+    return 1;
+}

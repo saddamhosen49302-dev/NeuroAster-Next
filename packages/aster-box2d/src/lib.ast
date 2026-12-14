@@ -1,0 +1,47 @@
+// Auto-generated Aster FFI binding for aster-box2d
+extern "C" {
+    fn b2CreateWorld(def: int) -> int;
+    fn b2DestroyWorld(worldId: int);
+    fn b2World_IsValid(id: int) -> bool;
+    fn b2World_Step(worldId: int, timeStep: float, subStepCount: int);
+    fn b2World_BeginStep(worldId: int, timeStep: float, subStepCount: int) -> int;
+    fn b2World_ContinueStep(worldId: int) -> int;
+    fn b2World_Draw(worldId: int, draw: int);
+    fn b2World_GetBounds(worldId: int) -> int;
+    fn b2World_GetBodyEvents(worldId: int) -> int;
+    fn b2World_GetSensorEvents(worldId: int) -> int;
+    fn b2World_GetContactEvents(worldId: int) -> int;
+    fn b2World_GetJointEvents(worldId: int) -> int;
+    fn b2World_OverlapAABB(worldId: int, origin: int, aabb: int, filter: int, fcn: int, context: int) -> int;
+    fn b2World_OverlapShape(worldId: int, origin: int, proxy: int, filter: int, fcn: int, context: int) -> int;
+    fn b2World_CastRay(worldId: int, origin: int, translation: int, filter: int, fcn: int, context: int) -> int;
+    fn b2World_CastRayClosest(worldId: int, origin: int, translation: int, filter: int) -> int;
+    fn b2World_CastShape(worldId: int, origin: int, proxy: int, translation: int, filter: int, fcn: int, context: int) -> int;
+    fn b2World_CastMover(worldId: int, origin: int, mover: int, translation: int, filter: int) -> float;
+    fn b2World_CollideMover(worldId: int, origin: int, mover: int, filter: int, fcn: int, context: int);
+    fn b2World_EnableSleeping(worldId: int, flag: bool);
+    fn b2World_IsSleepingEnabled(worldId: int) -> bool;
+    fn b2World_EnableContinuous(worldId: int, flag: bool);
+    fn b2World_IsContinuousEnabled(worldId: int) -> bool;
+    fn b2World_SetRestitutionThreshold(worldId: int, value: float);
+    fn b2World_GetRestitutionThreshold(worldId: int) -> float;
+    fn b2World_SetRestitutionIterations(worldId: int, iterations: int);
+    fn b2World_GetRestitutionIterations(worldId: int) -> int;
+    fn b2World_EnableRestitutionPropagation(worldId: int, flag: bool);
+    fn b2World_IsRestitutionPropagationEnabled(worldId: int) -> bool;
+    fn b2World_SetHitEventThreshold(worldId: int, value: float);
+    fn b2World_GetHitEventThreshold(worldId: int) -> float;
+    fn b2World_SetCustomFilterCallback(worldId: int, fcn: int, context: int);
+    fn b2World_SetPreSolveCallback(worldId: int, preSolveFcn: int, preContinuousFcn: int, context: int);
+    fn b2World_SetGravity(worldId: int, gravity: int);
+    fn b2World_GetGravity(worldId: int) -> int;
+    fn b2World_Explode(worldId: int, explosionDef: int);
+    fn b2World_SetContactTuning(worldId: int, hertz: float, dampingRatio: float, pushSpeed: float);
+    fn b2World_GetContactTuning(worldId: int, hertz: int, dampingRatio: int, pushSpeed: int);
+    fn b2World_SetContactRecycleDistance(worldId: int, recycleDistance: float);
+    fn b2World_GetContactRecycleDistance(worldId: int) -> float;
+}
+
+fn box2d_binding_ready() -> int {
+    return 1;
+}

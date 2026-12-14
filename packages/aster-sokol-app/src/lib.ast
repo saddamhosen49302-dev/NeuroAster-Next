@@ -1,0 +1,47 @@
+// Auto-generated Aster FFI binding for aster-sokol-app
+extern "C" {
+    fn sokol_main(argc: int, arg_1: int) -> int;
+    fn sapp_get_environment() -> int;
+    fn sapp_acquire_swapchain() -> int;
+    fn sapp_isvalid() -> bool;
+    fn sapp_width() -> int;
+    fn sapp_widthf() -> float;
+    fn sapp_height() -> int;
+    fn sapp_heightf() -> float;
+    fn sapp_color_format() -> int;
+    fn sapp_depth_format() -> int;
+    fn sapp_sample_count() -> int;
+    fn sapp_high_dpi() -> bool;
+    fn sapp_dpi_scale() -> float;
+    fn sapp_show_keyboard(show: bool);
+    fn sapp_keyboard_shown() -> bool;
+    fn sapp_is_fullscreen() -> bool;
+    fn sapp_toggle_fullscreen();
+    fn sapp_show_mouse(show: bool);
+    fn sapp_mouse_shown() -> bool;
+    fn sapp_lock_mouse(lock: bool);
+    fn sapp_mouse_locked() -> bool;
+    fn sapp_set_mouse_cursor(cursor: int);
+    fn sapp_get_mouse_cursor() -> int;
+    fn sapp_bind_mouse_cursor_image(cursor: int, desc: int) -> int;
+    fn sapp_unbind_mouse_cursor_image(cursor: int);
+    fn sapp_userdata() -> int;
+    fn sapp_query_desc() -> int;
+    fn sapp_request_quit();
+    fn sapp_cancel_quit();
+    fn sapp_quit();
+    fn sapp_consume_event();
+    fn sapp_frame_count() -> int;
+    fn sapp_frame_duration() -> float;
+    fn sapp_frame_duration_unfiltered() -> float;
+    fn sapp_set_clipboard_string(str: int);
+    fn sapp_get_clipboard_string() -> int;
+    fn sapp_set_window_title(str: int);
+    fn sapp_set_icon(icon_desc: int);
+    fn sapp_get_num_dropped_files() -> int;
+    fn sapp_get_dropped_file_path(index: int) -> int;
+}
+
+fn sokol_app_binding_ready() -> int {
+    return 1;
+}

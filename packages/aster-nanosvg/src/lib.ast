@@ -1,0 +1,20 @@
+// Auto-generated Aster FFI binding for aster-nanosvg
+extern "C" {
+    fn nsvgParseFromFile(filename: int, units: int, dpi: float) -> int;
+    fn nsvgParse(arg_0: int, units: int, dpi: float) -> int;
+    fn nsvgDuplicatePath(p: int) -> int;
+    fn nsvgDelete(image: int);
+    fn NSVG_RGB(r: int, g: int, b: int) -> int;
+    fn nsvg__parseColorHex(str: int) -> int;
+    fn nsvg__parseColorRGB(str: int) -> int;
+    fn nsvg__parseColorName(str: int) -> int;
+    fn nsvg__convertToPixels(p: int, coord: int, orig: int, length: int) -> int;
+    fn nsvg__encodePaintOrder(NSVG_PAINT_FILL: int, NSVG_PAINT_STROKE: int, NSVG_PAINT_MARKERS: int) -> int;
+    fn nsvg__parseStyle(p: int, str: int) -> int;
+    fn nsvg__parseAttr(p: int, name: int, value: int) -> int;
+    fn nsvg__lineTo(p: int, arg_1: int, arg_2: int) -> int;
+}
+
+fn nanosvg_binding_ready() -> int {
+    return 1;
+}

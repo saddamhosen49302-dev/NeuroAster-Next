@@ -1,0 +1,47 @@
+// Auto-generated Aster FFI binding for aster-nuklear
+extern "C" {
+    fn nk_init_default(arg_0: int, arg_1: int) -> int;
+    fn nk_init_fixed(arg_0: int, memory: int, size: int, arg_3: int) -> int;
+    fn nk_init(arg_0: int, arg_1: int, arg_2: int) -> int;
+    fn nk_init_custom(arg_0: int, cmds: int, pool: int, arg_3: int) -> int;
+    fn nk_clear(arg_0: int);
+    fn nk_free(arg_0: int);
+    fn nk_set_user_data(arg_0: int, handle: int);
+    fn nk_set_display_size(ctx: int, width: float, height: float);
+    fn nk_set_display_bounds(ctx: int, bounds: int);
+    fn nk_input_begin(arg_0: int);
+    fn nk_input_motion(arg_0: int, x: int, y: int);
+    fn nk_input_key(arg_0: int, nk_keys: int, down: int);
+    fn nk_input_button(arg_0: int, nk_buttons: int, x: int, y: int, down: int);
+    fn nk_input_scroll(arg_0: int, val: int);
+    fn nk_input_char(arg_0: int, char: int);
+    fn nk_input_glyph(arg_0: int, nk_glyph: int);
+    fn nk_input_unicode(arg_0: int, nk_rune: int);
+    fn nk_input_end(arg_0: int);
+    fn nk__begin(arg_0: int) -> int;
+    fn nk__next(arg_0: int, arg_1: int) -> int;
+    fn nk_convert(arg_0: int, cmds: int, vertices: int, elements: int, arg_4: int) -> int;
+    fn nk__draw_begin(arg_0: int, arg_1: int) -> int;
+    fn nk__draw_end(arg_0: int, arg_1: int) -> int;
+    fn nk__draw_next(arg_0: int, arg_1: int, arg_2: int) -> int;
+    fn nk_begin(ctx: int, title: int, bounds: int, flags: int) -> int;
+    fn nk_begin_titled(ctx: int, name: int, title: int, bounds: int, flags: int) -> int;
+    fn nk_end(ctx: int);
+    fn nk_window_get_bounds(ctx: int) -> int;
+    fn nk_window_get_position(ctx: int) -> int;
+    fn nk_window_get_size(ctx: int) -> int;
+    fn nk_window_get_width(ctx: int) -> float;
+    fn nk_window_get_height(ctx: int) -> float;
+    fn nk_window_get_panel(ctx: int) -> int;
+    fn nk_window_get_content_region(ctx: int) -> int;
+    fn nk_window_get_content_region_min(ctx: int) -> int;
+    fn nk_window_get_content_region_max(ctx: int) -> int;
+    fn nk_window_get_content_region_size(ctx: int) -> int;
+    fn nk_window_get_canvas(ctx: int) -> int;
+    fn nk_window_get_scroll(ctx: int, offset_x: int, offset_y: int);
+    fn nk_window_has_focus(ctx: int) -> int;
+}
+
+fn nuklear_binding_ready() -> int {
+    return 1;
+}
