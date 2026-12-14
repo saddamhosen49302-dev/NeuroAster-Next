@@ -1,0 +1,3 @@
+fn pic_icd_debug_arch_bits() -> int {
+    return 16;
+}

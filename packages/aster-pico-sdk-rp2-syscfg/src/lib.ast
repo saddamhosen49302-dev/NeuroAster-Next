@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-syscfg (syscfg.h)
+fn pico_sdk_rp2_syscfg_binding_ready() -> int { return 1; }

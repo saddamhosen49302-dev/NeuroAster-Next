@@ -1,0 +1,3 @@
+fn esp_esp32_intr_matrix_mhz() -> int {
+    return 240;
+}

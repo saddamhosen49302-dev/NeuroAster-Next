@@ -1,0 +1,3 @@
+fn esp_esp32c2_rtc_cntl_mhz() -> int {
+    return 120;
+}

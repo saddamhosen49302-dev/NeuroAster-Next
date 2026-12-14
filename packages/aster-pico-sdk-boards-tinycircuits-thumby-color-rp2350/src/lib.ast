@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-tinycircuits-thumby-color-rp2350 (tinycircuits_thumby_color_rp2350.h)
+fn pico_sdk_boards_tinycircuits_thumby_color_rp2350_binding_ready() -> int { return 1; }

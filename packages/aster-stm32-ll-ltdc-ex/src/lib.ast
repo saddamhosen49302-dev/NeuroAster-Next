@@ -1,0 +1,3 @@
+fn stm_ll_ltdc_ex_sysclk_mhz() -> int {
+    return 168;
+}

@@ -1,0 +1,3 @@
+fn esp_esp32c3_sha_accel_mhz() -> int {
+    return 160;
+}

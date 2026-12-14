@@ -1,0 +1,7 @@
+fn main() -> int {
+    let clk: int = 96;
+    if clk >= 80 {
+        return 0;
+    }
+    return 1;
+}

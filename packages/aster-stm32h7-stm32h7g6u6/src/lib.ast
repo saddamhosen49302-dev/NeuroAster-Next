@@ -1,0 +1,3 @@
+fn stm_stm32h7g6u6_sysclk_mhz() -> int {
+    return 480;
+}

@@ -1,0 +1,3 @@
+fn i8085_8259_pic_imr_id() -> int {
+    return 75;
+}

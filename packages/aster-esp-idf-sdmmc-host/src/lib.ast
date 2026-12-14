@@ -1,0 +1,3 @@
+fn esp_espidf_sdmmc_host_mhz() -> int {
+    return 240;
+}

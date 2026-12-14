@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-common-binary-info (binary_info.h)
+fn pico_sdk_common_binary_info_binding_ready() -> int { return 1; }

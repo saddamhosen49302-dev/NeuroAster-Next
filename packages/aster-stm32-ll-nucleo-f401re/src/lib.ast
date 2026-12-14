@@ -1,0 +1,3 @@
+fn stm_ll_nucleo_f401re_sysclk_mhz() -> int {
+    return 168;
+}

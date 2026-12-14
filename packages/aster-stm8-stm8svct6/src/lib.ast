@@ -1,0 +1,3 @@
+fn stm_stm8svct6_sysclk_mhz() -> int {
+    return 16;
+}

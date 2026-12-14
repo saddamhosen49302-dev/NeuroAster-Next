@@ -1,0 +1,3 @@
+fn i8085_8279_disp_ram_id() -> int {
+    return 83;
+}

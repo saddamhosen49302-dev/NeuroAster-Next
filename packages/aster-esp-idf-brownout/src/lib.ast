@@ -1,0 +1,3 @@
+fn esp_espidf_brownout_mhz() -> int {
+    return 240;
+}

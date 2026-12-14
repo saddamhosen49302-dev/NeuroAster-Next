@@ -1,0 +1,3 @@
+fn i8085_alu_ora_id() -> int {
+    return 6;
+}

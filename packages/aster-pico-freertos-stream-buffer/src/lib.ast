@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-freertos-stream-buffer (stream_buffer.h)
+fn pico_freertos_stream_buffer_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-freertos-stack-macros (stack_macros.h)
+fn pico_freertos_stack_macros_binding_ready() -> int { return 1; }

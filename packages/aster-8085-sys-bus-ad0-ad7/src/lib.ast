@@ -1,0 +1,3 @@
+fn i8085_bus_ad0_ad7_id() -> int {
+    return 96;
+}

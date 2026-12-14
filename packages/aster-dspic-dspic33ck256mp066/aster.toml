@@ -1,0 +1,7 @@
+[package]
+name = "aster-dspic-dspic33ck256mp066"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/dspic33ck256mp066.h"]

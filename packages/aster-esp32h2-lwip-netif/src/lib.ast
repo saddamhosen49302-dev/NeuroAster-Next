@@ -1,0 +1,3 @@
+fn esp_esp32h2_lwip_netif_mhz() -> int {
+    return 96;
+}

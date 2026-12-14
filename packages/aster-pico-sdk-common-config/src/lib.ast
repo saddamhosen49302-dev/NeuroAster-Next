@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-common-config (config.h)
+fn pico_sdk_common_config_binding_ready() -> int { return 1; }

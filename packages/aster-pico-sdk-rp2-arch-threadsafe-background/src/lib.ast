@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-arch-threadsafe-background (arch_threadsafe_background.h)
+fn pico_sdk_rp2_arch_threadsafe_background_binding_ready() -> int { return 1; }

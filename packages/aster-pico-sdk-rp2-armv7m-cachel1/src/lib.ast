@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-armv7m-cachel1 (armv7m_cachel1.h)
+fn pico_sdk_rp2_armv7m_cachel1_binding_ready() -> int { return 1; }

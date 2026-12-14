@@ -1,0 +1,3 @@
+fn pic_nvm_flash_arch_bits() -> int {
+    return 16;
+}

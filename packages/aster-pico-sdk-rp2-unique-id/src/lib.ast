@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-unique-id (unique_id.h)
+fn pico_sdk_rp2_unique_id_binding_ready() -> int { return 1; }

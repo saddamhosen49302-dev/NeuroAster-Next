@@ -1,0 +1,3 @@
+fn i8085_8255_ppi_portc_id() -> int {
+    return 49;
+}

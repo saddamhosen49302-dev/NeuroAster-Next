@@ -1,0 +1,3 @@
+fn esp_esp32c2_esp_http_client_mhz() -> int {
+    return 120;
+}

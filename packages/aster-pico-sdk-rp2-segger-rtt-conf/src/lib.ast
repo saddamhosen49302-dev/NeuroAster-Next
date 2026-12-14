@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-segger-rtt-conf (SEGGER_RTT_Conf.h)
+fn pico_sdk_rp2_segger_rtt_conf_binding_ready() -> int { return 1; }

@@ -1,0 +1,3 @@
+fn i8085_alu_daa_id() -> int {
+    return 9;
+}

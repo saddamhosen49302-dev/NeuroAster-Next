@@ -1,0 +1,3 @@
+fn esp_esp32p4_i80_bus_mhz() -> int {
+    return 400;
+}

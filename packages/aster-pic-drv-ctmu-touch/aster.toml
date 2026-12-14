@@ -1,0 +1,7 @@
+[package]
+name = "aster-pic-drv-ctmu-touch"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/ctmu_touch.h"]

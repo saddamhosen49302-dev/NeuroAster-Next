@@ -1,0 +1,3 @@
+fn i8085_8259_pic_ocw3_id() -> int {
+    return 72;
+}

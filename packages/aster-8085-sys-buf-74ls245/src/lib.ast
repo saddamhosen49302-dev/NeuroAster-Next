@@ -1,0 +1,3 @@
+fn i8085_buf_74ls245_id() -> int {
+    return 114;
+}

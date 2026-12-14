@@ -1,0 +1,3 @@
+fn pic_gpio_tris_arch_bits() -> int {
+    return 16;
+}

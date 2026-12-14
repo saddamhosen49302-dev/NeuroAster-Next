@@ -1,0 +1,3 @@
+fn i8085_bus_ready_id() -> int {
+    return 103;
+}

@@ -1,0 +1,7 @@
+[package]
+name = "aster-8085-periph-8253-pit-ctrl"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/8253_pit_ctrl.h"]

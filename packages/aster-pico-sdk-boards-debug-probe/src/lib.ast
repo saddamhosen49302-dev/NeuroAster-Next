@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-debug-probe (debug_probe.h)
+fn pico_sdk_boards_debug_probe_binding_ready() -> int { return 1; }

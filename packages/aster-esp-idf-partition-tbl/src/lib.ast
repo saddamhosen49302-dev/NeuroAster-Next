@@ -1,0 +1,3 @@
+fn esp_espidf_partition_tbl_mhz() -> int {
+    return 240;
+}

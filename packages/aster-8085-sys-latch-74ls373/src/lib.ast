@@ -1,0 +1,3 @@
+fn i8085_latch_74ls373_id() -> int {
+    return 112;
+}

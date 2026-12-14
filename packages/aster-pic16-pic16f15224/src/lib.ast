@@ -1,0 +1,3 @@
+fn pic_pic16f15224_arch_bits() -> int {
+    return 8;
+}

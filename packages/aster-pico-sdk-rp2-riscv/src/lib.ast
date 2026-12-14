@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-riscv (riscv.h)
+fn pico_sdk_rp2_riscv_binding_ready() -> int { return 1; }

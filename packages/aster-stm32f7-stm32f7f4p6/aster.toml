@@ -1,0 +1,7 @@
+[package]
+name = "aster-stm32f7-stm32f7f4p6"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/stm32f7f4p6.h"]

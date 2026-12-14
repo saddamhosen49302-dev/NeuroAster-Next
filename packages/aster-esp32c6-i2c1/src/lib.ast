@@ -1,0 +1,3 @@
+fn esp_esp32c6_i2c1_mhz() -> int {
+    return 160;
+}

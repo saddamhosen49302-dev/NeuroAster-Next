@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-pimoroni-plasma2350-w (pimoroni_plasma2350_w.h)
+fn pico_sdk_boards_pimoroni_plasma2350_w_binding_ready() -> int { return 1; }

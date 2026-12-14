@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-cytron-motion-2350-pro (cytron_motion_2350_pro.h)
+fn pico_sdk_boards_cytron_motion_2350_pro_binding_ready() -> int { return 1; }

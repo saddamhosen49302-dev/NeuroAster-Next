@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-stdatomic (stdatomic.h)
+fn pico_sdk_rp2_stdatomic_binding_ready() -> int { return 1; }

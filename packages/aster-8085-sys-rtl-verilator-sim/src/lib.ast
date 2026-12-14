@@ -1,0 +1,3 @@
+fn i8085_rtl_verilator_sim_id() -> int {
+    return 125;
+}

@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-gen4-rp2350-35 (gen4_rp2350_35.h)
+fn pico_sdk_boards_gen4_rp2350_35_binding_ready() -> int { return 1; }

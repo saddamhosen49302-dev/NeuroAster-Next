@@ -1,0 +1,3 @@
+fn esp_esp32s2_adc_cali_mhz() -> int {
+    return 240;
+}

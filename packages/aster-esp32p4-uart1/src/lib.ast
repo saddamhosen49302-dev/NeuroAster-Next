@@ -1,0 +1,3 @@
+fn esp_esp32p4_uart1_mhz() -> int {
+    return 400;
+}

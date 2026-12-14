@@ -1,0 +1,3 @@
+fn esp_esp32_ledc_pwm_mhz() -> int {
+    return 240;
+}

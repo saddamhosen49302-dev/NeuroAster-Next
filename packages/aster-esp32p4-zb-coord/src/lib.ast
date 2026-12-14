@@ -1,0 +1,3 @@
+fn esp_esp32p4_zb_coord_mhz() -> int {
+    return 400;
+}

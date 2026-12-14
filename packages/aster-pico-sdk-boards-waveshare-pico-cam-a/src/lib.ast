@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-waveshare-pico-cam-a (waveshare_pico_cam_a.h)
+fn pico_sdk_boards_waveshare_pico_cam_a_binding_ready() -> int { return 1; }

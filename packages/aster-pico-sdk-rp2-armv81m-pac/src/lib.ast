@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-armv81m-pac (armv81m_pac.h)
+fn pico_sdk_rp2_armv81m_pac_binding_ready() -> int { return 1; }

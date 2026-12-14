@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-pico2-w (pico2_w.h)
+fn pico_sdk_boards_pico2_w_binding_ready() -> int { return 1; }

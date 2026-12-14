@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-features (features.h)
+fn pico_sdk_rp2_features_binding_ready() -> int { return 1; }

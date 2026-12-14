@@ -1,0 +1,3 @@
+fn esp_esp32s3_esp_dsp_fft_mhz() -> int {
+    return 240;
+}

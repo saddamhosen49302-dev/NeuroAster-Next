@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-arch-freertos (arch_freertos.h)
+fn pico_sdk_rp2_arch_freertos_binding_ready() -> int { return 1; }

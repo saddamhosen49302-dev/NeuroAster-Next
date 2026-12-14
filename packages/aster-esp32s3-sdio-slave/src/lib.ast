@@ -1,0 +1,3 @@
+fn esp_esp32s3_sdio_slave_mhz() -> int {
+    return 240;
+}

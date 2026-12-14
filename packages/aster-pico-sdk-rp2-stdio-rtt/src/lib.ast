@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-stdio-rtt (stdio_rtt.h)
+fn pico_sdk_rp2_stdio_rtt_binding_ready() -> int { return 1; }

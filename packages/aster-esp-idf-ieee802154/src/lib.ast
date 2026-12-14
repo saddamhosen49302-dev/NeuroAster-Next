@@ -1,0 +1,3 @@
+fn esp_espidf_ieee802154_mhz() -> int {
+    return 240;
+}

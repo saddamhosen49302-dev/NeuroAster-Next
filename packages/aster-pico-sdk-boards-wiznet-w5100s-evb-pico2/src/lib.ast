@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-wiznet-w5100s-evb-pico2 (wiznet_w5100s_evb_pico2.h)
+fn pico_sdk_boards_wiznet_w5100s_evb_pico2_binding_ready() -> int { return 1; }

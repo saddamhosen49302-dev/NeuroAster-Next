@@ -1,0 +1,7 @@
+[package]
+name = "aster-esp-idf-mqtt-client"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/espidf_mqtt_client.h"]

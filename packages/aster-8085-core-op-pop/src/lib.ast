@@ -1,0 +1,3 @@
+fn i8085_op_pop_id() -> int {
+    return 37;
+}

@@ -1,0 +1,3 @@
+fn esp_esp32_nimble_host_mhz() -> int {
+    return 240;
+}

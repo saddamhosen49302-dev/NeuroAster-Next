@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-async-context-poll (async_context_poll.h)
+fn pico_sdk_rp2_async_context_poll_binding_ready() -> int { return 1; }

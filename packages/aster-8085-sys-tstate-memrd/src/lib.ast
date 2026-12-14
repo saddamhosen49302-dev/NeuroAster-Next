@@ -1,0 +1,3 @@
+fn i8085_tstate_memrd_id() -> int {
+    return 120;
+}

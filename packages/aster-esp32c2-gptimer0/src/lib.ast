@@ -1,0 +1,3 @@
+fn esp_esp32c2_gptimer0_mhz() -> int {
+    return 120;
+}

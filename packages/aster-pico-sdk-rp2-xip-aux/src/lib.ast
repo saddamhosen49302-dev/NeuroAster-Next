@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-xip-aux (xip_aux.h)
+fn pico_sdk_rp2_xip_aux_binding_ready() -> int { return 1; }

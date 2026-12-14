@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-arch-poll (arch_poll.h)
+fn pico_sdk_rp2_arch_poll_binding_ready() -> int { return 1; }

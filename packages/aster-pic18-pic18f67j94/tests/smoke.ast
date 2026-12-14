@@ -1,0 +1,7 @@
+fn main() -> int {
+    let bits: int = 8;
+    if bits >= 8 {
+        return 0;
+    }
+    return 1;
+}

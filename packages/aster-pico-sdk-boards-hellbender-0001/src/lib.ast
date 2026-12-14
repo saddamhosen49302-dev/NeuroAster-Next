@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-hellbender-0001 (hellbender_0001.h)
+fn pico_sdk_boards_hellbender_0001_binding_ready() -> int { return 1; }

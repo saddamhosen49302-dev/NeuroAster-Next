@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-cmsis-armclang-ltm (cmsis_armclang_ltm.h)
+fn pico_sdk_rp2_cmsis_armclang_ltm_binding_ready() -> int { return 1; }

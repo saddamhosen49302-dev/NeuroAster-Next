@@ -1,0 +1,3 @@
+fn esp_esp8266_ota_ops_mhz() -> int {
+    return 160;
+}

@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-lwip-freertos (lwip_freertos.h)
+fn pico_sdk_rp2_lwip_freertos_binding_ready() -> int { return 1; }

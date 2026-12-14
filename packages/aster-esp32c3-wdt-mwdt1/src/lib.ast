@@ -1,0 +1,3 @@
+fn esp_esp32c3_wdt_mwdt1_mhz() -> int {
+    return 160;
+}

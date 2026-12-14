@@ -1,0 +1,3 @@
+fn esp_esp32p4_spiffs_mhz() -> int {
+    return 400;
+}

@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-watchdog (watchdog.h)
+fn pico_sdk_rp2_watchdog_binding_ready() -> int { return 1; }

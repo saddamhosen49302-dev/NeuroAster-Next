@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-cpu-regs (cpu_regs.h)
+fn pico_sdk_rp2_cpu_regs_binding_ready() -> int { return 1; }

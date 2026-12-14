@@ -1,0 +1,7 @@
+[package]
+name = "aster-pic32-pic32mx795f512l-039"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/pic32mx795f512l_039.h"]

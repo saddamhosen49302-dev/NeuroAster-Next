@@ -1,0 +1,3 @@
+fn pic_pwm6_arch_bits() -> int {
+    return 16;
+}

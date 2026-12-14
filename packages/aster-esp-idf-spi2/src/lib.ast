@@ -1,0 +1,3 @@
+fn esp_espidf_spi2_mhz() -> int {
+    return 240;
+}

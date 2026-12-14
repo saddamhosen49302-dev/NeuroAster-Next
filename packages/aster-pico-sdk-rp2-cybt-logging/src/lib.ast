@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-cybt-logging (cybt_logging.h)
+fn pico_sdk_rp2_cybt_logging_binding_ready() -> int { return 1; }

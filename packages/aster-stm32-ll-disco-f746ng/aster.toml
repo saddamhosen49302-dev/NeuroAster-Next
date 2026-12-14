@@ -1,0 +1,7 @@
+[package]
+name = "aster-stm32-ll-disco-f746ng"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/ll_disco_f746ng.h"]

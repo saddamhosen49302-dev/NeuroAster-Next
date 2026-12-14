@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-tz-context (tz_context.h)
+fn pico_sdk_rp2_tz_context_binding_ready() -> int { return 1; }

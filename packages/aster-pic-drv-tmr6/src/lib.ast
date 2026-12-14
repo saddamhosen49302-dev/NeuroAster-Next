@@ -1,0 +1,3 @@
+fn pic_tmr6_arch_bits() -> int {
+    return 16;
+}

@@ -1,0 +1,7 @@
+[package]
+name = "aster-esp32s3-rng-trng"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/esp32s3_rng_trng.h"]

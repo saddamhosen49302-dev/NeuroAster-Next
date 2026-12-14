@@ -1,0 +1,3 @@
+fn esp_esp32s2_sntp_sync_mhz() -> int {
+    return 240;
+}

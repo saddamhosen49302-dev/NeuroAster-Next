@@ -1,0 +1,3 @@
+fn esp_espidf_usb_serial_jtag_mhz() -> int {
+    return 240;
+}

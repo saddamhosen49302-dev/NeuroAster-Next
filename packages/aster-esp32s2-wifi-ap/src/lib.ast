@@ -1,0 +1,3 @@
+fn esp_esp32s2_wifi_ap_mhz() -> int {
+    return 240;
+}

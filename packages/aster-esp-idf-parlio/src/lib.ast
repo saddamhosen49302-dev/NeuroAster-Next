@@ -1,0 +1,3 @@
+fn esp_espidf_parlio_mhz() -> int {
+    return 240;
+}

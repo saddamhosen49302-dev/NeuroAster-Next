@@ -1,0 +1,3 @@
+fn esp_esp32s2_i2s0_mhz() -> int {
+    return 240;
+}

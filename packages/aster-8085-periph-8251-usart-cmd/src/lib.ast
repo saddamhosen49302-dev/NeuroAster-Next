@@ -1,0 +1,3 @@
+fn i8085_8251_usart_cmd_id() -> int {
+    return 79;
+}

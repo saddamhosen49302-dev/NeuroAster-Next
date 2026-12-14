@@ -1,0 +1,7 @@
+[package]
+name = "aster-esp32p4-tee-apm"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/esp32p4_tee_apm.h"]

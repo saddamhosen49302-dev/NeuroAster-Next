@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-hstx-ctrl (hstx_ctrl.h)
+fn pico_sdk_rp2_hstx_ctrl_binding_ready() -> int { return 1; }

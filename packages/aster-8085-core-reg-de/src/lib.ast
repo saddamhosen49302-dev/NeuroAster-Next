@@ -1,0 +1,3 @@
+fn i8085_reg_de_id() -> int {
+    return 13;
+}

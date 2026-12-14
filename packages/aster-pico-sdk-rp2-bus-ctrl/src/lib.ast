@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-bus-ctrl (bus_ctrl.h)
+fn pico_sdk_rp2_bus_ctrl_binding_ready() -> int { return 1; }

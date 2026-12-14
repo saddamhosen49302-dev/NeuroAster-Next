@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-soldered-nula-ethernet-w55rp20 (soldered_nula_ethernet_w55rp20.h)
+fn pico_sdk_boards_soldered_nula_ethernet_w55rp20_binding_ready() -> int { return 1; }

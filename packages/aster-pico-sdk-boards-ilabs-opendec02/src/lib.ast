@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-ilabs-opendec02 (ilabs_opendec02.h)
+fn pico_sdk_boards_ilabs_opendec02_binding_ready() -> int { return 1; }

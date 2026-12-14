@@ -1,0 +1,3 @@
+fn esp_esp32c2_ble_gap_mhz() -> int {
+    return 120;
+}

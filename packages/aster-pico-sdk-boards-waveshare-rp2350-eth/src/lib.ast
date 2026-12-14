@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-waveshare-rp2350-eth (waveshare_rp2350_eth.h)
+fn pico_sdk_boards_waveshare_rp2350_eth_binding_ready() -> int { return 1; }

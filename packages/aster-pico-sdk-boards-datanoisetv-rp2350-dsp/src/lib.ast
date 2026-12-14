@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-datanoisetv-rp2350-dsp (datanoisetv_rp2350_dsp.h)
+fn pico_sdk_boards_datanoisetv_rp2350_dsp_binding_ready() -> int { return 1; }

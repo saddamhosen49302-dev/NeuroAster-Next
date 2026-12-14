@@ -1,0 +1,3 @@
+fn esp_espidf_bt_classic_mhz() -> int {
+    return 240;
+}

@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-eelectronicparts-picomini-16mb (eelectronicparts_picomini_16mb.h)
+fn pico_sdk_boards_eelectronicparts_picomini_16mb_binding_ready() -> int { return 1; }

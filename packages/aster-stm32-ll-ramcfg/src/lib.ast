@@ -1,0 +1,3 @@
+fn stm_ll_ramcfg_sysclk_mhz() -> int {
+    return 168;
+}

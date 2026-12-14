@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-switchscience-picossci2-conta-ba (switchscience_picossci2_conta_base.h)
+fn pico_sdk_boards_switchscience_picossci2_conta_ba_binding_ready() -> int { return 1; }

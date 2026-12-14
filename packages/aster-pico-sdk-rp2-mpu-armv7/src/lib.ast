@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-mpu-armv7 (mpu_armv7.h)
+fn pico_sdk_rp2_mpu_armv7_binding_ready() -> int { return 1; }

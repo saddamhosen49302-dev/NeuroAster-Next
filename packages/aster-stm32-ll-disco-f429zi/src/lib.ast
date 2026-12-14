@@ -1,0 +1,3 @@
+fn stm_ll_disco_f429zi_sysclk_mhz() -> int {
+    return 168;
+}

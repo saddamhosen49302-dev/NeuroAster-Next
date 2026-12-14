@@ -1,0 +1,3 @@
+fn esp_esp32s2_temp_sensor_mhz() -> int {
+    return 240;
+}

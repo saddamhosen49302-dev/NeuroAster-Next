@@ -1,0 +1,3 @@
+fn pic_ccp2_arch_bits() -> int {
+    return 16;
+}

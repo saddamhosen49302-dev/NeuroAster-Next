@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-pimoroni-explorer (pimoroni_explorer.h)
+fn pico_sdk_boards_pimoroni_explorer_binding_ready() -> int { return 1; }

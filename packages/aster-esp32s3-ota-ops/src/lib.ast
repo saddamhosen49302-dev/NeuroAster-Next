@@ -1,0 +1,3 @@
+fn esp_esp32s3_ota_ops_mhz() -> int {
+    return 240;
+}

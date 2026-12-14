@@ -1,0 +1,3 @@
+fn esp_espidf_esp_https_server_mhz() -> int {
+    return 240;
+}

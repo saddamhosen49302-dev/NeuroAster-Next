@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-btstack-hci-transport-cyw43 (btstack_hci_transport_cyw43.h)
+fn pico_sdk_rp2_btstack_hci_transport_cyw43_binding_ready() -> int { return 1; }

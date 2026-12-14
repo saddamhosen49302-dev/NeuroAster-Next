@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-pimoroni-picolipo-4mb (pimoroni_picolipo_4mb.h)
+fn pico_sdk_boards_pimoroni_picolipo_4mb_binding_ready() -> int { return 1; }

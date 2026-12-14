@@ -1,0 +1,3 @@
+fn esp_espidf_gdma_ch1_mhz() -> int {
+    return 240;
+}

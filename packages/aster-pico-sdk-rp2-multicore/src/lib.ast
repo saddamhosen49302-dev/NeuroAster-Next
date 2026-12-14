@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-multicore (multicore.h)
+fn pico_sdk_rp2_multicore_binding_ready() -> int { return 1; }

@@ -1,0 +1,3 @@
+fn pic_canfd1_arch_bits() -> int {
+    return 16;
+}

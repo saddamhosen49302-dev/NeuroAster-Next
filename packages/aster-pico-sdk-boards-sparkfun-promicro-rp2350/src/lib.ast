@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-sparkfun-promicro-rp2350 (sparkfun_promicro_rp2350.h)
+fn pico_sdk_boards_sparkfun_promicro_rp2350_binding_ready() -> int { return 1; }

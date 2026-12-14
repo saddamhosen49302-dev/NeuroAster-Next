@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-adafruit-itsybitsy-rp2040 (adafruit_itsybitsy_rp2040.h)
+fn pico_sdk_boards_adafruit_itsybitsy_rp2040_binding_ready() -> int { return 1; }

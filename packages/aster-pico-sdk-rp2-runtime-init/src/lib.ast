@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-runtime-init (runtime_init.h)
+fn pico_sdk_rp2_runtime_init_binding_ready() -> int { return 1; }

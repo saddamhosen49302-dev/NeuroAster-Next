@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-common-sync (sync.h)
+fn pico_sdk_common_sync_binding_ready() -> int { return 1; }

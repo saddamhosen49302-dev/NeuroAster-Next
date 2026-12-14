@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-switchscience-picossci2-dev-boar (switchscience_picossci2_dev_board.h)
+fn pico_sdk_boards_switchscience_picossci2_dev_boar_binding_ready() -> int { return 1; }

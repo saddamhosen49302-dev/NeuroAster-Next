@@ -1,0 +1,3 @@
+fn esp_espidf_fatfs_wl_mhz() -> int {
+    return 240;
+}

@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-solderparty-rp2040-stamp-carrier (solderparty_rp2040_stamp_carrier.h)
+fn pico_sdk_boards_solderparty_rp2040_stamp_carrier_binding_ready() -> int { return 1; }

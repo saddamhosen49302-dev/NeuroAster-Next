@@ -1,0 +1,3 @@
+fn esp_esp32c2_psram_octal_mhz() -> int {
+    return 120;
+}

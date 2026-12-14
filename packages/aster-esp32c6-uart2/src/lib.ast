@@ -1,0 +1,3 @@
+fn esp_esp32c6_uart2_mhz() -> int {
+    return 160;
+}

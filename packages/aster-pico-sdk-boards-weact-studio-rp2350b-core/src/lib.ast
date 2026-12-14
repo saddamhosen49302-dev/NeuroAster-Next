@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-weact-studio-rp2350b-core (weact_studio_rp2350b_core.h)
+fn pico_sdk_boards_weact_studio_rp2350b_core_binding_ready() -> int { return 1; }

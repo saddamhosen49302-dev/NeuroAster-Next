@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-defcon32-badge (defcon32_badge.h)
+fn pico_sdk_boards_defcon32_badge_binding_ready() -> int { return 1; }

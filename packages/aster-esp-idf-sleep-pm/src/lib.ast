@@ -1,0 +1,3 @@
+fn esp_espidf_sleep_pm_mhz() -> int {
+    return 240;
+}

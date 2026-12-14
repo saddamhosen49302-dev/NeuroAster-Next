@@ -1,0 +1,3 @@
+fn esp_esp32s2_rmt_rx_mhz() -> int {
+    return 240;
+}

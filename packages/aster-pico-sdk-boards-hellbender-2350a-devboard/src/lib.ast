@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-hellbender-2350a-devboard (hellbender_2350A_devboard.h)
+fn pico_sdk_boards_hellbender_2350a_devboard_binding_ready() -> int { return 1; }

@@ -1,0 +1,3 @@
+fn stm_hal_bus_ahb3_sysclk_mhz() -> int {
+    return 168;
+}

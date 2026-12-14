@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-nologo-rp2350-usb (nologo_rp2350_usb.h)
+fn pico_sdk_boards_nologo_rp2350_usb_binding_ready() -> int { return 1; }

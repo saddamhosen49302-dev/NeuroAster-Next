@@ -1,0 +1,3 @@
+fn esp_esp32h2_apb_ctrl_mhz() -> int {
+    return 96;
+}

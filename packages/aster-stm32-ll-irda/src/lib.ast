@@ -1,0 +1,3 @@
+fn stm_ll_irda_sysclk_mhz() -> int {
+    return 168;
+}

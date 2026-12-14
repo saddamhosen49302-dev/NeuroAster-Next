@@ -1,0 +1,7 @@
+[package]
+name = "aster-esp32s3-adc2"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/esp32s3_adc2.h"]

@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-sparkfun-micromod (sparkfun_micromod.h)
+fn pico_sdk_boards_sparkfun_micromod_binding_ready() -> int { return 1; }

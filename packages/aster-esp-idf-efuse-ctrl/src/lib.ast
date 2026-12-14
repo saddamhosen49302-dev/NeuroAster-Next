@@ -1,0 +1,3 @@
+fn esp_espidf_efuse_ctrl_mhz() -> int {
+    return 240;
+}

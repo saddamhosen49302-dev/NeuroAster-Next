@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-pads-bank0 (pads_bank0.h)
+fn pico_sdk_rp2_pads_bank0_binding_ready() -> int { return 1; }

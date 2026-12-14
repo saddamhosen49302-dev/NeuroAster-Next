@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-uugear-wittypi5-hat-plus (uugear_wittypi5_hat_plus.h)
+fn pico_sdk_boards_uugear_wittypi5_hat_plus_binding_ready() -> int { return 1; }

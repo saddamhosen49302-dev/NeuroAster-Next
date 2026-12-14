@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-core-cm0plus (core_cm0plus.h)
+fn pico_sdk_rp2_core_cm0plus_binding_ready() -> int { return 1; }

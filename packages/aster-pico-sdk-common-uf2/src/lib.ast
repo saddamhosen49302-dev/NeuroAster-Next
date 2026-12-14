@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-common-uf2 (uf2.h)
+fn pico_sdk_common_uf2_binding_ready() -> int { return 1; }

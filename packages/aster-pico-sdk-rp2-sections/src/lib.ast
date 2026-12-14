@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-sections (sections.h)
+fn pico_sdk_rp2_sections_binding_ready() -> int { return 1; }

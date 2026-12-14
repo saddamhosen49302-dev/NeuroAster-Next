@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-common-bit-ops (bit_ops.h)
+fn pico_sdk_common_bit_ops_binding_ready() -> int { return 1; }

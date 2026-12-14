@@ -1,0 +1,3 @@
+fn esp_esp32c2_cache_mmu_mhz() -> int {
+    return 120;
+}

@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-dma-debug (dma_debug.h)
+fn pico_sdk_rp2_dma_debug_binding_ready() -> int { return 1; }

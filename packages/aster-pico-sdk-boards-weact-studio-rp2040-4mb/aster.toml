@@ -1,0 +1,7 @@
+[package]
+name = "aster-pico-sdk-boards-weact-studio-rp2040-4mb"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/weact_studio_rp2040_4mb.h"

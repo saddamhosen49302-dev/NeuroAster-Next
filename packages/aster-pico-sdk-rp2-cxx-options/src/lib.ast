@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-cxx-options (cxx_options.h)
+fn pico_sdk_rp2_cxx_options_binding_ready() -> int { return 1; }

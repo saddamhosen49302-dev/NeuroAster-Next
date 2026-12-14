@@ -1,0 +1,3 @@
+fn stm_stm32h5zct6_sysclk_mhz() -> int {
+    return 250;
+}

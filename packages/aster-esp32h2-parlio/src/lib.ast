@@ -1,0 +1,3 @@
+fn esp_esp32h2_parlio_mhz() -> int {
+    return 96;
+}

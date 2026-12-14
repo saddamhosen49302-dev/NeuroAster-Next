@@ -1,0 +1,3 @@
+fn stm_ll_bluepill_f103c8_sysclk_mhz() -> int {
+    return 168;
+}

@@ -1,0 +1,3 @@
+fn esp_esp32c6_intr_matrix_mhz() -> int {
+    return 160;
+}

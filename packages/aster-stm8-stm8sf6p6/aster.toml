@@ -1,0 +1,7 @@
+[package]
+name = "aster-stm8-stm8sf6p6"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/stm8sf6p6.h"]

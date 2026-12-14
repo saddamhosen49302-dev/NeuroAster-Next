@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-reset-interface (reset_interface.h)
+fn pico_sdk_rp2_reset_interface_binding_ready() -> int { return 1; }

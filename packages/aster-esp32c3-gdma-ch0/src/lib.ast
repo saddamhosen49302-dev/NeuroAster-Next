@@ -1,0 +1,3 @@
+fn esp_esp32c3_gdma_ch0_mhz() -> int {
+    return 160;
+}

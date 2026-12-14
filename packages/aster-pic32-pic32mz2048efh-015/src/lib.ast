@@ -1,0 +1,3 @@
+fn pic_pic32mz2048efh_015_arch_bits() -> int {
+    return 32;
+}

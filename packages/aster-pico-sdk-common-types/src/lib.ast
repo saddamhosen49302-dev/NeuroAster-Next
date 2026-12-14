@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-common-types (types.h)
+fn pico_sdk_common_types_binding_ready() -> int { return 1; }

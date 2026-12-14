@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-pi-plates-micropi (pi-plates_micropi.h)
+fn pico_sdk_boards_pi_plates_micropi_binding_ready() -> int { return 1; }

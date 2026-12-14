@@ -1,0 +1,7 @@
+[package]
+name = "aster-8085-periph-8251-usart-tx"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/8251_usart_tx.h"]

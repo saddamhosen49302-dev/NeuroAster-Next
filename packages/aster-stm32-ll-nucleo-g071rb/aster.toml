@@ -1,0 +1,7 @@
+[package]
+name = "aster-stm32-ll-nucleo-g071rb"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/ll_nucleo_g071rb.h"]

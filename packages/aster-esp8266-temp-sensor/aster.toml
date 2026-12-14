@@ -1,0 +1,7 @@
+[package]
+name = "aster-esp8266-temp-sensor"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/esp8266_temp_sensor.h"]

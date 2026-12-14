@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-async-context-threadsafe-background (async_context_threadsafe_background.h)
+fn pico_sdk_rp2_async_context_threadsafe_background_binding_ready() -> int { return 1; }

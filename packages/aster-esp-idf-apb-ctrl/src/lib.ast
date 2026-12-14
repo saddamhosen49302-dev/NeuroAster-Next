@@ -1,0 +1,3 @@
+fn esp_espidf_apb_ctrl_mhz() -> int {
+    return 240;
+}

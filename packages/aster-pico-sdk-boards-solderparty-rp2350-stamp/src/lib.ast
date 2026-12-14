@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-solderparty-rp2350-stamp (solderparty_rp2350_stamp.h)
+fn pico_sdk_boards_solderparty_rp2350_stamp_binding_ready() -> int { return 1; }

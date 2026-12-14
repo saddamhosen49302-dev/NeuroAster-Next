@@ -1,0 +1,3 @@
+fn esp_esp32c3_bootloader_mhz() -> int {
+    return 160;
+}

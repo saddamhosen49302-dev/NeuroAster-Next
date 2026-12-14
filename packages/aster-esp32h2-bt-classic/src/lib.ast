@@ -1,0 +1,3 @@
+fn esp_esp32h2_bt_classic_mhz() -> int {
+    return 96;
+}

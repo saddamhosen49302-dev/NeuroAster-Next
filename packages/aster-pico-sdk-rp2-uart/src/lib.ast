@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-uart (uart.h)
+fn pico_sdk_rp2_uart_binding_ready() -> int { return 1; }

@@ -1,0 +1,7 @@
+[package]
+name = "aster-esp32p4-usb-serial-jtag"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/esp32p4_usb_serial_jtag.h"]

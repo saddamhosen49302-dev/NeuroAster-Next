@@ -1,0 +1,7 @@
+fn main() -> int {
+    let sysclk: int = 170;
+    if sysclk >= 16 {
+        return 0;
+    }
+    return 1;
+}

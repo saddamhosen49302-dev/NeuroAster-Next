@@ -1,0 +1,3 @@
+fn pic_adc10_arch_bits() -> int {
+    return 16;
+}

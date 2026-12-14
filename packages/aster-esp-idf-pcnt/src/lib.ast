@@ -1,0 +1,3 @@
+fn esp_espidf_pcnt_mhz() -> int {
+    return 240;
+}

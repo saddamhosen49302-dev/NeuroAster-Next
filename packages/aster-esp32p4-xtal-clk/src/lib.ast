@@ -1,0 +1,3 @@
+fn esp_esp32p4_xtal_clk_mhz() -> int {
+    return 400;
+}

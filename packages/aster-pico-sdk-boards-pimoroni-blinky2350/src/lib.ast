@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-pimoroni-blinky2350 (pimoroni_blinky2350.h)
+fn pico_sdk_boards_pimoroni_blinky2350_binding_ready() -> int { return 1; }

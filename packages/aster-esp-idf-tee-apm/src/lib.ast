@@ -1,0 +1,3 @@
+fn esp_espidf_tee_apm_mhz() -> int {
+    return 240;
+}

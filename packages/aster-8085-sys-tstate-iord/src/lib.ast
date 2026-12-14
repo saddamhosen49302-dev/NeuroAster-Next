@@ -1,0 +1,3 @@
+fn i8085_tstate_iord_id() -> int {
+    return 122;
+}

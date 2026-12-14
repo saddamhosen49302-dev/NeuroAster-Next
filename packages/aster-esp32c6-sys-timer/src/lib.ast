@@ -1,0 +1,3 @@
+fn esp_esp32c6_sys_timer_mhz() -> int {
+    return 160;
+}

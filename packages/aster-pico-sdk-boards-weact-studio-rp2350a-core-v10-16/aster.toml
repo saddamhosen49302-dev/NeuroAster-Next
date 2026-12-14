@@ -1,0 +1,7 @@
+[package]
+name = "aster-pico-sdk-boards-weact-studio-rp2350a-core-v10-16"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/weact_studio_rp2350a_core_v10_16mb.h"

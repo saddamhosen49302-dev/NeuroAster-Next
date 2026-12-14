@@ -1,0 +1,3 @@
+fn esp_esp32_nvs_flash_mhz() -> int {
+    return 240;
+}

@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-int64-ops (int64_ops.h)
+fn pico_sdk_rp2_int64_ops_binding_ready() -> int { return 1; }

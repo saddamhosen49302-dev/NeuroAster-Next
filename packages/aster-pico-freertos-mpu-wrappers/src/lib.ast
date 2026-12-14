@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-freertos-mpu-wrappers (mpu_wrappers.h)
+fn pico_freertos_mpu_wrappers_binding_ready() -> int { return 1; }

@@ -1,0 +1,3 @@
+fn esp_esp32s3_lcd_cam_mhz() -> int {
+    return 240;
+}

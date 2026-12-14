@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-system-rp2040 (system_RP2040.h)
+fn pico_sdk_rp2_system_rp2040_binding_ready() -> int { return 1; }

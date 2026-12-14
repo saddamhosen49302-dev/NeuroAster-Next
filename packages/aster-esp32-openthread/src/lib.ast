@@ -1,0 +1,3 @@
+fn esp_esp32_openthread_mhz() -> int {
+    return 240;
+}

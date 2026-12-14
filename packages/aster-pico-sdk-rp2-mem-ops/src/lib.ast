@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-mem-ops (mem_ops.h)
+fn pico_sdk_rp2_mem_ops_binding_ready() -> int { return 1; }

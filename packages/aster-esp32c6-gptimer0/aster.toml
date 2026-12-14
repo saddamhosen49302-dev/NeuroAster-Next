@@ -1,0 +1,7 @@
+[package]
+name = "aster-esp32c6-gptimer0"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/esp32c6_gptimer0.h"]

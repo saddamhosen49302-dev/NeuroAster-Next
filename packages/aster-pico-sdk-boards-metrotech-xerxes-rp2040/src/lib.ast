@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-metrotech-xerxes-rp2040 (metrotech_xerxes_rp2040.h)
+fn pico_sdk_boards_metrotech_xerxes_rp2040_binding_ready() -> int { return 1; }

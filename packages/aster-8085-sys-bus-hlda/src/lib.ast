@@ -1,0 +1,3 @@
+fn i8085_bus_hlda_id() -> int {
+    return 105;
+}

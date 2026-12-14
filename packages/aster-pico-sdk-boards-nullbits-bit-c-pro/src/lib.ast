@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-nullbits-bit-c-pro (nullbits_bit_c_pro.h)
+fn pico_sdk_boards_nullbits_bit_c_pro_binding_ready() -> int { return 1; }

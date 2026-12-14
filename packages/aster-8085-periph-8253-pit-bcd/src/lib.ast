@@ -1,0 +1,3 @@
+fn i8085_8253_pit_bcd_id() -> int {
+    return 60;
+}

@@ -1,0 +1,7 @@
+[package]
+name = "aster-pico-sdk-boards-waveshare-rp2040-power-managemen"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/waveshare_rp2040_power_management_hat_b.h"

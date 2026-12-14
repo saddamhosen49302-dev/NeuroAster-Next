@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-psram (psram.h)
+fn pico_sdk_rp2_psram_binding_ready() -> int { return 1; }

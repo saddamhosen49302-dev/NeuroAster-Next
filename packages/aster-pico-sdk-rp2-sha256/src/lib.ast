@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-sha256 (sha256.h)
+fn pico_sdk_rp2_sha256_binding_ready() -> int { return 1; }

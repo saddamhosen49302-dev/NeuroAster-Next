@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-waveshare-rp2040-power-managemen (waveshare_rp2040_power_management_hat_b.h)
+fn pico_sdk_boards_waveshare_rp2040_power_managemen_binding_ready() -> int { return 1; }

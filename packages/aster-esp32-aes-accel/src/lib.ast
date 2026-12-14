@@ -1,0 +1,3 @@
+fn esp_esp32_aes_accel_mhz() -> int {
+    return 240;
+}

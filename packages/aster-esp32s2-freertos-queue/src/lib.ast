@@ -1,0 +1,3 @@
+fn esp_esp32s2_freertos_queue_mhz() -> int {
+    return 240;
+}

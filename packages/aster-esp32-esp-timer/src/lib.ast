@@ -1,0 +1,3 @@
+fn esp_esp32_esp_timer_mhz() -> int {
+    return 240;
+}

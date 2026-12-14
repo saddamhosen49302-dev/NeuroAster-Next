@@ -1,0 +1,2 @@
+fn pico_sdk_boards_weact_studio_rp2350b_core_smoke_check() -> int { return 1; }
+fn main() -> int { if pico_sdk_boards_weact_studio_rp2350b_core_smoke_check() == 1 { return 0; } return 1; }

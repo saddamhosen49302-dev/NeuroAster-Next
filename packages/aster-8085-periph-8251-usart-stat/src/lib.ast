@@ -1,0 +1,3 @@
+fn i8085_8251_usart_stat_id() -> int {
+    return 80;
+}

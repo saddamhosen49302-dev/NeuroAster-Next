@@ -1,0 +1,3 @@
+fn esp_esp32_hall_sensor_mhz() -> int {
+    return 240;
+}

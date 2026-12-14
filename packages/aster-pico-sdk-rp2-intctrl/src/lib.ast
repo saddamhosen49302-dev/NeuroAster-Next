@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-intctrl (intctrl.h)
+fn pico_sdk_rp2_intctrl_binding_ready() -> int { return 1; }

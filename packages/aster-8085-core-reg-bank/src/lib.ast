@@ -1,0 +1,3 @@
+fn i8085_reg_bank_id() -> int {
+    return 20;
+}

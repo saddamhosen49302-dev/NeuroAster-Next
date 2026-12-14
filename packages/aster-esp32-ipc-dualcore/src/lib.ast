@@ -1,0 +1,3 @@
+fn esp_esp32_ipc_dualcore_mhz() -> int {
+    return 240;
+}

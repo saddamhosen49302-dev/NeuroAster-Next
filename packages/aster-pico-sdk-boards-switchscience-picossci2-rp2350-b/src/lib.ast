@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-boards-switchscience-picossci2-rp2350-b (switchscience_picossci2_rp2350_breakout.h)
+fn pico_sdk_boards_switchscience_picossci2_rp2350_b_binding_ready() -> int { return 1; }

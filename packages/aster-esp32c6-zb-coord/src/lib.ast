@@ -1,0 +1,3 @@
+fn esp_esp32c6_zb_coord_mhz() -> int {
+    return 160;
+}

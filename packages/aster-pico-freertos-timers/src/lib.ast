@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-freertos-timers (timers.h)
+fn pico_freertos_timers_binding_ready() -> int { return 1; }

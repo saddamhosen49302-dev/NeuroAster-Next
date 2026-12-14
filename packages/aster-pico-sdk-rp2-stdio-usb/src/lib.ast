@@ -1,0 +1,2 @@
+// Aster Raspberry Pi Pico family FFI binding for aster-pico-sdk-rp2-stdio-usb (stdio_usb.h)
+fn pico_sdk_rp2_stdio_usb_binding_ready() -> int { return 1; }

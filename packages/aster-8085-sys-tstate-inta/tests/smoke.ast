@@ -1,0 +1,7 @@
+fn main() -> int {
+    let id: int = 124;
+    if id > 0 {
+        return 0;
+    }
+    return 1;
+}

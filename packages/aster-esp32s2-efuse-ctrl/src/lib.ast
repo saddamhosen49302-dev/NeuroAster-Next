@@ -1,0 +1,3 @@
+fn esp_esp32s2_efuse_ctrl_mhz() -> int {
+    return 240;
+}

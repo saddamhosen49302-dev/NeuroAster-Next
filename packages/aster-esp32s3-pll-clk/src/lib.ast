@@ -1,0 +1,3 @@
+fn esp_esp32s3_pll_clk_mhz() -> int {
+    return 240;
+}

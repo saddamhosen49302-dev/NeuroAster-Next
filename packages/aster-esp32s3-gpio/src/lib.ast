@@ -1,0 +1,3 @@
+fn esp_esp32s3_gpio_mhz() -> int {
+    return 240;
+}

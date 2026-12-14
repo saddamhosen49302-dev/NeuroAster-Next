@@ -1,0 +1,7 @@
+[package]
+name = "aster-pico-sdk-boards-pololu-zumo-2040-robot"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/pololu_zumo_2040_robot.h"

@@ -1,0 +1,3 @@
+fn esp_esp32c2_gdma_ch2_mhz() -> int {
+    return 120;
+}

@@ -1,0 +1,3 @@
+fn esp_espidf_wdt_mwdt0_mhz() -> int {
+    return 240;
+}

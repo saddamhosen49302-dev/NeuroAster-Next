@@ -1,0 +1,7 @@
+[package]
+name = "aster-esp-idf-ble-gap"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/espidf_ble_gap.h"]
