@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-windows-win32-940"
+version = "0.1.0"
+target = "windows"
+domain = "win32"

@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-windows-io-1483"
+version = "0.1.0"
+target = "windows"
+domain = "io"

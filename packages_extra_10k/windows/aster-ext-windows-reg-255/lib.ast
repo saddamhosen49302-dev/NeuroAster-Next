@@ -1,0 +1,4 @@
+﻿fn ext_fn_255(x: int) -> int {
+    return x + 255;
+}
+

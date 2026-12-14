@@ -1,0 +1,4 @@
+﻿fn ext_fn_982(x: int) -> int {
+    return x + 982;
+}
+

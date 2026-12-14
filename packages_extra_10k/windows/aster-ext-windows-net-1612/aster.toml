@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-windows-net-1612"
+version = "0.1.0"
+target = "windows"
+domain = "net"

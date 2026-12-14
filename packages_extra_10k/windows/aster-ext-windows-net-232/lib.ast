@@ -1,0 +1,4 @@
+﻿fn ext_fn_232(x: int) -> int {
+    return x + 232;
+}
+

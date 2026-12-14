@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-windows-thread-1324"
+version = "0.1.0"
+target = "windows"
+domain = "thread"

@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-windows-sys-919"
+version = "0.1.0"
+target = "windows"
+domain = "sys"

@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-windows-gdi-1401"
+version = "0.1.0"
+target = "windows"
+domain = "gdi"

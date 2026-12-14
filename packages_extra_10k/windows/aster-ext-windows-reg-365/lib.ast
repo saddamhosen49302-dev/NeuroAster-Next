@@ -1,0 +1,4 @@
+﻿fn ext_fn_365(x: int) -> int {
+    return x + 365;
+}
+

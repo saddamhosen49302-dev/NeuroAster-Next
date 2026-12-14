@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-windows-audio-1297"
+version = "0.1.0"
+target = "windows"
+domain = "audio"
