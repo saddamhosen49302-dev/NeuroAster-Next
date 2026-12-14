@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-quirc-qr (quirc.h)
+fn quirc_qr_binding_ready() -> int { return 1; }

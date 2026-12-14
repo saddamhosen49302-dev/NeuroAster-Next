@@ -1,0 +1,7 @@
+[package]
+name = "aster-bacnet-alarm-ack"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/alarm_ack.h"

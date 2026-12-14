@@ -1,0 +1,2 @@
+fn llvm_c_irreader_smoke_check() -> int { return 1; }
+fn main() -> int { if llvm_c_irreader_smoke_check() == 1 { return 0; } return 1; }

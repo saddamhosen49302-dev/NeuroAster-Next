@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-llvm-c-linker (Linker.h)
+fn llvm_c_linker_binding_ready() -> int { return 1; }

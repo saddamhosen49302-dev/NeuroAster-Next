@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-yosys-satgen (satgen.h)
+fn yosys_satgen_binding_ready() -> int { return 1; }

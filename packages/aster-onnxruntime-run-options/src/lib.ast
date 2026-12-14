@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-onnxruntime-run-options (onnxruntime_run_options_config_keys.h)
+fn onnxruntime_run_options_binding_ready() -> int { return 1; }

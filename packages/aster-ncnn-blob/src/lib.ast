@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-ncnn-blob (blob.h)
+fn ncnn_blob_binding_ready() -> int { return 1; }

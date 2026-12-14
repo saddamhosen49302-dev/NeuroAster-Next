@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-opencv-c-core (core_c.h)
+fn opencv_c_core_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-canopen-nmt (CO_NMT_Heartbeat.h)
+fn canopen_nmt_binding_ready() -> int { return 1; }

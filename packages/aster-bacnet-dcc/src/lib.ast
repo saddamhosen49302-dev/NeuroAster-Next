@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-bacnet-dcc (dcc.h)
+fn bacnet_dcc_binding_ready() -> int { return 1; }

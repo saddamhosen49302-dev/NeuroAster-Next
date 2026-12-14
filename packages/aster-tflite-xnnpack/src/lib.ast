@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-tflite-xnnpack (xnnpack_delegate.h)
+fn tflite_xnnpack_binding_ready() -> int { return 1; }

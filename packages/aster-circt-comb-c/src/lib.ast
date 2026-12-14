@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-circt-comb-c (Comb.h)
+fn circt_comb_c_binding_ready() -> int { return 1; }

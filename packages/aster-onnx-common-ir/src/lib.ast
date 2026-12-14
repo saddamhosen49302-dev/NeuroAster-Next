@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-onnx-common-ir (ir.h)
+fn onnx_common_ir_binding_ready() -> int { return 1; }

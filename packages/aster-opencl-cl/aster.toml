@@ -1,0 +1,7 @@
+[package]
+name = "aster-opencl-cl"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/cl.h"

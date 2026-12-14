@@ -1,0 +1,7 @@
+[package]
+name = "aster-ros2-rcutils"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/allocator.h"

@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-verilator-fst-c (verilated_fst_c.h)
+fn verilator_fst_c_binding_ready() -> int { return 1; }

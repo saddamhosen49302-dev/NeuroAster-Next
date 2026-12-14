@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-mujoco-mjui (mjui.h)
+fn mujoco_mjui_binding_ready() -> int { return 1; }

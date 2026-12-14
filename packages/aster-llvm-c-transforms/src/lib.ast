@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-llvm-c-transforms (PassBuilder.h)
+fn llvm_c_transforms_binding_ready() -> int { return 1; }

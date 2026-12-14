@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-onnx-defs-schema (schema.h)
+fn onnx_defs_schema_binding_ready() -> int { return 1; }

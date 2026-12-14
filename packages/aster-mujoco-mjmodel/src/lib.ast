@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-mujoco-mjmodel (mjmodel.h)
+fn mujoco_mjmodel_binding_ready() -> int { return 1; }

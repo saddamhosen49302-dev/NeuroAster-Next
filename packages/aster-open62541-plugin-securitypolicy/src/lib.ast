@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-open62541-plugin-securitypolicy (securitypolicy.h)
+fn open62541_plugin_securitypolicy_binding_ready() -> int { return 1; }

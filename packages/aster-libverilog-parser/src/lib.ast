@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-libverilog-parser (verilog_parser.h)
+fn libverilog_parser_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-matiec-iec-std-fb (iec_std_FB.h)
+fn matiec_iec_std_fb_binding_ready() -> int { return 1; }

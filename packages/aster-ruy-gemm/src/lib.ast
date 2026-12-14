@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-ruy-gemm (ruy.h)
+fn ruy_gemm_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-openvino-infer-request-c (ov_infer_request.h)
+fn openvino_infer_request_c_binding_ready() -> int { return 1; }

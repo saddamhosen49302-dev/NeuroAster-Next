@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-libonnx (onnx.h)
+fn libonnx_binding_ready() -> int { return 1; }

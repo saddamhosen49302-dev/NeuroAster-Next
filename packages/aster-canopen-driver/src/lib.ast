@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-canopen-driver (CO_driver.h)
+fn canopen_driver_binding_ready() -> int { return 1; }

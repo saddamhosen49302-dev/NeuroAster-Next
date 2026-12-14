@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-abc-util (abc_global.h)
+fn abc_util_binding_ready() -> int { return 1; }

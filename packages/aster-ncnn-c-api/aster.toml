@@ -1,0 +1,7 @@
+[package]
+name = "aster-ncnn-c-api"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/c_api.h"

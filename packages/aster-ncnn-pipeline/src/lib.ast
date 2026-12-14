@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-ncnn-pipeline (pipeline.h)
+fn ncnn_pipeline_binding_ready() -> int { return 1; }

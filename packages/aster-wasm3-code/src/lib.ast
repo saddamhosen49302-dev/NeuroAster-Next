@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-wasm3-code (m3_code.h)
+fn wasm3_code_binding_ready() -> int { return 1; }

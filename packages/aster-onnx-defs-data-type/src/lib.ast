@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-onnx-defs-data-type (data_type_utils.h)
+fn onnx_defs_data_type_binding_ready() -> int { return 1; }

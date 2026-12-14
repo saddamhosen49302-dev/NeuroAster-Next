@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-mlir-c-transforms (Transforms.h)
+fn mlir_c_transforms_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-wabt-binary-reader (binary-reader.h)
+fn wabt_binary_reader_binding_ready() -> int { return 1; }

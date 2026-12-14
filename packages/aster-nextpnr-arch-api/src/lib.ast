@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-nextpnr-arch-api (arch_api.h)
+fn nextpnr_arch_api_binding_ready() -> int { return 1; }

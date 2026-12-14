@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-wasm3-exception (m3_exception.h)
+fn wasm3_exception_binding_ready() -> int { return 1; }

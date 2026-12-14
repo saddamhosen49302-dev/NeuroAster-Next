@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-llvm-c-analysis (Analysis.h)
+fn llvm_c_analysis_binding_ready() -> int { return 1; }

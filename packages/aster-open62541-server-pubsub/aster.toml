@@ -1,0 +1,7 @@
+[package]
+name = "aster-open62541-server-pubsub"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/server_pubsub.h"

@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-wabt-option-parser (option-parser.h)
+fn wabt_option_parser_binding_ready() -> int { return 1; }

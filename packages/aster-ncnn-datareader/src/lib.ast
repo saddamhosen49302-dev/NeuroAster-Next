@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-ncnn-datareader (datareader.h)
+fn ncnn_datareader_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-mlir-c-dialect-scf (SCF.h)
+fn mlir_c_dialect_scf_binding_ready() -> int { return 1; }

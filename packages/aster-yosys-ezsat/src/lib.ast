@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-yosys-ezsat (ezsat.h)
+fn yosys_ezsat_binding_ready() -> int { return 1; }

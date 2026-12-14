@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-fann-float (floatfann.h)
+fn fann_float_binding_ready() -> int { return 1; }

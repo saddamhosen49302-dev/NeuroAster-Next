@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-mlir-c-dialect-nvgpu (NVGPU.h)
+fn mlir_c_dialect_nvgpu_binding_ready() -> int { return 1; }

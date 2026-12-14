@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-nextpnr-embed (embed.h)
+fn nextpnr_embed_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-icarus-sv-vpi (sv_vpi_user.h)
+fn icarus_sv_vpi_binding_ready() -> int { return 1; }

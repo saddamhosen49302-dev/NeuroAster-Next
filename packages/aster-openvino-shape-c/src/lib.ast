@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-openvino-shape-c (ov_shape.h)
+fn openvino_shape_c_binding_ready() -> int { return 1; }

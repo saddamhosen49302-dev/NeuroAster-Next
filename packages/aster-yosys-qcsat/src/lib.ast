@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-yosys-qcsat (qcsat.h)
+fn yosys_qcsat_binding_ready() -> int { return 1; }

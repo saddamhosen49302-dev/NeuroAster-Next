@@ -1,0 +1,7 @@
+[package]
+name = "aster-circt-export-verilog"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/ExportVerilog.h"

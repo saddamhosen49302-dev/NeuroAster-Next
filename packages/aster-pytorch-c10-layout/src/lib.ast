@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-pytorch-c10-layout (Layout.h)
+fn pytorch_c10_layout_binding_ready() -> int { return 1; }

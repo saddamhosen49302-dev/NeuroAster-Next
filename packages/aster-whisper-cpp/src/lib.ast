@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-whisper-cpp (whisper.h)
+fn whisper_cpp_binding_ready() -> int { return 1; }

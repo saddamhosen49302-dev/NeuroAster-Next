@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-mlir-c-dialect-rocdl (ROCDL.h)
+fn mlir_c_dialect_rocdl_binding_ready() -> int { return 1; }

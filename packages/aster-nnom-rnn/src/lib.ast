@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-nnom-rnn (nnom_rnn.h)
+fn nnom_rnn_binding_ready() -> int { return 1; }

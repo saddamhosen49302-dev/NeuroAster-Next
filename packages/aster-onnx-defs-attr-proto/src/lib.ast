@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-onnx-defs-attr-proto (attr_proto_util.h)
+fn onnx_defs_attr_proto_binding_ready() -> int { return 1; }

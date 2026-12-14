@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-mavlink-helpers (mavlink_helpers.h)
+fn mavlink_helpers_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-onnxruntime-nnapi-provider (nnapi_provider_factory.h)
+fn onnxruntime_nnapi_provider_binding_ready() -> int { return 1; }

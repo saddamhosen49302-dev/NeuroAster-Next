@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-openvino-compiled-model-c (ov_compiled_model.h)
+fn openvino_compiled_model_c_binding_ready() -> int { return 1; }

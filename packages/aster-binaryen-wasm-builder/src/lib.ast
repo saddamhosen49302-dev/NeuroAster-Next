@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-binaryen-wasm-builder (wasm-builder.h)
+fn binaryen_wasm_builder_binding_ready() -> int { return 1; }

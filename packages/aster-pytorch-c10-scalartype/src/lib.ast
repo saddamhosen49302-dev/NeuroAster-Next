@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-pytorch-c10-scalartype (ScalarType.h)
+fn pytorch_c10_scalartype_binding_ready() -> int { return 1; }

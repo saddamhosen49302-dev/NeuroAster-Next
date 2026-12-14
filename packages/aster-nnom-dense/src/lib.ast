@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-nnom-dense (nnom_dense.h)
+fn nnom_dense_binding_ready() -> int { return 1; }

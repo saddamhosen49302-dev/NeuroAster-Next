@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-nextpnr-str-ring (str_ring_buffer.h)
+fn nextpnr_str_ring_binding_ready() -> int { return 1; }

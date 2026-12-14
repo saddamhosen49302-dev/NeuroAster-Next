@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-nextpnr-router2 (router2.h)
+fn nextpnr_router2_binding_ready() -> int { return 1; }

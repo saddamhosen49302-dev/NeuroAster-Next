@@ -1,0 +1,7 @@
+[package]
+name = "aster-kann-nn"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/kann.h"

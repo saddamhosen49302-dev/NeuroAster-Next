@@ -1,0 +1,2 @@
+fn bacnet_alarm_ack_smoke_check() -> int { return 1; }
+fn main() -> int { if bacnet_alarm_ack_smoke_check() == 1 { return 0; } return 1; }

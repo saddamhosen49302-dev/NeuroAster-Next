@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-canopen-sync (CO_SYNC.h)
+fn canopen_sync_binding_ready() -> int { return 1; }

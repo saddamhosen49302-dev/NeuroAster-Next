@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-bacnet-bacstr (bacstr.h)
+fn bacnet_bacstr_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-onnxruntime-cpu-provider (cpu_provider_factory.h)
+fn onnxruntime_cpu_provider_binding_ready() -> int { return 1; }

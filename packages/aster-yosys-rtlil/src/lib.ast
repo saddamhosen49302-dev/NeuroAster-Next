@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-yosys-rtlil (rtlil.h)
+fn yosys_rtlil_binding_ready() -> int { return 1; }

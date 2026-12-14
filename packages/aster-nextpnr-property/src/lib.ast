@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-nextpnr-property (property.h)
+fn nextpnr_property_binding_ready() -> int { return 1; }

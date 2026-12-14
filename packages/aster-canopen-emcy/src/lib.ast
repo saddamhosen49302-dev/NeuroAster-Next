@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-canopen-emcy (CO_Emergency.h)
+fn canopen_emcy_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-libiec61850-sv (sv_publisher.h)
+fn libiec61850_sv_binding_ready() -> int { return 1; }

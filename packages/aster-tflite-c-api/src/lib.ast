@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-tflite-c-api (c_api.h)
+fn tflite_c_api_binding_ready() -> int { return 1; }

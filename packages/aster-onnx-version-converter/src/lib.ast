@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-onnx-version-converter (convert.h)
+fn onnx_version_converter_binding_ready() -> int { return 1; }

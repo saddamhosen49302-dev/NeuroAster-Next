@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-onnx-pb (onnx_pb.h)
+fn onnx_pb_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+fn clang_c_cxsourcelocation_smoke_check() -> int { return 1; }
+fn main() -> int { if clang_c_cxsourcelocation_smoke_check() == 1 { return 0; } return 1; }

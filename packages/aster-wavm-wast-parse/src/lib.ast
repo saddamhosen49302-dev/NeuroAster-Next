@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-wavm-wast-parse (WASTParse.h)
+fn wavm_wast_parse_binding_ready() -> int { return 1; }

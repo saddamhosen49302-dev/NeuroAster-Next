@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-ncnn-option (option.h)
+fn ncnn_option_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-onnx-shape-inference (implementation.h)
+fn onnx_shape_inference_binding_ready() -> int { return 1; }

@@ -1,0 +1,7 @@
+[package]
+name = "aster-onnxruntime-cpu-provider"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/cpu_provider_factory.h"

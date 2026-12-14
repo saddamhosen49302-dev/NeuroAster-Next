@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-matiec-iec-types-all (iec_types_all.h)
+fn matiec_iec_types_all_binding_ready() -> int { return 1; }

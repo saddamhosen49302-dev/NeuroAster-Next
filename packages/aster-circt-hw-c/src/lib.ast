@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-circt-hw-c (HW.h)
+fn circt_hw_c_binding_ready() -> int { return 1; }

@@ -1,0 +1,7 @@
+[package]
+name = "aster-onnx-defs-data-type"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/data_type_utils.h"

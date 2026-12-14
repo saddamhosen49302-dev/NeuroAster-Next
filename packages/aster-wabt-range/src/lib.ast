@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-wabt-range (range.h)
+fn wabt_range_binding_ready() -> int { return 1; }

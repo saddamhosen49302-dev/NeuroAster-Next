@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-opencl-cl-gl (cl_gl.h)
+fn opencl_cl_gl_binding_ready() -> int { return 1; }

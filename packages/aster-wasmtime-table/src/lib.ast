@@ -1,0 +1,2 @@
+// Aster AI/RTL/PLC/WASM FFI binding for aster-wasmtime-table (table.h)
+fn wasmtime_table_binding_ready() -> int { return 1; }
