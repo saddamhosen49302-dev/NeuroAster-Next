@@ -1,0 +1,12 @@
+﻿{
+    "timestamp":  "2026-12-12T20:37:56+06:00",
+    "total_score":  97.27,
+    "delta_vs_base":  null,
+    "breakdown":  {
+                      "core_codegen":  98.45,
+                      "mcu_targets":  100,
+                      "footprint_startup":  100,
+                      "execution_mn":  98.89,
+                      "cnn_onnx_snn":  86
+                  }
+}

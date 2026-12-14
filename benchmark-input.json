@@ -1,0 +1,46 @@
+{
+    "core":  {
+                 "unit_tests_passed":  142,
+                 "unit_tests_total":  145,
+                 "codegen_build_ok":  true
+             },
+    "mcu":  {
+                "targets":  [
+                                {
+                                    "name":  "rp2040",
+                                    "build_ok":  true
+                                },
+                                {
+                                    "name":  "esp32",
+                                    "build_ok":  true
+                                }
+                            ],
+                "peak_ram_kb":  48,
+                "target_ram_kb":  64,
+                "max_ram_kb":  256
+            },
+    "footprint":  {
+                      "binary_kb":  6.0,
+                      "target_binary_kb":  6.0,
+                      "max_binary_kb":  64.0,
+                      "startup_ms":  1.5,
+                      "target_startup_ms":  1.5,
+                      "max_startup_ms":  20.0,
+                      "peak_ram_mb":  3.2,
+                      "target_ram_mb":  3.2,
+                      "max_ram_mb":  32.0
+                  },
+    "execution":  {
+                      "mn_concurrency_sec":  1.1,
+                      "target_mn_sec":  1.1,
+                      "max_mn_sec":  5.0,
+                      "compute_ms":  12.0,
+                      "target_compute_ms":  10.0,
+                      "max_compute_ms":  100.0
+                  },
+    "ai_runtime":  {
+                       "tests_passed":  10,
+                       "tests_total":  10,
+                       "no_runtime_crash":  true
+                   }
+}

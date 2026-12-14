@@ -1,0 +1,153 @@
+﻿============================================================
+1. REPO & WORKING TREE STATUS
+============================================================
+Active Branch : main
+Latest Commit : 00b6190 feat(hil): add COM port scanner and multi-board flash helper script (P4 prep)
+--- Uncommitted / Untracked Changes ---
+?? aster-git-audit.ps1 ?? aster-score.ps1 ?? baseline-score.json ?? benchmark-input.json ?? build_web/ ?? score-report.json
+
+============================================================
+2. RECENT 25 COMMITS
+============================================================
+00b6190 | 2026-12-12 | feat(hil): add COM port scanner and multi-board flash helper script (P4 prep)
+e9a675e | 2026-12-12 | docs(stdlib): add Bangla & English stdlib and 53-board reference guides (P6)
+4d392f2 | 2026-12-12 | feat(web): strip BOM, add TTL cleanup & size caps for build_web (P7)
+672ccd4 | 2026-12-12 | fix(web): wire /api/download in do_GET and pass live HTTP smoke tests (P8)
+a1dcdaf | 2026-12-12 | docs(audit): re-evaluate completed P1-P5 milestones and update remaining work
+d6dabe6 | 2026-12-12 | feat(esp32): add esp32.ld linker script and native ELF-to-BIN conversion (P5)
+2bce9af | 2026-12-12 | feat(web): expose all 53 chip targets and artifact download endpoint (P2)
+2cadcd8 | 2026-12-12 | test(sema): search return 1 in main body and verify P1
+23b36f9 | 2026-12-12 | chore(release): build workspace release binaries and verify P3 packaging
+b667ff9 | 2026-12-12 | docs(audit): full evaluation and updated remaining work roadmap
+40aa4f7 | 2026-12-12 | test(sema): search return 1 in main body rather than gfx runtime prelude
+8bbe391 | 2026-12-12 | chore(ci,docs): verify all 53 chip targets and close stub targets
+0e492a1 | 2026-12-12 | fix(asterc/esp32c3): pass -nostartfiles -nostdlib for real RISC-V ELF link
+98cb794 | 2026-12-12 | feat(asterc/esp32): emit structured ESP32 image and RISC-V ELF32
+5de733d | 2026-12-12 | feat(asterc/pic): emit real Intel HEX artifact alongside PIC toolchain
+4d40c86 | 2026-12-12 | feat(codegen/c): auto-infer gfx::* and math::* return types
+024d275 | 2026-12-12 | docs(remaining-work): fix status emojis and record 49/49 chip verification
+ed54f5b | 2026-12-12 | feat(codegen/c): infer return types for gfx and math builtin calls
+60f4ec6 | 2026-12-12 | feat(codegen,docs): add HwStmt::Match primitive scan and sync remaining work
+14fc1c6 | 2026-12-12 | feat(compiler,ci): wire builtin return inference and sync 49-chip audit
+7fe2b50 | 2026-12-12 | docs: sync REMAINING_WORK.md with completed CNN/SNN/Raylib/AVR milestones
+da58ebd | 2026-12-12 | feat(compiler,ci): add builtin return signature registry and 16-target codegen matrix
+0c405d2 | 2026-12-12 | chore(scripts): add PowerShell helper to build and run 3D Raylib demos
+7e64773 | 2026-12-12 | feat(examples): add mouse-drag 3D orbit camera demo with Raylib
+19ed686 | 2026-12-12 | feat(examples): add real-time 3D spiking neural network (SNN) visualizer
+
+============================================================
+3. MODULE / DIRECTORY WORK DISTRIBUTION
+============================================================
+bench                     : 529 files
+smoke_tests               : 117 files
+tools                     : 95 files
+examples                  : 66 files
+[root]                    : 58 files
+compiler                  : 51 files
+stdlib                    : 37 files
+benchmarks                : 29 files
+docs                      : 20 files
+codegen_backends          : 18 files
+scripts                   : 13 files
+asterpkg                  : 9 files
+packages                  : 6 files
+editors                   : 3 files
+.github                   : 2 files
+
+============================================================
+4. UNCOMMITTED DIFF SUMMARY
+============================================================
+No unstaged diff.
+
+============================================================
+5. CODE MARKERS & POTENTIAL RISK SPOTS (First 80)
+============================================================
+codegen_backends/sqlite/sqlite3.c:12171:** WARNING/TODO: This function currently assumes that the input is a valid
+codegen_backends/sqlite/sqlite3.c:16199:/* TODO: This definition is just included so other modules compile. It
+codegen_backends/sqlite/sqlite3.c:51325:    /* FIXME:  If Windows truly always prevents truncating or deleting a
+codegen_backends/sqlite/sqlite3.c:59736:** TODO: This function allocates a single block of memory to load
+codegen_backends/sqlite/sqlite3.c:59872:    /* TODO: Is it safe to use Pager.dbFileSize here? */
+codegen_backends/sqlite/sqlite3.c:60032:  ** TODO: Technically the following is an error because it assumes that
+codegen_backends/sqlite/sqlite3.c:63072:      /* TODO: Check if all of these are really required. */
+codegen_backends/sqlite/sqlite3.c:76863:  /* TODO: What if the cursor is in CURSOR_REQUIRESEEK but all table entries
+codegen_backends/sqlite/sqlite3.c:84313:** TODO:  Maybe someday promote this interface into a published API so
+codegen_backends/sqlite/sqlite3.c:99071:** (WARNING/TODO: If P1 is a pseudo-cursor and P2 is dynamically
+codegen_backends/sqlite/sqlite3.c:102857:          /* FIXME: Be smarter about indexes that use expressions */
+codegen_backends/sqlite/sqlite3.c:103041:      ** TODO: The preupdate-hook is passed SQLITE_DELETE, even though this
+codegen_backends/sqlite/sqlite3.c:126144:  ** TODO: Issue a warning if two or more columns of the index are identical.
+codegen_backends/sqlite/sqlite3.c:126145:  ** TODO: Issue a warning if the table primary key is used as part of the
+codegen_backends/sqlite/sqlite3.c:129086:    /* TODO: Could use temporary registers here. Also could attempt to
+codegen_backends/sqlite/sqlite3.c:132280:** TODO: How should dropping a table be handled? How should renaming a
+codegen_backends/sqlite/sqlite3.c:147931:**   (7)  The subquery must have a FROM clause.  TODO:  For subqueries without
+codegen_backends/sqlite/sqlite3.c:166098:** TODO --> Perhaps this is something that could be improved by better
+codegen_backends/sqlite/sqlite3.c:167116:   && HasRowid(pTab)         /* Not WITHOUT ROWID table. (FIXME: Why not?) */
+codegen_backends/sqlite/sqlite3.c:186689:** TODO(shess) It may be useful for blocking decisions to be more
+codegen_backends/sqlite/sqlite3.c:186807:** TODO(shess) That said, it would be nice to have a better query-side
+codegen_backends/sqlite/sqlite3.c:186896:/* TODO(shess) Only used for SQLITE_OK and SQLITE_DONE at this time.
+codegen_backends/sqlite/sqlite3.c:186998:  /* TODO(shess) current implementation requires pInput to be
+codegen_backends/sqlite/sqlite3.c:188984:  ** database. TODO: For xConnect(), it could verify that said tables exist.
+codegen_backends/sqlite/sqlite3.c:194752:  ** TODO: Strangely, it is not possible to associate a column specifier
+codegen_backends/sqlite/sqlite3.c:197172:  /* TODO(shess) Delimiters need to remain the same from run to run,
+codegen_backends/sqlite/sqlite3.c:197294:        /* TODO(shess) This needs expansion to handle UTF-8
+codegen_backends/sqlite/sqlite3.c:198675:  /* TODO(shess) Explore whether partially flushing the buffer on
+codegen_backends/sqlite/sqlite3.c:223670:  /* TODO: Check that both arguments are non-NULL */
+codegen_backends/sqlite/sqlite3.c:226709:          /* TODO: SQLite does something special to deal with mixed-endian
+codegen_backends/sqlite/sqlite3.c:230778:  /* TODO */
+codegen_backends/sqlite/sqlite3.c:241417:** TODO: Make this more efficient!
+codegen_backends/sqlite/sqlite3.c:242729:  /* TODO1: Can use (writer.pgidx.n==0) instead of bFirstTermInPage */
+codegen_backends/sqlite/sqlite3.c:243130:        /* TODO1: Fix this */
+codegen_backends/sqlite/sqlite3.c:243516:    /* TODO: Do we need this if the leaf-index is appended? Probably... */
+codegen_backends/sqlite/sqlite3.c:245721:** TODO: Make this more efficient!
+codegen_backends/sqlite/sqlite3.c:246705:  /* TODO1: Updating pgidx here. */
+codegen_backends/sqlite/sqlite3.c:247948:        /* TODO2: Doclist terminator written here. */
+codegen_backends/sqlite/sqlite3.c:250418:      /* TODO: Check there is no doclist index */
+codegen_backends/sqlite/sqlite3.c:252413:  /* TODO: It would be better to have some system for reusing statement
+codegen_backends/sqlite/sqlite3.h:11855:** WARNING/TODO: This function currently assumes that the input is a valid
+compiler/src/parser/tests.rs:10:        Err(diags) => panic!("expected Ok, got errors: {:#?}", diags),
+compiler/src/parser/tests.rs:16:        Ok(f) => panic!("expected Err, got file: {:#?}", f),
+compiler/src/parser/tests.rs:39:        other => panic!("expected Fn, got {:?}", other),
+compiler/src/parser/tests.rs:55:        other => panic!("expected Fn, got {:?}", other),
+compiler/src/parser/tests.rs:69:        other => panic!("expected Struct, got {:?}", other),
+compiler/src/parser/tests.rs:84:        other => panic!("expected Enum, got {:?}", other),
+compiler/src/parser/tests.rs:95:        other => panic!("expected Use, got {:?}", other),
+compiler/src/parser/tests.rs:111:                other => panic!("expected Let, got {:?}", other),
+compiler/src/parser/tests.rs:114:        _ => panic!(),
+compiler/src/parser/tests.rs:129:            other => panic!("expected Let, got {:?}", other),
+compiler/src/parser/tests.rs:131:        _ => panic!(),
+compiler/src/parser/tests.rs:141:            other => panic!("expected Return(Some), got {:?}", other),
+compiler/src/parser/tests.rs:143:        _ => panic!(),
+compiler/src/parser/tests.rs:155:        _ => panic!(),
+compiler/src/parser/tests.rs:167:                other => panic!("expected If tail, got {:?}", other),
+compiler/src/parser/tests.rs:170:        _ => panic!(),
+compiler/src/parser/tests.rs:184:                other => panic!("expected Let, got {:?}", other),
+compiler/src/parser/tests.rs:187:        _ => panic!(),
+compiler/src/parser/tests.rs:205:                other => panic!("expected Binary, got {:?}", other),
+compiler/src/parser/tests.rs:207:            other => panic!("expected Expr, got {:?}", other),
+compiler/src/parser/tests.rs:209:        _ => panic!(),
+compiler/src/parser/tests.rs:220:                other => panic!("expected Call, got {:?}", other),
+compiler/src/parser/tests.rs:222:            _ => panic!(),
+compiler/src/parser/tests.rs:224:        _ => panic!(),
+compiler/src/parser/tests.rs:235:                other => panic!("expected Field, got {:?}", other),
+compiler/src/parser/tests.rs:237:            _ => panic!(),
+compiler/src/parser/tests.rs:239:        _ => panic!(),
+compiler/src/parser/tests.rs:250:                other => panic!("expected Index, got {:?}", other),
+compiler/src/parser/tests.rs:252:            _ => panic!(),
+compiler/src/parser/tests.rs:254:        _ => panic!(),
+compiler/src/parser/tests.rs:266:            _ => panic!(),
+compiler/src/parser/tests.rs:268:        _ => panic!(),
+compiler/src/parser/tests.rs:279:                other => panic!("expected Tuple, got {:?}", other),
+compiler/src/parser/tests.rs:281:            _ => panic!(),
+compiler/src/parser/tests.rs:283:        _ => panic!(),
+compiler/src/parser/tests.rs:294:                other => panic!("expected Array, got {:?}", other),
+compiler/src/parser/tests.rs:296:            _ => panic!(),
+compiler/src/parser/tests.rs:298:        _ => panic!(),
+compiler/src/parser/tests.rs:309:                other => panic!("expected Str, got {:?}", other),
+
+============================================================
+6. BRANCHES & STASHES
+============================================================
+--- Branches ---
+* main 00b6190 [backup/main] feat(hil): add COM port scanner and multi-board flash helper script (P4 prep)
+--- Stashes ---
+No stashes.
+
