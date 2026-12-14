@@ -1,0 +1,7 @@
+#ifndef aster_android_surface_control_dispatch_arm64_v8a_H
+#define aster_android_surface_control_dispatch_arm64_v8a_H
+#include <stdint.h>
+#include <jni.h>
+static inline int32_t aster_android_surface_control_dispatch_arm64_v8a_os_id(void) { return 3; }
+static inline int32_t aster_android_surface_control_dispatch_arm64_v8a_init(void)  { return 0; }
+#endif

@@ -1,0 +1,9 @@
+import "../src/lib.ast";
+
+fn main() -> int {
+    let os: int = aster_win_named_pipe_poll_x64_os_id();
+    if os >= 1 {
+        return aster_win_named_pipe_poll_x64_init();
+    }
+    return 1;
+}

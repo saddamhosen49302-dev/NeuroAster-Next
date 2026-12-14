@@ -1,0 +1,7 @@
+[package]
+name = "aster-linux-posix-file-write-riscv64"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/aster_linux_posix_file_write_riscv64.h"]

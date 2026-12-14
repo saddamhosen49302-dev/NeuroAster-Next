@@ -1,0 +1,7 @@
+[package]
+name = "aster-linux-freetype-glyph-poll-gnu"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/aster_linux_freetype_glyph_poll_gnu.h"]

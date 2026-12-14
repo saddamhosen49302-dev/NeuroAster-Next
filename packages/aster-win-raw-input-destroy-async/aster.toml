@@ -1,0 +1,7 @@
+[package]
+name = "aster-win-raw-input-destroy-async"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/aster_win_raw_input_destroy_async.h"]

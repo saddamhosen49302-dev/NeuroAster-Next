@@ -1,0 +1,7 @@
+[package]
+name = "aster-android-trace-systrace-acquire-api29"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/aster_android_trace_systrace_acquire_api29.h"]

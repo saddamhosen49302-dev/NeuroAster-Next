@@ -1,0 +1,7 @@
+[package]
+name = "aster-android-vibrator-haptic-release-api34"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/aster_android_vibrator_haptic_release_api34.h"]

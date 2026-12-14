@@ -1,0 +1,14 @@
+fn aster_linux_x11_window_destroy_gnu_os_id() -> int {
+    return 2;
+}
+
+fn aster_linux_x11_window_destroy_gnu_init() -> int {
+    return 0;
+}
+
+fn aster_linux_x11_window_destroy_gnu_exec(flags: int) -> int {
+    if flags >= 0 {
+        return 2;
+    }
+    return -1;
+}

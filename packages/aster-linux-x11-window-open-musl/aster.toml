@@ -1,0 +1,7 @@
+[package]
+name = "aster-linux-x11-window-open-musl"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/aster_linux_x11_window_open_musl.h"]

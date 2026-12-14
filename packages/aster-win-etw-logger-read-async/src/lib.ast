@@ -1,0 +1,14 @@
+fn aster_win_etw_logger_read_async_os_id() -> int {
+    return 1;
+}
+
+fn aster_win_etw_logger_read_async_init() -> int {
+    return 0;
+}
+
+fn aster_win_etw_logger_read_async_exec(flags: int) -> int {
+    if flags >= 0 {
+        return 1;
+    }
+    return -1;
+}

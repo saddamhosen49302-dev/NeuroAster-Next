@@ -1,0 +1,9 @@
+import "../src/lib.ast";
+
+fn main() -> int {
+    let os: int = aster_win_win_service_read_ffi_os_id();
+    if os >= 1 {
+        return aster_win_win_service_read_ffi_init();
+    }
+    return 1;
+}

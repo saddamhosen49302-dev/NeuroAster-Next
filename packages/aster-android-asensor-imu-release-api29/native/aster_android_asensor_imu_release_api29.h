@@ -1,0 +1,7 @@
+#ifndef aster_android_asensor_imu_release_api29_H
+#define aster_android_asensor_imu_release_api29_H
+#include <stdint.h>
+#include <jni.h>
+static inline int32_t aster_android_asensor_imu_release_api29_os_id(void) { return 3; }
+static inline int32_t aster_android_asensor_imu_release_api29_init(void)  { return 0; }
+#endif

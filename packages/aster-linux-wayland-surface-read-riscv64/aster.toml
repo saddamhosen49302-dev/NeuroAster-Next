@@ -1,0 +1,7 @@
+[package]
+name = "aster-linux-wayland-surface-read-riscv64"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/aster_linux_wayland_surface_read_riscv64.h"]

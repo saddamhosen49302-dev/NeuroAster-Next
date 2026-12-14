@@ -1,0 +1,9 @@
+import "../src/lib.ast";
+
+fn main() -> int {
+    let os: int = aster_win_win32_window_write_unicode_os_id();
+    if os >= 1 {
+        return aster_win_win32_window_write_unicode_init();
+    }
+    return 1;
+}

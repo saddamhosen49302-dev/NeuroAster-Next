@@ -1,0 +1,7 @@
+[package]
+name = "aster-linux-xcb-event-dispatch-aarch64"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/aster_linux_xcb_event_dispatch_aarch64.h"]

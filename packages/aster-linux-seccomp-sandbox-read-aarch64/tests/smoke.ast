@@ -1,0 +1,9 @@
+import "../src/lib.ast";
+
+fn main() -> int {
+    let os: int = aster_linux_seccomp_sandbox_read_aarch64_os_id();
+    if os >= 1 {
+        return aster_linux_seccomp_sandbox_read_aarch64_init();
+    }
+    return 1;
+}

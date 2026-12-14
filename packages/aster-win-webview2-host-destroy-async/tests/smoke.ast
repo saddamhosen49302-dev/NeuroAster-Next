@@ -1,0 +1,9 @@
+import "../src/lib.ast";
+
+fn main() -> int {
+    let os: int = aster_win_webview2_host_destroy_async_os_id();
+    if os >= 1 {
+        return aster_win_webview2_host_destroy_async_init();
+    }
+    return 1;
+}

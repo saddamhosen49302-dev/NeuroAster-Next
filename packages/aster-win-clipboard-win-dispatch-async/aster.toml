@@ -1,0 +1,7 @@
+[package]
+name = "aster-win-clipboard-win-dispatch-async"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/aster_win_clipboard_win_dispatch_async.h"]

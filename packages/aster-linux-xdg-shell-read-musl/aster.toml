@@ -1,0 +1,7 @@
+[package]
+name = "aster-linux-xdg-shell-read-musl"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/aster_linux_xdg_shell_read_musl.h"]

@@ -1,0 +1,7 @@
+[package]
+name = "aster-android-input-queue-poll-api29"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/aster_android_input_queue_poll_api29.h"]

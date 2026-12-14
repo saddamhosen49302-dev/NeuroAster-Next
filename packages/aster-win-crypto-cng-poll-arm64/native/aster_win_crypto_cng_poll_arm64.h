@@ -1,0 +1,7 @@
+#ifndef aster_win_crypto_cng_poll_arm64_H
+#define aster_win_crypto_cng_poll_arm64_H
+#include <stdint.h>
+#include <windows.h>
+static inline int32_t aster_win_crypto_cng_poll_arm64_os_id(void) { return 1; }
+static inline int32_t aster_win_crypto_cng_poll_arm64_init(void)  { return 0; }
+#endif

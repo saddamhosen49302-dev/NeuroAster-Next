@@ -1,0 +1,9 @@
+import "../src/lib.ast";
+
+fn main() -> int {
+    let os: int = aster_linux_wayland_surface_destroy_riscv64_os_id();
+    if os >= 1 {
+        return aster_linux_wayland_surface_destroy_riscv64_init();
+    }
+    return 1;
+}

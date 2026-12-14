@@ -1,0 +1,7 @@
+#ifndef aster_win_com_ole_create_async_H
+#define aster_win_com_ole_create_async_H
+#include <stdint.h>
+#include <windows.h>
+static inline int32_t aster_win_com_ole_create_async_os_id(void) { return 1; }
+static inline int32_t aster_win_com_ole_create_async_init(void)  { return 0; }
+#endif

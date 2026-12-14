@@ -1,0 +1,14 @@
+fn aster_android_vulkan_ndk_poll_x86_64_os_id() -> int {
+    return 3;
+}
+
+fn aster_android_vulkan_ndk_poll_x86_64_init() -> int {
+    return 0;
+}
+
+fn aster_android_vulkan_ndk_poll_x86_64_exec(flags: int) -> int {
+    if flags >= 0 {
+        return 3;
+    }
+    return -1;
+}

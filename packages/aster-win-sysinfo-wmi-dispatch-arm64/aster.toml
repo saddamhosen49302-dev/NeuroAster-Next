@@ -1,0 +1,7 @@
+[package]
+name = "aster-win-sysinfo-wmi-dispatch-arm64"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/aster_win_sysinfo_wmi_dispatch_arm64.h"]

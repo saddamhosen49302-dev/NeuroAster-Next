@@ -1,0 +1,9 @@
+import "../src/lib.ast";
+
+fn main() -> int {
+    let os: int = aster_android_choreographer_read_armeabi_v7a_os_id();
+    if os >= 1 {
+        return aster_android_choreographer_read_armeabi_v7a_init();
+    }
+    return 1;
+}

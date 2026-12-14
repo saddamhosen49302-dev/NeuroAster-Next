@@ -1,0 +1,7 @@
+[package]
+name = "aster-android-permission-check-dispatch-arm64-v8a"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/aster_android_permission_check_dispatch_arm64_v8a.h"]

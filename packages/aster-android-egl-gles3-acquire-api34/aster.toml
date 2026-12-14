@@ -1,0 +1,7 @@
+[package]
+name = "aster-android-egl-gles3-acquire-api34"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/aster_android_egl_gles3_acquire_api34.h"]
