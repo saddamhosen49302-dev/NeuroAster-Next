@@ -1,0 +1,1 @@
+fn stb_sprintf_binding_ready() -> int { return 1; }
