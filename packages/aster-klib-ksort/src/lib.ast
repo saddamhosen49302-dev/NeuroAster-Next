@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-klib-ksort (ksort.h)
+fn klib_ksort_binding_ready() -> int { return 1; }

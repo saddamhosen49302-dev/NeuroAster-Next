@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-psnip-builtin (builtin.h)
+fn psnip_builtin_binding_ready() -> int { return 1; }

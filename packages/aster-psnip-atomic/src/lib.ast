@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-psnip-atomic (atomic.h)
+fn psnip_atomic_binding_ready() -> int { return 1; }

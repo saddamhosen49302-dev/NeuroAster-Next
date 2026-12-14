@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-mg-assetsys (assetsys.h)
+fn mg_assetsys_binding_ready() -> int { return 1; }

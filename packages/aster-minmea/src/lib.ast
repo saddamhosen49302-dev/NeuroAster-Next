@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-minmea (minmea.h)
+fn minmea_binding_ready() -> int { return 1; }

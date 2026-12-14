@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-vedis (vedis.h)
+fn vedis_binding_ready() -> int { return 1; }

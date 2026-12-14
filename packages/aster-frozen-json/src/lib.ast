@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-frozen-json (frozen.h)
+fn frozen_json_binding_ready() -> int { return 1; }

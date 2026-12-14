@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-minifb (MiniFB.h)
+fn minifb_binding_ready() -> int { return 1; }

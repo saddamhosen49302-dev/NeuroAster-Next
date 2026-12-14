@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-mg-palettize (palettize.h)
+fn mg_palettize_binding_ready() -> int { return 1; }

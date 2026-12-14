@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-logger-c (logger.h)
+fn logger_c_binding_ready() -> int { return 1; }

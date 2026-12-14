@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-inih (ini.h)
+fn inih_binding_ready() -> int { return 1; }

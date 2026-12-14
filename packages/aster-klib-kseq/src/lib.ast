@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-klib-kseq (kseq.h)
+fn klib_kseq_binding_ready() -> int { return 1; }

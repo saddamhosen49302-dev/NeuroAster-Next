@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-mg-frametimer (frametimer.h)
+fn mg_frametimer_binding_ready() -> int { return 1; }

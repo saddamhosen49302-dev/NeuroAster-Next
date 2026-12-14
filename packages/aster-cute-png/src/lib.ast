@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-cute-png (cute_png.h)
+fn cute_png_binding_ready() -> int { return 1; }

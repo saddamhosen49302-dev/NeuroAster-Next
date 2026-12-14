@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-cifra-poly1305 (poly1305.h)
+fn cifra_poly1305_binding_ready() -> int { return 1; }

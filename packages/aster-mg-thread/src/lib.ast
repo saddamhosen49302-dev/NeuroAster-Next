@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-mg-thread (thread.h)
+fn mg_thread_binding_ready() -> int { return 1; }

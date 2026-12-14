@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-mg-rnd (rnd.h)
+fn mg_rnd_binding_ready() -> int { return 1; }

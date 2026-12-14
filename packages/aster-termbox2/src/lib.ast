@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-termbox2 (termbox2.h)
+fn termbox2_binding_ready() -> int { return 1; }

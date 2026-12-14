@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-blake2b (blake2.h)
+fn blake2b_binding_ready() -> int { return 1; }

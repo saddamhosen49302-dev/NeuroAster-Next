@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-mbedtls-ssl (ssl.h)
+fn mbedtls_ssl_binding_ready() -> int { return 1; }

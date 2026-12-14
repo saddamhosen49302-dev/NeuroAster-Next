@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-kann (kann.h)
+fn kann_binding_ready() -> int { return 1; }

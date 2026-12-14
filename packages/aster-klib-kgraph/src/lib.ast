@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-klib-kgraph (kgraph.h)
+fn klib_kgraph_binding_ready() -> int { return 1; }

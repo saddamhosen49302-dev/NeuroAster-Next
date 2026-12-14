@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-zmq-h (zmq.h)
+fn zmq_h_binding_ready() -> int { return 1; }

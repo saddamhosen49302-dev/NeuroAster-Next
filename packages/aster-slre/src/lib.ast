@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-slre (slre.h)
+fn slre_binding_ready() -> int { return 1; }

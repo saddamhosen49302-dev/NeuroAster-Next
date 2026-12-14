@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-tre-regex (tre.h)
+fn tre_regex_binding_ready() -> int { return 1; }

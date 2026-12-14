@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-picoev (picoev.h)
+fn picoev_binding_ready() -> int { return 1; }

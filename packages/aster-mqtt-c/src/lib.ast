@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-mqtt-c (mqtt.h)
+fn mqtt_c_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-commander-c (commander.h)
+fn commander_c_binding_ready() -> int { return 1; }

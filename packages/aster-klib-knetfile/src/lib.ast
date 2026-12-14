@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-klib-knetfile (knetfile.h)
+fn klib_knetfile_binding_ready() -> int { return 1; }

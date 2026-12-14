@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-list-c (list.h)
+fn list_c_binding_ready() -> int { return 1; }

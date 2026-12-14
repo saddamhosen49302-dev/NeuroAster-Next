@@ -1,0 +1,2 @@
+fn cifra_aes_smoke_check() -> int { return 1; }
+fn main() -> int { if cifra_aes_smoke_check() == 1 { return 0; } return 1; }

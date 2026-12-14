@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-mavlink-types (mavlink_types.h)
+fn mavlink_types_binding_ready() -> int { return 1; }

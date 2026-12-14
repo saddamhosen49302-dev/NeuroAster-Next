@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-sokol-gfx-imgui (sokol_gfx_imgui.h)
+fn sokol_gfx_imgui_binding_ready() -> int { return 1; }

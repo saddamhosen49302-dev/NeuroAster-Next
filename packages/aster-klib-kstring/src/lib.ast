@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-klib-kstring (kstring.h)
+fn klib_kstring_binding_ready() -> int { return 1; }

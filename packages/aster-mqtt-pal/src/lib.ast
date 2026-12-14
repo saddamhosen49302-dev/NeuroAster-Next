@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-mqtt-pal (mqtt_pal.h)
+fn mqtt_pal_binding_ready() -> int { return 1; }

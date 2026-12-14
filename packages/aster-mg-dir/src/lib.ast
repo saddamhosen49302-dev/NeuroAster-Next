@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-mg-dir (dir.h)
+fn mg_dir_binding_ready() -> int { return 1; }

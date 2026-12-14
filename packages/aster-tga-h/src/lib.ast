@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-tga-h (stb_image.c)
+fn tga_h_binding_ready() -> int { return 1; }

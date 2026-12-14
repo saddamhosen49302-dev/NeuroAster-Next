@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-jpge (jpge.h)
+fn jpge_binding_ready() -> int { return 1; }

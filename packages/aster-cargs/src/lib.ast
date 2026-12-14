@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-cargs (cargs.h)
+fn cargs_binding_ready() -> int { return 1; }

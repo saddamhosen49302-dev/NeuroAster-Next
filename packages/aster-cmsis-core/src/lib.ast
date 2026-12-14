@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-cmsis-core (core_cm4.h)
+fn cmsis_core_binding_ready() -> int { return 1; }

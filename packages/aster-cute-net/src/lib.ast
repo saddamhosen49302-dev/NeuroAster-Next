@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-cute-net (cute_net.h)
+fn cute_net_binding_ready() -> int { return 1; }

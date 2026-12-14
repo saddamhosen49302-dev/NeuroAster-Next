@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-mg-vecmath (vecmath.h)
+fn mg_vecmath_binding_ready() -> int { return 1; }

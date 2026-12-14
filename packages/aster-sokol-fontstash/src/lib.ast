@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-sokol-fontstash (sokol_fontstash.h)
+fn sokol_fontstash_binding_ready() -> int { return 1; }

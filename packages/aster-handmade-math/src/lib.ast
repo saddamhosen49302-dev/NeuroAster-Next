@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-handmade-math (HandmadeMath.h)
+fn handmade_math_binding_ready() -> int { return 1; }

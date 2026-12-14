@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-heatshrink (heatshrink_encoder.h)
+fn heatshrink_binding_ready() -> int { return 1; }

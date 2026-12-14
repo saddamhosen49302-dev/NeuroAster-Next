@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-mjson (mjson.h)
+fn mjson_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-freertos-task (task.h)
+fn freertos_task_binding_ready() -> int { return 1; }

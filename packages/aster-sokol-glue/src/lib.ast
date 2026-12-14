@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-sokol-glue (sokol_glue.h)
+fn sokol_glue_binding_ready() -> int { return 1; }

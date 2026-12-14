@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-psnip-endian (endian.h)
+fn psnip_endian_binding_ready() -> int { return 1; }

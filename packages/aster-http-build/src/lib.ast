@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-http-build (http_parser.h)
+fn http_build_binding_ready() -> int { return 1; }

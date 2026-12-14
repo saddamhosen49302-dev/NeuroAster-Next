@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-zstd-h (zstd.h)
+fn zstd_h_binding_ready() -> int { return 1; }

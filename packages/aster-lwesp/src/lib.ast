@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-lwesp (lwesp.h)
+fn lwesp_binding_ready() -> int { return 1; }

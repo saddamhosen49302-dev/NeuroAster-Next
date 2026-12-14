@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-cute-sound (cute_sound.h)
+fn cute_sound_binding_ready() -> int { return 1; }

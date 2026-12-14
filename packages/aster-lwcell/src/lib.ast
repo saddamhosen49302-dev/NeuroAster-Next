@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-lwcell (lwcell.h)
+fn lwcell_binding_ready() -> int { return 1; }

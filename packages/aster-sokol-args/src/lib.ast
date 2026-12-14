@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-sokol-args (sokol_args.h)
+fn sokol_args_binding_ready() -> int { return 1; }

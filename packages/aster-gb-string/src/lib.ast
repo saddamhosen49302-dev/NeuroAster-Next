@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-gb-string (gb_string.h)
+fn gb_string_binding_ready() -> int { return 1; }

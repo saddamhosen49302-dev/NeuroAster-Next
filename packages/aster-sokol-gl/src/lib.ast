@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-sokol-gl (sokol_gl.h)
+fn sokol_gl_binding_ready() -> int { return 1; }

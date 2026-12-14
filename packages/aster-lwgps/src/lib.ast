@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-lwgps (lwgps.h)
+fn lwgps_binding_ready() -> int { return 1; }

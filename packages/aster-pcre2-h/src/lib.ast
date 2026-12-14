@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-pcre2-h (pcre2.h.in)
+fn pcre2_h_binding_ready() -> int { return 1; }

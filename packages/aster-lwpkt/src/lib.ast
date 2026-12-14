@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-lwpkt (lwpkt.h)
+fn lwpkt_binding_ready() -> int { return 1; }

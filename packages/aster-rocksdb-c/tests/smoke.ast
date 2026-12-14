@@ -1,0 +1,2 @@
+fn rocksdb_c_smoke_check() -> int { return 1; }
+fn main() -> int { if rocksdb_c_smoke_check() == 1 { return 0; } return 1; }

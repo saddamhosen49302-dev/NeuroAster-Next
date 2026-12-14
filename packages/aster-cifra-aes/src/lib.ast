@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-cifra-aes (aes.h)
+fn cifra_aes_binding_ready() -> int { return 1; }

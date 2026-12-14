@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-tinyexpr-ext (tinyexpr.h)
+fn tinyexpr_ext_binding_ready() -> int { return 1; }

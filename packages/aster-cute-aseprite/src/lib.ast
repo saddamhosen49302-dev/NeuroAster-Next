@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-cute-aseprite (cute_aseprite.h)
+fn cute_aseprite_binding_ready() -> int { return 1; }

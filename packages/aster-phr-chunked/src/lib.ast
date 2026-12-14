@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-phr-chunked (picohttpparser.h)
+fn phr_chunked_binding_ready() -> int { return 1; }

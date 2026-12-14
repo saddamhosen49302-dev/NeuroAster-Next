@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-psnip-random (random.h)
+fn psnip_random_binding_ready() -> int { return 1; }

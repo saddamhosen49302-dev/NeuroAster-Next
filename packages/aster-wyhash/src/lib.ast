@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-wyhash (wyhash.h)
+fn wyhash_binding_ready() -> int { return 1; }

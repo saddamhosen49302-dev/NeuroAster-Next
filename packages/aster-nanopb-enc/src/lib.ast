@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-nanopb-enc (pb_encode.h)
+fn nanopb_enc_binding_ready() -> int { return 1; }

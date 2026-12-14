@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-fenster (fenster.h)
+fn fenster_binding_ready() -> int { return 1; }

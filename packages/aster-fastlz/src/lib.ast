@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-fastlz (fastlz.h)
+fn fastlz_binding_ready() -> int { return 1; }

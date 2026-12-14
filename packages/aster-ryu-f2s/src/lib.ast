@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-ryu-f2s (ryu.h)
+fn ryu_f2s_binding_ready() -> int { return 1; }

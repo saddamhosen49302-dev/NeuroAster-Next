@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-tinyobj-c (tinyobj_loader_c.h)
+fn tinyobj_c_binding_ready() -> int { return 1; }

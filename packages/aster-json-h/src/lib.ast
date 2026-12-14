@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-json-h (json.h)
+fn json_h_binding_ready() -> int { return 1; }

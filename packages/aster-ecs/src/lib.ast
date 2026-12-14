@@ -1,0 +1,23 @@
+// Auto-generated Aster FFI binding for aster-ecs
+extern "C" {
+    fn ecs_make(max_entities: int, component_count: int, system_count: int) -> int;
+    fn ecs_destroy(ecs: int) -> int;
+    fn ecs_register_component(ecs: int, component_type: int, count: int, size: int, destroy_func: int) -> int;
+    fn ecs_register_system(ecs: int, func: int, arg_2: int) -> int;
+    fn ecs_run_systems(ecs: int, arg_1: int) -> int;
+    fn ecs_run_system(ecs: int, system_index: int) -> int;
+    fn ecs_for_count(ecs: int) -> int;
+    fn ecs_get_ent(ecs: int, index: int) -> int;
+    fn ecs_ent_make(ecs: int) -> int;
+    fn ecs_ent_destroy(ecs: int, e: int) -> int;
+    fn ecs_ent_add_component(ecs: int, e: int, arg_2: int, component_data: int) -> int;
+    fn ecs_ent_remove_component(ecs: int, e: int, arg_2: int) -> int;
+    fn ecs_ent_get_component(ecs: int, e: int, arg_2: int) -> int;
+    fn ecs_ent_has_component(ecs: int, e: int, component_type: int) -> int;
+    fn ecs_ent_is_valid(ecs: int, e: int) -> int;
+    fn ecs_ent_get_version(ecs: int, e: int) -> int;
+    fn ecs_ent_print(ecs: int, e: int) -> int;
+    fn ECS_ENT_ID(index: int, ver: int) -> int;
+}
+
+fn ecs_binding_ready() -> int { return 1; }

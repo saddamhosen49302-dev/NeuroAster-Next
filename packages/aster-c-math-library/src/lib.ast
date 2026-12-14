@@ -1,0 +1,7 @@
+// Auto-generated Aster FFI binding for aster-c-math-library
+extern "C" {
+    fn simde_mm256_mul_pd(random: int, scale: int) -> int;
+    fn simde_mm_cvtsd_f64(v: int) -> int;
+}
+
+fn c_math_library_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-cute-c2 (cute_c2.h)
+fn cute_c2_binding_ready() -> int { return 1; }

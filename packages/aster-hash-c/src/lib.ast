@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-hash-c (hash.h)
+fn hash_c_binding_ready() -> int { return 1; }

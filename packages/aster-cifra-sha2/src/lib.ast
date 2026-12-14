@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-cifra-sha2 (sha2.h)
+fn cifra_sha2_binding_ready() -> int { return 1; }

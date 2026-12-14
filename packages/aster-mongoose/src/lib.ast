@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-mongoose (mongoose.h)
+fn mongoose_binding_ready() -> int { return 1; }

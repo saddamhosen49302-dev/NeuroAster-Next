@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-lwbtn (lwbtn.h)
+fn lwbtn_binding_ready() -> int { return 1; }

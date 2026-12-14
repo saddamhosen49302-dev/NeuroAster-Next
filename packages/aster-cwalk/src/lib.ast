@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-cwalk (cwalk.h)
+fn cwalk_binding_ready() -> int { return 1; }

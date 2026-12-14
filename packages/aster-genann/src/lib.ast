@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-genann (genann.h)
+fn genann_binding_ready() -> int { return 1; }

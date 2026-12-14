@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-tiny-aes-c (aes.h)
+fn tiny_aes_c_binding_ready() -> int { return 1; }

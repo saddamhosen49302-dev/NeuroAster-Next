@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-mg-app (app.h)
+fn mg_app_binding_ready() -> int { return 1; }

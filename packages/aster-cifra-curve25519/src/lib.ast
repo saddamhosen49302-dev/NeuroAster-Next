@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-cifra-curve25519 (curve25519.h)
+fn cifra_curve25519_binding_ready() -> int { return 1; }

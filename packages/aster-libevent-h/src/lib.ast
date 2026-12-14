@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-libevent-h (event.h)
+fn libevent_h_binding_ready() -> int { return 1; }

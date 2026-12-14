@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-cute-tiled (cute_tiled.h)
+fn cute_tiled_binding_ready() -> int { return 1; }

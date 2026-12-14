@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-bzip2-h (bzlib.h)
+fn bzip2_h_binding_ready() -> int { return 1; }

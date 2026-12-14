@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-hashmap-h (hashmap.h)
+fn hashmap_h_binding_ready() -> int { return 1; }

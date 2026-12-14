@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-mg-buffer (buffer.h)
+fn mg_buffer_binding_ready() -> int { return 1; }

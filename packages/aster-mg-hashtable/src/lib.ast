@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-mg-hashtable (hashtable.h)
+fn mg_hashtable_binding_ready() -> int { return 1; }

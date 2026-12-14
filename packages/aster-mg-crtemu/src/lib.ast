@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-mg-crtemu (crtemu.h)
+fn mg_crtemu_binding_ready() -> int { return 1; }

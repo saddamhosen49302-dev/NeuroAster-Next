@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-sokol-debugtext (sokol_debugtext.h)
+fn sokol_debugtext_binding_ready() -> int { return 1; }

@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-freertos-h (FreeRTOS.h)
+fn freertos_h_binding_ready() -> int { return 1; }

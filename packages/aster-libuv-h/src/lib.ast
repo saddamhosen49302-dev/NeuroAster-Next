@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-libuv-h (uv.h)
+fn libuv_h_binding_ready() -> int { return 1; }

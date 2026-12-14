@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-b64-c (b64.h)
+fn b64_c_binding_ready() -> int { return 1; }

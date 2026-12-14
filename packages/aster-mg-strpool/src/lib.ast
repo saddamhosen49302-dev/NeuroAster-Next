@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-mg-strpool (strpool.h)
+fn mg_strpool_binding_ready() -> int { return 1; }

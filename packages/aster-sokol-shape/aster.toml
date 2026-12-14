@@ -1,0 +1,7 @@
+[package]
+name = "aster-sokol-shape"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+header = "native/sokol_shape.h"

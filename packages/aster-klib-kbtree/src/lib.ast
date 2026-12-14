@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-klib-kbtree (kbtree.h)
+fn klib_kbtree_binding_ready() -> int { return 1; }

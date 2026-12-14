@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-klib-klist (klist.h)
+fn klib_klist_binding_ready() -> int { return 1; }

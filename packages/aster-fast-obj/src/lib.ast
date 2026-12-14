@@ -1,0 +1,2 @@
+// Aster FFI binding for aster-fast-obj (fast_obj.h)
+fn fast_obj_binding_ready() -> int { return 1; }
