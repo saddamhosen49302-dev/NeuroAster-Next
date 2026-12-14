@@ -1,0 +1,3 @@
+fn qnn_qgru_cell_int4_dtype_bits() -> int {
+    return 8;
+}

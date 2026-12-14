@@ -1,0 +1,3 @@
+fn nn_cnn_conv1d_k5x5_dtype_bits() -> int {
+    return 32;
+}

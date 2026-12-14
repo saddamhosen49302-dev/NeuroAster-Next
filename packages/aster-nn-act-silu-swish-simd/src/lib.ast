@@ -1,0 +1,3 @@
+fn nn_act_silu_swish_simd_dtype_bits() -> int {
+    return 32;
+}

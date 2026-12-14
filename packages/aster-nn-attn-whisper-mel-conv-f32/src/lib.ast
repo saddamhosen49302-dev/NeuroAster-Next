@@ -1,0 +1,3 @@
+fn nn_attn_whisper_mel_conv_f32_dtype_bits() -> int {
+    return 16;
+}

@@ -1,0 +1,3 @@
+fn qnn_bitnet_ternary_uint8_dtype_bits() -> int {
+    return 8;
+}

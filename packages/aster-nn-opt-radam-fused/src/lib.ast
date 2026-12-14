@@ -1,0 +1,3 @@
+fn nn_opt_radam_fused_dtype_bits() -> int {
+    return 32;
+}

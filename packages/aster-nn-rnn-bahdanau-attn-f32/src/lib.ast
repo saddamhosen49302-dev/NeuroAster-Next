@@ -1,0 +1,3 @@
+fn nn_rnn_bahdanau_attn_f32_dtype_bits() -> int {
+    return 32;
+}

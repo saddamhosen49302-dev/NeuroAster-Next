@@ -1,0 +1,3 @@
+fn nn_attn_gqa_head128_dtype_bits() -> int {
+    return 16;
+}

@@ -1,0 +1,3 @@
+fn nn_attn_flash_attn_bwd_bf16_dtype_bits() -> int {
+    return 16;
+}

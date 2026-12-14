@@ -1,0 +1,3 @@
+fn nn_cnn_pointwise_conv2d_f32_dtype_bits() -> int {
+    return 32;
+}

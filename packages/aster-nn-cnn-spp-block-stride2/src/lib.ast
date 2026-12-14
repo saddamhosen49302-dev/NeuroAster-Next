@@ -1,0 +1,3 @@
+fn nn_cnn_spp_block_stride2_dtype_bits() -> int {
+    return 32;
+}

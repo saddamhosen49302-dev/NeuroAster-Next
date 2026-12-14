@@ -1,0 +1,7 @@
+[package]
+name = "aster-qnn-k-quant-q4k-int4"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/qnn_k_quant_q4k_int4.h"]

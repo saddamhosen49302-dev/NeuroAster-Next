@@ -1,0 +1,7 @@
+[package]
+name = "aster-nn-act-relu6-inplace"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/nn_act_relu6_inplace.h"]

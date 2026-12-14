@@ -1,0 +1,3 @@
+fn nn_cnn_pixel_shuffle_f32_dtype_bits() -> int {
+    return 32;
+}

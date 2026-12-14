@@ -1,0 +1,3 @@
+fn nn_rnn_pad_sequence_stateful_dtype_bits() -> int {
+    return 32;
+}

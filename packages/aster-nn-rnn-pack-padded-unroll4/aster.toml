@@ -1,0 +1,7 @@
+[package]
+name = "aster-nn-rnn-pack-padded-unroll4"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/nn_rnn_pack_padded_unroll4.h"]

@@ -1,0 +1,7 @@
+[package]
+name = "aster-nn-rnn-bahdanau-attn-unroll4"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/nn_rnn_bahdanau_attn_unroll4.h"]

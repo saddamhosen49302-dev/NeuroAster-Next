@@ -1,0 +1,7 @@
+[package]
+name = "aster-nn-attn-whisper-mel-conv-head128"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/nn_attn_whisper_mel_conv_head128.h"]

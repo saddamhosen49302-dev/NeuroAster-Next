@@ -1,0 +1,7 @@
+[package]
+name = "aster-nn-cnn-im2col-gemm-k3x3"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/nn_cnn_im2col_gemm_k3x3.h"]

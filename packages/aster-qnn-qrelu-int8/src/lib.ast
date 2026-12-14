@@ -1,0 +1,3 @@
+fn qnn_qrelu_int8_dtype_bits() -> int {
+    return 8;
+}

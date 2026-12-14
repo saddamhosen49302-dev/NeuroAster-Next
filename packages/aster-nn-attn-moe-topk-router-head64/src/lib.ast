@@ -1,0 +1,3 @@
+fn nn_attn_moe_topk_router_head64_dtype_bits() -> int {
+    return 16;
+}

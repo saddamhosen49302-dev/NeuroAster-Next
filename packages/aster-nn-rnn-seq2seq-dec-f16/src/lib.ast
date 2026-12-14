@@ -1,0 +1,3 @@
+fn nn_rnn_seq2seq_dec_f16_dtype_bits() -> int {
+    return 32;
+}

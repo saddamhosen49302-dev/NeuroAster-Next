@@ -1,0 +1,3 @@
+fn qnn_qavgpool2d_uint8_dtype_bits() -> int {
+    return 8;
+}

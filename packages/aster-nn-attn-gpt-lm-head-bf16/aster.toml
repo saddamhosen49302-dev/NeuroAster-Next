@@ -1,0 +1,7 @@
+[package]
+name = "aster-nn-attn-gpt-lm-head-bf16"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/nn_attn_gpt_lm_head_bf16.h"]

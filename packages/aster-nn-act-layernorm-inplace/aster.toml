@@ -1,0 +1,7 @@
+[package]
+name = "aster-nn-act-layernorm-inplace"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/nn_act_layernorm_inplace.h"]

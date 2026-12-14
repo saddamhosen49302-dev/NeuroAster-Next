@@ -1,0 +1,3 @@
+fn nn_cnn_pad_zero_f32_dtype_bits() -> int {
+    return 32;
+}

@@ -1,0 +1,3 @@
+fn nn_opt_mse_loss_bf16_dtype_bits() -> int {
+    return 32;
+}

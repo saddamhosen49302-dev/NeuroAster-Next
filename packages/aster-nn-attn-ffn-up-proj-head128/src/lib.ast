@@ -1,0 +1,3 @@
+fn nn_attn_ffn_up_proj_head128_dtype_bits() -> int {
+    return 16;
+}

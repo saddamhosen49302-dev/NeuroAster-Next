@@ -1,0 +1,7 @@
+[package]
+name = "aster-qnn-cmsis-nn-s8-fp8"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/qnn_cmsis_nn_s8_fp8.h"]

@@ -1,0 +1,3 @@
+fn nn_opt_adadelta_grad_clip_dtype_bits() -> int {
+    return 32;
+}

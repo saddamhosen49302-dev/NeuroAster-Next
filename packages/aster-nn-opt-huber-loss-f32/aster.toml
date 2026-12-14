@@ -1,0 +1,7 @@
+[package]
+name = "aster-nn-opt-huber-loss-f32"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/nn_opt_huber_loss_f32.h"]

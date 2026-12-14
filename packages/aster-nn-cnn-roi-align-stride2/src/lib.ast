@@ -1,0 +1,3 @@
+fn nn_cnn_roi_align_stride2_dtype_bits() -> int {
+    return 32;
+}

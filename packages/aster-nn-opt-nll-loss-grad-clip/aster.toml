@@ -1,0 +1,7 @@
+[package]
+name = "aster-nn-opt-nll-loss-grad-clip"
+version = "0.1.0"
+edition = "2026"
+
+[native]
+headers = ["native/nn_opt_nll_loss_grad_clip.h"]

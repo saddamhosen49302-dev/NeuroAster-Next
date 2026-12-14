@@ -1,0 +1,3 @@
+fn nn_opt_smooth_l1_fused_dtype_bits() -> int {
+    return 32;
+}

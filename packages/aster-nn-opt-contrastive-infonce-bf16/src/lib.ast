@@ -1,0 +1,3 @@
+fn nn_opt_contrastive_infonce_bf16_dtype_bits() -> int {
+    return 32;
+}

@@ -1,0 +1,3 @@
+fn qnn_k_quant_q4k_fp8_dtype_bits() -> int {
+    return 8;
+}
