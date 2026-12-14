@@ -1,0 +1,47 @@
+// Auto-generated Aster FFI binding for aster-nob
+extern "C" {
+    fn nob_set_log_handler(handler: int) -> int;
+    fn nob_mkdir_if_not_exists(path: int) -> int;
+    fn nob_copy_file(src_path: int, dst_path: int) -> int;
+    fn nob_copy_directory_recursively(src_path: int, dst_path: int) -> int;
+    fn nob_read_entire_dir(parent: int, children: int) -> int;
+    fn nob_write_entire_file(path: int, data: int, size: int) -> int;
+    fn nob_get_file_type(path: int) -> int;
+    fn nob_delete_file(path: int) -> int;
+    fn nob_walk_dir_opt(root: int, func: int, Nob_Walk_Dir_Opt: int) -> int;
+    fn nob_dir_entry_open(dir_path: int, dir: int) -> int;
+    fn nob_dir_entry_next(dir: int) -> int;
+    fn nob_dir_entry_close(dir: int) -> int;
+    fn nob_read_entire_file(path: int, sb: int) -> int;
+    fn nob_sb_pad_align(sb: int, size: int) -> int;
+    fn nob_fd_open_for_read(path: int) -> int;
+    fn nob_fd_open_for_write(path: int) -> int;
+    fn nob_fd_close(fd: int) -> int;
+    fn nob_pipe_create(pp: int) -> int;
+    fn nob_proc_wait(proc: int) -> int;
+    fn nob_procs_wait(procs: int) -> int;
+    fn nob_procs_flush(procs: int) -> int;
+    fn nob_procs_wait_and_reset(procs: int) -> int;
+    fn nob_procs_append_with_flush(procs: int, proc: int, max_procs_count: int) -> int;
+    fn nob_cmd_run_opt(cmd: int, opt: int) -> int;
+    fn nob__cmd_run_opt_with_location(cmd: int, file: int, line: int, opt: int) -> int;
+    fn nob_chain_begin_opt(chain: int, opt: int) -> int;
+    fn nob_chain_cmd_opt(chain: int, cmd: int, opt: int) -> int;
+    fn nob_chain_end_opt(chain: int, opt: int) -> int;
+    fn nob_nprocs() -> int;
+    fn nob_nanos_since_unspecified_epoch() -> int;
+    fn nob_cmd_render(cmd: int, render: int) -> int;
+    fn nob__cmd_append(cmd: int, n: int, args: int) -> int;
+    fn nob_cmd_run_async(cmd: int) -> int;
+    fn nob_cmd_run_async_and_reset(cmd: int) -> int;
+    fn nob_cmd_run_async_redirect(cmd: int, redirect: int) -> int;
+    fn nob_cmd_run_async_redirect_and_reset(cmd: int, redirect: int) -> int;
+    fn nob_cmd_run_sync(cmd: int) -> int;
+    fn nob_cmd_run_sync_and_reset(cmd: int) -> int;
+    fn nob_cmd_run_sync_redirect(cmd: int, redirect: int) -> int;
+    fn nob_cmd_run_sync_redirect_and_reset(cmd: int, redirect: int) -> int;
+}
+
+fn nob_binding_ready() -> int {
+    return 1;
+}

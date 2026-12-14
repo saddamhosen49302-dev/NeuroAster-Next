@@ -1,0 +1,10 @@
+// Auto-generated Aster FFI binding for aster-flecs
+extern "C" {
+    fn ecs_init() -> int;
+    fn ecs_fini(world: int) -> int;
+    fn ecs_progress(world: int, delta_time: float) -> bool;
+}
+
+fn flecs_binding_ready() -> int {
+    return 1;
+}

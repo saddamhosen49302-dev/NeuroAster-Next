@@ -1,0 +1,14 @@
+// Auto-generated Aster FFI binding for aster-stb-c-lexer
+extern "C" {
+    fn stb_c_lexer_init(lexer: int, input_stream: int, input_stream_end: int, string_store: int, store_length: int);
+    fn stb_c_lexer_get_token(lexer: int) -> int;
+    fn stb_c_lexer_get_location(lexer: int, arg_1: int, loc: int);
+    fn stb__clex_token(lexer: int, CLEX_parse_error: int, start: int, cur: int) -> int;
+    fn stb__clex_parse_octal(eof: int, p: int, q: int) -> int;
+    fn stb__clex_eof(lexer: int) -> int;
+    fn stb__clex_parse_suffixes(lexer: int, CLEX_floatlit: int, p: int, q: int, STB_C_LEX_FLOAT_SUFFIXES: int) -> int;
+}
+
+fn stb_c_lexer_binding_ready() -> int {
+    return 1;
+}

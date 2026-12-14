@@ -1,0 +1,8 @@
+[package]
+name = "aster-tomlc99"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for tomlc99"
+
+[native]
+header = "native/toml.h"

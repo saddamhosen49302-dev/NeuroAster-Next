@@ -1,0 +1,6 @@
+// Auto-generated Aster FFI binding for aster-whereami
+// Header-only / macro C library: whereami.h
+
+fn whereami_binding_ready() -> int {
+    return 1;
+}

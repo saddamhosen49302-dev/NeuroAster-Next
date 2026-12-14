@@ -1,0 +1,13 @@
+// Auto-generated Aster FFI binding for aster-arena
+extern "C" {
+    fn free_region(r: int);
+    fn arena_snapshot(a: int) -> int;
+    fn arena_reset(a: int);
+    fn arena_rewind(a: int, m: int);
+    fn arena_free(a: int);
+    fn arena_trim(a: int);
+}
+
+fn arena_binding_ready() -> int {
+    return 1;
+}

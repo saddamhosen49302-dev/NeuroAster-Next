@@ -1,0 +1,8 @@
+[package]
+name = "aster-subprocess"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for subprocess"
+
+[native]
+header = "native/subprocess.h"

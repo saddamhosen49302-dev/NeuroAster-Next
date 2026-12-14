@@ -1,0 +1,30 @@
+// Auto-generated Aster FFI binding for aster-greatest
+extern "C" {
+    fn greatest_all_passed() -> int;
+    fn greatest_test_pre(name: int) -> int;
+    fn greatest_test_post(res: int);
+    fn greatest_do_assert_equal_t(expd: int, got: int, type_info: int, udata: int) -> int;
+    fn greatest_prng_init_first_pass(id: int);
+    fn greatest_prng_init_second_pass(id: int, seed: int) -> int;
+    fn greatest_prng_step(id: int);
+    fn GREATEST_SET_SETUP_CB(cb: int, udata: int);
+    fn GREATEST_SET_TEARDOWN_CB(cb: int, udata: int);
+    fn GREATEST_INIT();
+    fn GREATEST_PRINT_REPORT();
+    fn greatest_set_suite_filter(filter: int);
+    fn greatest_set_test_filter(filter: int);
+    fn greatest_set_test_exclude(filter: int);
+    fn greatest_set_exact_name_match();
+    fn greatest_stop_at_first_fail();
+    fn greatest_abort_on_fail();
+    fn greatest_list_only();
+    fn greatest_get_report(report: int);
+    fn greatest_get_verbosity() -> int;
+    fn greatest_set_verbosity(verbosity: int);
+    fn greatest_set_flag(flag: int);
+    fn greatest_set_test_suffix(suffix: int);
+}
+
+fn greatest_binding_ready() -> int {
+    return 1;
+}

@@ -1,0 +1,13 @@
+// Auto-generated Aster FFI binding for aster-stb-divide
+extern "C" {
+    fn stb_div_trunc(value_to_be_divided: int, value_to_divide_by: int) -> int;
+    fn stb_div_floor(value_to_be_divided: int, value_to_divide_by: int) -> int;
+    fn stb_div_eucl(value_to_be_divided: int, value_to_divide_by: int) -> int;
+    fn stb_mod_trunc(value_to_be_divided: int, value_to_divide_by: int) -> int;
+    fn stb_mod_floor(value_to_be_divided: int, value_to_divide_by: int) -> int;
+    fn stb_mod_eucl(value_to_be_divided: int, value_to_divide_by: int) -> int;
+}
+
+fn stb_divide_binding_ready() -> int {
+    return 1;
+}

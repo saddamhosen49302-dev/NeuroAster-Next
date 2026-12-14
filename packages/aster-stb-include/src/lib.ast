@@ -1,0 +1,8 @@
+// Auto-generated Aster FFI binding for aster-stb-include
+extern "C" {
+    fn stb_include_free(p: int);
+}
+
+fn stb_include_binding_ready() -> int {
+    return 1;
+}

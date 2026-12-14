@@ -1,0 +1,30 @@
+// Auto-generated Aster FFI binding for aster-subprocess
+extern "C" {
+    fn subprocess_create(arg_0: int, options: int, out_process: int) -> int;
+    fn subprocess_create_ex(arg_0: int, options: int, arg_2: int, process_cwd: int, out_process: int) -> int;
+    fn subprocess_stdin(process: int) -> int;
+    fn subprocess_stdout(process: int) -> int;
+    fn subprocess_stderr(process: int) -> int;
+    fn subprocess_join(process: int, out_return_code: int) -> int;
+    fn subprocess_destroy(process: int) -> int;
+    fn subprocess_terminate(process: int) -> int;
+    fn subprocess_read_stdout(process: int, buffer: int, size: int) -> int;
+    fn subprocess_read_stderr(process: int, buffer: int, size: int) -> int;
+    fn subprocess_alive(process: int) -> int;
+    fn _fileno(arg_0: int) -> int;
+    fn _open_osfhandle(subprocess_intptr_t: int, int: int) -> int;
+    fn _get_osfhandle(int: int) -> int;
+    fn _close(int: int) -> int;
+    fn _alloca(subprocess_size_t: int) -> int;
+    fn subprocess_error_from_windows_error(error: int) -> int;
+    fn subprocess_error_from_errno(error: int) -> int;
+    fn subprocess_create_named_pipe_helper(rd: int, wr: int) -> int;
+    fn subprocess_close_handle(handle: int) -> int;
+    fn subprocess_fds_above_std(fds: int) -> int;
+    fn execvpe(arg_0: int, arg_1: int, arg_2: int) -> int;
+    fn SUBPROCESS_CAST(unsigned: int, bytes_read: int) -> int;
+}
+
+fn subprocess_binding_ready() -> int {
+    return 1;
+}

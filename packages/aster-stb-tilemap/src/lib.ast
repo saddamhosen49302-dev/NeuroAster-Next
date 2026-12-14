@@ -1,0 +1,34 @@
+// Auto-generated Aster FFI binding for aster-stb-tilemap
+extern "C" {
+    fn stbte_define_tile(tm: int, id: int, layermask: int, category: int);
+    fn stbte_set_display(x0: int, y0: int, x1: int, y1: int);
+    fn stbte_draw(tm: int);
+    fn stbte_tick(tm: int, time_in_seconds_since_last_frame: float);
+    fn stbte_mouse_sdl(tm: int, sdl_event: int, xscale: float, yscale: float, xoffset: int, yoffset: int);
+    fn stbte_mouse_move(tm: int, x: int, y: int, shifted: int, scrollkey: int);
+    fn stbte_mouse_button(tm: int, x: int, y: int, right: int, down: int, shifted: int, scrollkey: int);
+    fn stbte_mouse_wheel(tm: int, x: int, y: int, vscroll: int);
+    fn stbte_action(tm: int, act: int);
+    fn stbte_get_dimensions(tm: int, max_x: int, max_y: int);
+    fn stbte_get_tile(tm: int, x: int, y: int) -> int;
+    fn stbte_get_link(tm: int, x: int, y: int, destx: int, desty: int);
+    fn stbte_set_dimensions(tm: int, max_x: int, max_y: int);
+    fn stbte_clear_map(tm: int);
+    fn stbte_set_tile(tm: int, x: int, y: int, layer: int, tile: int);
+    fn stbte_set_property(tm: int, x: int, y: int, n: int, val: float);
+    fn stbte_set_link(tm: int, x: int, y: int, destx: int, desty: int);
+    fn stbte_set_background_tile(tm: int, id: int);
+    fn stbte_set_sidewidths(left: int, right: int);
+    fn stbte_set_spacing(tm: int, spacing_x: int, spacing_y: int, palette_spacing_x: int, palette_spacing_y: int);
+    fn stbte_set_layername(tm: int, layer: int, layername: int);
+    fn stbte__text_width(str: int) -> int;
+    fn stbte__set_link(tm: int, src_x: int, src_y: int, dest_x: int, dest_y: int, undo_mode: int) -> int;
+    fn stbte__button_core(id: int) -> int;
+    fn stbte__erase(tm: int, i: int, j: int, STBTE__erase_any: int) -> int;
+    fn stbte__in_rect(x: int, y: int, copy_src_x: int, copy_src_y: int, copy_width: int, copy_height: int) -> int;
+    fn stbte__erase_predict(tm: int, temp: int, STBTE__erase_any: int) -> int;
+}
+
+fn stb_tilemap_binding_ready() -> int {
+    return 1;
+}

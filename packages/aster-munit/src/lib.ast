@@ -1,0 +1,13 @@
+// Auto-generated Aster FFI binding for aster-munit
+extern "C" {
+    fn munit_malloc_ex(filename: int, line: int, size: int) -> int;
+    fn munit_rand_seed(seed: int);
+    fn munit_rand_uint32() -> int;
+    fn munit_rand_int_range(min: int, max: int) -> int;
+    fn munit_rand_double() -> float;
+    fn munit_parameters_get(arg_0: int, key: int) -> int;
+}
+
+fn munit_binding_ready() -> int {
+    return 1;
+}

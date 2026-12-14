@@ -1,0 +1,6 @@
+// Auto-generated Aster FFI binding for aster-stb-easy-font
+// Header-only / macro C library: stb_easy_font.h
+
+fn stb_easy_font_binding_ready() -> int {
+    return 1;
+}

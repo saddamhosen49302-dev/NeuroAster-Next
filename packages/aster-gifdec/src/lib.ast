@@ -1,0 +1,12 @@
+// Auto-generated Aster FFI binding for aster-gifdec
+extern "C" {
+    fn gd_get_frame(gif: int) -> int;
+    fn gd_render_frame(gif: int, buffer: int);
+    fn gd_is_bgcolor(gif: int, arg_1: int) -> int;
+    fn gd_rewind(gif: int);
+    fn gd_close_gif(gif: int);
+}
+
+fn gifdec_binding_ready() -> int {
+    return 1;
+}

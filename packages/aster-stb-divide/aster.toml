@@ -1,0 +1,8 @@
+[package]
+name = "aster-stb-divide"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for stb-divide"
+
+[native]
+header = "native/stb_divide.h"

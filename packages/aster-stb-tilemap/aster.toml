@@ -1,0 +1,8 @@
+[package]
+name = "aster-stb-tilemap"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for stb-tilemap"
+
+[native]
+header = "native/stb_tilemap_editor.h"

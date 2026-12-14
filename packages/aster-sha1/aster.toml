@@ -1,0 +1,8 @@
+[package]
+name = "aster-sha1"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for sha1"
+
+[native]
+header = "native/sha1.h"

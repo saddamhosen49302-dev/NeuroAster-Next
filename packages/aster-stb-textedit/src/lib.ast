@@ -1,0 +1,13 @@
+// Auto-generated Aster FFI binding for aster-stb-textedit
+extern "C" {
+    fn STB_TEXTEDIT_GETNEXTCHARINDEX(str: int, k: int) -> int;
+    fn stb_text_undo(str: int, state: int) -> int;
+    fn stb_text_redo(str: int, state: int) -> int;
+    fn stb_text_makeundo_delete(str: int, state: int, arg_2: int, length: int) -> int;
+    fn stb_text_makeundo_insert(state: int, arg_1: int, length: int) -> int;
+    fn stb_text_makeundo_replace(str: int, state: int, arg_2: int, old_length: int, new_length: int) -> int;
+}
+
+fn stb_textedit_binding_ready() -> int {
+    return 1;
+}

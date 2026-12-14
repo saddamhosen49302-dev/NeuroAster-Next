@@ -1,0 +1,6 @@
+// Auto-generated Aster FFI binding for aster-minctest
+// Header-only / macro C library: minctest.h
+
+fn minctest_binding_ready() -> int {
+    return 1;
+}

@@ -1,0 +1,13 @@
+// Auto-generated Aster FFI binding for aster-ed25519
+extern "C" {
+    fn ed25519_create_seed(seed: int) -> int;
+    fn ed25519_create_keypair(public_key: int, private_key: int, seed: int) -> int;
+    fn ed25519_sign(signature: int, message: int, message_len: int, public_key: int, private_key: int) -> int;
+    fn ed25519_verify(signature: int, message: int, message_len: int, public_key: int) -> int;
+    fn ed25519_add_scalar(public_key: int, private_key: int, scalar: int) -> int;
+    fn ed25519_key_exchange(shared_secret: int, public_key: int, private_key: int) -> int;
+}
+
+fn ed25519_binding_ready() -> int {
+    return 1;
+}

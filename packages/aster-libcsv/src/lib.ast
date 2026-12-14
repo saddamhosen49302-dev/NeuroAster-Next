@@ -1,0 +1,23 @@
+// Auto-generated Aster FFI binding for aster-libcsv
+extern "C" {
+    fn csv_init(p: int, options: int) -> int;
+    fn csv_free(p: int);
+    fn csv_error(p: int) -> int;
+    fn csv_strerror(error: int) -> int;
+    fn csv_write(dest: int, dest_size: int, src: int, src_size: int) -> int;
+    fn csv_fwrite(fp: int, src: int, src_size: int) -> int;
+    fn csv_write2(dest: int, dest_size: int, src: int, src_size: int, quote: int) -> int;
+    fn csv_fwrite2(fp: int, src: int, src_size: int, quote: int) -> int;
+    fn csv_get_opts(p: int) -> int;
+    fn csv_set_opts(p: int, options: int) -> int;
+    fn csv_set_delim(p: int, c: int);
+    fn csv_set_quote(p: int, c: int);
+    fn csv_get_delim(p: int) -> int;
+    fn csv_get_quote(p: int) -> int;
+    fn csv_set_blk_size(p: int, size_t: int);
+    fn csv_get_buffer_size(p: int) -> int;
+}
+
+fn libcsv_binding_ready() -> int {
+    return 1;
+}

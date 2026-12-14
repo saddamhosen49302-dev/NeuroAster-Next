@@ -1,0 +1,35 @@
+// Auto-generated Aster FFI binding for aster-tomlc99
+extern "C" {
+    fn toml_free(tab: int);
+    fn toml_array_nelem(arr: int) -> int;
+    fn toml_string_at(arr: int, idx: int) -> int;
+    fn toml_bool_at(arr: int, idx: int) -> int;
+    fn toml_int_at(arr: int, idx: int) -> int;
+    fn toml_double_at(arr: int, idx: int) -> int;
+    fn toml_timestamp_at(arr: int, idx: int) -> int;
+    fn toml_key_exists(tab: int, key: int) -> int;
+    fn toml_string_in(arr: int, key: int) -> int;
+    fn toml_bool_in(arr: int, key: int) -> int;
+    fn toml_int_in(arr: int, key: int) -> int;
+    fn toml_double_in(arr: int, key: int) -> int;
+    fn toml_timestamp_in(arr: int, key: int) -> int;
+    fn toml_array_kind(arr: int) -> int;
+    fn toml_array_type(arr: int) -> int;
+    fn toml_table_nkval(tab: int) -> int;
+    fn toml_table_narr(tab: int) -> int;
+    fn toml_table_ntab(tab: int) -> int;
+    fn toml_utf8_to_ucs(orig: int, len: int, ret: int) -> int;
+    fn toml_ucs_to_utf8(code: int, arg_1: int) -> int;
+    fn toml_raw_in(tab: int, key: int) -> int;
+    fn toml_raw_at(arr: int, idx: int) -> int;
+    fn toml_rtos(s: int, ret: int) -> int;
+    fn toml_rtob(s: int, ret: int) -> int;
+    fn toml_rtoi(s: int, ret: int) -> int;
+    fn toml_rtod(s: int, ret: int) -> int;
+    fn toml_rtod_ex(s: int, ret: int, buf: int, buflen: int) -> int;
+    fn toml_rtots(s: int, ret: int) -> int;
+}
+
+fn tomlc99_binding_ready() -> int {
+    return 1;
+}

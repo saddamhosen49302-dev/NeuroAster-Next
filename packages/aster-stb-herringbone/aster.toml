@@ -1,0 +1,8 @@
+[package]
+name = "aster-stb-herringbone"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for stb-herringbone"
+
+[native]
+header = "native/stb_herringbone_wang_tile.h"

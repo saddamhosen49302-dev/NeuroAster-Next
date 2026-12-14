@@ -5,7 +5,7 @@ extern "C" {
     fn wrenNewVM(configuration: int) -> int;
     fn wrenFreeVM(vm: int);
     fn wrenCollectGarbage(vm: int);
-    fn wrenInterpret(vm: int, module: int, source: int) -> int;
+    fn wrenInterpret(vm: int, mod_name: int, source: int) -> int;
     fn wrenMakeCallHandle(vm: int, signature: int) -> int;
     fn wrenCall(vm: int, method: int) -> int;
     fn wrenReleaseHandle(vm: int, handle: int);
@@ -13,32 +13,13 @@ extern "C" {
     fn wrenEnsureSlots(vm: int, numSlots: int);
     fn wrenGetSlotType(vm: int, slot: int) -> int;
     fn wrenGetSlotBool(vm: int, slot: int) -> bool;
-    fn wrenGetSlotBytes(vm: int, slot: int, length: int) -> int;
     fn wrenGetSlotDouble(vm: int, slot: int) -> float;
-    fn wrenGetSlotForeign(vm: int, slot: int) -> int;
-    fn wrenGetSlotString(vm: int, slot: int) -> int;
-    fn wrenGetSlotHandle(vm: int, slot: int) -> int;
     fn wrenSetSlotBool(vm: int, slot: int, value: bool);
-    fn wrenSetSlotBytes(vm: int, slot: int, bytes: int, length: int);
     fn wrenSetSlotDouble(vm: int, slot: int, value: float);
-    fn wrenSetSlotNewForeign(vm: int, slot: int, classSlot: int, size: int) -> int;
-    fn wrenSetSlotNewList(vm: int, slot: int);
-    fn wrenSetSlotNewMap(vm: int, slot: int);
     fn wrenSetSlotNull(vm: int, slot: int);
-    fn wrenSetSlotString(vm: int, slot: int, text: int);
-    fn wrenSetSlotHandle(vm: int, slot: int, handle: int);
-    fn wrenGetListCount(vm: int, slot: int) -> int;
-    fn wrenGetListElement(vm: int, listSlot: int, index: int, elementSlot: int);
-    fn wrenSetListElement(vm: int, listSlot: int, index: int, elementSlot: int);
-    fn wrenInsertInList(vm: int, listSlot: int, index: int, elementSlot: int);
-    fn wrenGetMapCount(vm: int, slot: int) -> int;
-    fn wrenGetMapContainsKey(vm: int, mapSlot: int, keySlot: int) -> bool;
-    fn wrenGetMapValue(vm: int, mapSlot: int, keySlot: int, valueSlot: int);
-    fn wrenSetMapValue(vm: int, mapSlot: int, keySlot: int, valueSlot: int);
-    fn wrenRemoveMapValue(vm: int, mapSlot: int, keySlot: int, removedValueSlot: int);
-    fn wrenGetVariable(vm: int, module: int, name: int, slot: int);
-    fn wrenHasVariable(vm: int, module: int, name: int) -> bool;
-    fn wrenHasModule(vm: int, module: int) -> bool;
+    fn wrenGetVariable(vm: int, mod_name: int, name: int, slot: int);
+    fn wrenHasVariable(vm: int, mod_name: int, name: int) -> bool;
+    fn wrenHasModule(vm: int, mod_name: int) -> bool;
     fn wrenAbortFiber(vm: int, slot: int);
 }
 

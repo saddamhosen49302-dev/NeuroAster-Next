@@ -1,0 +1,12 @@
+// Auto-generated Aster FFI binding for aster-optparse
+extern "C" {
+    fn optparse_init(options: int, argv: int);
+    fn optparse(options: int, optstring: int) -> int;
+    fn optparse_long(options: int, longopts: int, longindex: int) -> int;
+    fn optparse_error(options: int, OPTPARSE_MSG_INVALID: int, str: int) -> int;
+    fn optparse_long_fallback(options: int, longopts: int, longindex: int) -> int;
+}
+
+fn optparse_binding_ready() -> int {
+    return 1;
+}

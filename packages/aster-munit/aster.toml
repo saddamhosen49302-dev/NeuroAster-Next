@@ -1,0 +1,8 @@
+[package]
+name = "aster-munit"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for munit"
+
+[native]
+header = "native/munit.h"

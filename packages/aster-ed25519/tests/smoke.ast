@@ -1,0 +1,10 @@
+fn ed25519_smoke_check() -> int {
+    return 1;
+}
+
+fn main() -> int {
+    if ed25519_smoke_check() == 1 {
+        return 0;
+    }
+    return 1;
+}

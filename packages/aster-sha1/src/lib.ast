@@ -1,0 +1,12 @@
+// Auto-generated Aster FFI binding for aster-sha1
+extern "C" {
+    fn SHA1Transform(arg_0: int, arg_1: int);
+    fn SHA1Init(context: int);
+    fn SHA1Update(context: int, data: int, len: int);
+    fn SHA1Final(arg_0: int, context: int);
+    fn SHA1(hash_out: int, str: int, len: int);
+}
+
+fn sha1_binding_ready() -> int {
+    return 1;
+}

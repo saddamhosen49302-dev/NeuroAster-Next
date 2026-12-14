@@ -1,0 +1,19 @@
+// Auto-generated Aster FFI binding for aster-tinydir
+extern "C" {
+    fn tinydir_open(dir: int, path: int) -> int;
+    fn tinydir_open_sorted(dir: int, path: int) -> int;
+    fn tinydir_close(dir: int) -> int;
+    fn tinydir_next(dir: int) -> int;
+    fn tinydir_readfile(dir: int, file: int) -> int;
+    fn tinydir_readfile_n(dir: int, file: int, i: int) -> int;
+    fn tinydir_open_subdir_n(dir: int, i: int) -> int;
+    fn tinydir_file_open(file: int, path: int) -> int;
+    fn _tinydir_get_ext(file: int) -> int;
+    fn _tinydir_file_cmp(a: int, b: int) -> int;
+    fn _tinydir_dirent_buf_size(dirp: int) -> int;
+    fn _tinydir_strncmp(name: int, arg_1: int, _TINYDIR_FILENAME_MAX: int) -> int;
+}
+
+fn tinydir_binding_ready() -> int {
+    return 1;
+}

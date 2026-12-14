@@ -1,0 +1,8 @@
+[package]
+name = "aster-md5"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for md5"
+
+[native]
+header = "native/md5.h"

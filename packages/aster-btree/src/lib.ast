@@ -1,0 +1,18 @@
+// Auto-generated Aster FFI binding for aster-btree
+extern "C" {
+    fn btree_free(btree: int);
+    fn btree_clear(btree: int);
+    fn btree_oom(btree: int) -> bool;
+    fn btree_height(btree: int) -> int;
+    fn btree_count(btree: int) -> int;
+    fn btree_iter_free(iter: int);
+    fn btree_iter_first(iter: int) -> bool;
+    fn btree_iter_last(iter: int) -> bool;
+    fn btree_iter_next(iter: int) -> bool;
+    fn btree_iter_prev(iter: int) -> bool;
+    fn btree_iter_seek(iter: int, key: int) -> bool;
+}
+
+fn btree_binding_ready() -> int {
+    return 1;
+}

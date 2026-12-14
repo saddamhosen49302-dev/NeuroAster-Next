@@ -1,0 +1,13 @@
+// Auto-generated Aster FFI binding for aster-stb-herringbone
+extern "C" {
+    fn stbhw_build_tileset_from_image(ts: int, pixels: int, stride_in_bytes: int, w: int, h: int) -> int;
+    fn stbhw_free_tileset(ts: int);
+    fn stbhw_generate_image(ts: int, weighting: int, pixels: int, stride_in_bytes: int, w: int, h: int) -> int;
+    fn stbhw_get_template_size(c: int, w: int, h: int);
+    fn stbhw_make_template(c: int, data: int, w: int, h: int, stride_in_bytes: int) -> int;
+    fn stbhw__process_template(p: int) -> int;
+}
+
+fn stb_herringbone_binding_ready() -> int {
+    return 1;
+}
