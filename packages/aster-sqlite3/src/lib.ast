@@ -1,0 +1,13 @@
+// Auto-generated Aster FFI binding for aster-sqlite3
+extern "C" {
+    fn sqlite3_libversion_number() -> int;
+    fn sqlite3_open(filename: int, ppDb: int) -> int;
+    fn sqlite3_close(db: int) -> int;
+    fn sqlite3_exec(db: int, sql: int, callback: int, arg: int, errmsg: int) -> int;
+    fn sqlite3_changes(db: int) -> int;
+    fn sqlite3_last_insert_rowid(db: int) -> int;
+}
+
+fn sqlite3_binding_ready() -> int {
+    return 1;
+}

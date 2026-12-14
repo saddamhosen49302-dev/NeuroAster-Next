@@ -1,0 +1,18 @@
+// Auto-generated Aster FFI binding for aster-http-parser
+extern "C" {
+    fn http_parser_version() -> int;
+    fn http_parser_init(parser: int, arg_1: int);
+    fn http_parser_settings_init(settings: int);
+    fn http_parser_execute(parser: int, settings: int, data: int, len: int) -> int;
+    fn http_should_keep_alive(parser: int) -> int;
+    fn http_parser_url_init(u: int);
+    fn http_parser_parse_url(buf: int, buflen: int, is_connect: int, u: int) -> int;
+    fn http_parser_pause(parser: int, paused: int);
+    fn http_body_is_final(parser: int) -> int;
+    fn http_parser_set_max_header_size(size: int);
+}
+
+
+fn http_parser_binding_ready() -> int {
+    return 1;
+}

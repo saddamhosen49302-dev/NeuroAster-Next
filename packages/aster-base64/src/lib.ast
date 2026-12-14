@@ -1,0 +1,10 @@
+// Auto-generated Aster FFI binding for aster-base64
+extern "C" {
+    fn base64_encode(plain: int) -> int;
+    fn base64_decode(cipher: int) -> int;
+}
+
+
+fn base64_binding_ready() -> int {
+    return 1;
+}

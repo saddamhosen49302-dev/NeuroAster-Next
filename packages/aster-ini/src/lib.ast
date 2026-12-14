@@ -1,0 +1,13 @@
+// Auto-generated Aster FFI binding for aster-ini
+extern "C" {
+    fn ini_parse(filename: int, handler: int, user: int) -> int;
+    fn ini_parse_file(file: int, handler: int, user: int) -> int;
+    fn ini_parse_stream(reader: int, stream: int, handler: int, user: int) -> int;
+    fn ini_parse_string(string: int, handler: int, user: int) -> int;
+    fn ini_parse_string_length(string: int, length: int, handler: int, user: int) -> int;
+}
+
+
+fn ini_binding_ready() -> int {
+    return 1;
+}

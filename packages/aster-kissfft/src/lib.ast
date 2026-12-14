@@ -1,0 +1,12 @@
+// Auto-generated Aster FFI binding for aster-kissfft
+extern "C" {
+    fn kiss_fft_alloc(nfft: int, inverse_fft: int, mem: int, lenmem: int) -> int;
+    fn kiss_fft(cfg: int, fin: int, fout: int) -> int;
+    fn kiss_fft_stride(cfg: int, fin: int, fout: int, fin_stride: int) -> int;
+    fn kiss_fft_cleanup() -> int;
+    fn kiss_fft_next_fast_size(n: int) -> int;
+}
+
+fn kissfft_binding_ready() -> int {
+    return 1;
+}

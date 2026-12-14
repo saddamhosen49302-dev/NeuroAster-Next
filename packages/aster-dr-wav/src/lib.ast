@@ -1,0 +1,47 @@
+// Auto-generated Aster FFI binding for aster-dr-wav
+extern "C" {
+    fn drwav_version(pMajor: int, pMinor: int, pRevision: int) -> int;
+    fn drwav_version_string() -> int;
+    fn drwav_fmt_get_format(pFMT: int) -> int;
+    fn drwav_init(pWav: int, onRead: int, onSeek: int, onTell: int, pUserData: int, pAllocationCallbacks: int) -> int;
+    fn drwav_init_ex(pWav: int, onRead: int, onSeek: int, onTell: int, onChunk: int, pReadSeekTellUserData: int, pChunkUserData: int, flags: int, pAllocationCallbacks: int) -> int;
+    fn drwav_init_with_metadata(pWav: int, onRead: int, onSeek: int, onTell: int, pUserData: int, flags: int, pAllocationCallbacks: int) -> int;
+    fn drwav_init_write(pWav: int, pFormat: int, onWrite: int, onSeek: int, pUserData: int, pAllocationCallbacks: int) -> int;
+    fn drwav_init_write_sequential(pWav: int, pFormat: int, totalSampleCount: int, onWrite: int, pUserData: int, pAllocationCallbacks: int) -> int;
+    fn drwav_init_write_sequential_pcm_frames(pWav: int, pFormat: int, totalPCMFrameCount: int, onWrite: int, pUserData: int, pAllocationCallbacks: int) -> int;
+    fn drwav_init_write_with_metadata(pWav: int, pFormat: int, onWrite: int, onSeek: int, pUserData: int, pAllocationCallbacks: int, pMetadata: int, metadataCount: int) -> int;
+    fn drwav_target_write_size_bytes(pFormat: int, totalFrameCount: int, pMetadata: int, metadataCount: int) -> int;
+    fn drwav_take_ownership_of_metadata(pWav: int) -> int;
+    fn drwav_uninit(pWav: int) -> int;
+    fn drwav_read_raw(pWav: int, bytesToRead: int, pBufferOut: int) -> int;
+    fn drwav_read_pcm_frames(pWav: int, framesToRead: int, pBufferOut: int) -> int;
+    fn drwav_read_pcm_frames_le(pWav: int, framesToRead: int, pBufferOut: int) -> int;
+    fn drwav_read_pcm_frames_be(pWav: int, framesToRead: int, pBufferOut: int) -> int;
+    fn drwav_seek_to_pcm_frame(pWav: int, targetFrameIndex: int) -> int;
+    fn drwav_get_cursor_in_pcm_frames(pWav: int, pCursor: int) -> int;
+    fn drwav_get_length_in_pcm_frames(pWav: int, pLength: int) -> int;
+    fn drwav_write_raw(pWav: int, bytesToWrite: int, pData: int) -> int;
+    fn drwav_write_pcm_frames(pWav: int, framesToWrite: int, pData: int) -> int;
+    fn drwav_write_pcm_frames_le(pWav: int, framesToWrite: int, pData: int) -> int;
+    fn drwav_write_pcm_frames_be(pWav: int, framesToWrite: int, pData: int) -> int;
+    fn drwav_read_pcm_frames_s16(pWav: int, framesToRead: int, pBufferOut: int) -> int;
+    fn drwav_read_pcm_frames_s16le(pWav: int, framesToRead: int, pBufferOut: int) -> int;
+    fn drwav_read_pcm_frames_s16be(pWav: int, framesToRead: int, pBufferOut: int) -> int;
+    fn drwav_u8_to_s16(pOut: int, pIn: int, sampleCount: int) -> int;
+    fn drwav_s24_to_s16(pOut: int, pIn: int, sampleCount: int) -> int;
+    fn drwav_s32_to_s16(pOut: int, pIn: int, sampleCount: int) -> int;
+    fn drwav_f32_to_s16(pOut: int, pIn: int, sampleCount: int) -> int;
+    fn drwav_f64_to_s16(pOut: int, pIn: int, sampleCount: int) -> int;
+    fn drwav_alaw_to_s16(pOut: int, pIn: int, sampleCount: int) -> int;
+    fn drwav_mulaw_to_s16(pOut: int, pIn: int, sampleCount: int) -> int;
+    fn drwav_read_pcm_frames_f32(pWav: int, framesToRead: int, pBufferOut: int) -> int;
+    fn drwav_read_pcm_frames_f32le(pWav: int, framesToRead: int, pBufferOut: int) -> int;
+    fn drwav_read_pcm_frames_f32be(pWav: int, framesToRead: int, pBufferOut: int) -> int;
+    fn drwav_u8_to_f32(pOut: int, pIn: int, sampleCount: int) -> int;
+    fn drwav_s16_to_f32(pOut: int, pIn: int, sampleCount: int) -> int;
+    fn drwav_s24_to_f32(pOut: int, pIn: int, sampleCount: int) -> int;
+}
+
+fn dr_wav_binding_ready() -> int {
+    return 1;
+}

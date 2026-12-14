@@ -1,0 +1,39 @@
+// Auto-generated Aster FFI binding for aster-sds
+extern "C" {
+    fn SDS_TYPE_5_LEN(flags: int) -> int;
+    fn sdsnewlen(init: int, initlen: int) -> int;
+    fn sdsnew(init: int) -> int;
+    fn sdsempty() -> int;
+    fn sdsdup(s: int) -> int;
+    fn sdsfree(s: int);
+    fn sdsgrowzero(s: int, len: int) -> int;
+    fn sdscatlen(s: int, t: int, len: int) -> int;
+    fn sdscat(s: int, t: int) -> int;
+    fn sdscatsds(s: int, t: int) -> int;
+    fn sdscpylen(s: int, t: int, len: int) -> int;
+    fn sdscpy(s: int, t: int) -> int;
+    fn sdscatvprintf(s: int, fmt: int, ap: int) -> int;
+    fn sdstrim(s: int, cset: int) -> int;
+    fn sdsrange(s: int, start: int, end: int);
+    fn sdsupdatelen(s: int);
+    fn sdsclear(s: int);
+    fn sdscmp(s1: int, s2: int) -> int;
+    fn sdsfreesplitres(tokens: int, count: int);
+    fn sdstolower(s: int);
+    fn sdstoupper(s: int);
+    fn sdsfromlonglong(value: int) -> int;
+    fn sdscatrepr(s: int, p: int, len: int) -> int;
+    fn sdsmapchars(s: int, from: int, to: int, setlen: int) -> int;
+    fn sdsjoin(argv: int, argc: int, sep: int) -> int;
+    fn sdsjoinsds(argv: int, argc: int, sep: int, seplen: int) -> int;
+    fn sdsMakeRoomFor(s: int, addlen: int) -> int;
+    fn sdsIncrLen(s: int, incr: int);
+    fn sdsRemoveFreeSpace(s: int) -> int;
+    fn sdsAllocSize(s: int) -> int;
+    fn sds_free(ptr: int);
+    fn sdsTest(argc: int, arg_1: int) -> int;
+}
+
+fn sds_binding_ready() -> int {
+    return 1;
+}

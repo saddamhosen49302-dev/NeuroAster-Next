@@ -1,0 +1,26 @@
+// Auto-generated Aster FFI binding for aster-stb-ds
+extern "C" {
+    fn stbds_rand_seed(seed: int);
+    fn stbds_hash_bytes(p: int, len: int, seed: int) -> int;
+    fn stbds_hash_string(str: int, seed: int) -> int;
+    fn stbds_stralloc(a: int, str: int) -> int;
+    fn stbds_strreset(a: int);
+    fn stbds_unit_tests();
+    fn stbds_arrgrowf(a: int, elemsize: int, addlen: int, min_cap: int) -> int;
+    fn stbds_arrfreef(a: int);
+    fn stbds_hmfree_func(p: int, elemsize: int);
+    fn stbds_hmget_key(a: int, elemsize: int, key: int, keysize: int, mode: int) -> int;
+    fn stbds_hmget_key_ts(a: int, elemsize: int, key: int, keysize: int, temp: int, mode: int) -> int;
+    fn stbds_hmput_default(a: int, elemsize: int) -> int;
+    fn stbds_hmput_key(a: int, elemsize: int, key: int, keysize: int, mode: int) -> int;
+    fn stbds_hmdel_key(a: int, elemsize: int, key: int, keysize: int, keyoffset: int, mode: int) -> int;
+    fn stbds_shmode_func(elemsize: int, mode: int) -> int;
+    fn stbds_hminit_impl(a: int, elemsize: int) -> int;
+    fn stbds_siphash_bytes(p: int, len: int, seed: int) -> int;
+    fn STBDS_ARR_TO_HASH(a: int, elemsize: int) -> int;
+    fn sh_new_arena(strmap: int) -> int;
+}
+
+fn stb_ds_binding_ready() -> int {
+    return 1;
+}

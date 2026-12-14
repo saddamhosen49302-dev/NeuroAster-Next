@@ -1,0 +1,48 @@
+// Auto-generated Aster FFI binding for aster-utf8
+extern "C" {
+    fn utf8casecmp(src1: int, src2: int) -> int;
+    fn utf8cat(dst: int, src: int) -> int;
+    fn utf8chr(src: int, chr: int) -> int;
+    fn utf8cmp(src1: int, src2: int) -> int;
+    fn utf8cpy(dst: int, src: int) -> int;
+    fn utf8cspn(src: int, reject: int) -> int;
+    fn utf8len(str: int) -> int;
+    fn utf8nlen(str: int, n: int) -> int;
+    fn utf8ncasecmp(src1: int, src2: int, n: int) -> int;
+    fn utf8ncat(dst: int, src: int, n: int) -> int;
+    fn utf8ncmp(src1: int, src2: int, n: int) -> int;
+    fn utf8ncpy(dst: int, src: int, n: int) -> int;
+    fn utf8pbrk(str: int, accept: int) -> int;
+    fn utf8rchr(src: int, chr: int) -> int;
+    fn utf8size(str: int) -> int;
+    fn utf8size_lazy(str: int) -> int;
+    fn utf8nsize_lazy(str: int, n: int) -> int;
+    fn utf8spn(src: int, accept: int) -> int;
+    fn utf8str(haystack: int, needle: int) -> int;
+    fn utf8casestr(haystack: int, needle: int) -> int;
+    fn utf8ncasestr(haystack: int, haystack_len: int, needle: int, needle_len: int) -> int;
+    fn utf8valid(str: int) -> int;
+    fn utf8nvalid(str: int, n: int) -> int;
+    fn utf8makevalid(str: int, replacement: int) -> int;
+    fn utf8codepoint(str: int, out_codepoint: int) -> int;
+    fn utf8ncodepoint(str: int, out_codepoint: int, n: int) -> int;
+    fn utf8codepointcalcsize(str: int) -> int;
+    fn utf8codepointsize(chr: int) -> int;
+    fn utf8codepointvisualwidth(chr: int) -> int;
+    fn utf8catcodepoint(str: int, chr: int, n: int) -> int;
+    fn utf8islower(chr: int) -> int;
+    fn utf8isupper(chr: int) -> int;
+    fn utf8lwr(str: int) -> int;
+    fn utf8upr(str: int) -> int;
+    fn utf8lwrcodepoint(cp: int) -> int;
+    fn utf8uprcodepoint(cp: int) -> int;
+    fn utf8rcodepoint(str: int, out_codepoint: int) -> int;
+    fn utf8coll(src1: int, src2: int) -> int;
+    fn utf8dup_ex(src: int, utf8_null: int, utf8_null: int) -> int;
+    fn utf8ndup_ex(src: int, n: int, utf8_null: int, utf8_null: int) -> int;
+}
+
+
+fn utf8_binding_ready() -> int {
+    return 1;
+}

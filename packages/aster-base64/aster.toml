@@ -1,0 +1,8 @@
+[package]
+name = "aster-base64"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for base64"
+
+[native]
+header = "native/base64.h"

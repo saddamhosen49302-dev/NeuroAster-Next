@@ -1,0 +1,11 @@
+// Auto-generated Aster FFI binding for aster-regex
+extern "C" {
+    fn re_compile(pattern: int) -> int;
+    fn re_matchp(pattern: int, text: int, matchlength: int) -> int;
+    fn re_match(pattern: int, text: int, matchlength: int) -> int;
+}
+
+
+fn regex_binding_ready() -> int {
+    return 1;
+}

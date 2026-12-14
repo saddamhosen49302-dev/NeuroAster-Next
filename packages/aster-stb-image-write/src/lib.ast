@@ -1,0 +1,34 @@
+// Auto-generated Aster FFI binding for aster-stb-image-write
+extern "C" {
+    fn stbi_write_png(filename: int, w: int, h: int, comp: int, data: int, stride_in_bytes: int) -> int;
+    fn stbi_write_bmp(filename: int, w: int, h: int, comp: int, data: int) -> int;
+    fn stbi_write_tga(filename: int, w: int, h: int, comp: int, data: int) -> int;
+    fn stbi_write_hdr(filename: int, w: int, h: int, comp: int, data: int) -> int;
+    fn stbi_write_jpg(filename: int, x: int, y: int, comp: int, data: int, quality: int) -> int;
+    fn stbi_write_bmp_strided(filename: int, w: int, h: int, comp: int, data: int, stride_in_bytes: int) -> int;
+    fn stbi_write_tga_strided(filename: int, w: int, h: int, comp: int, data: int, stride_in_bytes: int) -> int;
+    fn stbi_write_hdr_strided(filename: int, w: int, h: int, comp: int, data: int, stride_in_bytes: int) -> int;
+    fn stbi_write_jpg_strided(filename: int, x: int, y: int, comp: int, data: int, stride_in_bytes: int, quality: int) -> int;
+    fn stbiw_convert_wchar_to_utf8(buffer: int, bufferlen: int, input_buf: int) -> int;
+    fn stbi_write_png_to_func(func: int, context: int, w: int, h: int, comp: int, data: int, stride_in_bytes: int) -> int;
+    fn stbi_write_bmp_to_func(func: int, context: int, w: int, h: int, comp: int, data: int) -> int;
+    fn stbi_write_tga_to_func(func: int, context: int, w: int, h: int, comp: int, data: int) -> int;
+    fn stbi_write_hdr_to_func(func: int, context: int, w: int, h: int, comp: int, data: int) -> int;
+    fn stbi_write_jpg_to_func(func: int, context: int, x: int, y: int, comp: int, data: int, quality: int) -> int;
+    fn stbi_write_bmp_strided_to_func(func: int, context: int, w: int, h: int, comp: int, data: int, stride_in_bytes: int) -> int;
+    fn stbi_write_tga_strided_to_func(func: int, context: int, w: int, h: int, comp: int, data: int, stride_in_bytes: int) -> int;
+    fn stbi_write_hdr_strided_to_func(func: int, context: int, w: int, h: int, comp: int, data: int, stride_in_bytes: int) -> int;
+    fn stbi_write_jpg_strided_to_func(func: int, context: int, x: int, y: int, comp: int, data: int, stride_in_bytes: int, quality: int) -> int;
+    fn stbi_flip_vertically_on_write(flip_boolean: int) -> int;
+    fn stbiw__write1(s: int, arg_1: int) -> int;
+    fn stbi_write_bmp_core(s: int, w: int, h: int, comp: int, data: int, stride_in_bytes: int) -> int;
+    fn stbi__end_write_file(s: int, r: int) -> int;
+    fn STBIW_ZLIB_COMPRESS(data: int, data_len: int, out_len: int, quality: int) -> int;
+    fn STBIW_CRC32(buffer: int, len: int) -> int;
+    fn STBIW_UCHAR(c: int) -> int;
+}
+
+
+fn stb_image_write_binding_ready() -> int {
+    return 1;
+}

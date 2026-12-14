@@ -1,0 +1,16 @@
+// Auto-generated Aster FFI binding for aster-stb-perlin
+extern "C" {
+    fn stb_perlin_noise3(x: float, y: float, z: float, x_wrap: int, y_wrap: int, z_wrap: int) -> float;
+    fn stb_perlin_noise3_seed(x: float, y: float, z: float, x_wrap: int, y_wrap: int, z_wrap: int, seed: int) -> float;
+    fn stb_perlin_noise3_wrap_nonpow2(x: float, y: float, z: float, x_wrap: int, y_wrap: int, z_wrap: int, seed: int) -> float;
+    fn stb_perlin_noise3_derivatives(x: float, y: float, z: float, x_wrap: int, y_wrap: int, z_wrap: int, seed: int, dx: int, dy: int, dz: int) -> float;
+    fn stb_perlin_ridge_noise3(x: float, y: float, z: float, lacunarity: float, gain: float, offset: float, octaves: int) -> float;
+    fn stb_perlin_fbm_noise3(x: float, y: float, z: float, lacunarity: float, gain: float, octaves: int) -> float;
+    fn stb_perlin_turbulence_noise3(x: float, y: float, z: float, lacunarity: float, gain: float, octaves: int) -> float;
+    fn stb__perlin_noise3_impl(y0: int, z0: int, y1: int, z1: int, r0: int, r1: int, x: int, y: int, z: int, arg_9: int, arg_10: int, arg_11: int) -> int;
+    fn stb_perlin_noise3_internal(x: int, y: int, z: int, x_wrap: int, y_wrap: int, z_wrap: int, arg_6: int) -> int;
+}
+
+fn stb_perlin_binding_ready() -> int {
+    return 1;
+}

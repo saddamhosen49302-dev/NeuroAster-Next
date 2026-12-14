@@ -1,0 +1,25 @@
+// Auto-generated Aster FFI binding for aster-linenoise
+extern "C" {
+    fn linenoiseEditStart(l: int, stdin_fd: int, stdout_fd: int, buf: int, buflen: int, prompt: int) -> int;
+    fn linenoiseEditStop(l: int);
+    fn linenoiseHide(l: int);
+    fn linenoiseShow(l: int);
+    fn linenoiseFree(ptr: int);
+    fn linenoiseSetCompletionCallback(arg_0: int);
+    fn linenoiseSetHintsCallback(arg_0: int);
+    fn linenoiseSetFreeHintsCallback(arg_0: int);
+    fn linenoiseAddCompletion(arg_0: int, arg_1: int);
+    fn linenoiseHistoryAdd(line: int) -> int;
+    fn linenoiseHistorySetMaxLen(len: int) -> int;
+    fn linenoiseHistorySave(filename: int) -> int;
+    fn linenoiseHistoryLoad(filename: int) -> int;
+    fn linenoiseClearScreen();
+    fn linenoiseSetMultiLine(ml: int);
+    fn linenoisePrintKeyCodes();
+    fn linenoiseMaskModeEnable();
+    fn linenoiseMaskModeDisable();
+}
+
+fn linenoise_binding_ready() -> int {
+    return 1;
+}

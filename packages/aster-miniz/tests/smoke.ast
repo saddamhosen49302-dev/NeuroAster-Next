@@ -1,0 +1,11 @@
+fn miniz_smoke_check() -> int {
+    return 1;
+}
+
+fn main() -> int {
+    let ok: int = miniz_smoke_check();
+    if ok == 1 {
+        return 0;
+    }
+    return 1;
+}

@@ -1,0 +1,8 @@
+[package]
+name = "aster-sqlite3"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for SQLite3"
+
+[native]
+header = "native/sqlite3.h"

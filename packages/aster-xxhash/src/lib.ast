@@ -1,0 +1,47 @@
+// Auto-generated Aster FFI binding for aster-xxhash
+extern "C" {
+    fn XXH_versionNumber() -> int;
+    fn XXH32(arg_0: int, length: int, seed: int) -> int;
+    fn XXH32_canonicalFromHash(dst: int, hash: int) -> int;
+    fn XXH32_hashFromCanonical(src: int) -> int;
+    fn XXH32_createState() -> int;
+    fn XXH32_freeState(statePtr: int) -> int;
+    fn XXH32_copyState(dst_state: int, src_state: int) -> int;
+    fn XXH32_reset(statePtr: int, seed: int) -> int;
+    fn XXH32_update(statePtr: int, arg_1: int, length: int) -> int;
+    fn XXH32_digest(statePtr: int) -> int;
+    fn XXH64(arg_0: int, length: int, seed: int) -> int;
+    fn XXH64_canonicalFromHash(dst: int, hash: int) -> int;
+    fn XXH64_hashFromCanonical(src: int) -> int;
+    fn XXH64_createState() -> int;
+    fn XXH64_freeState(statePtr: int) -> int;
+    fn XXH64_copyState(dst_state: int, src_state: int) -> int;
+    fn XXH64_reset(statePtr: int, seed: int) -> int;
+    fn XXH64_update(statePtr: int, arg_1: int, length: int) -> int;
+    fn XXH64_digest(statePtr: int) -> int;
+    fn XXH3_64bits(arg_0: int, length: int) -> int;
+    fn XXH3_64bits_withSeed(arg_0: int, length: int, seed: int) -> int;
+    fn XXH3_64bits_withSecret(data: int, len: int, secret: int, secretSize: int) -> int;
+    fn XXH3_128bits(data: int, len: int) -> int;
+    fn XXH3_128bits_withSeed(data: int, len: int, seed: int) -> int;
+    fn XXH3_128bits_withSecret(data: int, len: int, secret: int, secretSize: int) -> int;
+    fn XXH128_isEqual(h1: int, h2: int) -> int;
+    fn XXH128_cmp(h128_1: int, h128_2: int) -> int;
+    fn XXH128_canonicalFromHash(dst: int, hash: int) -> int;
+    fn XXH128_hashFromCanonical(src: int) -> int;
+    fn XXH3_createState() -> int;
+    fn XXH3_freeState(statePtr: int) -> int;
+    fn XXH3_copyState(dst_state: int, src_state: int) -> int;
+    fn XXH3_64bits_reset(statePtr: int) -> int;
+    fn XXH3_64bits_reset_withSeed(statePtr: int, seed: int) -> int;
+    fn XXH3_64bits_reset_withSecret(statePtr: int, secret: int, secretSize: int) -> int;
+    fn XXH3_64bits_update(statePtr: int, arg_1: int, length: int) -> int;
+    fn XXH3_64bits_digest(statePtr: int) -> int;
+    fn XXH3_128bits_reset(statePtr: int) -> int;
+    fn XXH3_128bits_reset_withSeed(statePtr: int, seed: int) -> int;
+    fn XXH3_128bits_reset_withSecret(statePtr: int, secret: int, secretSize: int) -> int;
+}
+
+fn xxhash_binding_ready() -> int {
+    return 1;
+}

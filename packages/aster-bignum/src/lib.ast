@@ -1,0 +1,31 @@
+// Auto-generated Aster FFI binding for aster-bignum
+extern "C" {
+    fn bignum_init(n: int);
+    fn bignum_from_int(n: int, i: int);
+    fn bignum_to_int(n: int) -> int;
+    fn bignum_from_string(n: int, str: int, nbytes: int);
+    fn bignum_to_string(n: int, str: int, maxsize: int);
+    fn bignum_add(a: int, b: int, c: int);
+    fn bignum_sub(a: int, b: int, c: int);
+    fn bignum_mul(a: int, b: int, c: int);
+    fn bignum_div(a: int, b: int, c: int);
+    fn bignum_mod(a: int, b: int, c: int);
+    fn bignum_divmod(a: int, b: int, c: int, d: int);
+    fn bignum_and(a: int, b: int, c: int);
+    fn bignum_or(a: int, b: int, c: int);
+    fn bignum_xor(a: int, b: int, c: int);
+    fn bignum_lshift(a: int, b: int, nbits: int);
+    fn bignum_rshift(a: int, b: int, nbits: int);
+    fn bignum_cmp(a: int, b: int) -> int;
+    fn bignum_is_zero(n: int) -> int;
+    fn bignum_inc(n: int);
+    fn bignum_dec(n: int);
+    fn bignum_pow(a: int, b: int, c: int);
+    fn bignum_isqrt(a: int, b: int);
+    fn bignum_assign(dst: int, src: int);
+}
+
+
+fn bignum_binding_ready() -> int {
+    return 1;
+}

@@ -1,0 +1,11 @@
+// Auto-generated Aster FFI binding for aster-sha256
+extern "C" {
+    fn sha256_init(ctx: int);
+    fn sha256_update(ctx: int, arg_1: int, len: int);
+    fn sha256_final(ctx: int, arg_1: int);
+}
+
+
+fn sha256_binding_ready() -> int {
+    return 1;
+}

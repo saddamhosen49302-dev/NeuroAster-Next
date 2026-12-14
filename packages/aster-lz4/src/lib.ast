@@ -1,0 +1,40 @@
+// Auto-generated Aster FFI binding for aster-lz4
+extern "C" {
+    fn LZ4_versionNumber() -> int;
+    fn LZ4_versionString() -> int;
+    fn LZ4_compress_default(src: int, dst: int, srcSize: int, dstCapacity: int) -> int;
+    fn LZ4_decompress_safe(src: int, dst: int, compressedSize: int, dstCapacity: int) -> int;
+    fn LZ4_compressBound(inputSize: int) -> int;
+    fn LZ4_compress_fast(src: int, dst: int, srcSize: int, dstCapacity: int, acceleration: int) -> int;
+    fn LZ4_sizeofState() -> int;
+    fn LZ4_compress_fast_extState(state: int, src: int, dst: int, srcSize: int, dstCapacity: int, acceleration: int) -> int;
+    fn LZ4_compress_destSize(src: int, dst: int, srcSizePtr: int, targetDstSize: int) -> int;
+    fn LZ4_decompress_safe_partial(src: int, dst: int, srcSize: int, targetOutputSize: int, dstCapacity: int) -> int;
+    fn LZ4_createStream() -> int;
+    fn LZ4_freeStream(streamPtr: int) -> int;
+    fn LZ4_resetStream_fast(streamPtr: int) -> int;
+    fn LZ4_loadDict(streamPtr: int, dictionary: int, dictSize: int) -> int;
+    fn LZ4_loadDictSlow(streamPtr: int, dictionary: int, dictSize: int) -> int;
+    fn LZ4_attach_dictionary(workingStream: int, dictionaryStream: int) -> int;
+    fn LZ4_compress_fast_continue(streamPtr: int, src: int, dst: int, srcSize: int, dstCapacity: int, acceleration: int) -> int;
+    fn LZ4_saveDict(streamPtr: int, safeBuffer: int, maxDictSize: int) -> int;
+    fn LZ4_createStreamDecode() -> int;
+    fn LZ4_freeStreamDecode(LZ4_stream: int) -> int;
+    fn LZ4_setStreamDecode(LZ4_streamDecode: int, dictionary: int, dictSize: int) -> int;
+    fn LZ4_decoderRingBufferSize(maxBlockSize: int) -> int;
+    fn LZ4_decompress_safe_continue(LZ4_streamDecode: int, src: int, dst: int, srcSize: int, dstCapacity: int) -> int;
+    fn LZ4_decompress_safe_usingDict(src: int, dst: int, srcSize: int, dstCapacity: int, dictStart: int, dictSize: int) -> int;
+    fn LZ4_decompress_safe_partial_usingDict(src: int, dst: int, compressedSize: int, targetOutputSize: int, maxOutputSize: int, dictStart: int, dictSize: int) -> int;
+    fn LZ4_compress_fast_extState_fastReset(state: int, src: int, dst: int, srcSize: int, dstCapacity: int, acceleration: int) -> int;
+    fn LZ4_compress_destSize_extState(state: int, src: int, dst: int, srcSizePtr: int, targetDstSize: int, acceleration: int) -> int;
+    fn LZ4_decompress_incomplete(src: int, dst: int, srcSizePtr: int, dstCapacity: int, dictStart: int, dictSize: int) -> int;
+    fn LZ4_initStream(stateBuffer: int, size: int) -> int;
+    fn LZ4_decompress_fast(src: int, dst: int, originalSize: int) -> int;
+    fn LZ4_decompress_fast_continue(LZ4_streamDecode: int, src: int, dst: int, originalSize: int) -> int;
+    fn LZ4_decompress_fast_usingDict(src: int, dst: int, originalSize: int, dictStart: int, dictSize: int) -> int;
+}
+
+
+fn lz4_binding_ready() -> int {
+    return 1;
+}

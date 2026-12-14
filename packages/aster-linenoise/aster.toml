@@ -1,0 +1,8 @@
+[package]
+name = "aster-linenoise"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for linenoise"
+
+[native]
+header = "native/linenoise.h"

@@ -1,0 +1,47 @@
+// Auto-generated Aster FFI binding for aster-monocypher
+extern "C" {
+    fn crypto_verify16(arg_0: int, arg_1: int) -> int;
+    fn crypto_verify32(arg_0: int, arg_1: int) -> int;
+    fn crypto_verify64(arg_0: int, arg_1: int) -> int;
+    fn crypto_wipe(secret: int, size: int);
+    fn crypto_aead_lock(cipher_text: int, arg_1: int, arg_2: int, arg_3: int, ad: int, ad_size: int, plain_text: int, text_size: int);
+    fn crypto_aead_unlock(plain_text: int, arg_1: int, arg_2: int, arg_3: int, ad: int, ad_size: int, cipher_text: int, text_size: int) -> int;
+    fn crypto_aead_init_x(ctx: int, arg_1: int, arg_2: int);
+    fn crypto_aead_init_djb(ctx: int, arg_1: int, arg_2: int);
+    fn crypto_aead_init_ietf(ctx: int, arg_1: int, arg_2: int);
+    fn crypto_aead_write(ctx: int, cipher_text: int, arg_2: int, ad: int, ad_size: int, plain_text: int, text_size: int);
+    fn crypto_aead_read(ctx: int, plain_text: int, arg_2: int, ad: int, ad_size: int, cipher_text: int, text_size: int) -> int;
+    fn crypto_blake2b(hash: int, hash_size: int, message: int, message_size: int);
+    fn crypto_blake2b_keyed(hash: int, hash_size: int, key: int, key_size: int, message: int, message_size: int);
+    fn crypto_blake2b_init(ctx: int, hash_size: int);
+    fn crypto_blake2b_keyed_init(ctx: int, hash_size: int, key: int, key_size: int);
+    fn crypto_blake2b_update(ctx: int, message: int, message_size: int);
+    fn crypto_blake2b_final(ctx: int, hash: int);
+    fn crypto_argon2(hash: int, hash_size: int, work_area: int, config: int, inputs: int, extras: int);
+    fn crypto_argon2_init(ctx: int, hash_size: int, work_area: int, config: int, inputs: int, extras: int);
+    fn crypto_argon2_segment(ctx: int, pass: int, slice: int, lane: int);
+    fn crypto_argon2_final(ctx: int, hash: int);
+    fn crypto_x25519_public_key(arg_0: int, arg_1: int);
+    fn crypto_x25519_public_key_small(arg_0: int, arg_1: int);
+    fn crypto_x25519(arg_0: int, arg_1: int, arg_2: int);
+    fn crypto_x25519_to_eddsa(arg_0: int, arg_1: int);
+    fn crypto_x25519_inverse(arg_0: int, arg_1: int, arg_2: int);
+    fn crypto_x25519_dirty_small(arg_0: int, arg_1: int);
+    fn crypto_x25519_dirty_fast(arg_0: int, arg_1: int);
+    fn crypto_eddsa_key_pair(arg_0: int, arg_1: int, arg_2: int);
+    fn crypto_eddsa_sign(arg_0: int, arg_1: int, message: int, message_size: int);
+    fn crypto_eddsa_check(arg_0: int, arg_1: int, message: int, message_size: int) -> int;
+    fn crypto_eddsa_to_x25519(arg_0: int, arg_1: int);
+    fn crypto_eddsa_trim_scalar(arg_0: int, arg_1: int);
+    fn crypto_eddsa_reduce(arg_0: int, arg_1: int);
+    fn crypto_eddsa_mul_add(arg_0: int, arg_1: int, arg_2: int, arg_3: int);
+    fn crypto_eddsa_scalarbase(arg_0: int, arg_1: int);
+    fn crypto_eddsa_check_equation(arg_0: int, arg_1: int, arg_2: int) -> int;
+    fn crypto_chacha20_h(arg_0: int, arg_1: int, arg_2: int);
+    fn crypto_chacha20_djb(cipher_text: int, plain_text: int, text_size: int, arg_3: int, arg_4: int, ctr: int) -> int;
+    fn crypto_chacha20_ietf(cipher_text: int, plain_text: int, text_size: int, arg_3: int, arg_4: int, ctr: int) -> int;
+}
+
+fn monocypher_binding_ready() -> int {
+    return 1;
+}

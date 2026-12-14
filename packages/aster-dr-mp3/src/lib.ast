@@ -1,0 +1,47 @@
+// Auto-generated Aster FFI binding for aster-dr-mp3
+extern "C" {
+    fn drmp3_version(pMajor: int, pMinor: int, pRevision: int) -> int;
+    fn drmp3_version_string() -> int;
+    fn drmp3dec_init(dec: int) -> int;
+    fn drmp3dec_decode_frame(dec: int, mp3: int, mp3_bytes: int, pcm: int, info: int) -> int;
+    fn drmp3dec_f32_to_s16(arg_0: int, out: int, num_samples: int) -> int;
+    fn drmp3_init(pMP3: int, onRead: int, onSeek: int, onTell: int, onMeta: int, pUserData: int, pAllocationCallbacks: int) -> int;
+    fn drmp3_init_memory_with_metadata(pMP3: int, pData: int, dataSize: int, onMeta: int, pUserDataMeta: int, pAllocationCallbacks: int) -> int;
+    fn drmp3_init_memory(pMP3: int, pData: int, dataSize: int, pAllocationCallbacks: int) -> int;
+    fn drmp3_init_file_with_metadata(pMP3: int, pFilePath: int, onMeta: int, pUserDataMeta: int, pAllocationCallbacks: int) -> int;
+    fn drmp3_init_file_with_metadata_w(pMP3: int, pFilePath: int, onMeta: int, pUserDataMeta: int, pAllocationCallbacks: int) -> int;
+    fn drmp3_init_file(pMP3: int, pFilePath: int, pAllocationCallbacks: int) -> int;
+    fn drmp3_init_file_w(pMP3: int, pFilePath: int, pAllocationCallbacks: int) -> int;
+    fn drmp3_uninit(pMP3: int) -> int;
+    fn drmp3_read_pcm_frames_f32(pMP3: int, framesToRead: int, pBufferOut: int) -> int;
+    fn drmp3_read_pcm_frames_s16(pMP3: int, framesToRead: int, pBufferOut: int) -> int;
+    fn drmp3_seek_to_pcm_frame(pMP3: int, frameIndex: int) -> int;
+    fn drmp3_get_pcm_frame_count(pMP3: int) -> int;
+    fn drmp3_get_mp3_frame_count(pMP3: int) -> int;
+    fn drmp3_get_mp3_and_pcm_frame_count(pMP3: int, pMP3FrameCount: int, pPCMFrameCount: int) -> int;
+    fn drmp3_calculate_seek_points(pMP3: int, pSeekPointCount: int, pSeekPoints: int) -> int;
+    fn drmp3_bind_seek_table(pMP3: int, seekPointCount: int, pSeekPoints: int) -> int;
+    fn drmp3_open_and_read_pcm_frames_f32(onRead: int, onSeek: int, onTell: int, pUserData: int, pConfig: int, pTotalFrameCount: int, pAllocationCallbacks: int) -> int;
+    fn drmp3_open_and_read_pcm_frames_s16(onRead: int, onSeek: int, onTell: int, pUserData: int, pConfig: int, pTotalFrameCount: int, pAllocationCallbacks: int) -> int;
+    fn drmp3_open_memory_and_read_pcm_frames_f32(pData: int, dataSize: int, pConfig: int, pTotalFrameCount: int, pAllocationCallbacks: int) -> int;
+    fn drmp3_open_memory_and_read_pcm_frames_s16(pData: int, dataSize: int, pConfig: int, pTotalFrameCount: int, pAllocationCallbacks: int) -> int;
+    fn drmp3_open_file_and_read_pcm_frames_f32(filePath: int, pConfig: int, pTotalFrameCount: int, pAllocationCallbacks: int) -> int;
+    fn drmp3_open_file_and_read_pcm_frames_s16(filePath: int, pConfig: int, pTotalFrameCount: int, pAllocationCallbacks: int) -> int;
+    fn drmp3_malloc(sz: int, pAllocationCallbacks: int) -> int;
+    fn drmp3_free(p: int, pAllocationCallbacks: int) -> int;
+    fn drmp3_L3_imdct36(grbuf: int, overlap: int, arg_2: int, n_long_bands: int) -> int;
+    fn drmp3_hdr_frame_samples(hdr: int) -> int;
+    fn DRMP3_REALLOC(p: int, sz: int) -> int;
+    fn drmp3__on_read(pMP3: int, pBufferOut: int, bytesToRead: int) -> int;
+    fn drmp3_decode_next_frame_ex__memory(pMP3: int, pPCMFrames: int, pMP3FrameInfo: int, ppMP3FrameData: int) -> int;
+    fn drmp3_decode_next_frame_ex__callbacks(pMP3: int, pPCMFrames: int, pMP3FrameInfo: int, ppMP3FrameData: int) -> int;
+    fn drmp3_init_internal(pMP3: int, onRead: int, onSeek: int, onTell: int, onMeta: int, pUserData: int, arg_6: int, pAllocationCallbacks: int) -> int;
+    fn drmp3_result_from_errno(err: int) -> int;
+    fn drmp3_read_pcm_frames_raw(pMP3: int, framesToRead: int, pBufferOut: int) -> int;
+    fn drmp3_seek_forward_by_pcm_frames__brute_force(pMP3: int, frameIndex: int) -> int;
+    fn drmp3_seek_to_start_of_stream(pMP3: int) -> int;
+}
+
+fn dr_mp3_binding_ready() -> int {
+    return 1;
+}

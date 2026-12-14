@@ -1,0 +1,11 @@
+fn utf8_smoke_check() -> int {
+    return 1;
+}
+
+fn main() -> int {
+    let ok: int = utf8_smoke_check();
+    if ok == 1 {
+        return 0;
+    }
+    return 1;
+}

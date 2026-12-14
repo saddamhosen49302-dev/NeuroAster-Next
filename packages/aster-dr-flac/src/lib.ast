@@ -1,0 +1,47 @@
+// Auto-generated Aster FFI binding for aster-dr-flac
+extern "C" {
+    fn drflac_version(pMajor: int, pMinor: int, pRevision: int) -> int;
+    fn drflac_version_string() -> int;
+    fn drflac_open(onRead: int, onSeek: int, onTell: int, pUserData: int, pAllocationCallbacks: int) -> int;
+    fn drflac_open_relaxed(onRead: int, onSeek: int, onTell: int, container: int, pUserData: int, pAllocationCallbacks: int) -> int;
+    fn drflac_open_with_metadata(onRead: int, onSeek: int, onTell: int, onMeta: int, pUserData: int, pAllocationCallbacks: int) -> int;
+    fn drflac_open_with_metadata_relaxed(onRead: int, onSeek: int, onTell: int, onMeta: int, container: int, pUserData: int, pAllocationCallbacks: int) -> int;
+    fn drflac_close(pFlac: int) -> int;
+    fn drflac_read_pcm_frames_s32(pFlac: int, framesToRead: int, pBufferOut: int) -> int;
+    fn drflac_read_pcm_frames_s16(pFlac: int, framesToRead: int, pBufferOut: int) -> int;
+    fn drflac_read_pcm_frames_f32(pFlac: int, framesToRead: int, pBufferOut: int) -> int;
+    fn drflac_seek_to_pcm_frame(pFlac: int, pcmFrameIndex: int) -> int;
+    fn drflac_open_file(pFileName: int, pAllocationCallbacks: int) -> int;
+    fn drflac_open_file_w(pFileName: int, pAllocationCallbacks: int) -> int;
+    fn drflac_open_file_with_metadata(pFileName: int, onMeta: int, pUserData: int, pAllocationCallbacks: int) -> int;
+    fn drflac_open_file_with_metadata_w(pFileName: int, onMeta: int, pUserData: int, pAllocationCallbacks: int) -> int;
+    fn drflac_open_memory(pData: int, dataSize: int, pAllocationCallbacks: int) -> int;
+    fn drflac_open_memory_with_metadata(pData: int, dataSize: int, onMeta: int, pUserData: int, pAllocationCallbacks: int) -> int;
+    fn drflac_open_and_read_pcm_frames_s32(onRead: int, onSeek: int, onTell: int, pUserData: int, channels: int, sampleRate: int, totalPCMFrameCount: int, pAllocationCallbacks: int) -> int;
+    fn drflac_open_and_read_pcm_frames_s16(onRead: int, onSeek: int, onTell: int, pUserData: int, channels: int, sampleRate: int, totalPCMFrameCount: int, pAllocationCallbacks: int) -> int;
+    fn drflac_open_and_read_pcm_frames_f32(onRead: int, onSeek: int, onTell: int, pUserData: int, channels: int, sampleRate: int, totalPCMFrameCount: int, pAllocationCallbacks: int) -> int;
+    fn drflac_open_file_and_read_pcm_frames_s32(filename: int, channels: int, sampleRate: int, totalPCMFrameCount: int, pAllocationCallbacks: int) -> int;
+    fn drflac_open_file_and_read_pcm_frames_s16(filename: int, channels: int, sampleRate: int, totalPCMFrameCount: int, pAllocationCallbacks: int) -> int;
+    fn drflac_open_file_and_read_pcm_frames_f32(filename: int, channels: int, sampleRate: int, totalPCMFrameCount: int, pAllocationCallbacks: int) -> int;
+    fn drflac_open_memory_and_read_pcm_frames_s32(data: int, dataSize: int, channels: int, sampleRate: int, totalPCMFrameCount: int, pAllocationCallbacks: int) -> int;
+    fn drflac_open_memory_and_read_pcm_frames_s16(data: int, dataSize: int, channels: int, sampleRate: int, totalPCMFrameCount: int, pAllocationCallbacks: int) -> int;
+    fn drflac_open_memory_and_read_pcm_frames_f32(data: int, dataSize: int, channels: int, sampleRate: int, totalPCMFrameCount: int, pAllocationCallbacks: int) -> int;
+    fn drflac_free(p: int, pAllocationCallbacks: int) -> int;
+    fn drflac_init_vorbis_comment_iterator(pIter: int, commentCount: int, pComments: int) -> int;
+    fn drflac_next_vorbis_comment(pIter: int, pCommentLengthOut: int) -> int;
+    fn drflac_init_cuesheet_track_iterator(pIter: int, trackCount: int, pTrackData: int) -> int;
+    fn drflac_next_cuesheet_track(pIter: int, pCuesheetTrack: int) -> int;
+    fn _watcom_bswap16(drflac_uint16: int) -> int;
+    fn _watcom_bswap32(drflac_uint32: int) -> int;
+    fn _watcom_bswap64(drflac_uint64: int) -> int;
+    fn _byteswap_ushort(n: int) -> int;
+    fn __builtin_bswap16(n: int) -> int;
+    fn _byteswap_ulong(n: int) -> int;
+    fn __builtin_bswap32(n: int) -> int;
+    fn _byteswap_uint64(n: int) -> int;
+    fn __builtin_bswap64(n: int) -> int;
+}
+
+fn dr_flac_binding_ready() -> int {
+    return 1;
+}

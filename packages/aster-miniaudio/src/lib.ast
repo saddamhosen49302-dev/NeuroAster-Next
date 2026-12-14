@@ -1,0 +1,48 @@
+// Auto-generated Aster FFI binding for aster-miniaudio
+extern "C" {
+    fn ma_version(pMajor: int, pMinor: int, pRevision: int) -> int;
+    fn ma_version_string() -> int;
+    fn ma_log_callback_init(onLog: int, pUserData: int) -> int;
+    fn ma_log_init(pAllocationCallbacks: int, pLog: int) -> int;
+    fn ma_log_uninit(pLog: int) -> int;
+    fn ma_log_register_callback(pLog: int, callback: int) -> int;
+    fn ma_log_unregister_callback(pLog: int, callback: int) -> int;
+    fn ma_log_post(pLog: int, level: int, pMessage: int) -> int;
+    fn ma_log_postv(pLog: int, level: int, pFormat: int, args: int) -> int;
+    fn ma_biquad_config_init(format: int, channels: int, b0: float, b1: float, b2: float, a0: float, a1: float, a2: float) -> int;
+    fn ma_biquad_get_heap_size(pConfig: int, pHeapSizeInBytes: int) -> int;
+    fn ma_biquad_init_preallocated(pConfig: int, pHeap: int, pBQ: int) -> int;
+    fn ma_biquad_init(pConfig: int, pAllocationCallbacks: int, pBQ: int) -> int;
+    fn ma_biquad_uninit(pBQ: int, pAllocationCallbacks: int) -> int;
+    fn ma_biquad_reinit(pConfig: int, pBQ: int) -> int;
+    fn ma_biquad_clear_cache(pBQ: int) -> int;
+    fn ma_biquad_process_pcm_frames(pBQ: int, pFramesOut: int, pFramesIn: int, frameCount: int) -> int;
+    fn ma_biquad_get_latency(pBQ: int) -> int;
+    fn ma_lpf1_config_init(format: int, channels: int, sampleRate: int, cutoffFrequency: float) -> int;
+    fn ma_lpf2_config_init(format: int, channels: int, sampleRate: int, cutoffFrequency: float, q: float) -> int;
+    fn ma_lpf1_get_heap_size(pConfig: int, pHeapSizeInBytes: int) -> int;
+    fn ma_lpf1_init_preallocated(pConfig: int, pHeap: int, pLPF: int) -> int;
+    fn ma_lpf1_init(pConfig: int, pAllocationCallbacks: int, pLPF: int) -> int;
+    fn ma_lpf1_uninit(pLPF: int, pAllocationCallbacks: int) -> int;
+    fn ma_lpf1_reinit(pConfig: int, pLPF: int) -> int;
+    fn ma_lpf1_clear_cache(pLPF: int) -> int;
+    fn ma_lpf1_process_pcm_frames(pLPF: int, pFramesOut: int, pFramesIn: int, frameCount: int) -> int;
+    fn ma_lpf1_get_latency(pLPF: int) -> int;
+    fn ma_lpf2_get_heap_size(pConfig: int, pHeapSizeInBytes: int) -> int;
+    fn ma_lpf2_init_preallocated(pConfig: int, pHeap: int, pHPF: int) -> int;
+    fn ma_lpf2_init(pConfig: int, pAllocationCallbacks: int, pLPF: int) -> int;
+    fn ma_lpf2_uninit(pLPF: int, pAllocationCallbacks: int) -> int;
+    fn ma_lpf2_reinit(pConfig: int, pLPF: int) -> int;
+    fn ma_lpf2_clear_cache(pLPF: int) -> int;
+    fn ma_lpf2_process_pcm_frames(pLPF: int, pFramesOut: int, pFramesIn: int, frameCount: int) -> int;
+    fn ma_lpf2_get_latency(pLPF: int) -> int;
+    fn ma_lpf_config_init(format: int, channels: int, sampleRate: int, cutoffFrequency: float, order: int) -> int;
+    fn ma_lpf_get_heap_size(pConfig: int, pHeapSizeInBytes: int) -> int;
+    fn ma_lpf_init_preallocated(pConfig: int, pHeap: int, pLPF: int) -> int;
+    fn ma_lpf_init(pConfig: int, pAllocationCallbacks: int, pLPF: int) -> int;
+}
+
+
+fn miniaudio_binding_ready() -> int {
+    return 1;
+}

@@ -1,0 +1,28 @@
+// Auto-generated Aster FFI binding for aster-miniz
+extern "C" {
+    fn mz_free(p: int) -> int;
+    fn mz_adler32(adler: int, ptr: int, buf_len: int) -> int;
+    fn mz_crc32(crc: int, ptr: int, buf_len: int) -> int;
+    fn mz_deflateInit(pStream: int, level: int) -> int;
+    fn mz_deflateInit2(pStream: int, level: int, method: int, window_bits: int, mem_level: int, strategy: int) -> int;
+    fn mz_deflateReset(pStream: int) -> int;
+    fn mz_deflate(pStream: int, flush: int) -> int;
+    fn mz_deflateEnd(pStream: int) -> int;
+    fn mz_deflateBound(pStream: int, source_len: int) -> int;
+    fn mz_compress(pDest: int, pDest_len: int, pSource: int, source_len: int) -> int;
+    fn mz_compress2(pDest: int, pDest_len: int, pSource: int, source_len: int, level: int) -> int;
+    fn mz_compressBound(source_len: int) -> int;
+    fn mz_inflateInit(pStream: int) -> int;
+    fn mz_inflateInit2(pStream: int, window_bits: int) -> int;
+    fn mz_inflateReset(pStream: int) -> int;
+    fn mz_inflate(pStream: int, flush: int) -> int;
+    fn mz_inflateEnd(pStream: int) -> int;
+    fn mz_uncompress(pDest: int, pDest_len: int, pSource: int, source_len: int) -> int;
+    fn mz_uncompress2(pDest: int, pDest_len: int, pSource: int, pSource_len: int) -> int;
+    fn mz_error(err: int) -> int;
+}
+
+
+fn miniz_binding_ready() -> int {
+    return 1;
+}

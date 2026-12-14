@@ -1,0 +1,48 @@
+// Auto-generated Aster FFI binding for aster-stb-image
+extern "C" {
+    fn stbi_convert_wchar_to_utf8(buffer: int, bufferlen: int, input_buf: int) -> int;
+    fn stbi_hdr_to_ldr_gamma(gamma: float) -> int;
+    fn stbi_hdr_to_ldr_scale(scale: float) -> int;
+    fn stbi_ldr_to_hdr_gamma(gamma: float) -> int;
+    fn stbi_ldr_to_hdr_scale(scale: float) -> int;
+    fn stbi_is_hdr_from_callbacks(clbk: int, user: int) -> int;
+    fn stbi_is_hdr_from_memory(buffer: int, len: int) -> int;
+    fn stbi_is_hdr(filename: int) -> int;
+    fn stbi_is_hdr_from_file(f: int) -> int;
+    fn stbi_image_free(retval_from_stbi_load: int) -> int;
+    fn stbi_info2_from_memory(buffer: int, len: int) -> int;
+    fn stbi_info2_from_callbacks(clbk: int, user: int) -> int;
+    fn stbi_info2(filename: int) -> int;
+    fn stbi_info2_from_file(f: int) -> int;
+    fn stbi_info_from_memory(buffer: int, len: int, x: int, y: int, comp: int) -> int;
+    fn stbi_info_from_callbacks(clbk: int, user: int, x: int, y: int, comp: int) -> int;
+    fn stbi_is_16_bit_from_memory(buffer: int, len: int) -> int;
+    fn stbi_is_16_bit_from_callbacks(clbk: int, user: int) -> int;
+    fn stbi_info(filename: int, x: int, y: int, comp: int) -> int;
+    fn stbi_info_from_file(f: int, x: int, y: int, comp: int) -> int;
+    fn stbi_is_16_bit(filename: int) -> int;
+    fn stbi_is_16_bit_from_file(f: int) -> int;
+    fn stbi_set_unpremultiply_on_load(flag_true_if_should_unpremultiply: int) -> int;
+    fn stbi_convert_iphone_png_to_rgb(flag_true_if_should_convert: int) -> int;
+    fn stbi_set_flip_vertically_on_load(flag_true_if_should_flip: int) -> int;
+    fn stbi_set_unpremultiply_on_load_thread(flag_true_if_should_unpremultiply: int) -> int;
+    fn stbi_convert_iphone_png_to_rgb_thread(flag_true_if_should_convert: int) -> int;
+    fn stbi_set_flip_vertically_on_load_thread(flag_true_if_should_flip: int) -> int;
+    fn stbi_zlib_decode_buffer(obuffer: int, olen: int, ibuffer: int, ilen: int) -> int;
+    fn stbi_zlib_decode_noheader_buffer(obuffer: int, olen: int, ibuffer: int, ilen: int) -> int;
+    fn stbi__refill_buffer(s: int) -> int;
+    fn stbi__jpeg_test(s: int) -> int;
+    fn stbi__jpeg_info(s: int, res: int) -> int;
+    fn stbi__png_test(s: int) -> int;
+    fn stbi__png_info(s: int, res: int) -> int;
+    fn stbi__bmp_test(s: int) -> int;
+    fn stbi__bmp_info(s: int, res: int) -> int;
+    fn stbi__tga_test(s: int) -> int;
+    fn stbi__tga_info(s: int, res: int) -> int;
+    fn stbi__psd_test(s: int) -> int;
+}
+
+
+fn stb_image_binding_ready() -> int {
+    return 1;
+}

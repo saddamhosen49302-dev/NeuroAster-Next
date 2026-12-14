@@ -1,0 +1,11 @@
+// Auto-generated Aster FFI binding for aster-cglm
+extern "C" {
+    fn glm_vec3_dot(v: int, arg_1: int) -> int;
+    fn glm_vec3_hadd(t: int) -> int;
+    fn glm_vec3_max(t: int) -> int;
+    fn acosf(dot: int) -> int;
+}
+
+fn cglm_binding_ready() -> int {
+    return 1;
+}

@@ -1,0 +1,16 @@
+// Auto-generated Aster FFI binding for aster-aes
+extern "C" {
+    fn AES_init_ctx(ctx: int, key: int);
+    fn AES_init_ctx_iv(ctx: int, key: int, iv: int);
+    fn AES_ctx_set_iv(ctx: int, iv: int);
+    fn AES_ECB_encrypt(ctx: int, buf: int);
+    fn AES_ECB_decrypt(ctx: int, buf: int);
+    fn AES_CBC_encrypt_buffer(ctx: int, buf: int, length: int);
+    fn AES_CBC_decrypt_buffer(ctx: int, buf: int, length: int);
+    fn AES_CTR_xcrypt_buffer(ctx: int, buf: int, length: int);
+}
+
+
+fn aes_binding_ready() -> int {
+    return 1;
+}

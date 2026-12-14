@@ -1,0 +1,8 @@
+[package]
+name = "aster-dr-mp3"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for dr-mp3"
+
+[native]
+header = "native/dr_mp3.h"

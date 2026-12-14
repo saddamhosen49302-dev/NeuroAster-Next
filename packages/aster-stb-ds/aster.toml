@@ -1,0 +1,8 @@
+[package]
+name = "aster-stb-ds"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for stb-ds"
+
+[native]
+header = "native/stb_ds.h"

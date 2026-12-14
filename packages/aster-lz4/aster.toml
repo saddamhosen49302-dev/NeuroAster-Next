@@ -1,0 +1,8 @@
+[package]
+name = "aster-lz4"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for lz4"
+
+[native]
+header = "native/lz4.h"

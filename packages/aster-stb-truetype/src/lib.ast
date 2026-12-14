@@ -1,0 +1,47 @@
+// Auto-generated Aster FFI binding for aster-stb-truetype
+extern "C" {
+    fn stbtt_BakeFontBitmap(data: int, offset: int, pixel_height: float, pixels: int, pw: int, ph: int, first_char: int, num_chars: int, chardata: int) -> int;
+    fn stbtt_GetBakedQuad(chardata: int, pw: int, ph: int, char_index: int, xpos: int, ypos: int, q: int, opengl_fillrule: int) -> int;
+    fn stbtt_GetScaledFontVMetrics(fontdata: int, index: int, size: float, ascent: int, descent: int, lineGap: int) -> int;
+    fn stbtt_PackBegin(spc: int, pixels: int, width: int, height: int, stride_in_bytes: int, padding: int, alloc_context: int) -> int;
+    fn stbtt_PackEnd(spc: int) -> int;
+    fn stbtt_PackFontRange(spc: int, fontdata: int, font_index: int, font_size: float, first_unicode_char_in_range: int, num_chars_in_range: int, chardata_for_range: int) -> int;
+    fn stbtt_PackFontRanges(spc: int, fontdata: int, font_index: int, ranges: int, num_ranges: int) -> int;
+    fn stbtt_PackSetOversampling(spc: int, h_oversample: int, v_oversample: int) -> int;
+    fn stbtt_PackSetSkipMissingCodepoints(spc: int, skip: int) -> int;
+    fn stbtt_GetPackedQuad(chardata: int, pw: int, ph: int, char_index: int, xpos: int, ypos: int, q: int, align_to_integer: int) -> int;
+    fn stbtt_PackFontRangesGatherRects(spc: int, info: int, ranges: int, num_ranges: int, rects: int) -> int;
+    fn stbtt_PackFontRangesPackRects(spc: int, rects: int, num_rects: int) -> int;
+    fn stbtt_PackFontRangesRenderIntoRects(spc: int, info: int, ranges: int, num_ranges: int, rects: int) -> int;
+    fn stbtt_GetNumberOfFonts(data: int) -> int;
+    fn stbtt_GetFontOffsetForIndex(data: int, index: int) -> int;
+    fn stbtt_InitFont(info: int, data: int, offset: int) -> int;
+    fn stbtt_FindGlyphIndex(info: int, unicode_codepoint: int) -> int;
+    fn stbtt_ScaleForPixelHeight(info: int, pixels: float) -> int;
+    fn stbtt_ScaleForPixelWidth(info: int, pixels: float) -> int;
+    fn stbtt_ScaleForMappingEmToPixels(info: int, pixels: float) -> int;
+    fn stbtt_GetFontVMetrics(info: int, ascent: int, descent: int, lineGap: int) -> int;
+    fn stbtt_GetFontHMetrics(info: int, vertTypoAscender: int, vertTypoDescender: int, vertTypoLineGap: int) -> int;
+    fn stbtt_GetFontVMetricsOS2(info: int, typoAscent: int, typoDescent: int, typoLineGap: int) -> int;
+    fn stbtt_GetFontBoundingBox(info: int, x0: int, y0: int, x1: int, y1: int) -> int;
+    fn stbtt_GetFontUnderlineMetrics(info: int, position: int, thickness: int) -> int;
+    fn stbtt_GetCodepointHMetrics(info: int, codepoint: int, advanceWidth: int, leftSideBearing: int) -> int;
+    fn stbtt_GetCodepointKernAdvance(info: int, ch1: int, ch2: int) -> int;
+    fn stbtt_GetCodepointBox(info: int, codepoint: int, x0: int, y0: int, x1: int, y1: int) -> int;
+    fn stbtt_GetGlyphHMetrics(info: int, glyph_index: int, advanceWidth: int, leftSideBearing: int) -> int;
+    fn stbtt_GetGlyphVMetrics(info: int, glyph_index: int, advanceHeight: int, topSideBearing: int) -> int;
+    fn stbtt_GetGlyphKernAdvance(info: int, glyph1: int, glyph2: int) -> int;
+    fn stbtt_GetGlyphBox(info: int, glyph_index: int, x0: int, y0: int, x1: int, y1: int) -> int;
+    fn stbtt_GetKerningTableLength(info: int) -> int;
+    fn stbtt_GetKerningTable(info: int, table: int, table_length: int) -> int;
+    fn stbtt_IsGlyphEmpty(info: int, glyph_index: int) -> int;
+    fn stbtt_GetCodepointShape(info: int, unicode_codepoint: int, vertices: int) -> int;
+    fn stbtt_GetGlyphShape(info: int, glyph_index: int, vertices: int) -> int;
+    fn stbtt_FreeShape(info: int, vertices: int) -> int;
+    fn stbtt_GetCodepointSVG(info: int, unicode_codepoint: int, svg: int) -> int;
+    fn stbtt_GetGlyphSVG(info: int, gl: int, svg: int) -> int;
+}
+
+fn stb_truetype_binding_ready() -> int {
+    return 1;
+}

@@ -1,0 +1,8 @@
+[package]
+name = "aster-sha256"
+version = "0.1.0"
+edition = "2026"
+description = "Auto-generated Aster FFI bindings for sha256"
+
+[native]
+header = "native/sha256.h"
