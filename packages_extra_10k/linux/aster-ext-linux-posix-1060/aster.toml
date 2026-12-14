@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-linux-posix-1060"
+version = "0.1.0"
+target = "linux"
+domain = "posix"

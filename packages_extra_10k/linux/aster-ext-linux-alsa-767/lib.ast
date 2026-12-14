@@ -1,0 +1,4 @@
+﻿fn ext_fn_767(x: int) -> int {
+    return x + 767;
+}
+

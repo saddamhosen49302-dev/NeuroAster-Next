@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-linux-drm-1296"
+version = "0.1.0"
+target = "linux"
+domain = "drm"

@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-linux-ipc-848"
+version = "0.1.0"
+target = "linux"
+domain = "ipc"

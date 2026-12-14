@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-linux-proc-575"
+version = "0.1.0"
+target = "linux"
+domain = "proc"

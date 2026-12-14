@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-linux-fs-1944"
+version = "0.1.0"
+target = "linux"
+domain = "fs"

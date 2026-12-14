@@ -1,0 +1,5 @@
+﻿[package]
+name = "aster-ext-linux-alsa-1097"
+version = "0.1.0"
+target = "linux"
+domain = "alsa"
