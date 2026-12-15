@@ -18,3 +18,33 @@
 
 ## License
 Copyright © 2026 Saddam Hosen. All rights reserved.
+
+## 🛡️ Static Safety, Type System & Rust Comparison
+
+**NeuroAster-Next (Aster)** combines Rust-inspired compile-time memory and concurrency guarantees with hardware-level static verification and native AI tensor types—backed by a Git-verified registry of **20,250 packages** (10,150 core + 10,100 multi-system) and **30,400 .ast library modules**.
+
+### 🔍 Compiler Verification Pipeline (compiler/src/)
+
+* **Semantic Type System (sema/types.rs & sema/checker.rs):** Statically checks primitives (int, loat, 32, ool, char), move-semantics types (string, struct, enum), references (&T), generics with variance, and first-class Tensor<elem, shape> and NeuralModule types.
+* **CFG-Based NLL Borrow Checker (
+ll_borrow_checker.rs):** Performs control-flow liveness analysis, active loan propagation across basic blocks, disjoint struct field borrows (Place projections), outlives region checks, and dangling-reference prevention without garbage collection.
+* **Partial Move & Branch State Tracking (sema/context.rs):** Tracks Owned, Moved, and MaybeMoved states across nested struct projections, conditional branches, loops, and closure captures.
+* **Thread Safety (sema/thread_safety.rs):** Statically enforces Send and Sync rules across threads, blocking non-thread-safe interior mutability (RefCell) and raw pointers from crossing thread boundaries while certifying Tensor and NeuralModule safety.
+* **Compile-Time Stack & Hardware Safety (static_safety.rs):** Verifies static array index bounds (E0901, E0902), enforces worst-case call-graph stack byte budgets (E0903, e.g., 128-byte limits on Intel 8085 or constrained MCUs), and forbids unbounded recursion on bare-metal targets (E0904).
+
+---
+
+### ⚖️ NeuroAster-Next (Aster) vs. Rust
+
+| Capability | NeuroAster-Next (Aster) | Rust (ustc) |
+| :--- | :--- | :--- |
+| **Memory & Borrow Safety** | **CFG-based NLL Borrow Checker + RAII + Outlives Regions** (
+ll_borrow_checker.rs) | **MIR NLL / Polonius Borrow Checker + RAII + Lifetimes** |
+| **Thread Concurrency Safety** | **Static Send / Sync Checker** (sema/thread_safety.rs) | **Static Send / Sync Auto-Traits** |
+| **Compile-Time Stack & Recursion Proof** | **Built-in Call-Graph Stack Byte Budget & Recursion Guard** (static_safety.rs) | Not built into ustc (requires external tools/runtime guards) |
+| **First-Class AI & Tensor Types** | **Native Tensor<elem, shape> & NeuralModule in SemTy** | Via external crates (urn, candle, 
+darray) |
+| **Verified Ecosystem Registry** | **20,250 Verified Packages & 30,400 .ast Files** (OS, Mobile, MCU, AI) | **150,000+ Community Crates** on crates.io |
+| **Compilation Backends (12 Targets)** | host, linux, linux-arm64, ndroid, ndroid-apk, wasm, stm32f4, vr, are (RP2040/RP2350/RISC-V/PIC32/8085), plc-st, erilog, llvm | LLVM-based CPU/OS/WASM/ARM/RISC-V targets (no native 8085, PIC, PLC-ST, or Verilog RTL) |
+| **Type System Depth** | Streamlined systems, AI & hardware types (SemTy + Generics) | Full trait system, HRTBs, sync/wait state machines & proc macros |
+| **Native Bilingual Syntax** | **English & বাংলা (Bangla)** dual-keyword support | English keywords only |
