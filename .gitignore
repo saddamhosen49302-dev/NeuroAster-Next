@@ -217,3 +217,8 @@ packages_win_lnx_and_stm_20k/
 registry/index.json
 registry/by_backend/
 
+
+# aster_registry_web build artifacts & logs
+aster_registry_web/target/
+aster_registry_web/*.log
+
