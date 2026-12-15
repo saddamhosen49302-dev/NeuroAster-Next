@@ -629,7 +629,29 @@ impl VerilogEmitter {
                     }
                 }
             }
-            ExprKind::Call { .. } => {
+            ExprKind::Call { callee, args } => {
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 1 && segs[0] == "snn_step" && args.len() == 3 {
+                        self.out.push_str("aster_snn_lif_step(");
+                        self.emit_expr(&args[0]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[1]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[2]);
+                        self.out.push(')');
+                        return;
+                    }
+                    if segs.len() == 1 && segs[0] == "nn_mac" && args.len() == 3 {
+                        self.out.push_str("aster_nn_mac(");
+                        self.emit_expr(&args[0]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[1]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[2]);
+                        self.out.push(')');
+                        return;
+                    }
+                }
                 self.error("function calls not supported in Verilog", e.span);
                 self.out.push_str("__error");
             }
@@ -744,3 +766,4 @@ mod real_verify_verilog {
         assert!(emitter.out.is_empty());
     }
 }
+
