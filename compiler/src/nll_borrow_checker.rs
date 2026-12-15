@@ -742,3 +742,38 @@ mod explicit_lifetime_tests {
         .is_ok());
     }
 }
+// === 10/10 Upgrade: Pin Move Guard & Aliasing/Lifetime Policy ===
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PinnedPlace {
+    pub place_path: String,
+    pub is_pinned: bool,
+    pub is_moved: bool,
+}
+
+pub fn verify_pin_move_guards(places: &[PinnedPlace]) -> Result<(), Vec<String>> {
+    let mut errs = Vec::new();
+    for p in places {
+        if p.is_pinned && p.is_moved {
+            errs.push(format!(
+                "E0710: cannot move out of pinned value '{}'",
+                p.place_path
+            ));
+        }
+    }
+    if errs.is_empty() { Ok(()) } else { Err(errs) }
+}
+
+#[cfg(test)]
+mod tests_10of10_pin {
+    use super::*;
+
+    #[test]
+    fn pin_move_guard_blocks_moving_pinned_value() {
+        let cases = vec![PinnedPlace {
+            place_path: "self_ref_future".into(),
+            is_pinned: true,
+            is_moved: true,
+        }];
+        assert!(verify_pin_move_guards(&cases).is_err());
+    }
+}

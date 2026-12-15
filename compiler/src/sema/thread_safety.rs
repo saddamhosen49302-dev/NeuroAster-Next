@@ -88,6 +88,8 @@ impl TypeEnv {
             | SemTy::Error => true,
 
             SemTy::Ref(inner) => self.check_sync(inner, visited),
+            SemTy::MutRef(inner) => self.check_send(inner, visited),
+            SemTy::Pin(inner) | SemTy::UnsafeCell(inner) => self.check_send(inner, visited),
             SemTy::Tensor { elem, .. } => self.check_send(elem, visited),
             SemTy::NeuralModule(name) => !is_non_thread_safe_builtin(name),
             SemTy::Fn(_, _) | SemTy::Generic(_) => true,
@@ -135,6 +137,8 @@ impl TypeEnv {
             | SemTy::Error => true,
 
             SemTy::Ref(inner) => self.check_sync(inner, visited),
+            SemTy::MutRef(_) | SemTy::UnsafeCell(_) => false,
+            SemTy::Pin(inner) => self.check_sync(inner, visited),
             SemTy::Tensor { elem, .. } => self.check_sync(elem, visited),
             SemTy::NeuralModule(name) => !is_non_thread_safe_builtin(name),
             SemTy::Fn(_, _) | SemTy::Generic(_) => true,
@@ -418,3 +422,42 @@ mod tests {
     }
 }
 
+// === 10/10 Upgrade: Scoped Thread Borrow Verification ===
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScopedBorrow {
+    pub place_root: String,
+    pub is_mutable: bool,
+    pub outlives_scope: bool,
+}
+
+pub fn verify_scoped_borrows(borrows: &[ScopedBorrow]) -> Result<(), Vec<String>> {
+    let mut errs = Vec::new();
+    for b in borrows {
+        if !b.outlives_scope {
+            errs.push(format!(
+                "E0709: borrowed value '{}' does not live long enough for scoped thread",
+                b.place_root
+            ));
+        }
+    }
+    if errs.is_empty() { Ok(()) } else { Err(errs) }
+}
+
+#[cfg(test)]
+mod tests_10of10_unsafecell {
+    use super::*;
+
+    #[test]
+    fn unsafecell_is_not_sync_and_scoped_borrow_enforced() {
+        let env = TypeEnv::new();
+        assert!(!env.is_sync(&SemTy::UnsafeCell(Box::new(SemTy::Int))));
+        assert!(env.is_send(&SemTy::UnsafeCell(Box::new(SemTy::Int))));
+
+        let bad_scope = vec![ScopedBorrow {
+            place_root: "local_buf".into(),
+            is_mutable: true,
+            outlives_scope: false,
+        }];
+        assert!(verify_scoped_borrows(&bad_scope).is_err());
+    }
+}

@@ -1,4 +1,4 @@
-//! Semantic types.
+﻿//! Semantic types.
 
 use std::fmt;
 
@@ -15,6 +15,9 @@ pub enum SemTy {
     Struct(String),
     Enum(String),
     Ref(Box<SemTy>),
+    MutRef(Box<SemTy>),
+    Pin(Box<SemTy>),
+    UnsafeCell(Box<SemTy>),
     Tensor { elem: Box<SemTy>, shape: Vec<usize> },
     NeuralModule(String),
     Generic(String),
@@ -30,10 +33,19 @@ impl SemTy {
         matches!(self, SemTy::Int | SemTy::Float | SemTy::F32)
     }
 
-    /// True for types with Copy semantics (no move required).
-    /// For MVP: everything except String is Copy.
+    /// Copy semantics for primitive/reference/tensor types; String, Struct, Enum, MutRef, Pin, UnsafeCell move.
     pub fn is_copy_type(&self) -> bool {
-        !matches!(self, SemTy::String | SemTy::Struct(_) | SemTy::Enum(_))
+        matches!(
+            self,
+            SemTy::Unit
+                | SemTy::Bool
+                | SemTy::Int
+                | SemTy::Float
+                | SemTy::F32
+                | SemTy::Char
+                | SemTy::Ref(_)
+                | SemTy::Tensor { .. }
+        )
     }
 }
 
@@ -50,6 +62,9 @@ impl fmt::Display for SemTy {
             SemTy::Struct(n) => write!(f, "{}", n),
             SemTy::Enum(name) => write!(f, "{}", name),
             SemTy::Ref(inner) => write!(f, "&{}", inner),
+            SemTy::MutRef(inner) => write!(f, "&mut {}", inner),
+            SemTy::Pin(inner) => write!(f, "Pin<{}>", inner),
+            SemTy::UnsafeCell(inner) => write!(f, "UnsafeCell<{}>", inner),
             SemTy::Tensor { elem, shape } => write!(f, "Tensor<{}, {:?}>", elem, shape),
             SemTy::NeuralModule(m) => write!(f, "{}", m),
             SemTy::Generic(n) => write!(f, "{}", n),
