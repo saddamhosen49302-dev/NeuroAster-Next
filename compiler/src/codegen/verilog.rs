@@ -734,3 +734,13 @@ fn verilog_binop(op: BinOp) -> &'static str {
         BinOp::Shl => "<<", BinOp::Shr => ">>",
     }
 }
+#[cfg(test)]
+mod real_verify_verilog {
+    use super::*;
+    #[test]
+    fn verilog_emitter_initializes_clean_state() {
+        let emitter = VerilogEmitter::new();
+        assert!(emitter.errors.is_empty());
+        assert!(emitter.out.is_empty());
+    }
+}

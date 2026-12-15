@@ -100,3 +100,13 @@ fn which(name: &str) -> Option<PathBuf> {
     }
     None
 }
+#[cfg(test)]
+mod real_verify_avr_compile {
+    use super::*;
+    #[test]
+    fn mcu_to_fqbn_maps_known_boards_and_rejects_unknown() {
+        assert_eq!(mcu_to_fqbn("uno").unwrap(), "arduino:avr:uno");
+        assert_eq!(mcu_to_fqbn("nano").unwrap(), "arduino:avr:nano");
+        assert!(mcu_to_fqbn("unknown_mcu_xyz").is_err());
+    }
+}

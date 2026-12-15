@@ -5,7 +5,59 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+fn has_balanced_parens(src: &str) -> bool {
+    let mut depth: i32 = 0;
+    let mut in_string = false;
+    let mut escape = false;
+    let mut line_comment = false;
+    let mut chars = src.chars().peekable();
+
+    while let Some(ch) = chars.next() {
+        if line_comment {
+            if ch == '\n' {
+                line_comment = false;
+            }
+            continue;
+        }
+        if in_string {
+            if escape {
+                escape = false;
+            } else if ch == '\\' {
+                escape = true;
+            } else if ch == '"' {
+                in_string = false;
+            }
+            continue;
+        }
+        if ch == ';' && chars.peek() == Some(&';') {
+            line_comment = true;
+            chars.next();
+            continue;
+        }
+        match ch {
+            '"' => in_string = true,
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth < 0 {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    }
+    !in_string && depth == 0
+}
+
 pub fn wat_to_wasm(wat_src: &str, wasm_out: &Path) -> Result<(), String> {
+    let trimmed = wat_src.trim();
+    if trimmed.is_empty() || !trimmed.starts_with('(') || !trimmed.contains("module") {
+        return Err("invalid WAT source: expected a (module ...) S-expression".into());
+    }
+    if !has_balanced_parens(trimmed) {
+        return Err("invalid WAT source: unbalanced parentheses".into());
+    }
+
     if which("wat2wasm").is_none() {
         return Err(
             "wat2wasm not found in PATH\n  \
@@ -51,4 +103,17 @@ fn which(name: &str) -> Option<PathBuf> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod real_verify_wasm_compile {
+    use super::*;
+    #[test]
+    fn wat_to_wasm_returns_descriptive_err_when_tool_missing() {
+        let out = std::env::temp_dir().join("aster_test_out.wasm");
+        let res = wat_to_wasm("(module)", &out);
+        if which("wat2wasm").is_none() {
+            assert!(res.is_err());
+        }
+    }
 }

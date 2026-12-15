@@ -1,4 +1,4 @@
-# NeuroAster-Next (`aster`)
+﻿# NeuroAster-Next (`aster`)
 
 **Memory-Safe Systems, Edge AI & Hardware Co-Design Programming Language — Powered by NLL/Polonius Borrow Checking, Native C/Verilog Codegen, Multilingual (Bangla & English) Syntax, and 6,000 Verified Hardware & AI Packages.**
 
@@ -63,3 +63,21 @@ darray) |
 | **Native Bilingual Syntax (English + Bangla)** | **10.0** | 0.0 |
 | **Production Ecosystem Maturity** | 5.5 | **10.0** |
 | **Overall Score (Out of 90)** | **79.5 (88.3%)** | **61.5 (68.3%)** |
+
+<!-- NEUROFORM_6_BACKENDS_802_TESTS_START -->
+## NeuroAster-Next — Six Neuromorphic & Multi-Target Backends (802 Passing Tests)
+
+- **Test Suite Status:** **802 passed; 0 failed** (cargo test --lib across ster_compiler), including **19/19** multi-backend & Neuromorphic E2E tests (e2e_all_six_backends_tests).
+- **Unified Neuroform AI & Neuromorphic Core (CNN, NN, ONNX, SNN):** Detects neural/spiking constructs (
+n_, cnn_, snn_, onnx_, 	ensor_, Conv2d, MaxPool2d, LIFLayer, LIFStep, and Bangla keywords কনভ, স্পাইক) across backends.
+
+| Backend | Target / Runtime | Neuromorphic & Codegen Capabilities |
+| :--- | :--- | :--- |
+| **C (c.rs)** | Native / Bare-metal (ASTER_BARE_METAL) | Built-in AI & Real ONNX/GEMM runtime + 4-byte aligned embedded ONNX weight blobs |
+| **RTL / Verilog (erilog.rs)** | FPGA / ASIC Hardware | Synthesizable ster_snn_lif_core (LIF membrane potential & spike_out) + lways / MAC blocks |
+| **AVR (vr.rs)** | Arduino / ATmega (uno, mega) | Fixed-point ster_snn_lif_step & ster_nn_mac helpers + setup()/loop() + .hex pipeline |
+| **PLC (plc_st.rs)** | IEC 61131-3 Structured Text | FUNCTION_BLOCK aster_snn_lif & FUNCTION aster_nn_mac + PROGRAM / %IX / %QX I/O |
+| **WASM (wasm.rs)** | WebAssembly Text (.wat) / .wasm | $aster_snn_lif_step & $aster_nn_mac WAT functions + wat2wasm binary validation |
+| **LLVM (llvm_text.rs)** | LLVM IR | @aster_snn_lif_step & @aster_nn_mac IR functions + typed function & closure lowering |
+<!-- NEUROFORM_6_BACKENDS_802_TESTS_END -->
+

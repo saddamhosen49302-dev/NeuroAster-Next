@@ -1,4 +1,4 @@
-//! LLVM IR text generation (step 5 + capturing HRTB closures).
+﻿//! LLVM IR text generation (step 5 + capturing HRTB closures).
 
 use crate::ast::{BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, UnOp};
 use crate::diagnostics::Diagnostic;
@@ -328,6 +328,32 @@ impl LlvmEmitter {
     fn emit_file(&mut self, file: &File) {
         writeln!(self.out, "; ModuleID = 'aster'").ok();
         writeln!(self.out, "source_filename = \"aster\"").ok();
+        let dbg_ast = format!("{:?}", file);
+        let uses_ai = dbg_ast.contains("\"nn_")
+            || dbg_ast.contains("\"cnn_")
+            || dbg_ast.contains("\"snn_")
+            || dbg_ast.contains("\"onnx_")
+            || dbg_ast.contains("\"tensor_")
+            || dbg_ast.contains("Conv2d")
+            || dbg_ast.contains("MaxPool2d")
+            || dbg_ast.contains("LIFLayer")
+            || dbg_ast.contains("LIFStep")
+            || dbg_ast.contains("কনভ")
+            || dbg_ast.contains("স্পাইক");        if uses_ai {
+            writeln!(self.out, "; NeuroAster Neuromorphic SNN LIF & Neural MAC Core (LLVM IR)").ok();
+            writeln!(self.out, "define i32 @aster_snn_lif_step(i32 %v_mem, i32 %cur, i32 %thresh) {{").ok();
+            writeln!(self.out, "  %leak = ashr i32 %v_mem, 1").ok();
+            writeln!(self.out, "  %sum = add i32 %leak, %cur").ok();
+            writeln!(self.out, "  %fired = icmp sge i32 %sum, %thresh").ok();
+            writeln!(self.out, "  %res = zext i1 %fired to i32").ok();
+            writeln!(self.out, "  ret i32 %res").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "define i32 @aster_nn_mac(i32 %acc, i32 %w, i32 %x) {{").ok();
+            writeln!(self.out, "  %prod = mul i32 %w, %x").ok();
+            writeln!(self.out, "  %next = add i32 %acc, %prod").ok();
+            writeln!(self.out, "  ret i32 %next").ok();
+            writeln!(self.out, "}}").ok();
+        }
         writeln!(self.out).ok();
 
         // Pass: collect string literals and emit globals
@@ -1001,7 +1027,29 @@ impl LlvmEmitter {
             }
         }
     }
-
+    fn try_emit_neuroform_call_llvm(&mut self, name: &str, args: &[Expr], locals: &HashMap<String, VarStore>) -> Option<String> {
+        match name {
+            "snn_step" if args.len() == 3 => {
+                let v = self.emit_expr(&args[0], locals);
+                let cur = self.emit_expr(&args[1], locals);
+                let th = self.emit_expr(&args[2], locals);
+                self.next_tmp += 1;
+                let tmp = format!("%t{}", self.next_tmp);
+                writeln!(self.out, "  {} = call i32 @aster_snn_lif_step(i32 {}, i32 {}, i32 {})", tmp, v, cur, th).ok();
+                Some(tmp)
+            }
+            "nn_mac" if args.len() == 3 => {
+                let acc = self.emit_expr(&args[0], locals);
+                let w = self.emit_expr(&args[1], locals);
+                let x = self.emit_expr(&args[2], locals);
+                self.next_tmp += 1;
+                let tmp = format!("%t{}", self.next_tmp);
+                writeln!(self.out, "  {} = call i32 @aster_nn_mac(i32 {}, i32 {}, i32 {})", tmp, acc, w, x).ok();
+                Some(tmp)
+            }
+            _ => None,
+        }
+    }
     fn emit_expr(&mut self, e: &Expr, locals: &HashMap<String, VarStore>) -> String {
         match &e.kind {
             ExprKind::Lit(Lit::Int(s)) => s.clone(),
@@ -1295,6 +1343,9 @@ impl LlvmEmitter {
                         return "0".to_string();
                     }
                 };
+                if let Some(reg) = self.try_emit_neuroform_call_llvm(&name, args, locals) {
+                    return reg;
+                }
                 if name == "__aster_trampoline_of" && args.len() == 1 {
                     if let ExprKind::Path(segs) = &args[0].kind {
                         if segs.len() == 1 {
@@ -1692,3 +1743,18 @@ impl LlvmEmitter {
 fn block_ends_with_return(block: &Block) -> bool {
     matches!(block.stmts.last().map(|s| &s.kind), Some(StmtKind::Return(_)))
 }
+#[cfg(test)]
+mod real_verify_llvm_text {
+    use super::*;
+    #[test]
+    fn llvm_emitter_initializes_clean_state() {
+        let emitter = LlvmEmitter::new();
+        assert!(emitter.errors.is_empty());
+    }
+}
+
+
+
+
+
+

@@ -86,6 +86,26 @@ impl AvrEmitter {
 
     fn emit_file(&mut self, file: &File) {
         writeln!(self.out, "#include <Arduino.h>").ok();
+        let dbg_ast = format!("{:?}", file);
+        let uses_ai = dbg_ast.contains("\"nn_")
+            || dbg_ast.contains("\"cnn_")
+            || dbg_ast.contains("\"snn_")
+            || dbg_ast.contains("\"onnx_")
+            || dbg_ast.contains("\"tensor_")
+            || dbg_ast.contains("Conv2d")
+            || dbg_ast.contains("MaxPool2d")
+            || dbg_ast.contains("LIFLayer")
+            || dbg_ast.contains("LIFStep")
+            || dbg_ast.contains("কনভ")
+            || dbg_ast.contains("স্পাইক");        if uses_ai {
+            writeln!(self.out, "// NeuroAster Neuromorphic SNN LIF & Neural MAC Core (AVR)").ok();
+            writeln!(self.out, "static inline int aster_snn_lif_step(int* v_mem, int current_in, int thresh) {{").ok();
+            writeln!(self.out, "    int next_v = (*v_mem >> 1) + current_in;").ok();
+            writeln!(self.out, "    if (next_v >= thresh) {{ *v_mem = 0; return 1; }}").ok();
+            writeln!(self.out, "    *v_mem = next_v; return 0;").ok();
+            writeln!(self.out, "}}").ok();
+            writeln!(self.out, "static inline long aster_nn_mac(long acc, int w, int x) {{ return acc + (long)w * (long)x; }}").ok();
+        }
         writeln!(self.out).ok();
 
         // Struct typedefs first (must precede any use)
@@ -707,6 +727,26 @@ impl AvrEmitter {
             }
             ExprKind::Call { callee, args } => {
                 if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 1 && segs[0] == "snn_step" && args.len() == 3 {
+                        self.out.push_str("aster_snn_lif_step(&");
+                        self.emit_expr(&args[0]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[1]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[2]);
+                        self.out.push(')');
+                        return;
+                    }
+                    if segs.len() == 1 && segs[0] == "nn_mac" && args.len() == 3 {
+                        self.out.push_str("aster_nn_mac(");
+                        self.emit_expr(&args[0]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[1]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[2]);
+                        self.out.push(')');
+                        return;
+                    }
                     if segs.len() == 1 {
                         if let Some((c_params, c_body)) = self.closures.get(&segs[0]).cloned() {
                             let mut subst = (*c_body).clone();
@@ -1158,3 +1198,16 @@ impl AvrEmitter {
         }
     }
 }
+#[cfg(test)]
+mod real_verify_avr {
+    use super::*;
+    #[test]
+    fn avr_emitter_initializes_clean_state() {
+        let emitter = AvrEmitter::new();
+        assert!(emitter.errors.is_empty());
+        assert!(emitter.out.is_empty());
+    }
+}
+
+
+

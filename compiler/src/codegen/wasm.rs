@@ -1,4 +1,4 @@
-//! WebAssembly Text (WAT) code generation (MVP: int + bool + float).
+﻿//! WebAssembly Text (WAT) code generation (MVP: int + bool + float).
 #![allow(missing_docs)]
 
 use crate::ast::{BinOp, Expr, ExprKind, File, FnSig, ItemKind, Lit, MatchArm, Pattern, Stmt, StmtKind, Ty, TyKind, UnOp};
@@ -186,6 +186,11 @@ impl WasmEmitter {
                 self.collect_strings_in_expr(right);
             }
             ExprKind::Call { callee, args } => {
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 1 && self.try_emit_neuroform_call(&segs[0], args) {
+                        return;
+                    }
+                }
                 self.collect_strings_in_expr(callee);
                 for a in args { self.collect_strings_in_expr(a); }
             }
@@ -431,6 +436,25 @@ impl WasmEmitter {
         self.register_enums(file);
         self.collect_strings(file);
         writeln!(self.out, "(module").ok();
+        let dbg_ast = format!("{:?}", file);
+        let uses_ai = dbg_ast.contains("\"nn_")
+            || dbg_ast.contains("\"cnn_")
+            || dbg_ast.contains("\"snn_")
+            || dbg_ast.contains("\"onnx_")
+            || dbg_ast.contains("\"tensor_")
+            || dbg_ast.contains("Conv2d")
+            || dbg_ast.contains("MaxPool2d")
+            || dbg_ast.contains("LIFLayer")
+            || dbg_ast.contains("LIFStep")
+            || dbg_ast.contains("কনভ")
+            || dbg_ast.contains("স্পাইক");        if uses_ai {
+            writeln!(self.out, "  ;; NeuroAster Neuromorphic SNN LIF & Neural MAC Core (WASM)").ok();
+            writeln!(self.out, "  (func $aster_snn_lif_step (param $v i32) (param $cur i32) (param $th i32) (result i32)").ok();
+            writeln!(self.out, "    (if (result i32) (i32.ge_s (i32.add (i32.shr_s (local.get $v) (i32.const 1)) (local.get $cur)) (local.get $th))").ok();
+            writeln!(self.out, "      (then (i32.const 1)) (else (i32.const 0))))").ok();
+            writeln!(self.out, "  (func $aster_nn_mac (param $acc i32) (param $w i32) (param $x i32) (result i32)").ok();
+            writeln!(self.out, "    (i32.add (local.get $acc) (i32.mul (local.get $w) (local.get $x))))").ok();
+        }
         self.indent = 1;
         self.ind();
         writeln!(self.out, "(import \"env\" \"print_str\" (func $print_str (param i32)))").ok();
@@ -1270,6 +1294,27 @@ self.ind();
             }
         }
     }
+fn try_emit_neuroform_call(&mut self, name: &str, args: &[Expr]) -> bool {
+    match name {
+        "snn_step" if args.len() == 3 => {
+            self.emit_expr(&args[0]);
+            self.emit_expr(&args[1]);
+            self.emit_expr(&args[2]);
+            self.ind();
+            writeln!(self.out, "call $aster_snn_lif_step").ok();
+            true
+        }
+        "nn_mac" if args.len() == 3 => {
+            self.emit_expr(&args[0]);
+            self.emit_expr(&args[1]);
+            self.emit_expr(&args[2]);
+            self.ind();
+            writeln!(self.out, "call $aster_nn_mac").ok();
+            true
+        }
+        _ => false,
+    }
+}
     fn emit_expr(&mut self, e: &Expr) {
         match &e.kind {
             ExprKind::Await { inner } => self.emit_expr(inner),
@@ -2267,3 +2312,15 @@ self.ind();
         }
     }
 }
+#[cfg(test)]
+mod real_verify_wasm {
+    use super::*;
+    #[test]
+    fn wasm_emitter_initializes_clean_state() {
+        let emitter = WasmEmitter::new();
+        assert!(emitter.errors.is_empty());
+        assert!(emitter.out.is_empty());
+    }
+}
+
+

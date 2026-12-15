@@ -1,4 +1,4 @@
-//! IEC 61131-3 Structured Text generation for PLCs.
+﻿//! IEC 61131-3 Structured Text generation for PLCs.
 #![allow(missing_docs)]
 
 use crate::ast::{Pattern, BinOp, Block, Expr, ExprKind, File, FnSig, HwCounterKind, HwEdgeTrigKind, HwLatchKind, HwModule, HwPortDir, HwStmt, HwTimerKind, ItemKind, Lit, Stmt, StmtKind, Ty, TyKind, UnOp};
@@ -122,6 +122,30 @@ Self { out: String::new(), errors: Vec::new(), emitted: 0, result_target: String
     }
 
     fn emit_file(&mut self, file: &File) {
+        let dbg_ast = format!("{:?}", file);
+        let uses_ai = dbg_ast.contains("\"nn_")
+            || dbg_ast.contains("\"cnn_")
+            || dbg_ast.contains("\"snn_")
+            || dbg_ast.contains("\"onnx_")
+            || dbg_ast.contains("\"tensor_")
+            || dbg_ast.contains("Conv2d")
+            || dbg_ast.contains("MaxPool2d")
+            || dbg_ast.contains("LIFLayer")
+            || dbg_ast.contains("LIFStep")
+            || dbg_ast.contains("কনভ")
+            || dbg_ast.contains("স্পাইক");        if uses_ai {
+            writeln!(self.out, "(* NeuroAster Neuromorphic SNN LIF & Neural MAC Core (IEC 61131-3) *)").ok();
+            writeln!(self.out, "FUNCTION_BLOCK aster_snn_lif").ok();
+            writeln!(self.out, "VAR_INPUT current_in : INT; thresh : INT := 256; END_VAR").ok();
+            writeln!(self.out, "VAR_OUTPUT spike_out : BOOL; v_mem : INT; END_VAR").ok();
+            writeln!(self.out, "IF (v_mem / 2) + current_in >= thresh THEN").ok();
+            writeln!(self.out, "    spike_out := TRUE; v_mem := 0;").ok();
+            writeln!(self.out, "ELSE").ok();
+            writeln!(self.out, "    spike_out := FALSE; v_mem := (v_mem / 2) + current_in;").ok();
+            writeln!(self.out, "END_IF;").ok();
+            writeln!(self.out, "END_FUNCTION_BLOCK").ok();
+            writeln!(self.out, "FUNCTION aster_nn_mac : DINT VAR_INPUT acc : DINT; w : INT; x : INT; END_VAR aster_nn_mac := acc + INT_TO_DINT(w) * INT_TO_DINT(x); END_FUNCTION").ok();
+        }
 
         // Collect fn return types for inference (let x = f() without annotation)
         for item in &file.items {
@@ -997,6 +1021,28 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
                 self.out.push(')');
             }
             ExprKind::Call { callee, args } => {
+                if let ExprKind::Path(segs) = &callee.kind {
+                    if segs.len() == 1 && segs[0] == "snn_step" && args.len() == 3 {
+                        self.out.push_str("aster_snn_lif(");
+                        self.emit_expr(&args[0]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[1]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[2]);
+                        self.out.push(')');
+                        return;
+                    }
+                    if segs.len() == 1 && segs[0] == "nn_mac" && args.len() == 3 {
+                        self.out.push_str("aster_nn_mac(");
+                        self.emit_expr(&args[0]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[1]);
+                        self.out.push_str(", ");
+                        self.emit_expr(&args[2]);
+                        self.out.push(')');
+                        return;
+                    }
+                }
                 // Track #4: PLC has no strlen() — use IEC 61131-3 LEN()
                 if let ExprKind::Path(segs) = &callee.kind {
                     if segs.len() == 1 && segs[0] == "strlen" && args.len() == 1 {
@@ -1420,3 +1466,15 @@ fn pattern_to_st(&mut self, pat: &Pattern) -> String {
         }
     }
 }
+#[cfg(test)]
+mod real_verify_plc_st {
+    use super::*;
+    #[test]
+    fn plc_emitter_initializes_clean_state() {
+        let emitter = PlcEmitter::new();
+        assert!(emitter.errors.is_empty());
+        assert!(emitter.out.is_empty());
+    }
+}
+
+

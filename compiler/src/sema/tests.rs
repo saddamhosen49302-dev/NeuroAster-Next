@@ -1,4 +1,4 @@
-//! Semantic analysis tests.
+﻿//! Semantic analysis tests.
 
 use super::{check, CheckResult};
 use crate::diagnostics::Diagnostic;
@@ -4350,7 +4350,7 @@ fn nll_conflict_should_fail() -> int {
             result.is_err(),
             "Expected NLL borrow check to fail when `x` is mutated while `r` is still live"
         );
-        let errs = result.unwrap_err();
+        let _errs = result.unwrap_err();
     }
 
     #[test]
