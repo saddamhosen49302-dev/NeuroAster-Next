@@ -199,3 +199,8 @@ editors/vscode-aster/node_modules/
 editors/vscode-aster/out/
 editors/vscode-aster/*.vsix
 build_web/
+
+# Generated package registry index
+registry/index.json
+registry/by_backend/
+
