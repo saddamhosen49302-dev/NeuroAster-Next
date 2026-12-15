@@ -17,6 +17,7 @@ fn main() {
                 Path::new("C:\\Users\\hp\\NeuroAster-Next\\packages_extra_10k"),
                 Path::new("C:\\Users\\hp\\NeuroAster-Next\\packages_avr_3k"),
                 Path::new("C:\\Users\\hp\\NeuroAster-Next\\packages_pool_30k"),
+                Path::new("C:\\Users\\hp\\NeuroAster-Next\\packages_win_lnx_and_stm_20k"),
             ];
             let out_dir = Path::new("C:\\Users\\hp\\NeuroAster-Next\\registry");
             match build_multi_root_registry_index(&roots, out_dir) {
@@ -45,7 +46,7 @@ fn main() {
             println!("Showing {} matches (limit={}):", hits.len(), limit);
             for lib in hits {
                 println!(
-                    "  [mask={:05b}] {:<30} cat={:<22} prims={:?}",
+                    "  [mask={:05b}] {:<30} cat={:<26} prims={:?}",
                     lib.backend_mask, lib.name, lib.category, lib.primitives
                 );
             }

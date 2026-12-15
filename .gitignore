@@ -211,3 +211,9 @@ packages_pool_30k/
 registry/index.json
 registry/by_backend/
 
+
+# Generated 50k package pools & registry index
+packages_win_lnx_and_stm_20k/
+registry/index.json
+registry/by_backend/
+
