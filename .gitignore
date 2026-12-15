@@ -204,3 +204,10 @@ build_web/
 registry/index.json
 registry/by_backend/
 
+
+# Generated 30k package pools & registry index
+packages_avr_3k/
+packages_pool_30k/
+registry/index.json
+registry/by_backend/
+

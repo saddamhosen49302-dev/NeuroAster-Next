@@ -15,6 +15,8 @@ fn main() {
                 Path::new("C:\\Users\\hp\\NeuroAster-Next\\stdlib"),
                 Path::new("C:\\Users\\hp\\NeuroAster-Next\\packages"),
                 Path::new("C:\\Users\\hp\\NeuroAster-Next\\packages_extra_10k"),
+                Path::new("C:\\Users\\hp\\NeuroAster-Next\\packages_avr_3k"),
+                Path::new("C:\\Users\\hp\\NeuroAster-Next\\packages_pool_30k"),
             ];
             let out_dir = Path::new("C:\\Users\\hp\\NeuroAster-Next\\registry");
             match build_multi_root_registry_index(&roots, out_dir) {
@@ -34,12 +36,13 @@ fn main() {
         "search" => {
             let query = args.get(2).map(|s| s.as_str()).unwrap_or("");
             let backend = args.get(3).and_then(|b| BackendFlag::from_name(b));
+            let limit: usize = args.get(4).and_then(|n| n.parse().ok()).unwrap_or(100);
             let raw = fs::read_to_string("C:\\Users\\hp\\NeuroAster-Next\\registry\\index.json")
                 .expect("Run `asterpm reindex` first");
             let idx: RegistryIndex = serde_json::from_str(&raw).expect("Invalid index.json");
 
-            let hits = search_libraries(&idx, query, backend, 20);
-            println!("Showing {} matches:", hits.len());
+            let hits = search_libraries(&idx, query, backend, limit);
+            println!("Showing {} matches (limit={}):", hits.len(), limit);
             for lib in hits {
                 println!(
                     "  [mask={:05b}] {:<30} cat={:<22} prims={:?}",
@@ -50,7 +53,7 @@ fn main() {
         _ => {
             println!("asterpm 0.1.0-alpha.59");
             println!("  asterpm reindex");
-            println!("  asterpm search <query> [avr|plc|wasm|llvm|verilog]");
+            println!("  asterpm search <query> [avr|plc|wasm|llvm|verilog] [limit]");
         }
     }
 }
