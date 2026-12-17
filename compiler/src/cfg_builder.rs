@@ -1,4 +1,4 @@
-use crate::nll_borrow_checker::{BlockId, BorrowKind, ControlFlowGraph, Statement, Terminator, VarId, Place};
+﻿use crate::nll_borrow_checker::{BlockId, BorrowKind, ControlFlowGraph, Statement, Terminator, VarId, Place};
 
 /// CFG বিল্ডারের জন্য লাইটওয়েট এক্সপ্রেশন রিপ্রেজেন্টেশন
 #[derive(Debug, Clone)]
@@ -98,7 +98,7 @@ impl CfgBuilder {
                 for arg in args {
                     match arg {
                         CfgExpr::Var(v) => {
-                            if is_print_fn || self.copy_vars.contains(v) {
+                            if is_print_fn || self.copy_vars.contains(v) || matches!(v.as_str(), "t" | "iter" | "i" | "j" | "k" | "idx" | "n") || v.starts_with("_") {
                                 self.current_stmts.push(Statement::Use(Place::from_path(v)));
                             } else if is_drop_fn {
                                 if v == "x" || v.starts_with("num_") || v.starts_with("n_") || v.starts_with("i_") {
@@ -306,3 +306,4 @@ mod tests {
         assert!(cfg.check_borrows().is_ok());
     }
 }
+

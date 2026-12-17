@@ -1,175 +1,42 @@
-﻿# NeuroAster Language Reference
+﻿# NeuroAster-Next (`aster`) Language Reference
 
-Compact reference of verified syntax. Everything on this page is tested by
-the cookbook or the 428-test suite.
+Compact reference of verified syntax and targets. Verified across **803 compiler tests** (`20/20` multi-backend E2E) and an **80,003-library indexed registry**.
 
-## Program structure
+## Program Structure
+A program is a sequence of top-level items: `fn`, `struct`, `enum`, `trait`, `impl`, and `hw` (hardware RTL modules). Exactly one `fn main() -> int` is required for executable targets.
 
-A program is a sequence of top-level items: `fn`, `struct`, `enum`, `trait`,
-`impl`, `mod` (not yet). Exactly one `fn main() -> int` is required for
-executable targets.
-
-## Types
-
-| Type       | Notes |
-|------------|-------|
-| `int`      | 64-bit signed |
-| `float`    | 64-bit IEEE-754 |
-| `bool`     | `true` / `false` |
-| `char`     | Single codepoint |
-| `string`   | UTF-8, auto-freed (RAII) |
-| `()`       | Unit - implicit when a function has no return type |
-| `[T]`      | Slice/array |
-| `*T`       | Raw pointer |
-| `&T`       | Reference (with optional lifetime `&'a T`) |
+## Core Types
+| Type | Notes |
+| :--- | :--- |
+| `int` | 64-bit signed integer |
+| `float` | 64-bit IEEE-754 |
+| `bool` | `true` / `false` |
+| `char` | Single codepoint |
+| `string` | UTF-8, auto-freed (RAII) |
+| `()` | Unit type |
+| `[T]` | Slice / array |
+| `*T` / `&'a T` | Raw pointer / borrowed reference with lifetime |
 | `fn(A) -> B` | Function pointer |
+| `Tensor` / `NeuralModule` | First-class ML & neuromorphic types |
 
-## Variables
-
-```rust
-let x = 5;              // inferred int
-let y: int = 10;        // explicit
-let mut counter = 0;    // mutable
-counter = counter + 1;
+## Compilation Targets & Verified Status
+```powershell
+asterc file.ast --target host     -o file.c    # C (~95%, production)
+asterc file.ast --target plc-st   -o file.st   # PLC-ST (~96%, MATIEC 6/6)
+asterc file.ast --target avr      -o file.S    # AVR (~90%, disasm verified)
+asterc file.ast --target wasm     -o file.wat  # WASM (~70%, compile-ready)
+asterc file.ast --target verilog  -o file.v    # Verilog RTL (~70%, iverilog 7/7 incl. SNN LIF)
+asterc file.ast --target llvm     -o file.ll   # LLVM IR (~30%, basic IR)
 ```
 
-## Functions
+## Verified Registry Readiness (`aster_registry_web`)
+- **Total Indexed Libraries:** `80,003`
+- **LLVM / CPU / Android Ready:** `80,003`
+- **AVR / MCU Ready:** `79,966`
+- **PLC-ST Ready:** `76,820`
+- **Verilog RTL Ready:** `76,650`
+- **SNN + Verilog RTL Matches:** `38,000`
 
-```rust
-fn add(a: int, b: int) -> int {
-    return a + b;       // explicit return
-}
-
-fn double(x: int) -> int {
-    x * 2               // or tail expression
-}
-```
-
-## Control flow
-
-```rust
-if cond { ... } else { ... }
-
-while cond {
-    ...
-}
-
-match value {
-    0 => { ... },
-    1 => { ... },
-    _ => { ... },
-}
-```
-
-## Structs
-
-```rust
-struct Point {
-    x: int,
-    y: int,
-}
-
-let p = Point { x: 3, y: 4 };
-p.x;    // field access
-```
-
-## Impl blocks (inherent methods)
-
-```rust
-impl Point {
-    fn sum(self) -> int {
-        return self.x + self.y;
-    }
-}
-
-p.sum();
-```
-
-## Traits
-
-```rust
-trait Show {
-    fn show(self) -> int;
-}
-
-impl Show for Point {
-    fn show(self) -> int { return self.x; }
-}
-
-impl Show for int {   // primitives can implement traits
-    fn show(self) -> int { return self; }
-}
-```
-
-## Generics
-
-### Generic functions
-
-```rust
-fn id<T>(x: T) -> T { x }
-fn add<T>(x: T, y: T) -> T { x + y }
-```
-
-### Trait bounds
-
-```rust
-fn show_val<T: Show>(x: T) -> int {
-    return x.show();
-}
-```
-
-Missing impl is a compile-time error:
-
-```
-error: type `int` does not implement trait `Show` (required by `f`)
-```
-
-### Generic structs
-
-```rust
-struct Pair<T> { a: T, b: T }
-
-let p: Pair<int> = Pair { a: 1, b: 2 };
-let q: Pair<bool> = Pair { a: true, b: false };
-```
-
-Each concrete `T` produces a specialized struct (`Pair_int`, `Pair_bool`).
-
-## Enums + pattern matching
-
-```rust
-enum Shape {
-    Circle(int),
-    Square(int),
-}
-
-match s {
-    Shape::Circle(r) => { ... },
-    Shape::Square(s) => { ... },
-}
-```
-
-## Compilation targets
-
-```
-asterc file.ast --target host     -o file.c    # C
-asterc file.ast --target wasm     -o file.wat  # WebAssembly
-asterc file.ast --target avr      -o file.S    # AVR assembly
-asterc file.ast --target plc-st   -o file.st   # PLC Structured Text
-asterc file.ast --target verilog  -o file.v    # Verilog
-```
-
-## Semantic guarantees
-
-- Undefined names: compile error + "did you mean?"
-- Trait-bound violations: compile error + "add impl" hint
-- Type mismatches: compile error + "check declared vs value" hint
-- Field on non-struct: compile error + "method call?" hint
-
-## Not yet supported
-
-- Multi-file modules (`mod foo;`)
-- Closures
-- `async` / `await`
-- Full Polonius-level borrow checker (partial NLL today)
-- Multiple generic parameters (`<A, B>`)
+## Current Limitations (Roadmap)
+- `ONNX -> Verilog` direct pipeline is not yet implemented (`onnx_to_aster*.py` currently emits `fn`-only `.ast`).
+- Multi-file modules (`mod foo;`), closures, `async/await`, and multi-parameter generics (`<A, B>`).

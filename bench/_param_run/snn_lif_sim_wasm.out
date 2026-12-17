@@ -1,0 +1,156 @@
+(module
+  (import "env" "print_str" (func $print_str (param i32)))
+  (import "env" "print_int" (func $print_int (param i64)))
+  (import "env" "print_float" (func $print_float (param f64)))
+  (import "env" "sin" (func $sin (param f64) (result f64)))
+  (import "env" "cos" (func $cos (param f64) (result f64)))
+  (import "env" "tan" (func $tan (param f64) (result f64)))
+  (import "env" "strlen" (func $strlen (param i32) (result i64)))
+  (import "env" "aster_str_trim" (func $aster_str_trim (param i32) (result i32)))
+  (import "env" "aster_str_to_uppercase" (func $aster_str_to_uppercase (param i32) (result i32)))
+  (import "env" "aster_str_to_lowercase" (func $aster_str_to_lowercase (param i32) (result i32)))
+  (import "env" "aster_str_replace" (func $aster_str_replace (param i32 i32 i32) (result i32)))
+  (import "env" "aster_str_repeat" (func $aster_str_repeat (param i32 i64) (result i32)))
+  (import "env" "aster_str_trim_start" (func $aster_str_trim_start (param i32) (result i32)))
+  (import "env" "aster_str_trim_end" (func $aster_str_trim_end (param i32) (result i32)))
+(import "env" "aster_str_split" (func $aster_str_split (param i32 i32) (result i32)))
+  (import "env" "aster_str_pad_left" (func $aster_str_pad_left (param i32 i64 i32) (result i32)))
+  (import "env" "aster_str_pad_right" (func $aster_str_pad_right (param i32 i64 i32) (result i32)))
+  (import "env" "aster_str_index_of" (func $aster_str_index_of (param i32 i32) (result i64)))
+  (import "env" "aster_str_is_empty" (func $aster_str_is_empty (param i32) (result i32)))
+  (import "env" "aster_str_contains" (func $aster_str_contains (param i32 i32) (result i32)))
+  (import "env" "aster_str_starts_with" (func $aster_str_starts_with (param i32 i32) (result i32)))
+  (import "env" "aster_str_ends_with" (func $aster_str_ends_with (param i32 i32) (result i32)))
+  (memory 1)
+  (export "memory" (memory 0))
+  (func $input_0 (param $t i64) (result f64)
+    local.get $t
+    i64.const 10
+    i64.rem_s
+    i64.const 5
+    i64.lt_s
+    if
+      f64.const 0.5
+      return
+    end
+    f64.const 0.0
+    return
+    unreachable
+  )
+  (func $input_1 (param $t i64) (result f64)
+    f64.const 0.15
+    return
+    unreachable
+  )
+  (func $input_2 (param $t i64) (result f64)
+    local.get $t
+    i64.const 3
+    i64.rem_s
+    i64.const 0
+    i64.eq
+    if
+      f64.const 0.6
+      return
+    end
+    f64.const 0.0
+    return
+    unreachable
+  )
+  (func $main (result i64)
+    (local $v0 f64)
+    (local $v1 f64)
+    (local $v2 f64)
+    (local $decay f64)
+    (local $thresh f64)
+    (local $spikes i64)
+    (local $t i64)
+    f64.const 0.0
+    local.set $v0
+    f64.const 0.0
+    local.set $v1
+    f64.const 0.0
+    local.set $v2
+    f64.const 0.9
+    local.set $decay
+    f64.const 1.0
+    local.set $thresh
+    i64.const 0
+    local.set $spikes
+    i64.const 0
+    local.set $t
+    block $break_0
+      loop $continue_0
+        local.get $t
+        i64.const 5000000
+        i64.lt_s
+        i32.eqz
+        br_if $break_0
+        local.get $v0
+        local.get $t
+        call $input_0
+        f64.add
+        local.get $decay
+        f64.mul
+        local.set $v0
+        local.get $v1
+        local.get $t
+        call $input_1
+        f64.add
+        local.get $decay
+        f64.mul
+        local.set $v1
+        local.get $v2
+        local.get $t
+        call $input_2
+        f64.add
+        local.get $decay
+        f64.mul
+        local.set $v2
+        local.get $v0
+        local.get $thresh
+        f64.ge
+        if
+          f64.const 0.0
+          local.set $v0
+          local.get $spikes
+          i64.const 1
+          i64.add
+          local.set $spikes
+        end
+        local.get $v1
+        local.get $thresh
+        f64.ge
+        if
+          f64.const 0.0
+          local.set $v1
+          local.get $spikes
+          i64.const 2
+          i64.add
+          local.set $spikes
+        end
+        local.get $v2
+        local.get $thresh
+        f64.ge
+        if
+          f64.const 0.0
+          local.set $v2
+          local.get $spikes
+          i64.const 4
+          i64.add
+          local.set $spikes
+        end
+        local.get $t
+        i64.const 1
+        i64.add
+        local.set $t
+        br $continue_0
+      end
+    end
+    local.get $spikes
+    i64.const 10000
+    i64.rem_s
+    return
+    unreachable
+  )
+  (export "main" (func $main))
+)

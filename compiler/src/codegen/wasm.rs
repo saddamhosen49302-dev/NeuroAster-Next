@@ -1191,6 +1191,22 @@ self.ind();
                         self.ind();
                         writeln!(self.out, "{}", store_ty.store_op()).ok();
                     }
+                    ExprKind::Index { object, index } => {
+                        let store_ty = self.infer_ty(value).unwrap_or(WasmTy::I64);
+                        self.emit_expr(object);
+                        self.emit_expr(index);
+                        self.ind();
+                        writeln!(self.out, "i64.const 8").ok();
+                        self.ind();
+                        writeln!(self.out, "i64.mul").ok();
+                        self.ind();
+                        writeln!(self.out, "i32.wrap_i64").ok();
+                        self.ind();
+                        writeln!(self.out, "i32.add").ok();
+                        self.emit_expr(value);
+                        self.ind();
+                        writeln!(self.out, "{}", store_ty.store_op()).ok();
+                    }
                     _ => self.error("complex assignment target not supported in WASM", target.span),
                 }
             }

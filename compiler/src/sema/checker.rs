@@ -1,4 +1,4 @@
-//! The actual semantic checker implementation.
+﻿//! The actual semantic checker implementation.
 
 use std::sync::Arc;
 use super::context::{BorrowInfo, BorrowKind, OwnershipState, ScopeStack, VarInfo};
@@ -1352,6 +1352,7 @@ impl Checker {
                                         None => tinfo.state.is_moved_or_maybe() || tinfo.has_any_moved_or_maybe_field(),
                                         Some(fp) => tinfo.nested_field_projection_state(&fp.join(".")).is_moved_or_maybe(),
                                     };
+                                    let is_moved = if tinfo.ty.is_copy_type() { false } else { is_moved };
                                     if is_moved {
                                         let label = match &field_opt {
                                             None => target.clone(),

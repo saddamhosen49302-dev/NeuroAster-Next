@@ -1,0 +1,1817 @@
+; ModuleID = 'aster'
+source_filename = "aster"
+
+declare i64 @print_int(i64)
+declare i64 @print_str(i64)
+declare i64 @print(i64)
+declare i64 @print_float(double)
+declare i64 @print_bool(i64)
+declare i64 @strlen(i64)
+declare i64 @aster_str_trim(i64)
+declare i64 @aster_str_trim_start(i64)
+declare i64 @aster_str_trim_end(i64)
+declare i64 @aster_str_split(i64, i64)
+declare i64 @aster_str_to_uppercase(i64)
+declare i64 @aster_str_to_lowercase(i64)
+declare i64 @aster_str_replace(i64, i64, i64)
+declare i64 @aster_str_substring(i64, i64, i64)
+declare i64 @aster_str_char_at(i64, i64)
+declare i64 @aster_str_repeat(i64, i64)
+declare i64 @aster_str_pad_left(i64, i64, i64)
+declare i64 @aster_str_pad_right(i64, i64, i64)
+declare i64 @aster_str_index_of(i64, i64)
+declare i64 @aster_str_is_empty(i64)
+declare i64 @aster_str_contains(i64, i64)
+declare i64 @aster_str_starts_with(i64, i64)
+declare i64 @aster_str_ends_with(i64, i64)
+declare double @llvm.sqrt.f64(double)
+declare double @llvm.pow.f64(double, double)
+declare double @llvm.sin.f64(double)
+declare double @llvm.cos.f64(double)
+declare double @tan(double)
+declare double @llvm.floor.f64(double)
+declare double @llvm.ceil.f64(double)
+declare double @llvm.round.f64(double)
+declare double @llvm.fabs.f64(double)
+declare double @llvm.minnum.f64(double, double)
+declare double @llvm.maxnum.f64(double, double)
+define i64 @forward(i64 %seed) {
+entry:
+  %seed_ptr = alloca i64
+  store i64 %seed, i64* %seed_ptr
+  %X_q_ptr = alloca i64
+  %t0 = alloca [192 x i64]
+  %t1 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 0
+  store i64 127, i64* %t1
+  %t2 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 1
+  store i64 127, i64* %t2
+  %t3 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 2
+  store i64 127, i64* %t3
+  %t4 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 3
+  store i64 127, i64* %t4
+  %t5 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 4
+  store i64 127, i64* %t5
+  %t6 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 5
+  store i64 127, i64* %t6
+  %t7 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 6
+  store i64 127, i64* %t7
+  %t8 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 7
+  store i64 127, i64* %t8
+  %t9 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 8
+  store i64 127, i64* %t9
+  %t10 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 9
+  store i64 127, i64* %t10
+  %t11 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 10
+  store i64 127, i64* %t11
+  %t12 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 11
+  store i64 127, i64* %t12
+  %t13 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 12
+  store i64 127, i64* %t13
+  %t14 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 13
+  store i64 127, i64* %t14
+  %t15 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 14
+  store i64 127, i64* %t15
+  %t16 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 15
+  store i64 127, i64* %t16
+  %t17 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 16
+  store i64 127, i64* %t17
+  %t18 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 17
+  store i64 127, i64* %t18
+  %t19 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 18
+  store i64 127, i64* %t19
+  %t20 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 19
+  store i64 127, i64* %t20
+  %t21 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 20
+  store i64 127, i64* %t21
+  %t22 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 21
+  store i64 127, i64* %t22
+  %t23 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 22
+  store i64 127, i64* %t23
+  %t24 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 23
+  store i64 127, i64* %t24
+  %t25 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 24
+  store i64 127, i64* %t25
+  %t26 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 25
+  store i64 127, i64* %t26
+  %t27 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 26
+  store i64 127, i64* %t27
+  %t28 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 27
+  store i64 127, i64* %t28
+  %t29 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 28
+  store i64 127, i64* %t29
+  %t30 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 29
+  store i64 127, i64* %t30
+  %t31 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 30
+  store i64 127, i64* %t31
+  %t32 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 31
+  store i64 127, i64* %t32
+  %t33 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 32
+  store i64 127, i64* %t33
+  %t34 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 33
+  store i64 127, i64* %t34
+  %t35 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 34
+  store i64 127, i64* %t35
+  %t36 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 35
+  store i64 127, i64* %t36
+  %t37 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 36
+  store i64 127, i64* %t37
+  %t38 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 37
+  store i64 127, i64* %t38
+  %t39 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 38
+  store i64 127, i64* %t39
+  %t40 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 39
+  store i64 127, i64* %t40
+  %t41 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 40
+  store i64 127, i64* %t41
+  %t42 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 41
+  store i64 127, i64* %t42
+  %t43 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 42
+  store i64 127, i64* %t43
+  %t44 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 43
+  store i64 127, i64* %t44
+  %t45 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 44
+  store i64 127, i64* %t45
+  %t46 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 45
+  store i64 127, i64* %t46
+  %t47 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 46
+  store i64 127, i64* %t47
+  %t48 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 47
+  store i64 127, i64* %t48
+  %t49 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 48
+  store i64 127, i64* %t49
+  %t50 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 49
+  store i64 127, i64* %t50
+  %t51 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 50
+  store i64 127, i64* %t51
+  %t52 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 51
+  store i64 127, i64* %t52
+  %t53 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 52
+  store i64 127, i64* %t53
+  %t54 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 53
+  store i64 127, i64* %t54
+  %t55 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 54
+  store i64 127, i64* %t55
+  %t56 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 55
+  store i64 127, i64* %t56
+  %t57 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 56
+  store i64 127, i64* %t57
+  %t58 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 57
+  store i64 127, i64* %t58
+  %t59 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 58
+  store i64 127, i64* %t59
+  %t60 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 59
+  store i64 127, i64* %t60
+  %t61 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 60
+  store i64 127, i64* %t61
+  %t62 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 61
+  store i64 127, i64* %t62
+  %t63 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 62
+  store i64 127, i64* %t63
+  %t64 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 63
+  store i64 127, i64* %t64
+  %t65 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 64
+  store i64 127, i64* %t65
+  %t66 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 65
+  store i64 127, i64* %t66
+  %t67 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 66
+  store i64 127, i64* %t67
+  %t68 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 67
+  store i64 127, i64* %t68
+  %t69 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 68
+  store i64 127, i64* %t69
+  %t70 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 69
+  store i64 127, i64* %t70
+  %t71 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 70
+  store i64 127, i64* %t71
+  %t72 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 71
+  store i64 127, i64* %t72
+  %t73 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 72
+  store i64 127, i64* %t73
+  %t74 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 73
+  store i64 127, i64* %t74
+  %t75 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 74
+  store i64 127, i64* %t75
+  %t76 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 75
+  store i64 127, i64* %t76
+  %t77 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 76
+  store i64 127, i64* %t77
+  %t78 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 77
+  store i64 127, i64* %t78
+  %t79 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 78
+  store i64 127, i64* %t79
+  %t80 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 79
+  store i64 127, i64* %t80
+  %t81 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 80
+  store i64 127, i64* %t81
+  %t82 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 81
+  store i64 127, i64* %t82
+  %t83 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 82
+  store i64 127, i64* %t83
+  %t84 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 83
+  store i64 127, i64* %t84
+  %t85 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 84
+  store i64 127, i64* %t85
+  %t86 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 85
+  store i64 127, i64* %t86
+  %t87 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 86
+  store i64 127, i64* %t87
+  %t88 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 87
+  store i64 127, i64* %t88
+  %t89 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 88
+  store i64 127, i64* %t89
+  %t90 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 89
+  store i64 127, i64* %t90
+  %t91 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 90
+  store i64 127, i64* %t91
+  %t92 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 91
+  store i64 127, i64* %t92
+  %t93 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 92
+  store i64 127, i64* %t93
+  %t94 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 93
+  store i64 127, i64* %t94
+  %t95 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 94
+  store i64 127, i64* %t95
+  %t96 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 95
+  store i64 127, i64* %t96
+  %t97 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 96
+  store i64 127, i64* %t97
+  %t98 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 97
+  store i64 127, i64* %t98
+  %t99 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 98
+  store i64 127, i64* %t99
+  %t100 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 99
+  store i64 127, i64* %t100
+  %t101 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 100
+  store i64 127, i64* %t101
+  %t102 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 101
+  store i64 127, i64* %t102
+  %t103 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 102
+  store i64 127, i64* %t103
+  %t104 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 103
+  store i64 127, i64* %t104
+  %t105 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 104
+  store i64 127, i64* %t105
+  %t106 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 105
+  store i64 127, i64* %t106
+  %t107 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 106
+  store i64 127, i64* %t107
+  %t108 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 107
+  store i64 127, i64* %t108
+  %t109 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 108
+  store i64 127, i64* %t109
+  %t110 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 109
+  store i64 127, i64* %t110
+  %t111 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 110
+  store i64 127, i64* %t111
+  %t112 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 111
+  store i64 127, i64* %t112
+  %t113 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 112
+  store i64 127, i64* %t113
+  %t114 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 113
+  store i64 127, i64* %t114
+  %t115 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 114
+  store i64 127, i64* %t115
+  %t116 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 115
+  store i64 127, i64* %t116
+  %t117 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 116
+  store i64 127, i64* %t117
+  %t118 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 117
+  store i64 127, i64* %t118
+  %t119 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 118
+  store i64 127, i64* %t119
+  %t120 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 119
+  store i64 127, i64* %t120
+  %t121 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 120
+  store i64 127, i64* %t121
+  %t122 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 121
+  store i64 127, i64* %t122
+  %t123 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 122
+  store i64 127, i64* %t123
+  %t124 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 123
+  store i64 127, i64* %t124
+  %t125 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 124
+  store i64 127, i64* %t125
+  %t126 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 125
+  store i64 127, i64* %t126
+  %t127 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 126
+  store i64 127, i64* %t127
+  %t128 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 127
+  store i64 127, i64* %t128
+  %t129 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 128
+  store i64 127, i64* %t129
+  %t130 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 129
+  store i64 127, i64* %t130
+  %t131 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 130
+  store i64 127, i64* %t131
+  %t132 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 131
+  store i64 127, i64* %t132
+  %t133 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 132
+  store i64 127, i64* %t133
+  %t134 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 133
+  store i64 127, i64* %t134
+  %t135 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 134
+  store i64 127, i64* %t135
+  %t136 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 135
+  store i64 127, i64* %t136
+  %t137 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 136
+  store i64 127, i64* %t137
+  %t138 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 137
+  store i64 127, i64* %t138
+  %t139 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 138
+  store i64 127, i64* %t139
+  %t140 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 139
+  store i64 127, i64* %t140
+  %t141 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 140
+  store i64 127, i64* %t141
+  %t142 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 141
+  store i64 127, i64* %t142
+  %t143 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 142
+  store i64 127, i64* %t143
+  %t144 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 143
+  store i64 127, i64* %t144
+  %t145 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 144
+  store i64 127, i64* %t145
+  %t146 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 145
+  store i64 127, i64* %t146
+  %t147 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 146
+  store i64 127, i64* %t147
+  %t148 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 147
+  store i64 127, i64* %t148
+  %t149 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 148
+  store i64 127, i64* %t149
+  %t150 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 149
+  store i64 127, i64* %t150
+  %t151 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 150
+  store i64 127, i64* %t151
+  %t152 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 151
+  store i64 127, i64* %t152
+  %t153 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 152
+  store i64 127, i64* %t153
+  %t154 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 153
+  store i64 127, i64* %t154
+  %t155 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 154
+  store i64 127, i64* %t155
+  %t156 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 155
+  store i64 127, i64* %t156
+  %t157 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 156
+  store i64 127, i64* %t157
+  %t158 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 157
+  store i64 127, i64* %t158
+  %t159 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 158
+  store i64 127, i64* %t159
+  %t160 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 159
+  store i64 127, i64* %t160
+  %t161 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 160
+  store i64 127, i64* %t161
+  %t162 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 161
+  store i64 127, i64* %t162
+  %t163 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 162
+  store i64 127, i64* %t163
+  %t164 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 163
+  store i64 127, i64* %t164
+  %t165 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 164
+  store i64 127, i64* %t165
+  %t166 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 165
+  store i64 127, i64* %t166
+  %t167 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 166
+  store i64 127, i64* %t167
+  %t168 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 167
+  store i64 127, i64* %t168
+  %t169 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 168
+  store i64 127, i64* %t169
+  %t170 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 169
+  store i64 127, i64* %t170
+  %t171 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 170
+  store i64 127, i64* %t171
+  %t172 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 171
+  store i64 127, i64* %t172
+  %t173 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 172
+  store i64 127, i64* %t173
+  %t174 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 173
+  store i64 127, i64* %t174
+  %t175 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 174
+  store i64 127, i64* %t175
+  %t176 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 175
+  store i64 127, i64* %t176
+  %t177 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 176
+  store i64 127, i64* %t177
+  %t178 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 177
+  store i64 127, i64* %t178
+  %t179 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 178
+  store i64 127, i64* %t179
+  %t180 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 179
+  store i64 127, i64* %t180
+  %t181 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 180
+  store i64 127, i64* %t181
+  %t182 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 181
+  store i64 127, i64* %t182
+  %t183 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 182
+  store i64 127, i64* %t183
+  %t184 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 183
+  store i64 127, i64* %t184
+  %t185 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 184
+  store i64 127, i64* %t185
+  %t186 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 185
+  store i64 127, i64* %t186
+  %t187 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 186
+  store i64 127, i64* %t187
+  %t188 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 187
+  store i64 127, i64* %t188
+  %t189 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 188
+  store i64 127, i64* %t189
+  %t190 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 189
+  store i64 127, i64* %t190
+  %t191 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 190
+  store i64 127, i64* %t191
+  %t192 = getelementptr inbounds [192 x i64], [192 x i64]* %t0, i64 0, i64 191
+  store i64 127, i64* %t192
+  %t193 = ptrtoint [192 x i64]* %t0 to i64
+  store i64 %t193, i64* %X_q_ptr
+  %t194 = alloca [108 x i64]
+  %t195 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 0
+  store i64 24, i64* %t195
+  %t196 = sub i64 0, 7
+  %t197 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 1
+  store i64 %t196, i64* %t197
+  %t198 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 2
+  store i64 31, i64* %t198
+  %t199 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 3
+  store i64 74, i64* %t199
+  %t200 = sub i64 0, 11
+  %t201 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 4
+  store i64 %t200, i64* %t201
+  %t202 = sub i64 0, 11
+  %t203 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 5
+  store i64 %t202, i64* %t203
+  %t204 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 6
+  store i64 77, i64* %t204
+  %t205 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 7
+  store i64 37, i64* %t205
+  %t206 = sub i64 0, 23
+  %t207 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 8
+  store i64 %t206, i64* %t207
+  %t208 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 9
+  store i64 26, i64* %t208
+  %t209 = sub i64 0, 22
+  %t210 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 10
+  store i64 %t209, i64* %t210
+  %t211 = sub i64 0, 23
+  %t212 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 11
+  store i64 %t211, i64* %t212
+  %t213 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 12
+  store i64 12, i64* %t213
+  %t214 = sub i64 0, 93
+  %t215 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 13
+  store i64 %t214, i64* %t215
+  %t216 = sub i64 0, 84
+  %t217 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 14
+  store i64 %t216, i64* %t217
+  %t218 = sub i64 0, 27
+  %t219 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 15
+  store i64 %t218, i64* %t219
+  %t220 = sub i64 0, 49
+  %t221 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 16
+  store i64 %t220, i64* %t221
+  %t222 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 17
+  store i64 15, i64* %t222
+  %t223 = sub i64 0, 44
+  %t224 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 18
+  store i64 %t223, i64* %t224
+  %t225 = sub i64 0, 68
+  %t226 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 19
+  store i64 %t225, i64* %t226
+  %t227 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 20
+  store i64 71, i64* %t227
+  %t228 = sub i64 0, 11
+  %t229 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 21
+  store i64 %t228, i64* %t229
+  %t230 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 22
+  store i64 3, i64* %t230
+  %t231 = sub i64 0, 69
+  %t232 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 23
+  store i64 %t231, i64* %t232
+  %t233 = sub i64 0, 26
+  %t234 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 24
+  store i64 %t233, i64* %t234
+  %t235 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 25
+  store i64 5, i64* %t235
+  %t236 = sub i64 0, 56
+  %t237 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 26
+  store i64 %t236, i64* %t237
+  %t238 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 27
+  store i64 18, i64* %t238
+  %t239 = sub i64 0, 29
+  %t240 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 28
+  store i64 %t239, i64* %t240
+  %t241 = sub i64 0, 14
+  %t242 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 29
+  store i64 %t241, i64* %t242
+  %t243 = sub i64 0, 29
+  %t244 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 30
+  store i64 %t243, i64* %t244
+  %t245 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 31
+  store i64 90, i64* %t245
+  %t246 = sub i64 0, 1
+  %t247 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 32
+  store i64 %t246, i64* %t247
+  %t248 = sub i64 0, 51
+  %t249 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 33
+  store i64 %t248, i64* %t249
+  %t250 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 34
+  store i64 40, i64* %t250
+  %t251 = sub i64 0, 59
+  %t252 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 35
+  store i64 %t251, i64* %t252
+  %t253 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 36
+  store i64 10, i64* %t253
+  %t254 = sub i64 0, 95
+  %t255 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 37
+  store i64 %t254, i64* %t255
+  %t256 = sub i64 0, 64
+  %t257 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 38
+  store i64 %t256, i64* %t257
+  %t258 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 39
+  store i64 10, i64* %t258
+  %t259 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 40
+  store i64 36, i64* %t259
+  %t260 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 41
+  store i64 8, i64* %t260
+  %t261 = sub i64 0, 6
+  %t262 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 42
+  store i64 %t261, i64* %t262
+  %t263 = sub i64 0, 15
+  %t264 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 43
+  store i64 %t263, i64* %t264
+  %t265 = sub i64 0, 72
+  %t266 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 44
+  store i64 %t265, i64* %t266
+  %t267 = sub i64 0, 35
+  %t268 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 45
+  store i64 %t267, i64* %t268
+  %t269 = sub i64 0, 22
+  %t270 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 46
+  store i64 %t269, i64* %t270
+  %t271 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 47
+  store i64 51, i64* %t271
+  %t272 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 48
+  store i64 17, i64* %t272
+  %t273 = sub i64 0, 85
+  %t274 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 49
+  store i64 %t273, i64* %t274
+  %t275 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 50
+  store i64 16, i64* %t275
+  %t276 = sub i64 0, 19
+  %t277 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 51
+  store i64 %t276, i64* %t277
+  %t278 = sub i64 0, 33
+  %t279 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 52
+  store i64 %t278, i64* %t279
+  %t280 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 53
+  store i64 30, i64* %t280
+  %t281 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 54
+  store i64 50, i64* %t281
+  %t282 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 55
+  store i64 45, i64* %t282
+  %t283 = sub i64 0, 41
+  %t284 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 56
+  store i64 %t283, i64* %t284
+  %t285 = sub i64 0, 15
+  %t286 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 57
+  store i64 %t285, i64* %t286
+  %t287 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 58
+  store i64 16, i64* %t287
+  %t288 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 59
+  store i64 47, i64* %t288
+  %t289 = sub i64 0, 23
+  %t290 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 60
+  store i64 %t289, i64* %t290
+  %t291 = sub i64 0, 9
+  %t292 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 61
+  store i64 %t291, i64* %t292
+  %t293 = sub i64 0, 54
+  %t294 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 62
+  store i64 %t293, i64* %t294
+  %t295 = sub i64 0, 58
+  %t296 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 63
+  store i64 %t295, i64* %t296
+  %t297 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 64
+  store i64 39, i64* %t297
+  %t298 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 65
+  store i64 66, i64* %t298
+  %t299 = sub i64 0, 3
+  %t300 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 66
+  store i64 %t299, i64* %t300
+  %t301 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 67
+  store i64 49, i64* %t301
+  %t302 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 68
+  store i64 18, i64* %t302
+  %t303 = sub i64 0, 31
+  %t304 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 69
+  store i64 %t303, i64* %t304
+  %t305 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 70
+  store i64 18, i64* %t305
+  %t306 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 71
+  store i64 75, i64* %t306
+  %t307 = sub i64 0, 2
+  %t308 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 72
+  store i64 %t307, i64* %t308
+  %t309 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 73
+  store i64 76, i64* %t309
+  %t310 = sub i64 0, 127
+  %t311 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 74
+  store i64 %t310, i64* %t311
+  %t312 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 75
+  store i64 40, i64* %t312
+  %t313 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 76
+  store i64 4, i64* %t313
+  %t314 = sub i64 0, 14
+  %t315 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 77
+  store i64 %t314, i64* %t315
+  %t316 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 78
+  store i64 4, i64* %t316
+  %t317 = sub i64 0, 96
+  %t318 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 79
+  store i64 %t317, i64* %t318
+  %t319 = sub i64 0, 11
+  %t320 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 80
+  store i64 %t319, i64* %t320
+  %t321 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 81
+  store i64 17, i64* %t321
+  %t322 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 82
+  store i64 72, i64* %t322
+  %t323 = sub i64 0, 25
+  %t324 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 83
+  store i64 %t323, i64* %t324
+  %t325 = sub i64 0, 39
+  %t326 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 84
+  store i64 %t325, i64* %t326
+  %t327 = sub i64 0, 24
+  %t328 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 85
+  store i64 %t327, i64* %t328
+  %t329 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 86
+  store i64 44, i64* %t329
+  %t330 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 87
+  store i64 16, i64* %t330
+  %t331 = sub i64 0, 26
+  %t332 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 88
+  store i64 %t331, i64* %t332
+  %t333 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 89
+  store i64 25, i64* %t333
+  %t334 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 90
+  store i64 5, i64* %t334
+  %t335 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 91
+  store i64 47, i64* %t335
+  %t336 = sub i64 0, 34
+  %t337 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 92
+  store i64 %t336, i64* %t337
+  %t338 = sub i64 0, 16
+  %t339 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 93
+  store i64 %t338, i64* %t339
+  %t340 = sub i64 0, 19
+  %t341 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 94
+  store i64 %t340, i64* %t341
+  %t342 = sub i64 0, 71
+  %t343 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 95
+  store i64 %t342, i64* %t343
+  %t344 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 96
+  store i64 14, i64* %t344
+  %t345 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 97
+  store i64 13, i64* %t345
+  %t346 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 98
+  store i64 0, i64* %t346
+  %t347 = sub i64 0, 11
+  %t348 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 99
+  store i64 %t347, i64* %t348
+  %t349 = sub i64 0, 69
+  %t350 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 100
+  store i64 %t349, i64* %t350
+  %t351 = sub i64 0, 20
+  %t352 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 101
+  store i64 %t351, i64* %t352
+  %t353 = sub i64 0, 17
+  %t354 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 102
+  store i64 %t353, i64* %t354
+  %t355 = sub i64 0, 39
+  %t356 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 103
+  store i64 %t355, i64* %t356
+  %t357 = sub i64 0, 8
+  %t358 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 104
+  store i64 %t357, i64* %t358
+  %t359 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 105
+  store i64 20, i64* %t359
+  %t360 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 106
+  store i64 91, i64* %t360
+  %t361 = getelementptr inbounds [108 x i64], [108 x i64]* %t194, i64 0, i64 107
+  store i64 8, i64* %t361
+  %t362 = ptrtoint [108 x i64]* %t194 to i64
+  %W_q = add i64 0, %t362
+  %t363 = alloca [4 x i64]
+  %t364 = getelementptr inbounds [4 x i64], [4 x i64]* %t363, i64 0, i64 0
+  store i64 0, i64* %t364
+  %t365 = getelementptr inbounds [4 x i64], [4 x i64]* %t363, i64 0, i64 1
+  store i64 0, i64* %t365
+  %t366 = getelementptr inbounds [4 x i64], [4 x i64]* %t363, i64 0, i64 2
+  store i64 0, i64* %t366
+  %t367 = getelementptr inbounds [4 x i64], [4 x i64]* %t363, i64 0, i64 3
+  store i64 0, i64* %t367
+  %t368 = ptrtoint [4 x i64]* %t363 to i64
+  %B_q = add i64 0, %t368
+  %conv_out_ptr = alloca i64
+  %t369 = alloca [144 x i64]
+  %t370 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 0
+  store i64 0, i64* %t370
+  %t371 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 1
+  store i64 0, i64* %t371
+  %t372 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 2
+  store i64 0, i64* %t372
+  %t373 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 3
+  store i64 0, i64* %t373
+  %t374 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 4
+  store i64 0, i64* %t374
+  %t375 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 5
+  store i64 0, i64* %t375
+  %t376 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 6
+  store i64 0, i64* %t376
+  %t377 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 7
+  store i64 0, i64* %t377
+  %t378 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 8
+  store i64 0, i64* %t378
+  %t379 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 9
+  store i64 0, i64* %t379
+  %t380 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 10
+  store i64 0, i64* %t380
+  %t381 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 11
+  store i64 0, i64* %t381
+  %t382 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 12
+  store i64 0, i64* %t382
+  %t383 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 13
+  store i64 0, i64* %t383
+  %t384 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 14
+  store i64 0, i64* %t384
+  %t385 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 15
+  store i64 0, i64* %t385
+  %t386 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 16
+  store i64 0, i64* %t386
+  %t387 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 17
+  store i64 0, i64* %t387
+  %t388 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 18
+  store i64 0, i64* %t388
+  %t389 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 19
+  store i64 0, i64* %t389
+  %t390 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 20
+  store i64 0, i64* %t390
+  %t391 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 21
+  store i64 0, i64* %t391
+  %t392 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 22
+  store i64 0, i64* %t392
+  %t393 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 23
+  store i64 0, i64* %t393
+  %t394 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 24
+  store i64 0, i64* %t394
+  %t395 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 25
+  store i64 0, i64* %t395
+  %t396 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 26
+  store i64 0, i64* %t396
+  %t397 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 27
+  store i64 0, i64* %t397
+  %t398 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 28
+  store i64 0, i64* %t398
+  %t399 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 29
+  store i64 0, i64* %t399
+  %t400 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 30
+  store i64 0, i64* %t400
+  %t401 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 31
+  store i64 0, i64* %t401
+  %t402 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 32
+  store i64 0, i64* %t402
+  %t403 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 33
+  store i64 0, i64* %t403
+  %t404 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 34
+  store i64 0, i64* %t404
+  %t405 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 35
+  store i64 0, i64* %t405
+  %t406 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 36
+  store i64 0, i64* %t406
+  %t407 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 37
+  store i64 0, i64* %t407
+  %t408 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 38
+  store i64 0, i64* %t408
+  %t409 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 39
+  store i64 0, i64* %t409
+  %t410 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 40
+  store i64 0, i64* %t410
+  %t411 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 41
+  store i64 0, i64* %t411
+  %t412 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 42
+  store i64 0, i64* %t412
+  %t413 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 43
+  store i64 0, i64* %t413
+  %t414 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 44
+  store i64 0, i64* %t414
+  %t415 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 45
+  store i64 0, i64* %t415
+  %t416 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 46
+  store i64 0, i64* %t416
+  %t417 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 47
+  store i64 0, i64* %t417
+  %t418 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 48
+  store i64 0, i64* %t418
+  %t419 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 49
+  store i64 0, i64* %t419
+  %t420 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 50
+  store i64 0, i64* %t420
+  %t421 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 51
+  store i64 0, i64* %t421
+  %t422 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 52
+  store i64 0, i64* %t422
+  %t423 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 53
+  store i64 0, i64* %t423
+  %t424 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 54
+  store i64 0, i64* %t424
+  %t425 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 55
+  store i64 0, i64* %t425
+  %t426 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 56
+  store i64 0, i64* %t426
+  %t427 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 57
+  store i64 0, i64* %t427
+  %t428 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 58
+  store i64 0, i64* %t428
+  %t429 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 59
+  store i64 0, i64* %t429
+  %t430 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 60
+  store i64 0, i64* %t430
+  %t431 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 61
+  store i64 0, i64* %t431
+  %t432 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 62
+  store i64 0, i64* %t432
+  %t433 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 63
+  store i64 0, i64* %t433
+  %t434 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 64
+  store i64 0, i64* %t434
+  %t435 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 65
+  store i64 0, i64* %t435
+  %t436 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 66
+  store i64 0, i64* %t436
+  %t437 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 67
+  store i64 0, i64* %t437
+  %t438 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 68
+  store i64 0, i64* %t438
+  %t439 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 69
+  store i64 0, i64* %t439
+  %t440 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 70
+  store i64 0, i64* %t440
+  %t441 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 71
+  store i64 0, i64* %t441
+  %t442 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 72
+  store i64 0, i64* %t442
+  %t443 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 73
+  store i64 0, i64* %t443
+  %t444 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 74
+  store i64 0, i64* %t444
+  %t445 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 75
+  store i64 0, i64* %t445
+  %t446 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 76
+  store i64 0, i64* %t446
+  %t447 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 77
+  store i64 0, i64* %t447
+  %t448 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 78
+  store i64 0, i64* %t448
+  %t449 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 79
+  store i64 0, i64* %t449
+  %t450 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 80
+  store i64 0, i64* %t450
+  %t451 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 81
+  store i64 0, i64* %t451
+  %t452 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 82
+  store i64 0, i64* %t452
+  %t453 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 83
+  store i64 0, i64* %t453
+  %t454 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 84
+  store i64 0, i64* %t454
+  %t455 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 85
+  store i64 0, i64* %t455
+  %t456 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 86
+  store i64 0, i64* %t456
+  %t457 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 87
+  store i64 0, i64* %t457
+  %t458 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 88
+  store i64 0, i64* %t458
+  %t459 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 89
+  store i64 0, i64* %t459
+  %t460 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 90
+  store i64 0, i64* %t460
+  %t461 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 91
+  store i64 0, i64* %t461
+  %t462 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 92
+  store i64 0, i64* %t462
+  %t463 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 93
+  store i64 0, i64* %t463
+  %t464 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 94
+  store i64 0, i64* %t464
+  %t465 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 95
+  store i64 0, i64* %t465
+  %t466 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 96
+  store i64 0, i64* %t466
+  %t467 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 97
+  store i64 0, i64* %t467
+  %t468 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 98
+  store i64 0, i64* %t468
+  %t469 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 99
+  store i64 0, i64* %t469
+  %t470 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 100
+  store i64 0, i64* %t470
+  %t471 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 101
+  store i64 0, i64* %t471
+  %t472 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 102
+  store i64 0, i64* %t472
+  %t473 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 103
+  store i64 0, i64* %t473
+  %t474 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 104
+  store i64 0, i64* %t474
+  %t475 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 105
+  store i64 0, i64* %t475
+  %t476 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 106
+  store i64 0, i64* %t476
+  %t477 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 107
+  store i64 0, i64* %t477
+  %t478 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 108
+  store i64 0, i64* %t478
+  %t479 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 109
+  store i64 0, i64* %t479
+  %t480 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 110
+  store i64 0, i64* %t480
+  %t481 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 111
+  store i64 0, i64* %t481
+  %t482 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 112
+  store i64 0, i64* %t482
+  %t483 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 113
+  store i64 0, i64* %t483
+  %t484 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 114
+  store i64 0, i64* %t484
+  %t485 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 115
+  store i64 0, i64* %t485
+  %t486 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 116
+  store i64 0, i64* %t486
+  %t487 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 117
+  store i64 0, i64* %t487
+  %t488 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 118
+  store i64 0, i64* %t488
+  %t489 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 119
+  store i64 0, i64* %t489
+  %t490 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 120
+  store i64 0, i64* %t490
+  %t491 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 121
+  store i64 0, i64* %t491
+  %t492 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 122
+  store i64 0, i64* %t492
+  %t493 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 123
+  store i64 0, i64* %t493
+  %t494 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 124
+  store i64 0, i64* %t494
+  %t495 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 125
+  store i64 0, i64* %t495
+  %t496 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 126
+  store i64 0, i64* %t496
+  %t497 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 127
+  store i64 0, i64* %t497
+  %t498 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 128
+  store i64 0, i64* %t498
+  %t499 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 129
+  store i64 0, i64* %t499
+  %t500 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 130
+  store i64 0, i64* %t500
+  %t501 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 131
+  store i64 0, i64* %t501
+  %t502 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 132
+  store i64 0, i64* %t502
+  %t503 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 133
+  store i64 0, i64* %t503
+  %t504 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 134
+  store i64 0, i64* %t504
+  %t505 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 135
+  store i64 0, i64* %t505
+  %t506 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 136
+  store i64 0, i64* %t506
+  %t507 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 137
+  store i64 0, i64* %t507
+  %t508 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 138
+  store i64 0, i64* %t508
+  %t509 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 139
+  store i64 0, i64* %t509
+  %t510 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 140
+  store i64 0, i64* %t510
+  %t511 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 141
+  store i64 0, i64* %t511
+  %t512 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 142
+  store i64 0, i64* %t512
+  %t513 = getelementptr inbounds [144 x i64], [144 x i64]* %t369, i64 0, i64 143
+  store i64 0, i64* %t513
+  %t514 = ptrtoint [144 x i64]* %t369 to i64
+  store i64 %t514, i64* %conv_out_ptr
+  %_oc_ptr = alloca i64
+  store i64 0, i64* %_oc_ptr
+  br label %L0
+L0:
+  %t515 = load i64, i64* %_oc_ptr
+  %t516 = icmp slt i64 %t515, 4
+  br i1 %t516, label %L1, label %L2
+L1:
+  %_i_ptr = alloca i64
+  store i64 0, i64* %_i_ptr
+  br label %L3
+L3:
+  %t517 = load i64, i64* %_i_ptr
+  %t518 = icmp slt i64 %t517, 6
+  br i1 %t518, label %L4, label %L5
+L4:
+  %_j_ptr = alloca i64
+  store i64 0, i64* %_j_ptr
+  br label %L6
+L6:
+  %t519 = load i64, i64* %_j_ptr
+  %t520 = icmp slt i64 %t519, 6
+  br i1 %t520, label %L7, label %L8
+L7:
+  %_sum_ptr = alloca i64
+  store i64 0, i64* %_sum_ptr
+  %_ic_ptr = alloca i64
+  store i64 0, i64* %_ic_ptr
+  br label %L9
+L9:
+  %t521 = load i64, i64* %_ic_ptr
+  %t522 = icmp slt i64 %t521, 3
+  br i1 %t522, label %L10, label %L11
+L10:
+  %_ki_ptr = alloca i64
+  store i64 0, i64* %_ki_ptr
+  br label %L12
+L12:
+  %t523 = load i64, i64* %_ki_ptr
+  %t524 = icmp slt i64 %t523, 3
+  br i1 %t524, label %L13, label %L14
+L13:
+  %_kj_ptr = alloca i64
+  store i64 0, i64* %_kj_ptr
+  br label %L15
+L15:
+  %t525 = load i64, i64* %_kj_ptr
+  %t526 = icmp slt i64 %t525, 3
+  br i1 %t526, label %L16, label %L17
+L16:
+  %t527 = load i64, i64* %_sum_ptr
+  %t528 = load i64, i64* %X_q_ptr
+  %t529 = load i64, i64* %_ic_ptr
+  %t530 = mul i64 %t529, 64
+  %t531 = load i64, i64* %_i_ptr
+  %t532 = load i64, i64* %_ki_ptr
+  %t533 = add i64 %t531, %t532
+  %t534 = mul i64 %t533, 8
+  %t535 = add i64 %t530, %t534
+  %t536 = load i64, i64* %_j_ptr
+  %t537 = load i64, i64* %_kj_ptr
+  %t538 = add i64 %t536, %t537
+  %t539 = add i64 %t535, %t538
+  %t540 = inttoptr i64 %t528 to i64*
+  %t541 = getelementptr inbounds i64, i64* %t540, i64 %t539
+  %t542 = load i64, i64* %t541
+  %t543 = load i64, i64* %_oc_ptr
+  %t544 = mul i64 %t543, 27
+  %t545 = load i64, i64* %_ic_ptr
+  %t546 = mul i64 %t545, 9
+  %t547 = add i64 %t544, %t546
+  %t548 = load i64, i64* %_ki_ptr
+  %t549 = mul i64 %t548, 3
+  %t550 = add i64 %t547, %t549
+  %t551 = load i64, i64* %_kj_ptr
+  %t552 = add i64 %t550, %t551
+  %t553 = inttoptr i64 %W_q to i64*
+  %t554 = getelementptr inbounds i64, i64* %t553, i64 %t552
+  %t555 = load i64, i64* %t554
+  %t556 = mul i64 %t542, %t555
+  %t557 = add i64 %t527, %t556
+  store i64 %t557, i64* %_sum_ptr
+  %t558 = load i64, i64* %_kj_ptr
+  %t559 = add i64 %t558, 1
+  store i64 %t559, i64* %_kj_ptr
+  br label %L15
+L17:
+  %t560 = load i64, i64* %_ki_ptr
+  %t561 = add i64 %t560, 1
+  store i64 %t561, i64* %_ki_ptr
+  br label %L12
+L14:
+  %t562 = load i64, i64* %_ic_ptr
+  %t563 = add i64 %t562, 1
+  store i64 %t563, i64* %_ic_ptr
+  br label %L9
+L11:
+  %t564 = load i64, i64* %_sum_ptr
+  %t565 = load i64, i64* %_oc_ptr
+  %t566 = inttoptr i64 %B_q to i64*
+  %t567 = getelementptr inbounds i64, i64* %t566, i64 %t565
+  %t568 = load i64, i64* %t567
+  %t569 = add i64 %t564, %t568
+  store i64 %t569, i64* %_sum_ptr
+  %t570 = load i64, i64* %_sum_ptr
+  %t571 = icmp slt i64 %t570, 0
+  br i1 %t571, label %L18, label %L20
+L18:
+  store i64 0, i64* %_sum_ptr
+  br label %L20
+L20:
+  %t572 = load i64, i64* %_j_ptr
+  %t573 = add i64 %t572, 1
+  store i64 %t573, i64* %_j_ptr
+  br label %L6
+L8:
+  %t574 = load i64, i64* %_i_ptr
+  %t575 = add i64 %t574, 1
+  store i64 %t575, i64* %_i_ptr
+  br label %L3
+L5:
+  %t576 = load i64, i64* %_oc_ptr
+  %t577 = add i64 %t576, 1
+  store i64 %t577, i64* %_oc_ptr
+  br label %L0
+L2:
+  %pool_out_ptr = alloca i64
+  %t578 = alloca [36 x i64]
+  %t579 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 0
+  store i64 0, i64* %t579
+  %t580 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 1
+  store i64 0, i64* %t580
+  %t581 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 2
+  store i64 0, i64* %t581
+  %t582 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 3
+  store i64 0, i64* %t582
+  %t583 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 4
+  store i64 0, i64* %t583
+  %t584 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 5
+  store i64 0, i64* %t584
+  %t585 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 6
+  store i64 0, i64* %t585
+  %t586 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 7
+  store i64 0, i64* %t586
+  %t587 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 8
+  store i64 0, i64* %t587
+  %t588 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 9
+  store i64 0, i64* %t588
+  %t589 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 10
+  store i64 0, i64* %t589
+  %t590 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 11
+  store i64 0, i64* %t590
+  %t591 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 12
+  store i64 0, i64* %t591
+  %t592 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 13
+  store i64 0, i64* %t592
+  %t593 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 14
+  store i64 0, i64* %t593
+  %t594 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 15
+  store i64 0, i64* %t594
+  %t595 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 16
+  store i64 0, i64* %t595
+  %t596 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 17
+  store i64 0, i64* %t596
+  %t597 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 18
+  store i64 0, i64* %t597
+  %t598 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 19
+  store i64 0, i64* %t598
+  %t599 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 20
+  store i64 0, i64* %t599
+  %t600 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 21
+  store i64 0, i64* %t600
+  %t601 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 22
+  store i64 0, i64* %t601
+  %t602 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 23
+  store i64 0, i64* %t602
+  %t603 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 24
+  store i64 0, i64* %t603
+  %t604 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 25
+  store i64 0, i64* %t604
+  %t605 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 26
+  store i64 0, i64* %t605
+  %t606 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 27
+  store i64 0, i64* %t606
+  %t607 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 28
+  store i64 0, i64* %t607
+  %t608 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 29
+  store i64 0, i64* %t608
+  %t609 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 30
+  store i64 0, i64* %t609
+  %t610 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 31
+  store i64 0, i64* %t610
+  %t611 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 32
+  store i64 0, i64* %t611
+  %t612 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 33
+  store i64 0, i64* %t612
+  %t613 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 34
+  store i64 0, i64* %t613
+  %t614 = getelementptr inbounds [36 x i64], [36 x i64]* %t578, i64 0, i64 35
+  store i64 0, i64* %t614
+  %t615 = ptrtoint [36 x i64]* %t578 to i64
+  store i64 %t615, i64* %pool_out_ptr
+  %_mp_c_ptr = alloca i64
+  store i64 0, i64* %_mp_c_ptr
+  br label %L21
+L21:
+  %t616 = load i64, i64* %_mp_c_ptr
+  %t617 = icmp slt i64 %t616, 4
+  br i1 %t617, label %L22, label %L23
+L22:
+  %_mp_i_ptr = alloca i64
+  store i64 0, i64* %_mp_i_ptr
+  br label %L24
+L24:
+  %t618 = load i64, i64* %_mp_i_ptr
+  %t619 = icmp slt i64 %t618, 3
+  br i1 %t619, label %L25, label %L26
+L25:
+  %_mp_j_ptr = alloca i64
+  store i64 0, i64* %_mp_j_ptr
+  br label %L27
+L27:
+  %t620 = load i64, i64* %_mp_j_ptr
+  %t621 = icmp slt i64 %t620, 3
+  br i1 %t621, label %L28, label %L29
+L28:
+  %_mp_max_ptr = alloca i64
+  %t622 = load i64, i64* %conv_out_ptr
+  %t623 = load i64, i64* %_mp_c_ptr
+  %t624 = mul i64 %t623, 36
+  %t625 = load i64, i64* %_mp_i_ptr
+  %t626 = mul i64 %t625, 2
+  %t627 = mul i64 %t626, 6
+  %t628 = add i64 %t624, %t627
+  %t629 = load i64, i64* %_mp_j_ptr
+  %t630 = mul i64 %t629, 2
+  %t631 = add i64 %t628, %t630
+  %t632 = inttoptr i64 %t622 to i64*
+  %t633 = getelementptr inbounds i64, i64* %t632, i64 %t631
+  %t634 = load i64, i64* %t633
+  store i64 %t634, i64* %_mp_max_ptr
+  %_mp_ki_ptr = alloca i64
+  store i64 0, i64* %_mp_ki_ptr
+  br label %L30
+L30:
+  %t635 = load i64, i64* %_mp_ki_ptr
+  %t636 = icmp slt i64 %t635, 2
+  br i1 %t636, label %L31, label %L32
+L31:
+  %_mp_kj_ptr = alloca i64
+  store i64 0, i64* %_mp_kj_ptr
+  br label %L33
+L33:
+  %t637 = load i64, i64* %_mp_kj_ptr
+  %t638 = icmp slt i64 %t637, 2
+  br i1 %t638, label %L34, label %L35
+L34:
+  %t639 = load i64, i64* %conv_out_ptr
+  %t640 = load i64, i64* %_mp_c_ptr
+  %t641 = mul i64 %t640, 36
+  %t642 = load i64, i64* %_mp_i_ptr
+  %t643 = mul i64 %t642, 2
+  %t644 = load i64, i64* %_mp_ki_ptr
+  %t645 = add i64 %t643, %t644
+  %t646 = mul i64 %t645, 6
+  %t647 = add i64 %t641, %t646
+  %t648 = load i64, i64* %_mp_j_ptr
+  %t649 = mul i64 %t648, 2
+  %t650 = load i64, i64* %_mp_kj_ptr
+  %t651 = add i64 %t649, %t650
+  %t652 = add i64 %t647, %t651
+  %t653 = inttoptr i64 %t639 to i64*
+  %t654 = getelementptr inbounds i64, i64* %t653, i64 %t652
+  %t655 = load i64, i64* %t654
+  %_mp_v = add i64 0, %t655
+  %t656 = load i64, i64* %_mp_max_ptr
+  %t657 = icmp sgt i64 %_mp_v, %t656
+  br i1 %t657, label %L36, label %L38
+L36:
+  store i64 %_mp_v, i64* %_mp_max_ptr
+  br label %L38
+L38:
+  %t658 = load i64, i64* %_mp_kj_ptr
+  %t659 = add i64 %t658, 1
+  store i64 %t659, i64* %_mp_kj_ptr
+  br label %L33
+L35:
+  %t660 = load i64, i64* %_mp_ki_ptr
+  %t661 = add i64 %t660, 1
+  store i64 %t661, i64* %_mp_ki_ptr
+  br label %L30
+L32:
+  %t662 = load i64, i64* %_mp_j_ptr
+  %t663 = add i64 %t662, 1
+  store i64 %t663, i64* %_mp_j_ptr
+  br label %L27
+L29:
+  %t664 = load i64, i64* %_mp_i_ptr
+  %t665 = add i64 %t664, 1
+  store i64 %t665, i64* %_mp_i_ptr
+  br label %L24
+L26:
+  %t666 = load i64, i64* %_mp_c_ptr
+  %t667 = add i64 %t666, 1
+  store i64 %t667, i64* %_mp_c_ptr
+  br label %L21
+L23:
+  %t668 = alloca [144 x i64]
+  %t669 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 0
+  store i64 8, i64* %t669
+  %t670 = sub i64 0, 2
+  %t671 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 1
+  store i64 %t670, i64* %t671
+  %t672 = sub i64 0, 63
+  %t673 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 2
+  store i64 %t672, i64* %t673
+  %t674 = sub i64 0, 1
+  %t675 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 3
+  store i64 %t674, i64* %t675
+  %t676 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 4
+  store i64 2, i64* %t676
+  %t677 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 5
+  store i64 81, i64* %t677
+  %t678 = sub i64 0, 6
+  %t679 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 6
+  store i64 %t678, i64* %t679
+  %t680 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 7
+  store i64 10, i64* %t680
+  %t681 = sub i64 0, 1
+  %t682 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 8
+  store i64 %t681, i64* %t682
+  %t683 = sub i64 0, 39
+  %t684 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 9
+  store i64 %t683, i64* %t684
+  %t685 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 10
+  store i64 38, i64* %t685
+  %t686 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 11
+  store i64 25, i64* %t686
+  %t687 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 12
+  store i64 26, i64* %t687
+  %t688 = sub i64 0, 30
+  %t689 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 13
+  store i64 %t688, i64* %t689
+  %t690 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 14
+  store i64 46, i64* %t690
+  %t691 = sub i64 0, 46
+  %t692 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 15
+  store i64 %t691, i64* %t692
+  %t693 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 16
+  store i64 19, i64* %t693
+  %t694 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 17
+  store i64 72, i64* %t694
+  %t695 = sub i64 0, 33
+  %t696 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 18
+  store i64 %t695, i64* %t696
+  %t697 = sub i64 0, 19
+  %t698 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 19
+  store i64 %t697, i64* %t698
+  %t699 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 20
+  store i64 3, i64* %t699
+  %t700 = sub i64 0, 17
+  %t701 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 21
+  store i64 %t700, i64* %t701
+  %t702 = sub i64 0, 51
+  %t703 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 22
+  store i64 %t702, i64* %t703
+  %t704 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 23
+  store i64 2, i64* %t704
+  %t705 = sub i64 0, 35
+  %t706 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 24
+  store i64 %t705, i64* %t706
+  %t707 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 25
+  store i64 16, i64* %t707
+  %t708 = sub i64 0, 30
+  %t709 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 26
+  store i64 %t708, i64* %t709
+  %t710 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 27
+  store i64 51, i64* %t710
+  %t711 = sub i64 0, 26
+  %t712 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 28
+  store i64 %t711, i64* %t712
+  %t713 = sub i64 0, 11
+  %t714 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 29
+  store i64 %t713, i64* %t714
+  %t715 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 30
+  store i64 27, i64* %t715
+  %t716 = sub i64 0, 41
+  %t717 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 31
+  store i64 %t716, i64* %t717
+  %t718 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 32
+  store i64 7, i64* %t718
+  %t719 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 33
+  store i64 43, i64* %t719
+  %t720 = sub i64 0, 53
+  %t721 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 34
+  store i64 %t720, i64* %t721
+  %t722 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 35
+  store i64 6, i64* %t722
+  %t723 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 36
+  store i64 9, i64* %t723
+  %t724 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 37
+  store i64 26, i64* %t724
+  %t725 = sub i64 0, 41
+  %t726 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 38
+  store i64 %t725, i64* %t726
+  %t727 = sub i64 0, 44
+  %t728 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 39
+  store i64 %t727, i64* %t728
+  %t729 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 40
+  store i64 17, i64* %t729
+  %t730 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 41
+  store i64 10, i64* %t730
+  %t731 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 42
+  store i64 8, i64* %t731
+  %t732 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 43
+  store i64 11, i64* %t732
+  %t733 = sub i64 0, 22
+  %t734 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 44
+  store i64 %t733, i64* %t734
+  %t735 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 45
+  store i64 8, i64* %t735
+  %t736 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 46
+  store i64 10, i64* %t736
+  %t737 = sub i64 0, 24
+  %t738 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 47
+  store i64 %t737, i64* %t738
+  %t739 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 48
+  store i64 62, i64* %t739
+  %t740 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 49
+  store i64 16, i64* %t740
+  %t741 = sub i64 0, 39
+  %t742 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 50
+  store i64 %t741, i64* %t742
+  %t743 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 51
+  store i64 22, i64* %t743
+  %t744 = sub i64 0, 32
+  %t745 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 52
+  store i64 %t744, i64* %t745
+  %t746 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 53
+  store i64 26, i64* %t746
+  %t747 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 54
+  store i64 38, i64* %t747
+  %t748 = sub i64 0, 27
+  %t749 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 55
+  store i64 %t748, i64* %t749
+  %t750 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 56
+  store i64 32, i64* %t750
+  %t751 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 57
+  store i64 14, i64* %t751
+  %t752 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 58
+  store i64 27, i64* %t752
+  %t753 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 59
+  store i64 63, i64* %t753
+  %t754 = sub i64 0, 8
+  %t755 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 60
+  store i64 %t754, i64* %t755
+  %t756 = sub i64 0, 25
+  %t757 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 61
+  store i64 %t756, i64* %t757
+  %t758 = sub i64 0, 29
+  %t759 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 62
+  store i64 %t758, i64* %t759
+  %t760 = sub i64 0, 27
+  %t761 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 63
+  store i64 %t760, i64* %t761
+  %t762 = sub i64 0, 3
+  %t763 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 64
+  store i64 %t762, i64* %t763
+  %t764 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 65
+  store i64 11, i64* %t764
+  %t765 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 66
+  store i64 9, i64* %t765
+  %t766 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 67
+  store i64 27, i64* %t766
+  %t767 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 68
+  store i64 0, i64* %t767
+  %t768 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 69
+  store i64 48, i64* %t768
+  %t769 = sub i64 0, 9
+  %t770 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 70
+  store i64 %t769, i64* %t770
+  %t771 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 71
+  store i64 90, i64* %t771
+  %t772 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 72
+  store i64 21, i64* %t772
+  %t773 = sub i64 0, 28
+  %t774 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 73
+  store i64 %t773, i64* %t774
+  %t775 = sub i64 0, 35
+  %t776 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 74
+  store i64 %t775, i64* %t776
+  %t777 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 75
+  store i64 16, i64* %t777
+  %t778 = sub i64 0, 7
+  %t779 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 76
+  store i64 %t778, i64* %t779
+  %t780 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 77
+  store i64 24, i64* %t780
+  %t781 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 78
+  store i64 16, i64* %t781
+  %t782 = sub i64 0, 2
+  %t783 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 79
+  store i64 %t782, i64* %t783
+  %t784 = sub i64 0, 28
+  %t785 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 80
+  store i64 %t784, i64* %t785
+  %t786 = sub i64 0, 50
+  %t787 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 81
+  store i64 %t786, i64* %t787
+  %t788 = sub i64 0, 15
+  %t789 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 82
+  store i64 %t788, i64* %t789
+  %t790 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 83
+  store i64 28, i64* %t790
+  %t791 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 84
+  store i64 7, i64* %t791
+  %t792 = sub i64 0, 41
+  %t793 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 85
+  store i64 %t792, i64* %t793
+  %t794 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 86
+  store i64 6, i64* %t794
+  %t795 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 87
+  store i64 13, i64* %t795
+  %t796 = sub i64 0, 29
+  %t797 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 88
+  store i64 %t796, i64* %t797
+  %t798 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 89
+  store i64 5, i64* %t798
+  %t799 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 90
+  store i64 2, i64* %t799
+  %t800 = sub i64 0, 38
+  %t801 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 91
+  store i64 %t800, i64* %t801
+  %t802 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 92
+  store i64 12, i64* %t802
+  %t803 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 93
+  store i64 18, i64* %t803
+  %t804 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 94
+  store i64 36, i64* %t804
+  %t805 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 95
+  store i64 35, i64* %t805
+  %t806 = sub i64 0, 45
+  %t807 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 96
+  store i64 %t806, i64* %t807
+  %t808 = sub i64 0, 31
+  %t809 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 97
+  store i64 %t808, i64* %t809
+  %t810 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 98
+  store i64 17, i64* %t810
+  %t811 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 99
+  store i64 17, i64* %t811
+  %t812 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 100
+  store i64 17, i64* %t812
+  %t813 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 101
+  store i64 127, i64* %t813
+  %t814 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 102
+  store i64 19, i64* %t814
+  %t815 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 103
+  store i64 37, i64* %t815
+  %t816 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 104
+  store i64 31, i64* %t816
+  %t817 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 105
+  store i64 21, i64* %t817
+  %t818 = sub i64 0, 10
+  %t819 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 106
+  store i64 %t818, i64* %t819
+  %t820 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 107
+  store i64 25, i64* %t820
+  %t821 = sub i64 0, 25
+  %t822 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 108
+  store i64 %t821, i64* %t822
+  %t823 = sub i64 0, 8
+  %t824 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 109
+  store i64 %t823, i64* %t824
+  %t825 = sub i64 0, 16
+  %t826 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 110
+  store i64 %t825, i64* %t826
+  %t827 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 111
+  store i64 3, i64* %t827
+  %t828 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 112
+  store i64 76, i64* %t828
+  %t829 = sub i64 0, 62
+  %t830 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 113
+  store i64 %t829, i64* %t830
+  %t831 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 114
+  store i64 23, i64* %t831
+  %t832 = sub i64 0, 53
+  %t833 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 115
+  store i64 %t832, i64* %t833
+  %t834 = sub i64 0, 16
+  %t835 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 116
+  store i64 %t834, i64* %t835
+  %t836 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 117
+  store i64 36, i64* %t836
+  %t837 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 118
+  store i64 2, i64* %t837
+  %t838 = sub i64 0, 36
+  %t839 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 119
+  store i64 %t838, i64* %t839
+  %t840 = sub i64 0, 24
+  %t841 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 120
+  store i64 %t840, i64* %t841
+  %t842 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 121
+  store i64 22, i64* %t842
+  %t843 = sub i64 0, 24
+  %t844 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 122
+  store i64 %t843, i64* %t844
+  %t845 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 123
+  store i64 7, i64* %t845
+  %t846 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 124
+  store i64 2, i64* %t846
+  %t847 = sub i64 0, 21
+  %t848 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 125
+  store i64 %t847, i64* %t848
+  %t849 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 126
+  store i64 71, i64* %t849
+  %t850 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 127
+  store i64 21, i64* %t850
+  %t851 = sub i64 0, 67
+  %t852 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 128
+  store i64 %t851, i64* %t852
+  %t853 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 129
+  store i64 6, i64* %t853
+  %t854 = sub i64 0, 22
+  %t855 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 130
+  store i64 %t854, i64* %t855
+  %t856 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 131
+  store i64 28, i64* %t856
+  %t857 = sub i64 0, 26
+  %t858 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 132
+  store i64 %t857, i64* %t858
+  %t859 = sub i64 0, 4
+  %t860 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 133
+  store i64 %t859, i64* %t860
+  %t861 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 134
+  store i64 17, i64* %t861
+  %t862 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 135
+  store i64 29, i64* %t862
+  %t863 = sub i64 0, 40
+  %t864 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 136
+  store i64 %t863, i64* %t864
+  %t865 = sub i64 0, 11
+  %t866 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 137
+  store i64 %t865, i64* %t866
+  %t867 = sub i64 0, 16
+  %t868 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 138
+  store i64 %t867, i64* %t868
+  %t869 = sub i64 0, 22
+  %t870 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 139
+  store i64 %t869, i64* %t870
+  %t871 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 140
+  store i64 58, i64* %t871
+  %t872 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 141
+  store i64 13, i64* %t872
+  %t873 = sub i64 0, 42
+  %t874 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 142
+  store i64 %t873, i64* %t874
+  %t875 = getelementptr inbounds [144 x i64], [144 x i64]* %t668, i64 0, i64 143
+  store i64 30, i64* %t875
+  %t876 = ptrtoint [144 x i64]* %t668 to i64
+  %W_fc_q = add i64 0, %t876
+  %t877 = alloca [4 x i64]
+  %t878 = getelementptr inbounds [4 x i64], [4 x i64]* %t877, i64 0, i64 0
+  store i64 0, i64* %t878
+  %t879 = getelementptr inbounds [4 x i64], [4 x i64]* %t877, i64 0, i64 1
+  store i64 0, i64* %t879
+  %t880 = getelementptr inbounds [4 x i64], [4 x i64]* %t877, i64 0, i64 2
+  store i64 0, i64* %t880
+  %t881 = getelementptr inbounds [4 x i64], [4 x i64]* %t877, i64 0, i64 3
+  store i64 0, i64* %t881
+  %t882 = ptrtoint [4 x i64]* %t877 to i64
+  %B_fc_q = add i64 0, %t882
+  %logits_ptr = alloca i64
+  %t883 = alloca [4 x i64]
+  %t884 = getelementptr inbounds [4 x i64], [4 x i64]* %t883, i64 0, i64 0
+  store i64 0, i64* %t884
+  %t885 = getelementptr inbounds [4 x i64], [4 x i64]* %t883, i64 0, i64 1
+  store i64 0, i64* %t885
+  %t886 = getelementptr inbounds [4 x i64], [4 x i64]* %t883, i64 0, i64 2
+  store i64 0, i64* %t886
+  %t887 = getelementptr inbounds [4 x i64], [4 x i64]* %t883, i64 0, i64 3
+  store i64 0, i64* %t887
+  %t888 = ptrtoint [4 x i64]* %t883 to i64
+  store i64 %t888, i64* %logits_ptr
+  %_fc_oc_ptr = alloca i64
+  store i64 0, i64* %_fc_oc_ptr
+  br label %L39
+L39:
+  %t889 = load i64, i64* %_fc_oc_ptr
+  %t890 = icmp slt i64 %t889, 4
+  br i1 %t890, label %L40, label %L41
+L40:
+  %_fc_sum_ptr = alloca i64
+  store i64 0, i64* %_fc_sum_ptr
+  %_fc_k_ptr = alloca i64
+  store i64 0, i64* %_fc_k_ptr
+  br label %L42
+L42:
+  %t891 = load i64, i64* %_fc_k_ptr
+  %t892 = icmp slt i64 %t891, 36
+  br i1 %t892, label %L43, label %L44
+L43:
+  %t893 = load i64, i64* %_fc_sum_ptr
+  %t894 = load i64, i64* %pool_out_ptr
+  %t895 = load i64, i64* %_fc_k_ptr
+  %t896 = inttoptr i64 %t894 to i64*
+  %t897 = getelementptr inbounds i64, i64* %t896, i64 %t895
+  %t898 = load i64, i64* %t897
+  %t899 = load i64, i64* %_fc_k_ptr
+  %t900 = mul i64 %t899, 4
+  %t901 = load i64, i64* %_fc_oc_ptr
+  %t902 = add i64 %t900, %t901
+  %t903 = inttoptr i64 %W_fc_q to i64*
+  %t904 = getelementptr inbounds i64, i64* %t903, i64 %t902
+  %t905 = load i64, i64* %t904
+  %t906 = mul i64 %t898, %t905
+  %t907 = add i64 %t893, %t906
+  store i64 %t907, i64* %_fc_sum_ptr
+  %t908 = load i64, i64* %_fc_k_ptr
+  %t909 = add i64 %t908, 1
+  store i64 %t909, i64* %_fc_k_ptr
+  br label %L42
+L44:
+  %t910 = load i64, i64* %_fc_sum_ptr
+  %t911 = load i64, i64* %_fc_oc_ptr
+  %t912 = inttoptr i64 %B_fc_q to i64*
+  %t913 = getelementptr inbounds i64, i64* %t912, i64 %t911
+  %t914 = load i64, i64* %t913
+  %t915 = add i64 %t910, %t914
+  store i64 %t915, i64* %_fc_sum_ptr
+  %t916 = load i64, i64* %_fc_oc_ptr
+  %t917 = add i64 %t916, 1
+  store i64 %t917, i64* %_fc_oc_ptr
+  br label %L39
+L41:
+  %ret_ptr = alloca i64
+  store i64 0, i64* %ret_ptr
+  %_best_ptr = alloca i64
+  %t918 = load i64, i64* %logits_ptr
+  %t919 = inttoptr i64 %t918 to i64*
+  %t920 = getelementptr inbounds i64, i64* %t919, i64 0
+  %t921 = load i64, i64* %t920
+  store i64 %t921, i64* %_best_ptr
+  %_idx_ptr = alloca i64
+  store i64 1, i64* %_idx_ptr
+  br label %L45
+L45:
+  %t922 = load i64, i64* %_idx_ptr
+  %t923 = icmp slt i64 %t922, 4
+  br i1 %t923, label %L46, label %L47
+L46:
+  %t924 = load i64, i64* %logits_ptr
+  %t925 = load i64, i64* %_idx_ptr
+  %t926 = inttoptr i64 %t924 to i64*
+  %t927 = getelementptr inbounds i64, i64* %t926, i64 %t925
+  %t928 = load i64, i64* %t927
+  %t929 = load i64, i64* %_best_ptr
+  %t930 = icmp sgt i64 %t928, %t929
+  br i1 %t930, label %L48, label %L50
+L48:
+  %t931 = load i64, i64* %logits_ptr
+  %t932 = load i64, i64* %_idx_ptr
+  %t933 = inttoptr i64 %t931 to i64*
+  %t934 = getelementptr inbounds i64, i64* %t933, i64 %t932
+  %t935 = load i64, i64* %t934
+  store i64 %t935, i64* %_best_ptr
+  %t936 = load i64, i64* %_idx_ptr
+  store i64 %t936, i64* %ret_ptr
+  br label %L50
+L50:
+  %t937 = load i64, i64* %_idx_ptr
+  %t938 = add i64 %t937, 1
+  store i64 %t938, i64* %_idx_ptr
+  br label %L45
+L47:
+  %t939 = load i64, i64* %ret_ptr
+  ret i64 %t939
+}
+
+define i32 @main() {
+entry:
+  %acc_ptr = alloca i64
+  store i64 0, i64* %acc_ptr
+  %iter_ptr = alloca i64
+  store i64 0, i64* %iter_ptr
+  br label %L51
+L51:
+  %t940 = load i64, i64* %iter_ptr
+  %t941 = icmp slt i64 %t940, 100000
+  br i1 %t941, label %L52, label %L53
+L52:
+  %t942 = load i64, i64* %acc_ptr
+  %t943 = load i64, i64* %iter_ptr
+  %t944 = call i64 @forward(i64 %t943)
+  %t945 = add i64 %t942, %t944
+  store i64 %t945, i64* %acc_ptr
+  %t946 = load i64, i64* %iter_ptr
+  %t947 = add i64 %t946, 1
+  store i64 %t947, i64* %iter_ptr
+  br label %L51
+L53:
+  %t948 = load i64, i64* %acc_ptr
+  %t949 = srem i64 %t948, 10000
+  %_ret = trunc i64 %t949 to i32
+  ret i32 %_ret
+}
+

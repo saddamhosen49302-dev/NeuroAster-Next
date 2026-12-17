@@ -1,0 +1,65 @@
+; ModuleID = 'aster'
+source_filename = "aster"
+
+declare i64 @print_int(i64)
+declare i64 @print_str(i64)
+declare i64 @print(i64)
+declare i64 @print_float(double)
+declare i64 @print_bool(i64)
+declare i64 @strlen(i64)
+declare i64 @aster_str_trim(i64)
+declare i64 @aster_str_trim_start(i64)
+declare i64 @aster_str_trim_end(i64)
+declare i64 @aster_str_split(i64, i64)
+declare i64 @aster_str_to_uppercase(i64)
+declare i64 @aster_str_to_lowercase(i64)
+declare i64 @aster_str_replace(i64, i64, i64)
+declare i64 @aster_str_substring(i64, i64, i64)
+declare i64 @aster_str_char_at(i64, i64)
+declare i64 @aster_str_repeat(i64, i64)
+declare i64 @aster_str_pad_left(i64, i64, i64)
+declare i64 @aster_str_pad_right(i64, i64, i64)
+declare i64 @aster_str_index_of(i64, i64)
+declare i64 @aster_str_is_empty(i64)
+declare i64 @aster_str_contains(i64, i64)
+declare i64 @aster_str_starts_with(i64, i64)
+declare i64 @aster_str_ends_with(i64, i64)
+declare double @llvm.sqrt.f64(double)
+declare double @llvm.pow.f64(double, double)
+declare double @llvm.sin.f64(double)
+declare double @llvm.cos.f64(double)
+declare double @tan(double)
+declare double @llvm.floor.f64(double)
+declare double @llvm.ceil.f64(double)
+declare double @llvm.round.f64(double)
+declare double @llvm.fabs.f64(double)
+declare double @llvm.minnum.f64(double, double)
+declare double @llvm.maxnum.f64(double, double)
+define i64 @fib(i64 %n) {
+entry:
+  %n_ptr = alloca i64
+  store i64 %n, i64* %n_ptr
+  %t0 = load i64, i64* %n_ptr
+  %t1 = icmp slt i64 %t0, 2
+  br i1 %t1, label %L0, label %L2
+L0:
+  %t2 = load i64, i64* %n_ptr
+  ret i64 %t2
+L2:
+  %t3 = load i64, i64* %n_ptr
+  %t4 = sub i64 %t3, 1
+  %t5 = call i64 @fib(i64 %t4)
+  %t6 = load i64, i64* %n_ptr
+  %t7 = sub i64 %t6, 2
+  %t8 = call i64 @fib(i64 %t7)
+  %t9 = add i64 %t5, %t8
+  ret i64 %t9
+}
+
+define i32 @main() {
+entry:
+  %t10 = call i64 @fib(i64 35)
+  %_ret = trunc i64 %t10 to i32
+  ret i32 %_ret
+}
+

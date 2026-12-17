@@ -1,0 +1,175 @@
+(module
+  (import "env" "print_str" (func $print_str (param i32)))
+  (import "env" "print_int" (func $print_int (param i64)))
+  (import "env" "print_float" (func $print_float (param f64)))
+  (import "env" "sin" (func $sin (param f64) (result f64)))
+  (import "env" "cos" (func $cos (param f64) (result f64)))
+  (import "env" "tan" (func $tan (param f64) (result f64)))
+  (import "env" "strlen" (func $strlen (param i32) (result i64)))
+  (import "env" "aster_str_trim" (func $aster_str_trim (param i32) (result i32)))
+  (import "env" "aster_str_to_uppercase" (func $aster_str_to_uppercase (param i32) (result i32)))
+  (import "env" "aster_str_to_lowercase" (func $aster_str_to_lowercase (param i32) (result i32)))
+  (import "env" "aster_str_replace" (func $aster_str_replace (param i32 i32 i32) (result i32)))
+  (import "env" "aster_str_repeat" (func $aster_str_repeat (param i32 i64) (result i32)))
+  (import "env" "aster_str_trim_start" (func $aster_str_trim_start (param i32) (result i32)))
+  (import "env" "aster_str_trim_end" (func $aster_str_trim_end (param i32) (result i32)))
+(import "env" "aster_str_split" (func $aster_str_split (param i32 i32) (result i32)))
+  (import "env" "aster_str_pad_left" (func $aster_str_pad_left (param i32 i64 i32) (result i32)))
+  (import "env" "aster_str_pad_right" (func $aster_str_pad_right (param i32 i64 i32) (result i32)))
+  (import "env" "aster_str_index_of" (func $aster_str_index_of (param i32 i32) (result i64)))
+  (import "env" "aster_str_is_empty" (func $aster_str_is_empty (param i32) (result i32)))
+  (import "env" "aster_str_contains" (func $aster_str_contains (param i32 i32) (result i32)))
+  (import "env" "aster_str_starts_with" (func $aster_str_starts_with (param i32 i32) (result i32)))
+  (import "env" "aster_str_ends_with" (func $aster_str_ends_with (param i32 i32) (result i32)))
+  (import "env" "exp" (func $exp (param $p0 f64) (result f64)))
+  (memory 1)
+  (export "memory" (memory 0))
+  (func $sigmoid (param $x f64) (result f64)
+    f64.const 1.0
+    f64.const 1.0
+    f64.const 0.0
+    local.get $x
+    f64.sub
+    call $exp
+    f64.add
+    f64.div
+    return
+    unreachable
+  )
+  (func $forward (param $x0 f64) (param $x1 f64) (result f64)
+    (local $h0 f64)
+    (local $h1 f64)
+    (local $h2 f64)
+    (local $h3 f64)
+    (local $out_pre f64)
+    f64.const 3.267552137374878
+    local.get $x0
+    f64.mul
+    f64.const 3.249527931213379
+    local.get $x1
+    f64.mul
+    f64.add
+    f64.const 5.1879262924194336
+    f64.sub
+    call $sigmoid
+    local.set $h0
+    f64.const 0.0
+    f64.const 0.09005314856767654
+    f64.sub
+    local.get $x0
+    f64.mul
+    f64.const 0.0
+    f64.const 0.16216085851192474
+    f64.sub
+    local.get $x1
+    f64.mul
+    f64.add
+    f64.const 0.32317245006561279
+    f64.add
+    call $sigmoid
+    local.set $h1
+    f64.const 3.4925620555877686
+    local.get $x0
+    f64.mul
+    f64.const 3.5287067890167236
+    local.get $x1
+    f64.mul
+    f64.add
+    f64.const 5.555478572845459
+    f64.sub
+    call $sigmoid
+    local.set $h2
+    f64.const 6.859613418579102
+    local.get $x0
+    f64.mul
+    f64.const 6.844845771789551
+    local.get $x1
+    f64.mul
+    f64.add
+    f64.const 3.1268637180328369
+    f64.sub
+    call $sigmoid
+    local.set $h3
+    f64.const 0.0
+    f64.const 6.743321418762207
+    f64.sub
+    local.get $h0
+    f64.mul
+    f64.const 0.0
+    f64.const 1.2210400104522705
+    f64.sub
+    local.get $h1
+    f64.mul
+    f64.add
+    f64.const 0.0
+    f64.const 7.189264297485352
+    f64.sub
+    local.get $h2
+    f64.mul
+    f64.add
+    f64.const 11.259636878967285
+    local.get $h3
+    f64.mul
+    f64.add
+    f64.const 4.0738840103149414
+    f64.sub
+    local.set $out_pre
+    local.get $out_pre
+    call $sigmoid
+    return
+    unreachable
+  )
+  (func $main (result i64)
+    (local $acc f64)
+    (local $i i64)
+    f64.const 0.0
+    local.set $acc
+    i64.const 0
+    local.set $i
+    block $break_0
+      loop $continue_0
+        local.get $i
+        i64.const 250000
+        i64.lt_s
+        i32.eqz
+        br_if $break_0
+        local.get $acc
+        f64.const 0.0
+        f64.const 0.0
+        call $forward
+        f64.add
+        local.set $acc
+        local.get $acc
+        f64.const 0.0
+        f64.const 1.0
+        call $forward
+        f64.add
+        local.set $acc
+        local.get $acc
+        f64.const 1.0
+        f64.const 0.0
+        call $forward
+        f64.add
+        local.set $acc
+        local.get $acc
+        f64.const 1.0
+        f64.const 1.0
+        call $forward
+        f64.add
+        local.set $acc
+        local.get $i
+        i64.const 1
+        i64.add
+        local.set $i
+        br $continue_0
+      end
+    end
+    local.get $acc
+    i64.trunc_f64_s
+    i64.const 10000
+    i64.rem_s
+    return
+    unreachable
+  )
+  (export "main" (func $main))
+)

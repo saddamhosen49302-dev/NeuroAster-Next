@@ -222,3 +222,6 @@ registry/by_backend/
 aster_registry_web/target/
 aster_registry_web/*.log
 
+
+packages_py_bridge_30k/
+

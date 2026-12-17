@@ -1,0 +1,53 @@
+(module
+  (import "env" "print_str" (func $print_str (param i32)))
+  (import "env" "print_int" (func $print_int (param i64)))
+  (import "env" "print_float" (func $print_float (param f64)))
+  (import "env" "sin" (func $sin (param f64) (result f64)))
+  (import "env" "cos" (func $cos (param f64) (result f64)))
+  (import "env" "tan" (func $tan (param f64) (result f64)))
+  (import "env" "strlen" (func $strlen (param i32) (result i64)))
+  (import "env" "aster_str_trim" (func $aster_str_trim (param i32) (result i32)))
+  (import "env" "aster_str_to_uppercase" (func $aster_str_to_uppercase (param i32) (result i32)))
+  (import "env" "aster_str_to_lowercase" (func $aster_str_to_lowercase (param i32) (result i32)))
+  (import "env" "aster_str_replace" (func $aster_str_replace (param i32 i32 i32) (result i32)))
+  (import "env" "aster_str_repeat" (func $aster_str_repeat (param i32 i64) (result i32)))
+  (import "env" "aster_str_trim_start" (func $aster_str_trim_start (param i32) (result i32)))
+  (import "env" "aster_str_trim_end" (func $aster_str_trim_end (param i32) (result i32)))
+(import "env" "aster_str_split" (func $aster_str_split (param i32 i32) (result i32)))
+  (import "env" "aster_str_pad_left" (func $aster_str_pad_left (param i32 i64 i32) (result i32)))
+  (import "env" "aster_str_pad_right" (func $aster_str_pad_right (param i32 i64 i32) (result i32)))
+  (import "env" "aster_str_index_of" (func $aster_str_index_of (param i32 i32) (result i64)))
+  (import "env" "aster_str_is_empty" (func $aster_str_is_empty (param i32) (result i32)))
+  (import "env" "aster_str_contains" (func $aster_str_contains (param i32 i32) (result i32)))
+  (import "env" "aster_str_starts_with" (func $aster_str_starts_with (param i32 i32) (result i32)))
+  (import "env" "aster_str_ends_with" (func $aster_str_ends_with (param i32 i32) (result i32)))
+  (memory 1)
+  (export "memory" (memory 0))
+  (func $fib (param $n i64) (result i64)
+    local.get $n
+    i64.const 2
+    i64.lt_s
+    if
+      local.get $n
+      return
+    end
+    local.get $n
+    i64.const 1
+    i64.sub
+    call $fib
+    local.get $n
+    i64.const 2
+    i64.sub
+    call $fib
+    i64.add
+    return
+    unreachable
+  )
+  (func $main (result i64)
+    i64.const 35
+    call $fib
+    return
+    unreachable
+  )
+  (export "main" (func $main))
+)

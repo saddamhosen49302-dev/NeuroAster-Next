@@ -1,0 +1,2706 @@
+; ModuleID = 'aster'
+source_filename = "aster"
+
+declare i64 @print_int(i64)
+declare i64 @print_str(i64)
+declare i64 @print(i64)
+declare i64 @print_float(double)
+declare i64 @print_bool(i64)
+declare i64 @strlen(i64)
+declare i64 @aster_str_trim(i64)
+declare i64 @aster_str_trim_start(i64)
+declare i64 @aster_str_trim_end(i64)
+declare i64 @aster_str_split(i64, i64)
+declare i64 @aster_str_to_uppercase(i64)
+declare i64 @aster_str_to_lowercase(i64)
+declare i64 @aster_str_replace(i64, i64, i64)
+declare i64 @aster_str_substring(i64, i64, i64)
+declare i64 @aster_str_char_at(i64, i64)
+declare i64 @aster_str_repeat(i64, i64)
+declare i64 @aster_str_pad_left(i64, i64, i64)
+declare i64 @aster_str_pad_right(i64, i64, i64)
+declare i64 @aster_str_index_of(i64, i64)
+declare i64 @aster_str_is_empty(i64)
+declare i64 @aster_str_contains(i64, i64)
+declare i64 @aster_str_starts_with(i64, i64)
+declare i64 @aster_str_ends_with(i64, i64)
+declare double @llvm.sqrt.f64(double)
+declare double @llvm.pow.f64(double, double)
+declare double @llvm.sin.f64(double)
+declare double @llvm.cos.f64(double)
+declare double @tan(double)
+declare double @llvm.floor.f64(double)
+declare double @llvm.ceil.f64(double)
+declare double @llvm.round.f64(double)
+declare double @llvm.fabs.f64(double)
+declare double @llvm.minnum.f64(double, double)
+declare double @llvm.maxnum.f64(double, double)
+define i64 @forward(i64 %inp) {
+entry:
+  %inp_ptr = alloca i64
+  store i64 %inp, i64* %inp_ptr
+  %t0 = alloca [108 x i64]
+  %t1 = bitcast double 0.149014249 to i64
+  %t2 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 0
+  store i64 %t1, i64* %t2
+  %t3 = bitcast double 0.0414792895 to i64
+  %t4 = bitcast i64 %t3 to double
+  %t5 = fneg double %t4
+  %t6 = bitcast double %t5 to i64
+  %t7 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 1
+  store i64 %t6, i64* %t7
+  %t8 = bitcast double 0.194306582 to i64
+  %t9 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 2
+  store i64 %t8, i64* %t9
+  %t10 = bitcast double 0.456908971 to i64
+  %t11 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 3
+  store i64 %t10, i64* %t11
+  %t12 = bitcast double 0.0702460185 to i64
+  %t13 = bitcast i64 %t12 to double
+  %t14 = fneg double %t13
+  %t15 = bitcast double %t14 to i64
+  %t16 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 4
+  store i64 %t15, i64* %t16
+  %t17 = bitcast double 0.0702410862 to i64
+  %t18 = bitcast i64 %t17 to double
+  %t19 = fneg double %t18
+  %t20 = bitcast double %t19 to i64
+  %t21 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 5
+  store i64 %t20, i64* %t21
+  %t22 = bitcast double 0.473763853 to i64
+  %t23 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 6
+  store i64 %t22, i64* %t23
+  %t24 = bitcast double 0.230230421 to i64
+  %t25 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 7
+  store i64 %t24, i64* %t25
+  %t26 = bitcast double 0.140842319 to i64
+  %t27 = bitcast i64 %t26 to double
+  %t28 = fneg double %t27
+  %t29 = bitcast double %t28 to i64
+  %t30 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 8
+  store i64 %t29, i64* %t30
+  %t31 = bitcast double 0.162768021 to i64
+  %t32 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 9
+  store i64 %t31, i64* %t32
+  %t33 = bitcast double 0.139025316 to i64
+  %t34 = bitcast i64 %t33 to double
+  %t35 = fneg double %t34
+  %t36 = bitcast double %t35 to i64
+  %t37 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 10
+  store i64 %t36, i64* %t37
+  %t38 = bitcast double 0.139718935 to i64
+  %t39 = bitcast i64 %t38 to double
+  %t40 = fneg double %t39
+  %t41 = bitcast double %t40 to i64
+  %t42 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 11
+  store i64 %t41, i64* %t42
+  %t43 = bitcast double 0.0725886822 to i64
+  %t44 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 12
+  store i64 %t43, i64* %t44
+  %t45 = bitcast double 0.573984087 to i64
+  %t46 = bitcast i64 %t45 to double
+  %t47 = fneg double %t46
+  %t48 = bitcast double %t47 to i64
+  %t49 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 13
+  store i64 %t48, i64* %t49
+  %t50 = bitcast double 0.517475367 to i64
+  %t51 = bitcast i64 %t50 to double
+  %t52 = fneg double %t51
+  %t53 = bitcast double %t52 to i64
+  %t54 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 14
+  store i64 %t53, i64* %t54
+  %t55 = bitcast double 0.168686256 to i64
+  %t56 = bitcast i64 %t55 to double
+  %t57 = fneg double %t56
+  %t58 = bitcast double %t57 to i64
+  %t59 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 15
+  store i64 %t58, i64* %t59
+  %t60 = bitcast double 0.303849339 to i64
+  %t61 = bitcast i64 %t60 to double
+  %t62 = fneg double %t61
+  %t63 = bitcast double %t62 to i64
+  %t64 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 16
+  store i64 %t63, i64* %t64
+  %t65 = bitcast double 0.0942742079 to i64
+  %t66 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 17
+  store i64 %t65, i64* %t66
+  %t67 = bitcast double 0.272407234 to i64
+  %t68 = bitcast i64 %t67 to double
+  %t69 = fneg double %t68
+  %t70 = bitcast double %t69 to i64
+  %t71 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 18
+  store i64 %t70, i64* %t71
+  %t72 = bitcast double 0.423691124 to i64
+  %t73 = bitcast i64 %t72 to double
+  %t74 = fneg double %t73
+  %t75 = bitcast double %t74 to i64
+  %t76 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 19
+  store i64 %t75, i64* %t76
+  %t77 = bitcast double 0.439694643 to i64
+  %t78 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 20
+  store i64 %t77, i64* %t78
+  %t79 = bitcast double 0.0677328929 to i64
+  %t80 = bitcast i64 %t79 to double
+  %t81 = fneg double %t80
+  %t82 = bitcast double %t81 to i64
+  %t83 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 21
+  store i64 %t82, i64* %t83
+  %t84 = bitcast double 0.0202584621 to i64
+  %t85 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 22
+  store i64 %t84, i64* %t85
+  %t86 = bitcast double 0.427424461 to i64
+  %t87 = bitcast i64 %t86 to double
+  %t88 = fneg double %t87
+  %t89 = bitcast double %t88 to i64
+  %t90 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 23
+  store i64 %t89, i64* %t90
+  %t91 = bitcast double 0.163314834 to i64
+  %t92 = bitcast i64 %t91 to double
+  %t93 = fneg double %t92
+  %t94 = bitcast double %t93 to i64
+  %t95 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 24
+  store i64 %t94, i64* %t95
+  %t96 = bitcast double 0.0332767777 to i64
+  %t97 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 25
+  store i64 %t96, i64* %t97
+  %t98 = bitcast double 0.345298082 to i64
+  %t99 = bitcast i64 %t98 to double
+  %t100 = fneg double %t99
+  %t101 = bitcast double %t100 to i64
+  %t102 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 26
+  store i64 %t101, i64* %t102
+  %t103 = bitcast double 0.11270941 to i64
+  %t104 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 27
+  store i64 %t103, i64* %t104
+  %t105 = bitcast double 0.180191606 to i64
+  %t106 = bitcast i64 %t105 to double
+  %t107 = fneg double %t106
+  %t108 = bitcast double %t107 to i64
+  %t109 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 28
+  store i64 %t108, i64* %t109
+  %t110 = bitcast double 0.0875081271 to i64
+  %t111 = bitcast i64 %t110 to double
+  %t112 = fneg double %t111
+  %t113 = bitcast double %t112 to i64
+  %t114 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 29
+  store i64 %t113, i64* %t114
+  %t115 = bitcast double 0.180511996 to i64
+  %t116 = bitcast i64 %t115 to double
+  %t117 = fneg double %t116
+  %t118 = bitcast double %t117 to i64
+  %t119 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 30
+  store i64 %t118, i64* %t119
+  %t120 = bitcast double 0.555683494 to i64
+  %t121 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 31
+  store i64 %t120, i64* %t121
+  %t122 = bitcast double 0.0040491675 to i64
+  %t123 = bitcast i64 %t122 to double
+  %t124 = fneg double %t123
+  %t125 = bitcast double %t124 to i64
+  %t126 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 32
+  store i64 %t125, i64* %t126
+  %t127 = bitcast double 0.317313284 to i64
+  %t128 = bitcast i64 %t127 to double
+  %t129 = fneg double %t128
+  %t130 = bitcast double %t129 to i64
+  %t131 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 33
+  store i64 %t130, i64* %t131
+  %t132 = bitcast double 0.246763483 to i64
+  %t133 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 34
+  store i64 %t132, i64* %t133
+  %t134 = bitcast double 0.366253108 to i64
+  %t135 = bitcast i64 %t134 to double
+  %t136 = fneg double %t135
+  %t137 = bitcast double %t136 to i64
+  %t138 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 35
+  store i64 %t137, i64* %t138
+  %t139 = bitcast double 0.0626590848 to i64
+  %t140 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 36
+  store i64 %t139, i64* %t140
+  %t141 = bitcast double 0.587901056 to i64
+  %t142 = bitcast i64 %t141 to double
+  %t143 = fneg double %t142
+  %t144 = bitcast double %t143 to i64
+  %t145 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 37
+  store i64 %t144, i64* %t145
+  %t146 = bitcast double 0.398455828 to i64
+  %t147 = bitcast i64 %t146 to double
+  %t148 = fneg double %t147
+  %t149 = bitcast double %t148 to i64
+  %t150 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 38
+  store i64 %t149, i64* %t150
+  %t151 = bitcast double 0.0590583719 to i64
+  %t152 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 39
+  store i64 %t151, i64* %t152
+  %t153 = bitcast double 0.221539974 to i64
+  %t154 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 40
+  store i64 %t153, i64* %t154
+  %t155 = bitcast double 0.0514104888 to i64
+  %t156 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 41
+  store i64 %t155, i64* %t156
+  %t157 = bitcast double 0.0346944854 to i64
+  %t158 = bitcast i64 %t157 to double
+  %t159 = fneg double %t158
+  %t160 = bitcast double %t159 to i64
+  %t161 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 42
+  store i64 %t160, i64* %t161
+  %t162 = bitcast double 0.0903311074 to i64
+  %t163 = bitcast i64 %t162 to double
+  %t164 = fneg double %t163
+  %t165 = bitcast double %t164 to i64
+  %t166 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 43
+  store i64 %t165, i64* %t166
+  %t167 = bitcast double 0.443556607 to i64
+  %t168 = bitcast i64 %t167 to double
+  %t169 = fneg double %t168
+  %t170 = bitcast double %t169 to i64
+  %t171 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 44
+  store i64 %t170, i64* %t171
+  %t172 = bitcast double 0.215953276 to i64
+  %t173 = bitcast i64 %t172 to double
+  %t174 = fneg double %t173
+  %t175 = bitcast double %t174 to i64
+  %t176 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 45
+  store i64 %t175, i64* %t176
+  %t177 = bitcast double 0.13819164 to i64
+  %t178 = bitcast i64 %t177 to double
+  %t179 = fneg double %t178
+  %t180 = bitcast double %t179 to i64
+  %t181 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 46
+  store i64 %t180, i64* %t181
+  %t182 = bitcast double 0.317136675 to i64
+  %t183 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 47
+  store i64 %t182, i64* %t183
+  %t184 = bitcast double 0.103085496 to i64
+  %t185 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 48
+  store i64 %t184, i64* %t185
+  %t186 = bitcast double 0.528912067 to i64
+  %t187 = bitcast i64 %t186 to double
+  %t188 = fneg double %t187
+  %t189 = bitcast double %t188 to i64
+  %t190 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 49
+  store i64 %t189, i64* %t190
+  %t191 = bitcast double 0.0972251967 to i64
+  %t192 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 50
+  store i64 %t191, i64* %t192
+  %t193 = bitcast double 0.115524687 to i64
+  %t194 = bitcast i64 %t193 to double
+  %t195 = fneg double %t194
+  %t196 = bitcast double %t195 to i64
+  %t197 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 51
+  store i64 %t196, i64* %t197
+  %t198 = bitcast double 0.203076616 to i64
+  %t199 = bitcast i64 %t198 to double
+  %t200 = fneg double %t199
+  %t201 = bitcast double %t200 to i64
+  %t202 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 52
+  store i64 %t201, i64* %t202
+  %t203 = bitcast double 0.183502883 to i64
+  %t204 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 53
+  store i64 %t203, i64* %t204
+  %t205 = bitcast double 0.309299886 to i64
+  %t206 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 54
+  store i64 %t205, i64* %t206
+  %t207 = bitcast double 0.279384047 to i64
+  %t208 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 55
+  store i64 %t207, i64* %t208
+  %t209 = bitcast double 0.251765281 to i64
+  %t210 = bitcast i64 %t209 to double
+  %t211 = fneg double %t210
+  %t212 = bitcast double %t211 to i64
+  %t213 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 56
+  store i64 %t212, i64* %t213
+  %t214 = bitcast double 0.0927637219 to i64
+  %t215 = bitcast i64 %t214 to double
+  %t216 = fneg double %t215
+  %t217 = bitcast double %t216 to i64
+  %t218 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 57
+  store i64 %t217, i64* %t218
+  %t219 = bitcast double 0.0993790329 to i64
+  %t220 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 58
+  store i64 %t219, i64* %t220
+  %t221 = bitcast double 0.292663544 to i64
+  %t222 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 59
+  store i64 %t221, i64* %t222
+  %t223 = bitcast double 0.143752277 to i64
+  %t224 = bitcast i64 %t223 to double
+  %t225 = fneg double %t224
+  %t226 = bitcast double %t225 to i64
+  %t227 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 60
+  store i64 %t226, i64* %t227
+  %t228 = bitcast double 0.0556976944 to i64
+  %t229 = bitcast i64 %t228 to double
+  %t230 = fneg double %t229
+  %t231 = bitcast double %t230 to i64
+  %t232 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 61
+  store i64 %t231, i64* %t232
+  %t233 = bitcast double 0.331900477 to i64
+  %t234 = bitcast i64 %t233 to double
+  %t235 = fneg double %t234
+  %t236 = bitcast double %t235 to i64
+  %t237 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 62
+  store i64 %t236, i64* %t237
+  %t238 = bitcast double 0.358861983 to i64
+  %t239 = bitcast i64 %t238 to double
+  %t240 = fneg double %t239
+  %t241 = bitcast double %t240 to i64
+  %t242 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 63
+  store i64 %t241, i64* %t242
+  %t243 = bitcast double 0.243757755 to i64
+  %t244 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 64
+  store i64 %t243, i64* %t244
+  %t245 = bitcast double 0.406872034 to i64
+  %t246 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 65
+  store i64 %t245, i64* %t246
+  %t247 = bitcast double 0.0216030367 to i64
+  %t248 = bitcast i64 %t247 to double
+  %t249 = fneg double %t248
+  %t250 = bitcast double %t249 to i64
+  %t251 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 66
+  store i64 %t250, i64* %t251
+  %t252 = bitcast double 0.301059872 to i64
+  %t253 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 67
+  store i64 %t252, i64* %t253
+  %t254 = bitcast double 0.10849081 to i64
+  %t255 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 68
+  store i64 %t254, i64* %t255
+  %t256 = bitcast double 0.193535924 to i64
+  %t257 = bitcast i64 %t256 to double
+  %t258 = fneg double %t257
+  %t259 = bitcast double %t258 to i64
+  %t260 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 69
+  store i64 %t259, i64* %t260
+  %t261 = bitcast double 0.108418681 to i64
+  %t262 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 70
+  store i64 %t261, i64* %t262
+  %t263 = bitcast double 0.461410999 to i64
+  %t264 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 71
+  store i64 %t263, i64* %t264
+  %t265 = bitcast double 0.0107478118 to i64
+  %t266 = bitcast i64 %t265 to double
+  %t267 = fneg double %t266
+  %t268 = bitcast double %t267 to i64
+  %t269 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 72
+  store i64 %t268, i64* %t269
+  %t270 = bitcast double 0.469393104 to i64
+  %t271 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 73
+  store i64 %t270, i64* %t271
+  %t272 = bitcast double 0.785923541 to i64
+  %t273 = bitcast i64 %t272 to double
+  %t274 = fneg double %t273
+  %t275 = bitcast double %t274 to i64
+  %t276 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 74
+  store i64 %t275, i64* %t276
+  %t277 = bitcast double 0.246570766 to i64
+  %t278 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 75
+  store i64 %t277, i64* %t278
+  %t279 = bitcast double 0.0261141229 to i64
+  %t280 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 76
+  store i64 %t279, i64* %t280
+  %t281 = bitcast double 0.0897022113 to i64
+  %t282 = bitcast i64 %t281 to double
+  %t283 = fneg double %t282
+  %t284 = bitcast double %t283 to i64
+  %t285 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 77
+  store i64 %t284, i64* %t285
+  %t286 = bitcast double 0.0275282338 to i64
+  %t287 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 78
+  store i64 %t286, i64* %t287
+  %t288 = bitcast double 0.59627068 to i64
+  %t289 = bitcast i64 %t288 to double
+  %t290 = fneg double %t289
+  %t291 = bitcast double %t290 to i64
+  %t292 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 79
+  store i64 %t291, i64* %t292
+  %t293 = bitcast double 0.06590157 to i64
+  %t294 = bitcast i64 %t293 to double
+  %t295 = fneg double %t294
+  %t296 = bitcast double %t295 to i64
+  %t297 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 80
+  store i64 %t296, i64* %t297
+  %t298 = bitcast double 0.107133768 to i64
+  %t299 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 81
+  store i64 %t298, i64* %t299
+  %t300 = bitcast double 0.443368226 to i64
+  %t301 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 82
+  store i64 %t300, i64* %t301
+  %t302 = bitcast double 0.15548107 to i64
+  %t303 = bitcast i64 %t302 to double
+  %t304 = fneg double %t303
+  %t305 = bitcast double %t304 to i64
+  %t306 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 83
+  store i64 %t305, i64* %t306
+  %t307 = bitcast double 0.242548093 to i64
+  %t308 = bitcast i64 %t307 to double
+  %t309 = fneg double %t308
+  %t310 = bitcast double %t309 to i64
+  %t311 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 84
+  store i64 %t310, i64* %t311
+  %t312 = bitcast double 0.15052712 to i64
+  %t313 = bitcast i64 %t312 to double
+  %t314 = fneg double %t313
+  %t315 = bitcast double %t314 to i64
+  %t316 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 85
+  store i64 %t315, i64* %t316
+  %t317 = bitcast double 0.274620652 to i64
+  %t318 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 86
+  store i64 %t317, i64* %t318
+  %t319 = bitcast double 0.0986253396 to i64
+  %t320 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 87
+  store i64 %t319, i64* %t320
+  %t321 = bitcast double 0.158928066 to i64
+  %t322 = bitcast i64 %t321 to double
+  %t323 = fneg double %t322
+  %t324 = bitcast double %t323 to i64
+  %t325 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 88
+  store i64 %t324, i64* %t325
+  %t326 = bitcast double 0.15398024 to i64
+  %t327 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 89
+  store i64 %t326, i64* %t327
+  %t328 = bitcast double 0.0291232653 to i64
+  %t329 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 90
+  store i64 %t328, i64* %t329
+  %t330 = bitcast double 0.290593505 to i64
+  %t331 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 91
+  store i64 %t330, i64* %t331
+  %t332 = bitcast double 0.210615933 to i64
+  %t333 = bitcast i64 %t332 to double
+  %t334 = fneg double %t333
+  %t335 = bitcast double %t334 to i64
+  %t336 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 92
+  store i64 %t335, i64* %t336
+  %t337 = bitcast double 0.0982986465 to i64
+  %t338 = bitcast i64 %t337 to double
+  %t339 = fneg double %t338
+  %t340 = bitcast double %t339 to i64
+  %t341 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 93
+  store i64 %t340, i64* %t341
+  %t342 = bitcast double 0.117632449 to i64
+  %t343 = bitcast i64 %t342 to double
+  %t344 = fneg double %t343
+  %t345 = bitcast double %t344 to i64
+  %t346 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 94
+  store i64 %t345, i64* %t346
+  %t347 = bitcast double 0.439054489 to i64
+  %t348 = bitcast i64 %t347 to double
+  %t349 = fneg double %t348
+  %t350 = bitcast double %t349 to i64
+  %t351 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 95
+  store i64 %t350, i64* %t351
+  %t352 = bitcast double 0.0888360888 to i64
+  %t353 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 96
+  store i64 %t352, i64* %t353
+  %t354 = bitcast double 0.0783165842 to i64
+  %t355 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 97
+  store i64 %t354, i64* %t355
+  %t356 = bitcast double 0.00153403718 to i64
+  %t357 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 98
+  store i64 %t356, i64* %t357
+  %t358 = bitcast double 0.0703761429 to i64
+  %t359 = bitcast i64 %t358 to double
+  %t360 = fneg double %t359
+  %t361 = bitcast double %t360 to i64
+  %t362 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 99
+  store i64 %t361, i64* %t362
+  %t363 = bitcast double 0.424611241 to i64
+  %t364 = bitcast i64 %t363 to double
+  %t365 = fneg double %t364
+  %t366 = bitcast double %t365 to i64
+  %t367 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 100
+  store i64 %t366, i64* %t367
+  %t368 = bitcast double 0.126193598 to i64
+  %t369 = bitcast i64 %t368 to double
+  %t370 = fneg double %t369
+  %t371 = bitcast double %t370 to i64
+  %t372 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 101
+  store i64 %t371, i64* %t372
+  %t373 = bitcast double 0.102814361 to i64
+  %t374 = bitcast i64 %t373 to double
+  %t375 = fneg double %t374
+  %t376 = bitcast double %t375 to i64
+  %t377 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 102
+  store i64 %t376, i64* %t377
+  %t378 = bitcast double 0.240683183 to i64
+  %t379 = bitcast i64 %t378 to double
+  %t380 = fneg double %t379
+  %t381 = bitcast double %t380 to i64
+  %t382 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 103
+  store i64 %t381, i64* %t382
+  %t383 = bitcast double 0.048385717 to i64
+  %t384 = bitcast i64 %t383 to double
+  %t385 = fneg double %t384
+  %t386 = bitcast double %t385 to i64
+  %t387 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 104
+  store i64 %t386, i64* %t387
+  %t388 = bitcast double 0.121215262 to i64
+  %t389 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 105
+  store i64 %t388, i64* %t389
+  %t390 = bitcast double 0.565855801 to i64
+  %t391 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 106
+  store i64 %t390, i64* %t391
+  %t392 = bitcast double 0.0523733459 to i64
+  %t393 = getelementptr inbounds [108 x i64], [108 x i64]* %t0, i64 0, i64 107
+  store i64 %t392, i64* %t393
+  %t394 = ptrtoint [108 x i64]* %t0 to i64
+  %W_conv_v = add i64 0, %t394
+  %t395 = alloca [4 x i64]
+  %t396 = getelementptr inbounds [4 x i64], [4 x i64]* %t395, i64 0, i64 0
+  store i64 0, i64* %t396
+  %t397 = getelementptr inbounds [4 x i64], [4 x i64]* %t395, i64 0, i64 1
+  store i64 0, i64* %t397
+  %t398 = getelementptr inbounds [4 x i64], [4 x i64]* %t395, i64 0, i64 2
+  store i64 0, i64* %t398
+  %t399 = getelementptr inbounds [4 x i64], [4 x i64]* %t395, i64 0, i64 3
+  store i64 0, i64* %t399
+  %t400 = ptrtoint [4 x i64]* %t395 to i64
+  %b_conv_v = add i64 0, %t400
+  %conv_out_ptr = alloca i64
+  %t401 = alloca [144 x i64]
+  %t402 = bitcast double 0.0 to i64
+  %t403 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 0
+  store i64 %t402, i64* %t403
+  %t404 = bitcast double 0.0 to i64
+  %t405 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 1
+  store i64 %t404, i64* %t405
+  %t406 = bitcast double 0.0 to i64
+  %t407 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 2
+  store i64 %t406, i64* %t407
+  %t408 = bitcast double 0.0 to i64
+  %t409 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 3
+  store i64 %t408, i64* %t409
+  %t410 = bitcast double 0.0 to i64
+  %t411 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 4
+  store i64 %t410, i64* %t411
+  %t412 = bitcast double 0.0 to i64
+  %t413 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 5
+  store i64 %t412, i64* %t413
+  %t414 = bitcast double 0.0 to i64
+  %t415 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 6
+  store i64 %t414, i64* %t415
+  %t416 = bitcast double 0.0 to i64
+  %t417 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 7
+  store i64 %t416, i64* %t417
+  %t418 = bitcast double 0.0 to i64
+  %t419 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 8
+  store i64 %t418, i64* %t419
+  %t420 = bitcast double 0.0 to i64
+  %t421 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 9
+  store i64 %t420, i64* %t421
+  %t422 = bitcast double 0.0 to i64
+  %t423 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 10
+  store i64 %t422, i64* %t423
+  %t424 = bitcast double 0.0 to i64
+  %t425 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 11
+  store i64 %t424, i64* %t425
+  %t426 = bitcast double 0.0 to i64
+  %t427 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 12
+  store i64 %t426, i64* %t427
+  %t428 = bitcast double 0.0 to i64
+  %t429 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 13
+  store i64 %t428, i64* %t429
+  %t430 = bitcast double 0.0 to i64
+  %t431 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 14
+  store i64 %t430, i64* %t431
+  %t432 = bitcast double 0.0 to i64
+  %t433 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 15
+  store i64 %t432, i64* %t433
+  %t434 = bitcast double 0.0 to i64
+  %t435 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 16
+  store i64 %t434, i64* %t435
+  %t436 = bitcast double 0.0 to i64
+  %t437 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 17
+  store i64 %t436, i64* %t437
+  %t438 = bitcast double 0.0 to i64
+  %t439 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 18
+  store i64 %t438, i64* %t439
+  %t440 = bitcast double 0.0 to i64
+  %t441 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 19
+  store i64 %t440, i64* %t441
+  %t442 = bitcast double 0.0 to i64
+  %t443 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 20
+  store i64 %t442, i64* %t443
+  %t444 = bitcast double 0.0 to i64
+  %t445 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 21
+  store i64 %t444, i64* %t445
+  %t446 = bitcast double 0.0 to i64
+  %t447 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 22
+  store i64 %t446, i64* %t447
+  %t448 = bitcast double 0.0 to i64
+  %t449 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 23
+  store i64 %t448, i64* %t449
+  %t450 = bitcast double 0.0 to i64
+  %t451 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 24
+  store i64 %t450, i64* %t451
+  %t452 = bitcast double 0.0 to i64
+  %t453 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 25
+  store i64 %t452, i64* %t453
+  %t454 = bitcast double 0.0 to i64
+  %t455 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 26
+  store i64 %t454, i64* %t455
+  %t456 = bitcast double 0.0 to i64
+  %t457 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 27
+  store i64 %t456, i64* %t457
+  %t458 = bitcast double 0.0 to i64
+  %t459 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 28
+  store i64 %t458, i64* %t459
+  %t460 = bitcast double 0.0 to i64
+  %t461 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 29
+  store i64 %t460, i64* %t461
+  %t462 = bitcast double 0.0 to i64
+  %t463 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 30
+  store i64 %t462, i64* %t463
+  %t464 = bitcast double 0.0 to i64
+  %t465 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 31
+  store i64 %t464, i64* %t465
+  %t466 = bitcast double 0.0 to i64
+  %t467 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 32
+  store i64 %t466, i64* %t467
+  %t468 = bitcast double 0.0 to i64
+  %t469 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 33
+  store i64 %t468, i64* %t469
+  %t470 = bitcast double 0.0 to i64
+  %t471 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 34
+  store i64 %t470, i64* %t471
+  %t472 = bitcast double 0.0 to i64
+  %t473 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 35
+  store i64 %t472, i64* %t473
+  %t474 = bitcast double 0.0 to i64
+  %t475 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 36
+  store i64 %t474, i64* %t475
+  %t476 = bitcast double 0.0 to i64
+  %t477 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 37
+  store i64 %t476, i64* %t477
+  %t478 = bitcast double 0.0 to i64
+  %t479 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 38
+  store i64 %t478, i64* %t479
+  %t480 = bitcast double 0.0 to i64
+  %t481 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 39
+  store i64 %t480, i64* %t481
+  %t482 = bitcast double 0.0 to i64
+  %t483 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 40
+  store i64 %t482, i64* %t483
+  %t484 = bitcast double 0.0 to i64
+  %t485 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 41
+  store i64 %t484, i64* %t485
+  %t486 = bitcast double 0.0 to i64
+  %t487 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 42
+  store i64 %t486, i64* %t487
+  %t488 = bitcast double 0.0 to i64
+  %t489 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 43
+  store i64 %t488, i64* %t489
+  %t490 = bitcast double 0.0 to i64
+  %t491 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 44
+  store i64 %t490, i64* %t491
+  %t492 = bitcast double 0.0 to i64
+  %t493 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 45
+  store i64 %t492, i64* %t493
+  %t494 = bitcast double 0.0 to i64
+  %t495 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 46
+  store i64 %t494, i64* %t495
+  %t496 = bitcast double 0.0 to i64
+  %t497 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 47
+  store i64 %t496, i64* %t497
+  %t498 = bitcast double 0.0 to i64
+  %t499 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 48
+  store i64 %t498, i64* %t499
+  %t500 = bitcast double 0.0 to i64
+  %t501 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 49
+  store i64 %t500, i64* %t501
+  %t502 = bitcast double 0.0 to i64
+  %t503 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 50
+  store i64 %t502, i64* %t503
+  %t504 = bitcast double 0.0 to i64
+  %t505 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 51
+  store i64 %t504, i64* %t505
+  %t506 = bitcast double 0.0 to i64
+  %t507 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 52
+  store i64 %t506, i64* %t507
+  %t508 = bitcast double 0.0 to i64
+  %t509 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 53
+  store i64 %t508, i64* %t509
+  %t510 = bitcast double 0.0 to i64
+  %t511 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 54
+  store i64 %t510, i64* %t511
+  %t512 = bitcast double 0.0 to i64
+  %t513 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 55
+  store i64 %t512, i64* %t513
+  %t514 = bitcast double 0.0 to i64
+  %t515 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 56
+  store i64 %t514, i64* %t515
+  %t516 = bitcast double 0.0 to i64
+  %t517 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 57
+  store i64 %t516, i64* %t517
+  %t518 = bitcast double 0.0 to i64
+  %t519 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 58
+  store i64 %t518, i64* %t519
+  %t520 = bitcast double 0.0 to i64
+  %t521 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 59
+  store i64 %t520, i64* %t521
+  %t522 = bitcast double 0.0 to i64
+  %t523 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 60
+  store i64 %t522, i64* %t523
+  %t524 = bitcast double 0.0 to i64
+  %t525 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 61
+  store i64 %t524, i64* %t525
+  %t526 = bitcast double 0.0 to i64
+  %t527 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 62
+  store i64 %t526, i64* %t527
+  %t528 = bitcast double 0.0 to i64
+  %t529 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 63
+  store i64 %t528, i64* %t529
+  %t530 = bitcast double 0.0 to i64
+  %t531 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 64
+  store i64 %t530, i64* %t531
+  %t532 = bitcast double 0.0 to i64
+  %t533 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 65
+  store i64 %t532, i64* %t533
+  %t534 = bitcast double 0.0 to i64
+  %t535 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 66
+  store i64 %t534, i64* %t535
+  %t536 = bitcast double 0.0 to i64
+  %t537 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 67
+  store i64 %t536, i64* %t537
+  %t538 = bitcast double 0.0 to i64
+  %t539 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 68
+  store i64 %t538, i64* %t539
+  %t540 = bitcast double 0.0 to i64
+  %t541 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 69
+  store i64 %t540, i64* %t541
+  %t542 = bitcast double 0.0 to i64
+  %t543 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 70
+  store i64 %t542, i64* %t543
+  %t544 = bitcast double 0.0 to i64
+  %t545 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 71
+  store i64 %t544, i64* %t545
+  %t546 = bitcast double 0.0 to i64
+  %t547 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 72
+  store i64 %t546, i64* %t547
+  %t548 = bitcast double 0.0 to i64
+  %t549 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 73
+  store i64 %t548, i64* %t549
+  %t550 = bitcast double 0.0 to i64
+  %t551 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 74
+  store i64 %t550, i64* %t551
+  %t552 = bitcast double 0.0 to i64
+  %t553 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 75
+  store i64 %t552, i64* %t553
+  %t554 = bitcast double 0.0 to i64
+  %t555 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 76
+  store i64 %t554, i64* %t555
+  %t556 = bitcast double 0.0 to i64
+  %t557 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 77
+  store i64 %t556, i64* %t557
+  %t558 = bitcast double 0.0 to i64
+  %t559 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 78
+  store i64 %t558, i64* %t559
+  %t560 = bitcast double 0.0 to i64
+  %t561 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 79
+  store i64 %t560, i64* %t561
+  %t562 = bitcast double 0.0 to i64
+  %t563 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 80
+  store i64 %t562, i64* %t563
+  %t564 = bitcast double 0.0 to i64
+  %t565 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 81
+  store i64 %t564, i64* %t565
+  %t566 = bitcast double 0.0 to i64
+  %t567 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 82
+  store i64 %t566, i64* %t567
+  %t568 = bitcast double 0.0 to i64
+  %t569 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 83
+  store i64 %t568, i64* %t569
+  %t570 = bitcast double 0.0 to i64
+  %t571 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 84
+  store i64 %t570, i64* %t571
+  %t572 = bitcast double 0.0 to i64
+  %t573 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 85
+  store i64 %t572, i64* %t573
+  %t574 = bitcast double 0.0 to i64
+  %t575 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 86
+  store i64 %t574, i64* %t575
+  %t576 = bitcast double 0.0 to i64
+  %t577 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 87
+  store i64 %t576, i64* %t577
+  %t578 = bitcast double 0.0 to i64
+  %t579 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 88
+  store i64 %t578, i64* %t579
+  %t580 = bitcast double 0.0 to i64
+  %t581 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 89
+  store i64 %t580, i64* %t581
+  %t582 = bitcast double 0.0 to i64
+  %t583 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 90
+  store i64 %t582, i64* %t583
+  %t584 = bitcast double 0.0 to i64
+  %t585 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 91
+  store i64 %t584, i64* %t585
+  %t586 = bitcast double 0.0 to i64
+  %t587 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 92
+  store i64 %t586, i64* %t587
+  %t588 = bitcast double 0.0 to i64
+  %t589 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 93
+  store i64 %t588, i64* %t589
+  %t590 = bitcast double 0.0 to i64
+  %t591 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 94
+  store i64 %t590, i64* %t591
+  %t592 = bitcast double 0.0 to i64
+  %t593 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 95
+  store i64 %t592, i64* %t593
+  %t594 = bitcast double 0.0 to i64
+  %t595 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 96
+  store i64 %t594, i64* %t595
+  %t596 = bitcast double 0.0 to i64
+  %t597 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 97
+  store i64 %t596, i64* %t597
+  %t598 = bitcast double 0.0 to i64
+  %t599 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 98
+  store i64 %t598, i64* %t599
+  %t600 = bitcast double 0.0 to i64
+  %t601 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 99
+  store i64 %t600, i64* %t601
+  %t602 = bitcast double 0.0 to i64
+  %t603 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 100
+  store i64 %t602, i64* %t603
+  %t604 = bitcast double 0.0 to i64
+  %t605 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 101
+  store i64 %t604, i64* %t605
+  %t606 = bitcast double 0.0 to i64
+  %t607 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 102
+  store i64 %t606, i64* %t607
+  %t608 = bitcast double 0.0 to i64
+  %t609 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 103
+  store i64 %t608, i64* %t609
+  %t610 = bitcast double 0.0 to i64
+  %t611 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 104
+  store i64 %t610, i64* %t611
+  %t612 = bitcast double 0.0 to i64
+  %t613 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 105
+  store i64 %t612, i64* %t613
+  %t614 = bitcast double 0.0 to i64
+  %t615 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 106
+  store i64 %t614, i64* %t615
+  %t616 = bitcast double 0.0 to i64
+  %t617 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 107
+  store i64 %t616, i64* %t617
+  %t618 = bitcast double 0.0 to i64
+  %t619 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 108
+  store i64 %t618, i64* %t619
+  %t620 = bitcast double 0.0 to i64
+  %t621 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 109
+  store i64 %t620, i64* %t621
+  %t622 = bitcast double 0.0 to i64
+  %t623 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 110
+  store i64 %t622, i64* %t623
+  %t624 = bitcast double 0.0 to i64
+  %t625 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 111
+  store i64 %t624, i64* %t625
+  %t626 = bitcast double 0.0 to i64
+  %t627 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 112
+  store i64 %t626, i64* %t627
+  %t628 = bitcast double 0.0 to i64
+  %t629 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 113
+  store i64 %t628, i64* %t629
+  %t630 = bitcast double 0.0 to i64
+  %t631 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 114
+  store i64 %t630, i64* %t631
+  %t632 = bitcast double 0.0 to i64
+  %t633 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 115
+  store i64 %t632, i64* %t633
+  %t634 = bitcast double 0.0 to i64
+  %t635 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 116
+  store i64 %t634, i64* %t635
+  %t636 = bitcast double 0.0 to i64
+  %t637 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 117
+  store i64 %t636, i64* %t637
+  %t638 = bitcast double 0.0 to i64
+  %t639 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 118
+  store i64 %t638, i64* %t639
+  %t640 = bitcast double 0.0 to i64
+  %t641 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 119
+  store i64 %t640, i64* %t641
+  %t642 = bitcast double 0.0 to i64
+  %t643 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 120
+  store i64 %t642, i64* %t643
+  %t644 = bitcast double 0.0 to i64
+  %t645 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 121
+  store i64 %t644, i64* %t645
+  %t646 = bitcast double 0.0 to i64
+  %t647 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 122
+  store i64 %t646, i64* %t647
+  %t648 = bitcast double 0.0 to i64
+  %t649 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 123
+  store i64 %t648, i64* %t649
+  %t650 = bitcast double 0.0 to i64
+  %t651 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 124
+  store i64 %t650, i64* %t651
+  %t652 = bitcast double 0.0 to i64
+  %t653 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 125
+  store i64 %t652, i64* %t653
+  %t654 = bitcast double 0.0 to i64
+  %t655 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 126
+  store i64 %t654, i64* %t655
+  %t656 = bitcast double 0.0 to i64
+  %t657 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 127
+  store i64 %t656, i64* %t657
+  %t658 = bitcast double 0.0 to i64
+  %t659 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 128
+  store i64 %t658, i64* %t659
+  %t660 = bitcast double 0.0 to i64
+  %t661 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 129
+  store i64 %t660, i64* %t661
+  %t662 = bitcast double 0.0 to i64
+  %t663 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 130
+  store i64 %t662, i64* %t663
+  %t664 = bitcast double 0.0 to i64
+  %t665 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 131
+  store i64 %t664, i64* %t665
+  %t666 = bitcast double 0.0 to i64
+  %t667 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 132
+  store i64 %t666, i64* %t667
+  %t668 = bitcast double 0.0 to i64
+  %t669 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 133
+  store i64 %t668, i64* %t669
+  %t670 = bitcast double 0.0 to i64
+  %t671 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 134
+  store i64 %t670, i64* %t671
+  %t672 = bitcast double 0.0 to i64
+  %t673 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 135
+  store i64 %t672, i64* %t673
+  %t674 = bitcast double 0.0 to i64
+  %t675 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 136
+  store i64 %t674, i64* %t675
+  %t676 = bitcast double 0.0 to i64
+  %t677 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 137
+  store i64 %t676, i64* %t677
+  %t678 = bitcast double 0.0 to i64
+  %t679 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 138
+  store i64 %t678, i64* %t679
+  %t680 = bitcast double 0.0 to i64
+  %t681 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 139
+  store i64 %t680, i64* %t681
+  %t682 = bitcast double 0.0 to i64
+  %t683 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 140
+  store i64 %t682, i64* %t683
+  %t684 = bitcast double 0.0 to i64
+  %t685 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 141
+  store i64 %t684, i64* %t685
+  %t686 = bitcast double 0.0 to i64
+  %t687 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 142
+  store i64 %t686, i64* %t687
+  %t688 = bitcast double 0.0 to i64
+  %t689 = getelementptr inbounds [144 x i64], [144 x i64]* %t401, i64 0, i64 143
+  store i64 %t688, i64* %t689
+  %t690 = ptrtoint [144 x i64]* %t401 to i64
+  store i64 %t690, i64* %conv_out_ptr
+  %_oc_ptr = alloca i64
+  store i64 0, i64* %_oc_ptr
+  br label %L0
+L0:
+  %t691 = load i64, i64* %_oc_ptr
+  %t692 = icmp slt i64 %t691, 4
+  br i1 %t692, label %L1, label %L2
+L1:
+  %_i_ptr = alloca i64
+  store i64 0, i64* %_i_ptr
+  br label %L3
+L3:
+  %t693 = load i64, i64* %_i_ptr
+  %t694 = icmp slt i64 %t693, 6
+  br i1 %t694, label %L4, label %L5
+L4:
+  %_j_ptr = alloca i64
+  store i64 0, i64* %_j_ptr
+  br label %L6
+L6:
+  %t695 = load i64, i64* %_j_ptr
+  %t696 = icmp slt i64 %t695, 6
+  br i1 %t696, label %L7, label %L8
+L7:
+  %_sum_ptr = alloca i64
+  %t697 = bitcast double 0.0 to i64
+  store i64 %t697, i64* %_sum_ptr
+  %_ic_ptr = alloca i64
+  store i64 0, i64* %_ic_ptr
+  br label %L9
+L9:
+  %t698 = load i64, i64* %_ic_ptr
+  %t699 = icmp slt i64 %t698, 3
+  br i1 %t699, label %L10, label %L11
+L10:
+  %_ki_ptr = alloca i64
+  store i64 0, i64* %_ki_ptr
+  br label %L12
+L12:
+  %t700 = load i64, i64* %_ki_ptr
+  %t701 = icmp slt i64 %t700, 3
+  br i1 %t701, label %L13, label %L14
+L13:
+  %_kj_ptr = alloca i64
+  store i64 0, i64* %_kj_ptr
+  br label %L15
+L15:
+  %t702 = load i64, i64* %_kj_ptr
+  %t703 = icmp slt i64 %t702, 3
+  br i1 %t703, label %L16, label %L17
+L16:
+  %t704 = load i64, i64* %_sum_ptr
+  %t705 = load i64, i64* %inp_ptr
+  %t706 = load i64, i64* %_ic_ptr
+  %t707 = mul i64 %t706, 64
+  %t708 = load i64, i64* %_i_ptr
+  %t709 = load i64, i64* %_ki_ptr
+  %t710 = add i64 %t708, %t709
+  %t711 = mul i64 %t710, 8
+  %t712 = add i64 %t707, %t711
+  %t713 = load i64, i64* %_j_ptr
+  %t714 = load i64, i64* %_kj_ptr
+  %t715 = add i64 %t713, %t714
+  %t716 = add i64 %t712, %t715
+  %t717 = inttoptr i64 %t705 to i64*
+  %t718 = getelementptr inbounds i64, i64* %t717, i64 %t716
+  %t719 = load i64, i64* %t718
+  %t720 = load i64, i64* %_oc_ptr
+  %t721 = mul i64 %t720, 27
+  %t722 = load i64, i64* %_ic_ptr
+  %t723 = mul i64 %t722, 9
+  %t724 = add i64 %t721, %t723
+  %t725 = load i64, i64* %_ki_ptr
+  %t726 = mul i64 %t725, 3
+  %t727 = add i64 %t724, %t726
+  %t728 = load i64, i64* %_kj_ptr
+  %t729 = add i64 %t727, %t728
+  %t730 = inttoptr i64 %W_conv_v to i64*
+  %t731 = getelementptr inbounds i64, i64* %t730, i64 %t729
+  %t732 = load i64, i64* %t731
+  %t733 = mul i64 %t719, %t732
+  %t735 = bitcast i64 %t704 to double
+  %t736 = bitcast i64 %t733 to double
+  %t734 = fadd double %t735, %t736
+  %t737 = bitcast double %t734 to i64
+  store i64 %t737, i64* %_sum_ptr
+  %t738 = load i64, i64* %_kj_ptr
+  %t739 = add i64 %t738, 1
+  store i64 %t739, i64* %_kj_ptr
+  br label %L15
+L17:
+  %t740 = load i64, i64* %_ki_ptr
+  %t741 = add i64 %t740, 1
+  store i64 %t741, i64* %_ki_ptr
+  br label %L12
+L14:
+  %t742 = load i64, i64* %_ic_ptr
+  %t743 = add i64 %t742, 1
+  store i64 %t743, i64* %_ic_ptr
+  br label %L9
+L11:
+  %t744 = load i64, i64* %_sum_ptr
+  %t745 = load i64, i64* %_oc_ptr
+  %t746 = inttoptr i64 %b_conv_v to i64*
+  %t747 = getelementptr inbounds i64, i64* %t746, i64 %t745
+  %t748 = load i64, i64* %t747
+  %t750 = bitcast i64 %t744 to double
+  %t751 = bitcast i64 %t748 to double
+  %t749 = fadd double %t750, %t751
+  %t752 = bitcast double %t749 to i64
+  store i64 %t752, i64* %_sum_ptr
+  %t753 = load i64, i64* %_sum_ptr
+  %t754 = bitcast double 0.0 to i64
+  %t756 = bitcast i64 %t753 to double
+  %t757 = bitcast i64 %t754 to double
+  %t755 = fcmp olt double %t756, %t757
+  br i1 %t755, label %L18, label %L20
+L18:
+  %t758 = bitcast double 0.0 to i64
+  store i64 %t758, i64* %_sum_ptr
+  br label %L20
+L20:
+  %t759 = load i64, i64* %_j_ptr
+  %t760 = add i64 %t759, 1
+  store i64 %t760, i64* %_j_ptr
+  br label %L6
+L8:
+  %t761 = load i64, i64* %_i_ptr
+  %t762 = add i64 %t761, 1
+  store i64 %t762, i64* %_i_ptr
+  br label %L3
+L5:
+  %t763 = load i64, i64* %_oc_ptr
+  %t764 = add i64 %t763, 1
+  store i64 %t764, i64* %_oc_ptr
+  br label %L0
+L2:
+  %pool_out_ptr = alloca i64
+  %t765 = alloca [36 x i64]
+  %t766 = bitcast double 0.0 to i64
+  %t767 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 0
+  store i64 %t766, i64* %t767
+  %t768 = bitcast double 0.0 to i64
+  %t769 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 1
+  store i64 %t768, i64* %t769
+  %t770 = bitcast double 0.0 to i64
+  %t771 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 2
+  store i64 %t770, i64* %t771
+  %t772 = bitcast double 0.0 to i64
+  %t773 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 3
+  store i64 %t772, i64* %t773
+  %t774 = bitcast double 0.0 to i64
+  %t775 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 4
+  store i64 %t774, i64* %t775
+  %t776 = bitcast double 0.0 to i64
+  %t777 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 5
+  store i64 %t776, i64* %t777
+  %t778 = bitcast double 0.0 to i64
+  %t779 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 6
+  store i64 %t778, i64* %t779
+  %t780 = bitcast double 0.0 to i64
+  %t781 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 7
+  store i64 %t780, i64* %t781
+  %t782 = bitcast double 0.0 to i64
+  %t783 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 8
+  store i64 %t782, i64* %t783
+  %t784 = bitcast double 0.0 to i64
+  %t785 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 9
+  store i64 %t784, i64* %t785
+  %t786 = bitcast double 0.0 to i64
+  %t787 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 10
+  store i64 %t786, i64* %t787
+  %t788 = bitcast double 0.0 to i64
+  %t789 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 11
+  store i64 %t788, i64* %t789
+  %t790 = bitcast double 0.0 to i64
+  %t791 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 12
+  store i64 %t790, i64* %t791
+  %t792 = bitcast double 0.0 to i64
+  %t793 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 13
+  store i64 %t792, i64* %t793
+  %t794 = bitcast double 0.0 to i64
+  %t795 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 14
+  store i64 %t794, i64* %t795
+  %t796 = bitcast double 0.0 to i64
+  %t797 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 15
+  store i64 %t796, i64* %t797
+  %t798 = bitcast double 0.0 to i64
+  %t799 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 16
+  store i64 %t798, i64* %t799
+  %t800 = bitcast double 0.0 to i64
+  %t801 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 17
+  store i64 %t800, i64* %t801
+  %t802 = bitcast double 0.0 to i64
+  %t803 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 18
+  store i64 %t802, i64* %t803
+  %t804 = bitcast double 0.0 to i64
+  %t805 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 19
+  store i64 %t804, i64* %t805
+  %t806 = bitcast double 0.0 to i64
+  %t807 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 20
+  store i64 %t806, i64* %t807
+  %t808 = bitcast double 0.0 to i64
+  %t809 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 21
+  store i64 %t808, i64* %t809
+  %t810 = bitcast double 0.0 to i64
+  %t811 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 22
+  store i64 %t810, i64* %t811
+  %t812 = bitcast double 0.0 to i64
+  %t813 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 23
+  store i64 %t812, i64* %t813
+  %t814 = bitcast double 0.0 to i64
+  %t815 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 24
+  store i64 %t814, i64* %t815
+  %t816 = bitcast double 0.0 to i64
+  %t817 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 25
+  store i64 %t816, i64* %t817
+  %t818 = bitcast double 0.0 to i64
+  %t819 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 26
+  store i64 %t818, i64* %t819
+  %t820 = bitcast double 0.0 to i64
+  %t821 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 27
+  store i64 %t820, i64* %t821
+  %t822 = bitcast double 0.0 to i64
+  %t823 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 28
+  store i64 %t822, i64* %t823
+  %t824 = bitcast double 0.0 to i64
+  %t825 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 29
+  store i64 %t824, i64* %t825
+  %t826 = bitcast double 0.0 to i64
+  %t827 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 30
+  store i64 %t826, i64* %t827
+  %t828 = bitcast double 0.0 to i64
+  %t829 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 31
+  store i64 %t828, i64* %t829
+  %t830 = bitcast double 0.0 to i64
+  %t831 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 32
+  store i64 %t830, i64* %t831
+  %t832 = bitcast double 0.0 to i64
+  %t833 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 33
+  store i64 %t832, i64* %t833
+  %t834 = bitcast double 0.0 to i64
+  %t835 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 34
+  store i64 %t834, i64* %t835
+  %t836 = bitcast double 0.0 to i64
+  %t837 = getelementptr inbounds [36 x i64], [36 x i64]* %t765, i64 0, i64 35
+  store i64 %t836, i64* %t837
+  %t838 = ptrtoint [36 x i64]* %t765 to i64
+  store i64 %t838, i64* %pool_out_ptr
+  %_mp_c_ptr = alloca i64
+  store i64 0, i64* %_mp_c_ptr
+  br label %L21
+L21:
+  %t839 = load i64, i64* %_mp_c_ptr
+  %t840 = icmp slt i64 %t839, 4
+  br i1 %t840, label %L22, label %L23
+L22:
+  %_mp_i_ptr = alloca i64
+  store i64 0, i64* %_mp_i_ptr
+  br label %L24
+L24:
+  %t841 = load i64, i64* %_mp_i_ptr
+  %t842 = icmp slt i64 %t841, 3
+  br i1 %t842, label %L25, label %L26
+L25:
+  %_mp_j_ptr = alloca i64
+  store i64 0, i64* %_mp_j_ptr
+  br label %L27
+L27:
+  %t843 = load i64, i64* %_mp_j_ptr
+  %t844 = icmp slt i64 %t843, 3
+  br i1 %t844, label %L28, label %L29
+L28:
+  %_mp_max_ptr = alloca i64
+  %t845 = bitcast double 999999.0 to i64
+  %t846 = bitcast i64 %t845 to double
+  %t847 = fneg double %t846
+  %t848 = bitcast double %t847 to i64
+  store i64 %t848, i64* %_mp_max_ptr
+  %_mp_ki_ptr = alloca i64
+  store i64 0, i64* %_mp_ki_ptr
+  br label %L30
+L30:
+  %t849 = load i64, i64* %_mp_ki_ptr
+  %t850 = icmp slt i64 %t849, 2
+  br i1 %t850, label %L31, label %L32
+L31:
+  %_mp_kj_ptr = alloca i64
+  store i64 0, i64* %_mp_kj_ptr
+  br label %L33
+L33:
+  %t851 = load i64, i64* %_mp_kj_ptr
+  %t852 = icmp slt i64 %t851, 2
+  br i1 %t852, label %L34, label %L35
+L34:
+  %t853 = load i64, i64* %conv_out_ptr
+  %t854 = load i64, i64* %_mp_c_ptr
+  %t855 = mul i64 %t854, 36
+  %t856 = load i64, i64* %_mp_i_ptr
+  %t857 = mul i64 %t856, 2
+  %t858 = load i64, i64* %_mp_ki_ptr
+  %t859 = add i64 %t857, %t858
+  %t860 = mul i64 %t859, 6
+  %t861 = add i64 %t855, %t860
+  %t862 = load i64, i64* %_mp_j_ptr
+  %t863 = mul i64 %t862, 2
+  %t864 = load i64, i64* %_mp_kj_ptr
+  %t865 = add i64 %t863, %t864
+  %t866 = add i64 %t861, %t865
+  %t867 = inttoptr i64 %t853 to i64*
+  %t868 = getelementptr inbounds i64, i64* %t867, i64 %t866
+  %t869 = load i64, i64* %t868
+  %_mp_v = add i64 0, %t869
+  %t870 = load i64, i64* %_mp_max_ptr
+  %t872 = bitcast i64 %_mp_v to double
+  %t873 = bitcast i64 %t870 to double
+  %t871 = fcmp ogt double %t872, %t873
+  br i1 %t871, label %L36, label %L38
+L36:
+  store i64 %_mp_v, i64* %_mp_max_ptr
+  br label %L38
+L38:
+  %t874 = load i64, i64* %_mp_kj_ptr
+  %t875 = add i64 %t874, 1
+  store i64 %t875, i64* %_mp_kj_ptr
+  br label %L33
+L35:
+  %t876 = load i64, i64* %_mp_ki_ptr
+  %t877 = add i64 %t876, 1
+  store i64 %t877, i64* %_mp_ki_ptr
+  br label %L30
+L32:
+  %t878 = load i64, i64* %_mp_j_ptr
+  %t879 = add i64 %t878, 1
+  store i64 %t879, i64* %_mp_j_ptr
+  br label %L27
+L29:
+  %t880 = load i64, i64* %_mp_i_ptr
+  %t881 = add i64 %t880, 1
+  store i64 %t881, i64* %_mp_i_ptr
+  br label %L24
+L26:
+  %t882 = load i64, i64* %_mp_c_ptr
+  %t883 = add i64 %t882, 1
+  store i64 %t883, i64* %_mp_c_ptr
+  br label %L21
+L23:
+  %t884 = alloca [144 x i64]
+  %t885 = bitcast double 0.051510077 to i64
+  %t886 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 0
+  store i64 %t885, i64* %t886
+  %t887 = bitcast double 0.0148891835 to i64
+  %t888 = bitcast i64 %t887 to double
+  %t889 = fneg double %t888
+  %t890 = bitcast double %t889 to i64
+  %t891 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 1
+  store i64 %t890, i64* %t891
+  %t892 = bitcast double 0.383754253 to i64
+  %t893 = bitcast i64 %t892 to double
+  %t894 = fneg double %t893
+  %t895 = bitcast double %t894 to i64
+  %t896 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 2
+  store i64 %t895, i64* %t896
+  %t897 = bitcast double 0.00530277519 to i64
+  %t898 = bitcast i64 %t897 to double
+  %t899 = fneg double %t898
+  %t900 = bitcast double %t899 to i64
+  %t901 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 3
+  store i64 %t900, i64* %t901
+  %t902 = bitcast double 0.0120460419 to i64
+  %t903 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 4
+  store i64 %t902, i64* %t903
+  %t904 = bitcast double 0.492648423 to i64
+  %t905 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 5
+  store i64 %t904, i64* %t905
+  %t906 = bitcast double 0.0384721942 to i64
+  %t907 = bitcast i64 %t906 to double
+  %t908 = fneg double %t907
+  %t909 = bitcast double %t908 to i64
+  %t910 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 6
+  store i64 %t909, i64* %t910
+  %t911 = bitcast double 0.0603094697 to i64
+  %t912 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 7
+  store i64 %t911, i64* %t912
+  %t913 = bitcast double 0.00694235414 to i64
+  %t914 = bitcast i64 %t913 to double
+  %t915 = fneg double %t914
+  %t916 = bitcast double %t915 to i64
+  %t917 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 8
+  store i64 %t916, i64* %t917
+  %t918 = bitcast double 0.233735606 to i64
+  %t919 = bitcast i64 %t918 to double
+  %t920 = fneg double %t919
+  %t921 = bitcast double %t920 to i64
+  %t922 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 9
+  store i64 %t921, i64* %t922
+  %t923 = bitcast double 0.228564575 to i64
+  %t924 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 10
+  store i64 %t923, i64* %t924
+  %t925 = bitcast double 0.150386617 to i64
+  %t926 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 11
+  store i64 %t925, i64* %t926
+  %t927 = bitcast double 0.158206388 to i64
+  %t928 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 12
+  store i64 %t927, i64* %t928
+  %t929 = bitcast double 0.181877494 to i64
+  %t930 = bitcast i64 %t929 to double
+  %t931 = fneg double %t930
+  %t932 = bitcast double %t931 to i64
+  %t933 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 13
+  store i64 %t932, i64* %t933
+  %t934 = bitcast double 0.280558884 to i64
+  %t935 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 14
+  store i64 %t934, i64* %t935
+  %t936 = bitcast double 0.280370206 to i64
+  %t937 = bitcast i64 %t936 to double
+  %t938 = fneg double %t937
+  %t939 = bitcast double %t938 to i64
+  %t940 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 15
+  store i64 %t939, i64* %t940
+  %t941 = bitcast double 0.117371418 to i64
+  %t942 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 16
+  store i64 %t941, i64* %t942
+  %t943 = bitcast double 0.438091129 to i64
+  %t944 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 17
+  store i64 %t943, i64* %t944
+  %t945 = bitcast double 0.198107272 to i64
+  %t946 = bitcast i64 %t945 to double
+  %t947 = fneg double %t946
+  %t948 = bitcast double %t947 to i64
+  %t949 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 18
+  store i64 %t948, i64* %t949
+  %t950 = bitcast double 0.113259546 to i64
+  %t951 = bitcast i64 %t950 to double
+  %t952 = fneg double %t951
+  %t953 = bitcast double %t952 to i64
+  %t954 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 19
+  store i64 %t953, i64* %t954
+  %t955 = bitcast double 0.0199302733 to i64
+  %t956 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 20
+  store i64 %t955, i64* %t956
+  %t957 = bitcast double 0.100695133 to i64
+  %t958 = bitcast i64 %t957 to double
+  %t959 = fneg double %t958
+  %t960 = bitcast double %t959 to i64
+  %t961 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 21
+  store i64 %t960, i64* %t961
+  %t962 = bitcast double 0.310132712 to i64
+  %t963 = bitcast i64 %t962 to double
+  %t964 = fneg double %t963
+  %t965 = bitcast double %t964 to i64
+  %t966 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 22
+  store i64 %t965, i64* %t966
+  %t967 = bitcast double 0.0137125952 to i64
+  %t968 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 23
+  store i64 %t967, i64* %t968
+  %t969 = bitcast double 0.212460741 to i64
+  %t970 = bitcast i64 %t969 to double
+  %t971 = fneg double %t970
+  %t972 = bitcast double %t971 to i64
+  %t973 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 24
+  store i64 %t972, i64* %t973
+  %t974 = bitcast double 0.0947184861 to i64
+  %t975 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 25
+  store i64 %t974, i64* %t975
+  %t976 = bitcast double 0.183884844 to i64
+  %t977 = bitcast i64 %t976 to double
+  %t978 = fneg double %t977
+  %t979 = bitcast double %t978 to i64
+  %t980 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 26
+  store i64 %t979, i64* %t980
+  %t981 = bitcast double 0.309986889 to i64
+  %t982 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 27
+  store i64 %t981, i64* %t982
+  %t983 = bitcast double 0.156650662 to i64
+  %t984 = bitcast i64 %t983 to double
+  %t985 = fneg double %t984
+  %t986 = bitcast double %t985 to i64
+  %t987 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 28
+  store i64 %t986, i64* %t987
+  %t988 = bitcast double 0.0644123033 to i64
+  %t989 = bitcast i64 %t988 to double
+  %t990 = fneg double %t989
+  %t991 = bitcast double %t990 to i64
+  %t992 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 29
+  store i64 %t991, i64* %t992
+  %t993 = bitcast double 0.16270344 to i64
+  %t994 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 30
+  store i64 %t993, i64* %t994
+  %t995 = bitcast double 0.24617286 to i64
+  %t996 = bitcast i64 %t995 to double
+  %t997 = fneg double %t996
+  %t998 = bitcast double %t997 to i64
+  %t999 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 31
+  store i64 %t998, i64* %t999
+  %t1000 = bitcast double 0.0454919897 to i64
+  %t1001 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 32
+  store i64 %t1000, i64* %t1001
+  %t1002 = bitcast double 0.261428565 to i64
+  %t1003 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 33
+  store i64 %t1002, i64* %t1003
+  %t1004 = bitcast double 0.321496665 to i64
+  %t1005 = bitcast i64 %t1004 to double
+  %t1006 = fneg double %t1005
+  %t1007 = bitcast double %t1006 to i64
+  %t1008 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 34
+  store i64 %t1007, i64* %t1008
+  %t1009 = bitcast double 0.0369267724 to i64
+  %t1010 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 35
+  store i64 %t1009, i64* %t1010
+  %t1011 = bitcast double 0.0519765615 to i64
+  %t1012 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 36
+  store i64 %t1011, i64* %t1012
+  %t1013 = bitcast double 0.156364575 to i64
+  %t1014 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 37
+  store i64 %t1013, i64* %t1014
+  %t1015 = bitcast double 0.247390151 to i64
+  %t1016 = bitcast i64 %t1015 to double
+  %t1017 = fneg double %t1016
+  %t1018 = bitcast double %t1017 to i64
+  %t1019 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 38
+  store i64 %t1018, i64* %t1019
+  %t1020 = bitcast double 0.264091343 to i64
+  %t1021 = bitcast i64 %t1020 to double
+  %t1022 = fneg double %t1021
+  %t1023 = bitcast double %t1022 to i64
+  %t1024 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 39
+  store i64 %t1023, i64* %t1024
+  %t1025 = bitcast double 0.104388312 to i64
+  %t1026 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 40
+  store i64 %t1025, i64* %t1026
+  %t1027 = bitcast double 0.0593969338 to i64
+  %t1028 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 41
+  store i64 %t1027, i64* %t1028
+  %t1029 = bitcast double 0.0500985682 to i64
+  %t1030 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 42
+  store i64 %t1029, i64* %t1030
+  %t1031 = bitcast double 0.069289647 to i64
+  %t1032 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 43
+  store i64 %t1031, i64* %t1032
+  %t1033 = bitcast double 0.136004955 to i64
+  %t1034 = bitcast i64 %t1033 to double
+  %t1035 = fneg double %t1034
+  %t1036 = bitcast double %t1035 to i64
+  %t1037 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 44
+  store i64 %t1036, i64* %t1037
+  %t1038 = bitcast double 0.0464507416 to i64
+  %t1039 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 45
+  store i64 %t1038, i64* %t1039
+  %t1040 = bitcast double 0.0586144924 to i64
+  %t1041 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 46
+  store i64 %t1040, i64* %t1041
+  %t1042 = bitcast double 0.142870292 to i64
+  %t1043 = bitcast i64 %t1042 to double
+  %t1044 = fneg double %t1043
+  %t1045 = bitcast double %t1044 to i64
+  %t1046 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 47
+  store i64 %t1045, i64* %t1046
+  %t1047 = bitcast double 0.373154908 to i64
+  %t1048 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 48
+  store i64 %t1047, i64* %t1048
+  %t1049 = bitcast double 0.094766587 to i64
+  %t1050 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 49
+  store i64 %t1049, i64* %t1050
+  %t1051 = bitcast double 0.238260701 to i64
+  %t1052 = bitcast i64 %t1051 to double
+  %t1053 = fneg double %t1052
+  %t1054 = bitcast double %t1053 to i64
+  %t1055 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 50
+  store i64 %t1054, i64* %t1055
+  %t1056 = bitcast double 0.131310731 to i64
+  %t1057 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 51
+  store i64 %t1056, i64* %t1057
+  %t1058 = bitcast double 0.194936335 to i64
+  %t1059 = bitcast i64 %t1058 to double
+  %t1060 = fneg double %t1059
+  %t1061 = bitcast double %t1060 to i64
+  %t1062 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 52
+  store i64 %t1061, i64* %t1062
+  %t1063 = bitcast double 0.157416925 to i64
+  %t1064 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 53
+  store i64 %t1063, i64* %t1064
+  %t1065 = bitcast double 0.231719121 to i64
+  %t1066 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 54
+  store i64 %t1065, i64* %t1066
+  %t1067 = bitcast double 0.164136469 to i64
+  %t1068 = bitcast i64 %t1067 to double
+  %t1069 = fneg double %t1068
+  %t1070 = bitcast double %t1069 to i64
+  %t1071 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 55
+  store i64 %t1070, i64* %t1071
+  %t1072 = bitcast double 0.192675218 to i64
+  %t1073 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 56
+  store i64 %t1072, i64* %t1073
+  %t1074 = bitcast double 0.0825561881 to i64
+  %t1075 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 57
+  store i64 %t1074, i64* %t1075
+  %t1076 = bitcast double 0.164412037 to i64
+  %t1077 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 58
+  store i64 %t1076, i64* %t1077
+  %t1078 = bitcast double 0.379358619 to i64
+  %t1079 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 59
+  store i64 %t1078, i64* %t1079
+  %t1080 = bitcast double 0.0490776263 to i64
+  %t1081 = bitcast i64 %t1080 to double
+  %t1082 = fneg double %t1081
+  %t1083 = bitcast double %t1082 to i64
+  %t1084 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 60
+  store i64 %t1083, i64* %t1084
+  %t1085 = bitcast double 0.150747225 to i64
+  %t1086 = bitcast i64 %t1085 to double
+  %t1087 = fneg double %t1086
+  %t1088 = bitcast double %t1087 to i64
+  %t1089 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 61
+  store i64 %t1088, i64* %t1089
+  %t1090 = bitcast double 0.177902892 to i64
+  %t1091 = bitcast i64 %t1090 to double
+  %t1092 = fneg double %t1091
+  %t1093 = bitcast double %t1092 to i64
+  %t1094 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 62
+  store i64 %t1093, i64* %t1094
+  %t1095 = bitcast double 0.163162053 to i64
+  %t1096 = bitcast i64 %t1095 to double
+  %t1097 = fneg double %t1096
+  %t1098 = bitcast double %t1097 to i64
+  %t1099 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 63
+  store i64 %t1098, i64* %t1099
+  %t1100 = bitcast double 0.0154203419 to i64
+  %t1101 = bitcast i64 %t1100 to double
+  %t1102 = fneg double %t1101
+  %t1103 = bitcast double %t1102 to i64
+  %t1104 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 64
+  store i64 %t1103, i64* %t1104
+  %t1105 = bitcast double 0.068230398 to i64
+  %t1106 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 65
+  store i64 %t1105, i64* %t1106
+  %t1107 = bitcast double 0.0553381629 to i64
+  %t1108 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 66
+  store i64 %t1107, i64* %t1108
+  %t1109 = bitcast double 0.165436655 to i64
+  %t1110 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 67
+  store i64 %t1109, i64* %t1110
+  %t1111 = bitcast double 0.00260037836 to i64
+  %t1112 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 68
+  store i64 %t1111, i64* %t1112
+  %t1113 = bitcast double 0.290706843 to i64
+  %t1114 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 69
+  store i64 %t1113, i64* %t1114
+  %t1115 = bitcast double 0.0529313684 to i64
+  %t1116 = bitcast i64 %t1115 to double
+  %t1117 = fneg double %t1116
+  %t1118 = bitcast double %t1117 to i64
+  %t1119 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 70
+  store i64 %t1118, i64* %t1119
+  %t1120 = bitcast double 0.544033825 to i64
+  %t1121 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 71
+  store i64 %t1120, i64* %t1121
+  %t1122 = bitcast double 0.12513347 to i64
+  %t1123 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 72
+  store i64 %t1122, i64* %t1123
+  %t1124 = bitcast double 0.171431512 to i64
+  %t1125 = bitcast i64 %t1124 to double
+  %t1126 = fneg double %t1125
+  %t1127 = bitcast double %t1126 to i64
+  %t1128 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 73
+  store i64 %t1127, i64* %t1128
+  %t1129 = bitcast double 0.214178488 to i64
+  %t1130 = bitcast i64 %t1129 to double
+  %t1131 = fneg double %t1130
+  %t1132 = bitcast double %t1131 to i64
+  %t1133 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 74
+  store i64 %t1132, i64* %t1133
+  %t1134 = bitcast double 0.0964944884 to i64
+  %t1135 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 75
+  store i64 %t1134, i64* %t1135
+  %t1136 = bitcast double 0.0446925573 to i64
+  %t1137 = bitcast i64 %t1136 to double
+  %t1138 = fneg double %t1137
+  %t1139 = bitcast double %t1138 to i64
+  %t1140 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 76
+  store i64 %t1139, i64* %t1140
+  %t1141 = bitcast double 0.142800108 to i64
+  %t1142 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 77
+  store i64 %t1141, i64* %t1142
+  %t1143 = bitcast double 0.0946475267 to i64
+  %t1144 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 78
+  store i64 %t1143, i64* %t1144
+  %t1145 = bitcast double 0.0145657826 to i64
+  %t1146 = bitcast i64 %t1145 to double
+  %t1147 = fneg double %t1146
+  %t1148 = bitcast double %t1147 to i64
+  %t1149 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 79
+  store i64 %t1148, i64* %t1149
+  %t1150 = bitcast double 0.169358745 to i64
+  %t1151 = bitcast i64 %t1150 to double
+  %t1152 = fneg double %t1151
+  %t1153 = bitcast double %t1152 to i64
+  %t1154 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 80
+  store i64 %t1153, i64* %t1154
+  %t1155 = bitcast double 0.302969456 to i64
+  %t1156 = bitcast i64 %t1155 to double
+  %t1157 = fneg double %t1156
+  %t1158 = bitcast double %t1157 to i64
+  %t1159 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 81
+  store i64 %t1158, i64* %t1159
+  %t1160 = bitcast double 0.0893029943 to i64
+  %t1161 = bitcast i64 %t1160 to double
+  %t1162 = fneg double %t1161
+  %t1163 = bitcast double %t1162 to i64
+  %t1164 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 82
+  store i64 %t1163, i64* %t1164
+  %t1165 = bitcast double 0.171279773 to i64
+  %t1166 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 83
+  store i64 %t1165, i64* %t1166
+  %t1167 = bitcast double 0.0428187512 to i64
+  %t1168 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 84
+  store i64 %t1167, i64* %t1168
+  %t1169 = bitcast double 0.249147758 to i64
+  %t1170 = bitcast i64 %t1169 to double
+  %t1171 = fneg double %t1170
+  %t1172 = bitcast double %t1171 to i64
+  %t1173 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 85
+  store i64 %t1172, i64* %t1173
+  %t1174 = bitcast double 0.0346361846 to i64
+  %t1175 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 86
+  store i64 %t1174, i64* %t1175
+  %t1176 = bitcast double 0.0770634785 to i64
+  %t1177 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 87
+  store i64 %t1176, i64* %t1177
+  %t1178 = bitcast double 0.176771492 to i64
+  %t1179 = bitcast i64 %t1178 to double
+  %t1180 = fneg double %t1179
+  %t1181 = bitcast double %t1180 to i64
+  %t1182 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 88
+  store i64 %t1181, i64* %t1182
+  %t1183 = bitcast double 0.0307450201 to i64
+  %t1184 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 89
+  store i64 %t1183, i64* %t1184
+  %t1185 = bitcast double 0.0116417436 to i64
+  %t1186 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 90
+  store i64 %t1185, i64* %t1186
+  %t1187 = bitcast double 0.228594065 to i64
+  %t1188 = bitcast i64 %t1187 to double
+  %t1189 = fneg double %t1188
+  %t1190 = bitcast double %t1189 to i64
+  %t1191 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 91
+  store i64 %t1190, i64* %t1191
+  %t1192 = bitcast double 0.0715574771 to i64
+  %t1193 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 92
+  store i64 %t1192, i64* %t1193
+  %t1194 = bitcast double 0.112156905 to i64
+  %t1195 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 93
+  store i64 %t1194, i64* %t1195
+  %t1196 = bitcast double 0.216610238 to i64
+  %t1197 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 94
+  store i64 %t1196, i64* %t1197
+  %t1198 = bitcast double 0.2107604 to i64
+  %t1199 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 95
+  store i64 %t1198, i64* %t1199
+  %t1200 = bitcast double 0.275533885 to i64
+  %t1201 = bitcast i64 %t1200 to double
+  %t1202 = fneg double %t1201
+  %t1203 = bitcast double %t1202 to i64
+  %t1204 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 96
+  store i64 %t1203, i64* %t1204
+  %t1205 = bitcast double 0.187565014 to i64
+  %t1206 = bitcast i64 %t1205 to double
+  %t1207 = fneg double %t1206
+  %t1208 = bitcast double %t1207 to i64
+  %t1209 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 97
+  store i64 %t1208, i64* %t1209
+  %t1210 = bitcast double 0.103007056 to i64
+  %t1211 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 98
+  store i64 %t1210, i64* %t1211
+  %t1212 = bitcast double 0.102757193 to i64
+  %t1213 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 99
+  store i64 %t1212, i64* %t1213
+  %t1214 = bitcast double 0.103009537 to i64
+  %t1215 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 100
+  store i64 %t1214, i64* %t1215
+  %t1216 = bitcast double 0.770546317 to i64
+  %t1217 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 101
+  store i64 %t1216, i64* %t1217
+  %t1218 = bitcast double 0.114178099 to i64
+  %t1219 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 102
+  store i64 %t1218, i64* %t1219
+  %t1220 = bitcast double 0.227113128 to i64
+  %t1221 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 103
+  store i64 %t1220, i64* %t1221
+  %t1222 = bitcast double 0.190800354 to i64
+  %t1223 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 104
+  store i64 %t1222, i64* %t1223
+  %t1224 = bitcast double 0.13027826 to i64
+  %t1225 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 105
+  store i64 %t1224, i64* %t1225
+  %t1226 = bitcast double 0.0630538464 to i64
+  %t1227 = bitcast i64 %t1226 to double
+  %t1228 = fneg double %t1227
+  %t1229 = bitcast double %t1228 to i64
+  %t1230 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 106
+  store i64 %t1229, i64* %t1230
+  %t1231 = bitcast double 0.151793852 to i64
+  %t1232 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 107
+  store i64 %t1231, i64* %t1232
+  %t1233 = bitcast double 0.154565051 to i64
+  %t1234 = bitcast i64 %t1233 to double
+  %t1235 = fneg double %t1234
+  %t1236 = bitcast double %t1235 to i64
+  %t1237 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 108
+  store i64 %t1236, i64* %t1237
+  %t1238 = bitcast double 0.0473637246 to i64
+  %t1239 = bitcast i64 %t1238 to double
+  %t1240 = fneg double %t1239
+  %t1241 = bitcast double %t1240 to i64
+  %t1242 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 109
+  store i64 %t1241, i64* %t1242
+  %t1243 = bitcast double 0.0970727131 to i64
+  %t1244 = bitcast i64 %t1243 to double
+  %t1245 = fneg double %t1244
+  %t1246 = bitcast double %t1245 to i64
+  %t1247 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 110
+  store i64 %t1246, i64* %t1247
+  %t1248 = bitcast double 0.0163748283 to i64
+  %t1249 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 111
+  store i64 %t1248, i64* %t1249
+  %t1250 = bitcast double 0.462931722 to i64
+  %t1251 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 112
+  store i64 %t1250, i64* %t1251
+  %t1252 = bitcast double 0.373453051 to i64
+  %t1253 = bitcast i64 %t1252 to double
+  %t1254 = fneg double %t1253
+  %t1255 = bitcast double %t1254 to i64
+  %t1256 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 113
+  store i64 %t1255, i64* %t1256
+  %t1257 = bitcast double 0.137252033 to i64
+  %t1258 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 114
+  store i64 %t1257, i64* %t1258
+  %t1259 = bitcast double 0.322543174 to i64
+  %t1260 = bitcast i64 %t1259 to double
+  %t1261 = fneg double %t1260
+  %t1262 = bitcast double %t1261 to i64
+  %t1263 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 115
+  store i64 %t1262, i64* %t1263
+  %t1264 = bitcast double 0.0943863764 to i64
+  %t1265 = bitcast i64 %t1264 to double
+  %t1266 = fneg double %t1265
+  %t1267 = bitcast double %t1266 to i64
+  %t1268 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 116
+  store i64 %t1267, i64* %t1268
+  %t1269 = bitcast double 0.217790127 to i64
+  %t1270 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 117
+  store i64 %t1269, i64* %t1270
+  %t1271 = bitcast double 0.0128560038 to i64
+  %t1272 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 118
+  store i64 %t1271, i64* %t1272
+  %t1273 = bitcast double 0.215548947 to i64
+  %t1274 = bitcast i64 %t1273 to double
+  %t1275 = fneg double %t1274
+  %t1276 = bitcast double %t1275 to i64
+  %t1277 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 119
+  store i64 %t1276, i64* %t1277
+  %t1278 = bitcast double 0.143060744 to i64
+  %t1279 = bitcast i64 %t1278 to double
+  %t1280 = fneg double %t1279
+  %t1281 = bitcast double %t1280 to i64
+  %t1282 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 120
+  store i64 %t1281, i64* %t1282
+  %t1283 = bitcast double 0.135919556 to i64
+  %t1284 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 121
+  store i64 %t1283, i64* %t1284
+  %t1285 = bitcast double 0.146073326 to i64
+  %t1286 = bitcast i64 %t1285 to double
+  %t1287 = fneg double %t1286
+  %t1288 = bitcast double %t1287 to i64
+  %t1289 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 122
+  store i64 %t1288, i64* %t1289
+  %t1290 = bitcast double 0.0432917178 to i64
+  %t1291 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 123
+  store i64 %t1290, i64* %t1291
+  %t1292 = bitcast double 0.00911436882 to i64
+  %t1293 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 124
+  store i64 %t1292, i64* %t1293
+  %t1294 = bitcast double 0.130320072 to i64
+  %t1295 = bitcast i64 %t1294 to double
+  %t1296 = fneg double %t1295
+  %t1297 = bitcast double %t1296 to i64
+  %t1298 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 125
+  store i64 %t1297, i64* %t1298
+  %t1299 = bitcast double 0.428788811 to i64
+  %t1300 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 126
+  store i64 %t1299, i64* %t1300
+  %t1301 = bitcast double 0.126783803 to i64
+  %t1302 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 127
+  store i64 %t1301, i64* %t1302
+  %t1303 = bitcast double 0.405028552 to i64
+  %t1304 = bitcast i64 %t1303 to double
+  %t1305 = fneg double %t1304
+  %t1306 = bitcast double %t1305 to i64
+  %t1307 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 128
+  store i64 %t1306, i64* %t1307
+  %t1308 = bitcast double 0.0372908637 to i64
+  %t1309 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 129
+  store i64 %t1308, i64* %t1309
+  %t1310 = bitcast double 0.132357284 to i64
+  %t1311 = bitcast i64 %t1310 to double
+  %t1312 = fneg double %t1311
+  %t1313 = bitcast double %t1312 to i64
+  %t1314 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 130
+  store i64 %t1313, i64* %t1314
+  %t1315 = bitcast double 0.170486674 to i64
+  %t1316 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 131
+  store i64 %t1315, i64* %t1316
+  %t1317 = bitcast double 0.158504158 to i64
+  %t1318 = bitcast i64 %t1317 to double
+  %t1319 = fneg double %t1318
+  %t1320 = bitcast double %t1319 to i64
+  %t1321 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 132
+  store i64 %t1320, i64* %t1321
+  %t1322 = bitcast double 0.0229472872 to i64
+  %t1323 = bitcast i64 %t1322 to double
+  %t1324 = fneg double %t1323
+  %t1325 = bitcast double %t1324 to i64
+  %t1326 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 133
+  store i64 %t1325, i64* %t1326
+  %t1327 = bitcast double 0.100997463 to i64
+  %t1328 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 134
+  store i64 %t1327, i64* %t1328
+  %t1329 = bitcast double 0.173151046 to i64
+  %t1330 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 135
+  store i64 %t1329, i64* %t1330
+  %t1331 = bitcast double 0.240059286 to i64
+  %t1332 = bitcast i64 %t1331 to double
+  %t1333 = fneg double %t1332
+  %t1334 = bitcast double %t1333 to i64
+  %t1335 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 136
+  store i64 %t1334, i64* %t1335
+  %t1336 = bitcast double 0.0669002458 to i64
+  %t1337 = bitcast i64 %t1336 to double
+  %t1338 = fneg double %t1337
+  %t1339 = bitcast double %t1338 to i64
+  %t1340 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 137
+  store i64 %t1339, i64* %t1340
+  %t1341 = bitcast double 0.0949890614 to i64
+  %t1342 = bitcast i64 %t1341 to double
+  %t1343 = fneg double %t1342
+  %t1344 = bitcast double %t1343 to i64
+  %t1345 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 138
+  store i64 %t1344, i64* %t1345
+  %t1346 = bitcast double 0.130665854 to i64
+  %t1347 = bitcast i64 %t1346 to double
+  %t1348 = fneg double %t1347
+  %t1349 = bitcast double %t1348 to i64
+  %t1350 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 139
+  store i64 %t1349, i64* %t1350
+  %t1351 = bitcast double 0.353090852 to i64
+  %t1352 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 140
+  store i64 %t1351, i64* %t1352
+  %t1353 = bitcast double 0.080996342 to i64
+  %t1354 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 141
+  store i64 %t1353, i64* %t1354
+  %t1355 = bitcast double 0.252176791 to i64
+  %t1356 = bitcast i64 %t1355 to double
+  %t1357 = fneg double %t1356
+  %t1358 = bitcast double %t1357 to i64
+  %t1359 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 142
+  store i64 %t1358, i64* %t1359
+  %t1360 = bitcast double 0.183572397 to i64
+  %t1361 = getelementptr inbounds [144 x i64], [144 x i64]* %t884, i64 0, i64 143
+  store i64 %t1360, i64* %t1361
+  %t1362 = ptrtoint [144 x i64]* %t884 to i64
+  %W_fc_v = add i64 0, %t1362
+  %t1363 = alloca [4 x i64]
+  %t1364 = getelementptr inbounds [4 x i64], [4 x i64]* %t1363, i64 0, i64 0
+  store i64 0, i64* %t1364
+  %t1365 = getelementptr inbounds [4 x i64], [4 x i64]* %t1363, i64 0, i64 1
+  store i64 0, i64* %t1365
+  %t1366 = getelementptr inbounds [4 x i64], [4 x i64]* %t1363, i64 0, i64 2
+  store i64 0, i64* %t1366
+  %t1367 = getelementptr inbounds [4 x i64], [4 x i64]* %t1363, i64 0, i64 3
+  store i64 0, i64* %t1367
+  %t1368 = ptrtoint [4 x i64]* %t1363 to i64
+  %b_fc_v = add i64 0, %t1368
+  %logits_ptr = alloca i64
+  %t1369 = alloca [4 x i64]
+  %t1370 = bitcast double 0.0 to i64
+  %t1371 = getelementptr inbounds [4 x i64], [4 x i64]* %t1369, i64 0, i64 0
+  store i64 %t1370, i64* %t1371
+  %t1372 = bitcast double 0.0 to i64
+  %t1373 = getelementptr inbounds [4 x i64], [4 x i64]* %t1369, i64 0, i64 1
+  store i64 %t1372, i64* %t1373
+  %t1374 = bitcast double 0.0 to i64
+  %t1375 = getelementptr inbounds [4 x i64], [4 x i64]* %t1369, i64 0, i64 2
+  store i64 %t1374, i64* %t1375
+  %t1376 = bitcast double 0.0 to i64
+  %t1377 = getelementptr inbounds [4 x i64], [4 x i64]* %t1369, i64 0, i64 3
+  store i64 %t1376, i64* %t1377
+  %t1378 = ptrtoint [4 x i64]* %t1369 to i64
+  store i64 %t1378, i64* %logits_ptr
+  %_fc_oc_ptr = alloca i64
+  store i64 0, i64* %_fc_oc_ptr
+  br label %L39
+L39:
+  %t1379 = load i64, i64* %_fc_oc_ptr
+  %t1380 = icmp slt i64 %t1379, 4
+  br i1 %t1380, label %L40, label %L41
+L40:
+  %_fc_sum_ptr = alloca i64
+  %t1381 = bitcast double 0.0 to i64
+  store i64 %t1381, i64* %_fc_sum_ptr
+  %_fc_k_ptr = alloca i64
+  store i64 0, i64* %_fc_k_ptr
+  br label %L42
+L42:
+  %t1382 = load i64, i64* %_fc_k_ptr
+  %t1383 = icmp slt i64 %t1382, 36
+  br i1 %t1383, label %L43, label %L44
+L43:
+  %t1384 = load i64, i64* %_fc_sum_ptr
+  %t1385 = load i64, i64* %pool_out_ptr
+  %t1386 = load i64, i64* %_fc_k_ptr
+  %t1387 = inttoptr i64 %t1385 to i64*
+  %t1388 = getelementptr inbounds i64, i64* %t1387, i64 %t1386
+  %t1389 = load i64, i64* %t1388
+  %t1390 = load i64, i64* %_fc_k_ptr
+  %t1391 = mul i64 %t1390, 4
+  %t1392 = load i64, i64* %_fc_oc_ptr
+  %t1393 = add i64 %t1391, %t1392
+  %t1394 = inttoptr i64 %W_fc_v to i64*
+  %t1395 = getelementptr inbounds i64, i64* %t1394, i64 %t1393
+  %t1396 = load i64, i64* %t1395
+  %t1397 = mul i64 %t1389, %t1396
+  %t1399 = bitcast i64 %t1384 to double
+  %t1400 = bitcast i64 %t1397 to double
+  %t1398 = fadd double %t1399, %t1400
+  %t1401 = bitcast double %t1398 to i64
+  store i64 %t1401, i64* %_fc_sum_ptr
+  %t1402 = load i64, i64* %_fc_k_ptr
+  %t1403 = add i64 %t1402, 1
+  store i64 %t1403, i64* %_fc_k_ptr
+  br label %L42
+L44:
+  %t1404 = load i64, i64* %_fc_sum_ptr
+  %t1405 = load i64, i64* %_fc_oc_ptr
+  %t1406 = inttoptr i64 %b_fc_v to i64*
+  %t1407 = getelementptr inbounds i64, i64* %t1406, i64 %t1405
+  %t1408 = load i64, i64* %t1407
+  %t1410 = bitcast i64 %t1404 to double
+  %t1411 = bitcast i64 %t1408 to double
+  %t1409 = fadd double %t1410, %t1411
+  %t1412 = bitcast double %t1409 to i64
+  store i64 %t1412, i64* %_fc_sum_ptr
+  %t1413 = load i64, i64* %_fc_oc_ptr
+  %t1414 = add i64 %t1413, 1
+  store i64 %t1414, i64* %_fc_oc_ptr
+  br label %L39
+L41:
+  %ret_ptr = alloca i64
+  store i64 0, i64* %ret_ptr
+  %_best_v_ptr = alloca i64
+  %t1415 = load i64, i64* %logits_ptr
+  %t1416 = inttoptr i64 %t1415 to i64*
+  %t1417 = getelementptr inbounds i64, i64* %t1416, i64 0
+  %t1418 = load i64, i64* %t1417
+  store i64 %t1418, i64* %_best_v_ptr
+  %_idx_ptr = alloca i64
+  store i64 1, i64* %_idx_ptr
+  br label %L45
+L45:
+  %t1419 = load i64, i64* %_idx_ptr
+  %t1420 = icmp slt i64 %t1419, 4
+  br i1 %t1420, label %L46, label %L47
+L46:
+  %t1421 = load i64, i64* %logits_ptr
+  %t1422 = load i64, i64* %_idx_ptr
+  %t1423 = inttoptr i64 %t1421 to i64*
+  %t1424 = getelementptr inbounds i64, i64* %t1423, i64 %t1422
+  %t1425 = load i64, i64* %t1424
+  %t1426 = load i64, i64* %_best_v_ptr
+  %t1428 = bitcast i64 %t1425 to double
+  %t1429 = bitcast i64 %t1426 to double
+  %t1427 = fcmp ogt double %t1428, %t1429
+  br i1 %t1427, label %L48, label %L50
+L48:
+  %t1430 = load i64, i64* %logits_ptr
+  %t1431 = load i64, i64* %_idx_ptr
+  %t1432 = inttoptr i64 %t1430 to i64*
+  %t1433 = getelementptr inbounds i64, i64* %t1432, i64 %t1431
+  %t1434 = load i64, i64* %t1433
+  store i64 %t1434, i64* %_best_v_ptr
+  %t1435 = load i64, i64* %_idx_ptr
+  store i64 %t1435, i64* %ret_ptr
+  br label %L50
+L50:
+  %t1436 = load i64, i64* %_idx_ptr
+  %t1437 = add i64 %t1436, 1
+  store i64 %t1437, i64* %_idx_ptr
+  br label %L45
+L47:
+  %t1438 = load i64, i64* %ret_ptr
+  ret i64 %t1438
+}
+
+define i32 @main() {
+entry:
+  %t1439 = alloca [192 x i64]
+  %t1440 = bitcast double 0.5 to i64
+  %t1441 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 0
+  store i64 %t1440, i64* %t1441
+  %t1442 = bitcast double 0.5 to i64
+  %t1443 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 1
+  store i64 %t1442, i64* %t1443
+  %t1444 = bitcast double 0.5 to i64
+  %t1445 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 2
+  store i64 %t1444, i64* %t1445
+  %t1446 = bitcast double 0.5 to i64
+  %t1447 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 3
+  store i64 %t1446, i64* %t1447
+  %t1448 = bitcast double 0.5 to i64
+  %t1449 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 4
+  store i64 %t1448, i64* %t1449
+  %t1450 = bitcast double 0.5 to i64
+  %t1451 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 5
+  store i64 %t1450, i64* %t1451
+  %t1452 = bitcast double 0.5 to i64
+  %t1453 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 6
+  store i64 %t1452, i64* %t1453
+  %t1454 = bitcast double 0.5 to i64
+  %t1455 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 7
+  store i64 %t1454, i64* %t1455
+  %t1456 = bitcast double 0.5 to i64
+  %t1457 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 8
+  store i64 %t1456, i64* %t1457
+  %t1458 = bitcast double 0.5 to i64
+  %t1459 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 9
+  store i64 %t1458, i64* %t1459
+  %t1460 = bitcast double 0.5 to i64
+  %t1461 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 10
+  store i64 %t1460, i64* %t1461
+  %t1462 = bitcast double 0.5 to i64
+  %t1463 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 11
+  store i64 %t1462, i64* %t1463
+  %t1464 = bitcast double 0.5 to i64
+  %t1465 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 12
+  store i64 %t1464, i64* %t1465
+  %t1466 = bitcast double 0.5 to i64
+  %t1467 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 13
+  store i64 %t1466, i64* %t1467
+  %t1468 = bitcast double 0.5 to i64
+  %t1469 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 14
+  store i64 %t1468, i64* %t1469
+  %t1470 = bitcast double 0.5 to i64
+  %t1471 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 15
+  store i64 %t1470, i64* %t1471
+  %t1472 = bitcast double 0.5 to i64
+  %t1473 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 16
+  store i64 %t1472, i64* %t1473
+  %t1474 = bitcast double 0.5 to i64
+  %t1475 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 17
+  store i64 %t1474, i64* %t1475
+  %t1476 = bitcast double 0.5 to i64
+  %t1477 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 18
+  store i64 %t1476, i64* %t1477
+  %t1478 = bitcast double 0.5 to i64
+  %t1479 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 19
+  store i64 %t1478, i64* %t1479
+  %t1480 = bitcast double 0.5 to i64
+  %t1481 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 20
+  store i64 %t1480, i64* %t1481
+  %t1482 = bitcast double 0.5 to i64
+  %t1483 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 21
+  store i64 %t1482, i64* %t1483
+  %t1484 = bitcast double 0.5 to i64
+  %t1485 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 22
+  store i64 %t1484, i64* %t1485
+  %t1486 = bitcast double 0.5 to i64
+  %t1487 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 23
+  store i64 %t1486, i64* %t1487
+  %t1488 = bitcast double 0.5 to i64
+  %t1489 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 24
+  store i64 %t1488, i64* %t1489
+  %t1490 = bitcast double 0.5 to i64
+  %t1491 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 25
+  store i64 %t1490, i64* %t1491
+  %t1492 = bitcast double 0.5 to i64
+  %t1493 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 26
+  store i64 %t1492, i64* %t1493
+  %t1494 = bitcast double 0.5 to i64
+  %t1495 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 27
+  store i64 %t1494, i64* %t1495
+  %t1496 = bitcast double 0.5 to i64
+  %t1497 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 28
+  store i64 %t1496, i64* %t1497
+  %t1498 = bitcast double 0.5 to i64
+  %t1499 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 29
+  store i64 %t1498, i64* %t1499
+  %t1500 = bitcast double 0.5 to i64
+  %t1501 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 30
+  store i64 %t1500, i64* %t1501
+  %t1502 = bitcast double 0.5 to i64
+  %t1503 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 31
+  store i64 %t1502, i64* %t1503
+  %t1504 = bitcast double 0.5 to i64
+  %t1505 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 32
+  store i64 %t1504, i64* %t1505
+  %t1506 = bitcast double 0.5 to i64
+  %t1507 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 33
+  store i64 %t1506, i64* %t1507
+  %t1508 = bitcast double 0.5 to i64
+  %t1509 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 34
+  store i64 %t1508, i64* %t1509
+  %t1510 = bitcast double 0.5 to i64
+  %t1511 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 35
+  store i64 %t1510, i64* %t1511
+  %t1512 = bitcast double 0.5 to i64
+  %t1513 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 36
+  store i64 %t1512, i64* %t1513
+  %t1514 = bitcast double 0.5 to i64
+  %t1515 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 37
+  store i64 %t1514, i64* %t1515
+  %t1516 = bitcast double 0.5 to i64
+  %t1517 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 38
+  store i64 %t1516, i64* %t1517
+  %t1518 = bitcast double 0.5 to i64
+  %t1519 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 39
+  store i64 %t1518, i64* %t1519
+  %t1520 = bitcast double 0.5 to i64
+  %t1521 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 40
+  store i64 %t1520, i64* %t1521
+  %t1522 = bitcast double 0.5 to i64
+  %t1523 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 41
+  store i64 %t1522, i64* %t1523
+  %t1524 = bitcast double 0.5 to i64
+  %t1525 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 42
+  store i64 %t1524, i64* %t1525
+  %t1526 = bitcast double 0.5 to i64
+  %t1527 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 43
+  store i64 %t1526, i64* %t1527
+  %t1528 = bitcast double 0.5 to i64
+  %t1529 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 44
+  store i64 %t1528, i64* %t1529
+  %t1530 = bitcast double 0.5 to i64
+  %t1531 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 45
+  store i64 %t1530, i64* %t1531
+  %t1532 = bitcast double 0.5 to i64
+  %t1533 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 46
+  store i64 %t1532, i64* %t1533
+  %t1534 = bitcast double 0.5 to i64
+  %t1535 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 47
+  store i64 %t1534, i64* %t1535
+  %t1536 = bitcast double 0.5 to i64
+  %t1537 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 48
+  store i64 %t1536, i64* %t1537
+  %t1538 = bitcast double 0.5 to i64
+  %t1539 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 49
+  store i64 %t1538, i64* %t1539
+  %t1540 = bitcast double 0.5 to i64
+  %t1541 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 50
+  store i64 %t1540, i64* %t1541
+  %t1542 = bitcast double 0.5 to i64
+  %t1543 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 51
+  store i64 %t1542, i64* %t1543
+  %t1544 = bitcast double 0.5 to i64
+  %t1545 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 52
+  store i64 %t1544, i64* %t1545
+  %t1546 = bitcast double 0.5 to i64
+  %t1547 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 53
+  store i64 %t1546, i64* %t1547
+  %t1548 = bitcast double 0.5 to i64
+  %t1549 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 54
+  store i64 %t1548, i64* %t1549
+  %t1550 = bitcast double 0.5 to i64
+  %t1551 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 55
+  store i64 %t1550, i64* %t1551
+  %t1552 = bitcast double 0.5 to i64
+  %t1553 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 56
+  store i64 %t1552, i64* %t1553
+  %t1554 = bitcast double 0.5 to i64
+  %t1555 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 57
+  store i64 %t1554, i64* %t1555
+  %t1556 = bitcast double 0.5 to i64
+  %t1557 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 58
+  store i64 %t1556, i64* %t1557
+  %t1558 = bitcast double 0.5 to i64
+  %t1559 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 59
+  store i64 %t1558, i64* %t1559
+  %t1560 = bitcast double 0.5 to i64
+  %t1561 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 60
+  store i64 %t1560, i64* %t1561
+  %t1562 = bitcast double 0.5 to i64
+  %t1563 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 61
+  store i64 %t1562, i64* %t1563
+  %t1564 = bitcast double 0.5 to i64
+  %t1565 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 62
+  store i64 %t1564, i64* %t1565
+  %t1566 = bitcast double 0.5 to i64
+  %t1567 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 63
+  store i64 %t1566, i64* %t1567
+  %t1568 = bitcast double 0.5 to i64
+  %t1569 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 64
+  store i64 %t1568, i64* %t1569
+  %t1570 = bitcast double 0.5 to i64
+  %t1571 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 65
+  store i64 %t1570, i64* %t1571
+  %t1572 = bitcast double 0.5 to i64
+  %t1573 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 66
+  store i64 %t1572, i64* %t1573
+  %t1574 = bitcast double 0.5 to i64
+  %t1575 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 67
+  store i64 %t1574, i64* %t1575
+  %t1576 = bitcast double 0.5 to i64
+  %t1577 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 68
+  store i64 %t1576, i64* %t1577
+  %t1578 = bitcast double 0.5 to i64
+  %t1579 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 69
+  store i64 %t1578, i64* %t1579
+  %t1580 = bitcast double 0.5 to i64
+  %t1581 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 70
+  store i64 %t1580, i64* %t1581
+  %t1582 = bitcast double 0.5 to i64
+  %t1583 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 71
+  store i64 %t1582, i64* %t1583
+  %t1584 = bitcast double 0.5 to i64
+  %t1585 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 72
+  store i64 %t1584, i64* %t1585
+  %t1586 = bitcast double 0.5 to i64
+  %t1587 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 73
+  store i64 %t1586, i64* %t1587
+  %t1588 = bitcast double 0.5 to i64
+  %t1589 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 74
+  store i64 %t1588, i64* %t1589
+  %t1590 = bitcast double 0.5 to i64
+  %t1591 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 75
+  store i64 %t1590, i64* %t1591
+  %t1592 = bitcast double 0.5 to i64
+  %t1593 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 76
+  store i64 %t1592, i64* %t1593
+  %t1594 = bitcast double 0.5 to i64
+  %t1595 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 77
+  store i64 %t1594, i64* %t1595
+  %t1596 = bitcast double 0.5 to i64
+  %t1597 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 78
+  store i64 %t1596, i64* %t1597
+  %t1598 = bitcast double 0.5 to i64
+  %t1599 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 79
+  store i64 %t1598, i64* %t1599
+  %t1600 = bitcast double 0.5 to i64
+  %t1601 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 80
+  store i64 %t1600, i64* %t1601
+  %t1602 = bitcast double 0.5 to i64
+  %t1603 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 81
+  store i64 %t1602, i64* %t1603
+  %t1604 = bitcast double 0.5 to i64
+  %t1605 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 82
+  store i64 %t1604, i64* %t1605
+  %t1606 = bitcast double 0.5 to i64
+  %t1607 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 83
+  store i64 %t1606, i64* %t1607
+  %t1608 = bitcast double 0.5 to i64
+  %t1609 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 84
+  store i64 %t1608, i64* %t1609
+  %t1610 = bitcast double 0.5 to i64
+  %t1611 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 85
+  store i64 %t1610, i64* %t1611
+  %t1612 = bitcast double 0.5 to i64
+  %t1613 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 86
+  store i64 %t1612, i64* %t1613
+  %t1614 = bitcast double 0.5 to i64
+  %t1615 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 87
+  store i64 %t1614, i64* %t1615
+  %t1616 = bitcast double 0.5 to i64
+  %t1617 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 88
+  store i64 %t1616, i64* %t1617
+  %t1618 = bitcast double 0.5 to i64
+  %t1619 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 89
+  store i64 %t1618, i64* %t1619
+  %t1620 = bitcast double 0.5 to i64
+  %t1621 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 90
+  store i64 %t1620, i64* %t1621
+  %t1622 = bitcast double 0.5 to i64
+  %t1623 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 91
+  store i64 %t1622, i64* %t1623
+  %t1624 = bitcast double 0.5 to i64
+  %t1625 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 92
+  store i64 %t1624, i64* %t1625
+  %t1626 = bitcast double 0.5 to i64
+  %t1627 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 93
+  store i64 %t1626, i64* %t1627
+  %t1628 = bitcast double 0.5 to i64
+  %t1629 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 94
+  store i64 %t1628, i64* %t1629
+  %t1630 = bitcast double 0.5 to i64
+  %t1631 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 95
+  store i64 %t1630, i64* %t1631
+  %t1632 = bitcast double 0.5 to i64
+  %t1633 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 96
+  store i64 %t1632, i64* %t1633
+  %t1634 = bitcast double 0.5 to i64
+  %t1635 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 97
+  store i64 %t1634, i64* %t1635
+  %t1636 = bitcast double 0.5 to i64
+  %t1637 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 98
+  store i64 %t1636, i64* %t1637
+  %t1638 = bitcast double 0.5 to i64
+  %t1639 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 99
+  store i64 %t1638, i64* %t1639
+  %t1640 = bitcast double 0.5 to i64
+  %t1641 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 100
+  store i64 %t1640, i64* %t1641
+  %t1642 = bitcast double 0.5 to i64
+  %t1643 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 101
+  store i64 %t1642, i64* %t1643
+  %t1644 = bitcast double 0.5 to i64
+  %t1645 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 102
+  store i64 %t1644, i64* %t1645
+  %t1646 = bitcast double 0.5 to i64
+  %t1647 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 103
+  store i64 %t1646, i64* %t1647
+  %t1648 = bitcast double 0.5 to i64
+  %t1649 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 104
+  store i64 %t1648, i64* %t1649
+  %t1650 = bitcast double 0.5 to i64
+  %t1651 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 105
+  store i64 %t1650, i64* %t1651
+  %t1652 = bitcast double 0.5 to i64
+  %t1653 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 106
+  store i64 %t1652, i64* %t1653
+  %t1654 = bitcast double 0.5 to i64
+  %t1655 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 107
+  store i64 %t1654, i64* %t1655
+  %t1656 = bitcast double 0.5 to i64
+  %t1657 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 108
+  store i64 %t1656, i64* %t1657
+  %t1658 = bitcast double 0.5 to i64
+  %t1659 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 109
+  store i64 %t1658, i64* %t1659
+  %t1660 = bitcast double 0.5 to i64
+  %t1661 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 110
+  store i64 %t1660, i64* %t1661
+  %t1662 = bitcast double 0.5 to i64
+  %t1663 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 111
+  store i64 %t1662, i64* %t1663
+  %t1664 = bitcast double 0.5 to i64
+  %t1665 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 112
+  store i64 %t1664, i64* %t1665
+  %t1666 = bitcast double 0.5 to i64
+  %t1667 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 113
+  store i64 %t1666, i64* %t1667
+  %t1668 = bitcast double 0.5 to i64
+  %t1669 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 114
+  store i64 %t1668, i64* %t1669
+  %t1670 = bitcast double 0.5 to i64
+  %t1671 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 115
+  store i64 %t1670, i64* %t1671
+  %t1672 = bitcast double 0.5 to i64
+  %t1673 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 116
+  store i64 %t1672, i64* %t1673
+  %t1674 = bitcast double 0.5 to i64
+  %t1675 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 117
+  store i64 %t1674, i64* %t1675
+  %t1676 = bitcast double 0.5 to i64
+  %t1677 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 118
+  store i64 %t1676, i64* %t1677
+  %t1678 = bitcast double 0.5 to i64
+  %t1679 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 119
+  store i64 %t1678, i64* %t1679
+  %t1680 = bitcast double 0.5 to i64
+  %t1681 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 120
+  store i64 %t1680, i64* %t1681
+  %t1682 = bitcast double 0.5 to i64
+  %t1683 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 121
+  store i64 %t1682, i64* %t1683
+  %t1684 = bitcast double 0.5 to i64
+  %t1685 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 122
+  store i64 %t1684, i64* %t1685
+  %t1686 = bitcast double 0.5 to i64
+  %t1687 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 123
+  store i64 %t1686, i64* %t1687
+  %t1688 = bitcast double 0.5 to i64
+  %t1689 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 124
+  store i64 %t1688, i64* %t1689
+  %t1690 = bitcast double 0.5 to i64
+  %t1691 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 125
+  store i64 %t1690, i64* %t1691
+  %t1692 = bitcast double 0.5 to i64
+  %t1693 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 126
+  store i64 %t1692, i64* %t1693
+  %t1694 = bitcast double 0.5 to i64
+  %t1695 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 127
+  store i64 %t1694, i64* %t1695
+  %t1696 = bitcast double 0.5 to i64
+  %t1697 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 128
+  store i64 %t1696, i64* %t1697
+  %t1698 = bitcast double 0.5 to i64
+  %t1699 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 129
+  store i64 %t1698, i64* %t1699
+  %t1700 = bitcast double 0.5 to i64
+  %t1701 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 130
+  store i64 %t1700, i64* %t1701
+  %t1702 = bitcast double 0.5 to i64
+  %t1703 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 131
+  store i64 %t1702, i64* %t1703
+  %t1704 = bitcast double 0.5 to i64
+  %t1705 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 132
+  store i64 %t1704, i64* %t1705
+  %t1706 = bitcast double 0.5 to i64
+  %t1707 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 133
+  store i64 %t1706, i64* %t1707
+  %t1708 = bitcast double 0.5 to i64
+  %t1709 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 134
+  store i64 %t1708, i64* %t1709
+  %t1710 = bitcast double 0.5 to i64
+  %t1711 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 135
+  store i64 %t1710, i64* %t1711
+  %t1712 = bitcast double 0.5 to i64
+  %t1713 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 136
+  store i64 %t1712, i64* %t1713
+  %t1714 = bitcast double 0.5 to i64
+  %t1715 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 137
+  store i64 %t1714, i64* %t1715
+  %t1716 = bitcast double 0.5 to i64
+  %t1717 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 138
+  store i64 %t1716, i64* %t1717
+  %t1718 = bitcast double 0.5 to i64
+  %t1719 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 139
+  store i64 %t1718, i64* %t1719
+  %t1720 = bitcast double 0.5 to i64
+  %t1721 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 140
+  store i64 %t1720, i64* %t1721
+  %t1722 = bitcast double 0.5 to i64
+  %t1723 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 141
+  store i64 %t1722, i64* %t1723
+  %t1724 = bitcast double 0.5 to i64
+  %t1725 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 142
+  store i64 %t1724, i64* %t1725
+  %t1726 = bitcast double 0.5 to i64
+  %t1727 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 143
+  store i64 %t1726, i64* %t1727
+  %t1728 = bitcast double 0.5 to i64
+  %t1729 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 144
+  store i64 %t1728, i64* %t1729
+  %t1730 = bitcast double 0.5 to i64
+  %t1731 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 145
+  store i64 %t1730, i64* %t1731
+  %t1732 = bitcast double 0.5 to i64
+  %t1733 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 146
+  store i64 %t1732, i64* %t1733
+  %t1734 = bitcast double 0.5 to i64
+  %t1735 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 147
+  store i64 %t1734, i64* %t1735
+  %t1736 = bitcast double 0.5 to i64
+  %t1737 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 148
+  store i64 %t1736, i64* %t1737
+  %t1738 = bitcast double 0.5 to i64
+  %t1739 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 149
+  store i64 %t1738, i64* %t1739
+  %t1740 = bitcast double 0.5 to i64
+  %t1741 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 150
+  store i64 %t1740, i64* %t1741
+  %t1742 = bitcast double 0.5 to i64
+  %t1743 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 151
+  store i64 %t1742, i64* %t1743
+  %t1744 = bitcast double 0.5 to i64
+  %t1745 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 152
+  store i64 %t1744, i64* %t1745
+  %t1746 = bitcast double 0.5 to i64
+  %t1747 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 153
+  store i64 %t1746, i64* %t1747
+  %t1748 = bitcast double 0.5 to i64
+  %t1749 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 154
+  store i64 %t1748, i64* %t1749
+  %t1750 = bitcast double 0.5 to i64
+  %t1751 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 155
+  store i64 %t1750, i64* %t1751
+  %t1752 = bitcast double 0.5 to i64
+  %t1753 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 156
+  store i64 %t1752, i64* %t1753
+  %t1754 = bitcast double 0.5 to i64
+  %t1755 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 157
+  store i64 %t1754, i64* %t1755
+  %t1756 = bitcast double 0.5 to i64
+  %t1757 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 158
+  store i64 %t1756, i64* %t1757
+  %t1758 = bitcast double 0.5 to i64
+  %t1759 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 159
+  store i64 %t1758, i64* %t1759
+  %t1760 = bitcast double 0.5 to i64
+  %t1761 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 160
+  store i64 %t1760, i64* %t1761
+  %t1762 = bitcast double 0.5 to i64
+  %t1763 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 161
+  store i64 %t1762, i64* %t1763
+  %t1764 = bitcast double 0.5 to i64
+  %t1765 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 162
+  store i64 %t1764, i64* %t1765
+  %t1766 = bitcast double 0.5 to i64
+  %t1767 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 163
+  store i64 %t1766, i64* %t1767
+  %t1768 = bitcast double 0.5 to i64
+  %t1769 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 164
+  store i64 %t1768, i64* %t1769
+  %t1770 = bitcast double 0.5 to i64
+  %t1771 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 165
+  store i64 %t1770, i64* %t1771
+  %t1772 = bitcast double 0.5 to i64
+  %t1773 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 166
+  store i64 %t1772, i64* %t1773
+  %t1774 = bitcast double 0.5 to i64
+  %t1775 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 167
+  store i64 %t1774, i64* %t1775
+  %t1776 = bitcast double 0.5 to i64
+  %t1777 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 168
+  store i64 %t1776, i64* %t1777
+  %t1778 = bitcast double 0.5 to i64
+  %t1779 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 169
+  store i64 %t1778, i64* %t1779
+  %t1780 = bitcast double 0.5 to i64
+  %t1781 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 170
+  store i64 %t1780, i64* %t1781
+  %t1782 = bitcast double 0.5 to i64
+  %t1783 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 171
+  store i64 %t1782, i64* %t1783
+  %t1784 = bitcast double 0.5 to i64
+  %t1785 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 172
+  store i64 %t1784, i64* %t1785
+  %t1786 = bitcast double 0.5 to i64
+  %t1787 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 173
+  store i64 %t1786, i64* %t1787
+  %t1788 = bitcast double 0.5 to i64
+  %t1789 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 174
+  store i64 %t1788, i64* %t1789
+  %t1790 = bitcast double 0.5 to i64
+  %t1791 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 175
+  store i64 %t1790, i64* %t1791
+  %t1792 = bitcast double 0.5 to i64
+  %t1793 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 176
+  store i64 %t1792, i64* %t1793
+  %t1794 = bitcast double 0.5 to i64
+  %t1795 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 177
+  store i64 %t1794, i64* %t1795
+  %t1796 = bitcast double 0.5 to i64
+  %t1797 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 178
+  store i64 %t1796, i64* %t1797
+  %t1798 = bitcast double 0.5 to i64
+  %t1799 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 179
+  store i64 %t1798, i64* %t1799
+  %t1800 = bitcast double 0.5 to i64
+  %t1801 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 180
+  store i64 %t1800, i64* %t1801
+  %t1802 = bitcast double 0.5 to i64
+  %t1803 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 181
+  store i64 %t1802, i64* %t1803
+  %t1804 = bitcast double 0.5 to i64
+  %t1805 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 182
+  store i64 %t1804, i64* %t1805
+  %t1806 = bitcast double 0.5 to i64
+  %t1807 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 183
+  store i64 %t1806, i64* %t1807
+  %t1808 = bitcast double 0.5 to i64
+  %t1809 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 184
+  store i64 %t1808, i64* %t1809
+  %t1810 = bitcast double 0.5 to i64
+  %t1811 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 185
+  store i64 %t1810, i64* %t1811
+  %t1812 = bitcast double 0.5 to i64
+  %t1813 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 186
+  store i64 %t1812, i64* %t1813
+  %t1814 = bitcast double 0.5 to i64
+  %t1815 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 187
+  store i64 %t1814, i64* %t1815
+  %t1816 = bitcast double 0.5 to i64
+  %t1817 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 188
+  store i64 %t1816, i64* %t1817
+  %t1818 = bitcast double 0.5 to i64
+  %t1819 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 189
+  store i64 %t1818, i64* %t1819
+  %t1820 = bitcast double 0.5 to i64
+  %t1821 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 190
+  store i64 %t1820, i64* %t1821
+  %t1822 = bitcast double 0.5 to i64
+  %t1823 = getelementptr inbounds [192 x i64], [192 x i64]* %t1439, i64 0, i64 191
+  store i64 %t1822, i64* %t1823
+  %t1824 = ptrtoint [192 x i64]* %t1439 to i64
+  %inp = add i64 0, %t1824
+  %acc_ptr = alloca i64
+  store i64 0, i64* %acc_ptr
+  %iter_ptr = alloca i64
+  store i64 0, i64* %iter_ptr
+  br label %L51
+L51:
+  %t1825 = load i64, i64* %iter_ptr
+  %t1826 = icmp slt i64 %t1825, 100000
+  br i1 %t1826, label %L52, label %L53
+L52:
+  %t1827 = load i64, i64* %acc_ptr
+  %t1828 = inttoptr i64 %inp to i64*
+  %t1829 = getelementptr inbounds i64, i64* %t1828, i64 0
+  %t1830 = load i64, i64* %t1829
+  %t1831 = alloca i64
+  store i64 %t1830, i64* %t1831
+  %t1832 = ptrtoint i64* %t1831 to i64
+  %t1833 = call i64 @forward(i64 %t1832)
+  %t1834 = add i64 %t1827, %t1833
+  store i64 %t1834, i64* %acc_ptr
+  %t1835 = load i64, i64* %iter_ptr
+  %t1836 = add i64 %t1835, 1
+  store i64 %t1836, i64* %iter_ptr
+  br label %L51
+L53:
+  %t1837 = load i64, i64* %acc_ptr
+  %t1838 = srem i64 %t1837, 10000
+  %_ret = trunc i64 %t1838 to i32
+  ret i32 %_ret
+}
+

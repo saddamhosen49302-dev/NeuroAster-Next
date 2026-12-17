@@ -1,0 +1,188 @@
+; ModuleID = 'aster'
+source_filename = "aster"
+
+declare i64 @print_int(i64)
+declare i64 @print_str(i64)
+declare i64 @print(i64)
+declare i64 @print_float(double)
+declare i64 @print_bool(i64)
+declare i64 @strlen(i64)
+declare i64 @aster_str_trim(i64)
+declare i64 @aster_str_trim_start(i64)
+declare i64 @aster_str_trim_end(i64)
+declare i64 @aster_str_split(i64, i64)
+declare i64 @aster_str_to_uppercase(i64)
+declare i64 @aster_str_to_lowercase(i64)
+declare i64 @aster_str_replace(i64, i64, i64)
+declare i64 @aster_str_substring(i64, i64, i64)
+declare i64 @aster_str_char_at(i64, i64)
+declare i64 @aster_str_repeat(i64, i64)
+declare i64 @aster_str_pad_left(i64, i64, i64)
+declare i64 @aster_str_pad_right(i64, i64, i64)
+declare i64 @aster_str_index_of(i64, i64)
+declare i64 @aster_str_is_empty(i64)
+declare i64 @aster_str_contains(i64, i64)
+declare i64 @aster_str_starts_with(i64, i64)
+declare i64 @aster_str_ends_with(i64, i64)
+declare double @llvm.sqrt.f64(double)
+declare double @llvm.pow.f64(double, double)
+declare double @llvm.sin.f64(double)
+declare double @llvm.cos.f64(double)
+declare double @tan(double)
+declare double @llvm.floor.f64(double)
+declare double @llvm.ceil.f64(double)
+declare double @llvm.round.f64(double)
+declare double @llvm.fabs.f64(double)
+declare double @llvm.minnum.f64(double, double)
+declare double @llvm.maxnum.f64(double, double)
+define i64 @input_0(i64 %t) {
+entry:
+  %t_ptr = alloca i64
+  store i64 %t, i64* %t_ptr
+  %t0 = load i64, i64* %t_ptr
+  %t1 = srem i64 %t0, 10
+  %t2 = icmp slt i64 %t1, 5
+  br i1 %t2, label %L0, label %L2
+L0:
+  %t3 = bitcast double 0.5 to i64
+  ret i64 %t3
+L2:
+  %t4 = bitcast double 0.0 to i64
+  ret i64 %t4
+}
+
+define i64 @input_1(i64 %t) {
+entry:
+  %t_ptr = alloca i64
+  store i64 %t, i64* %t_ptr
+  %t5 = bitcast double 0.15 to i64
+  ret i64 %t5
+}
+
+define i64 @input_2(i64 %t) {
+entry:
+  %t_ptr = alloca i64
+  store i64 %t, i64* %t_ptr
+  %t6 = load i64, i64* %t_ptr
+  %t7 = srem i64 %t6, 3
+  %t8 = icmp eq i64 %t7, 0
+  br i1 %t8, label %L3, label %L5
+L3:
+  %t9 = bitcast double 0.6 to i64
+  ret i64 %t9
+L5:
+  %t10 = bitcast double 0.0 to i64
+  ret i64 %t10
+}
+
+define i32 @main() {
+entry:
+  %v0_ptr = alloca i64
+  %t11 = bitcast double 0.0 to i64
+  store i64 %t11, i64* %v0_ptr
+  %v1_ptr = alloca i64
+  %t12 = bitcast double 0.0 to i64
+  store i64 %t12, i64* %v1_ptr
+  %v2_ptr = alloca i64
+  %t13 = bitcast double 0.0 to i64
+  store i64 %t13, i64* %v2_ptr
+  %t14 = bitcast double 0.9 to i64
+  %decay = add i64 0, %t14
+  %t15 = bitcast double 1.0 to i64
+  %thresh = add i64 0, %t15
+  %spikes_ptr = alloca i64
+  store i64 0, i64* %spikes_ptr
+  %t_ptr = alloca i64
+  store i64 0, i64* %t_ptr
+  br label %L6
+L6:
+  %t16 = load i64, i64* %t_ptr
+  %t17 = icmp slt i64 %t16, 5000000
+  br i1 %t17, label %L7, label %L8
+L7:
+  %t18 = load i64, i64* %v0_ptr
+  %t19 = load i64, i64* %t_ptr
+  %t20 = call i64 @input_0(i64 %t19)
+  %t22 = bitcast i64 %t18 to double
+  %t23 = bitcast i64 %t20 to double
+  %t21 = fadd double %t22, %t23
+  %t24 = bitcast double %t21 to i64
+  %t26 = bitcast i64 %t24 to double
+  %t27 = bitcast i64 %decay to double
+  %t25 = fmul double %t26, %t27
+  %t28 = bitcast double %t25 to i64
+  store i64 %t28, i64* %v0_ptr
+  %t29 = load i64, i64* %v1_ptr
+  %t30 = load i64, i64* %t_ptr
+  %t31 = call i64 @input_1(i64 %t30)
+  %t33 = bitcast i64 %t29 to double
+  %t34 = bitcast i64 %t31 to double
+  %t32 = fadd double %t33, %t34
+  %t35 = bitcast double %t32 to i64
+  %t37 = bitcast i64 %t35 to double
+  %t38 = bitcast i64 %decay to double
+  %t36 = fmul double %t37, %t38
+  %t39 = bitcast double %t36 to i64
+  store i64 %t39, i64* %v1_ptr
+  %t40 = load i64, i64* %v2_ptr
+  %t41 = load i64, i64* %t_ptr
+  %t42 = call i64 @input_2(i64 %t41)
+  %t44 = bitcast i64 %t40 to double
+  %t45 = bitcast i64 %t42 to double
+  %t43 = fadd double %t44, %t45
+  %t46 = bitcast double %t43 to i64
+  %t48 = bitcast i64 %t46 to double
+  %t49 = bitcast i64 %decay to double
+  %t47 = fmul double %t48, %t49
+  %t50 = bitcast double %t47 to i64
+  store i64 %t50, i64* %v2_ptr
+  %t51 = load i64, i64* %v0_ptr
+  %t53 = bitcast i64 %t51 to double
+  %t54 = bitcast i64 %thresh to double
+  %t52 = fcmp oge double %t53, %t54
+  br i1 %t52, label %L9, label %L11
+L9:
+  %t55 = bitcast double 0.0 to i64
+  store i64 %t55, i64* %v0_ptr
+  %t56 = load i64, i64* %spikes_ptr
+  %t57 = add i64 %t56, 1
+  store i64 %t57, i64* %spikes_ptr
+  br label %L11
+L11:
+  %t58 = load i64, i64* %v1_ptr
+  %t60 = bitcast i64 %t58 to double
+  %t61 = bitcast i64 %thresh to double
+  %t59 = fcmp oge double %t60, %t61
+  br i1 %t59, label %L12, label %L14
+L12:
+  %t62 = bitcast double 0.0 to i64
+  store i64 %t62, i64* %v1_ptr
+  %t63 = load i64, i64* %spikes_ptr
+  %t64 = add i64 %t63, 2
+  store i64 %t64, i64* %spikes_ptr
+  br label %L14
+L14:
+  %t65 = load i64, i64* %v2_ptr
+  %t67 = bitcast i64 %t65 to double
+  %t68 = bitcast i64 %thresh to double
+  %t66 = fcmp oge double %t67, %t68
+  br i1 %t66, label %L15, label %L17
+L15:
+  %t69 = bitcast double 0.0 to i64
+  store i64 %t69, i64* %v2_ptr
+  %t70 = load i64, i64* %spikes_ptr
+  %t71 = add i64 %t70, 4
+  store i64 %t71, i64* %spikes_ptr
+  br label %L17
+L17:
+  %t72 = load i64, i64* %t_ptr
+  %t73 = add i64 %t72, 1
+  store i64 %t73, i64* %t_ptr
+  br label %L6
+L8:
+  %t74 = load i64, i64* %spikes_ptr
+  %t75 = srem i64 %t74, 10000
+  %_ret = trunc i64 %t75 to i32
+  ret i32 %_ret
+}
+

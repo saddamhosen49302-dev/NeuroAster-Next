@@ -1,0 +1,279 @@
+; ModuleID = 'aster'
+source_filename = "aster"
+
+declare i64 @exp(i64)
+declare i64 @print_int(i64)
+declare i64 @print_str(i64)
+declare i64 @print(i64)
+declare i64 @print_float(double)
+declare i64 @print_bool(i64)
+declare i64 @strlen(i64)
+declare i64 @aster_str_trim(i64)
+declare i64 @aster_str_trim_start(i64)
+declare i64 @aster_str_trim_end(i64)
+declare i64 @aster_str_split(i64, i64)
+declare i64 @aster_str_to_uppercase(i64)
+declare i64 @aster_str_to_lowercase(i64)
+declare i64 @aster_str_replace(i64, i64, i64)
+declare i64 @aster_str_substring(i64, i64, i64)
+declare i64 @aster_str_char_at(i64, i64)
+declare i64 @aster_str_repeat(i64, i64)
+declare i64 @aster_str_pad_left(i64, i64, i64)
+declare i64 @aster_str_pad_right(i64, i64, i64)
+declare i64 @aster_str_index_of(i64, i64)
+declare i64 @aster_str_is_empty(i64)
+declare i64 @aster_str_contains(i64, i64)
+declare i64 @aster_str_starts_with(i64, i64)
+declare i64 @aster_str_ends_with(i64, i64)
+declare double @llvm.sqrt.f64(double)
+declare double @llvm.pow.f64(double, double)
+declare double @llvm.sin.f64(double)
+declare double @llvm.cos.f64(double)
+declare double @tan(double)
+declare double @llvm.floor.f64(double)
+declare double @llvm.ceil.f64(double)
+declare double @llvm.round.f64(double)
+declare double @llvm.fabs.f64(double)
+declare double @llvm.minnum.f64(double, double)
+declare double @llvm.maxnum.f64(double, double)
+define i64 @sigmoid(i64 %x) {
+entry:
+  %x_ptr = alloca i64
+  store i64 %x, i64* %x_ptr
+  %t0 = bitcast double 1.0 to i64
+  %t1 = bitcast double 1.0 to i64
+  %t2 = bitcast double 0.0 to i64
+  %t3 = load i64, i64* %x_ptr
+  %t5 = bitcast i64 %t2 to double
+  %t6 = bitcast i64 %t3 to double
+  %t4 = fsub double %t5, %t6
+  %t7 = bitcast double %t4 to i64
+  %t8 = call i64 @exp(i64 %t7)
+  %t10 = bitcast i64 %t1 to double
+  %t11 = bitcast i64 %t8 to double
+  %t9 = fadd double %t10, %t11
+  %t12 = bitcast double %t9 to i64
+  %t14 = bitcast i64 %t0 to double
+  %t15 = bitcast i64 %t12 to double
+  %t13 = fdiv double %t14, %t15
+  %t16 = bitcast double %t13 to i64
+  ret i64 %t16
+}
+
+define i64 @forward(i64 %x0, i64 %x1) {
+entry:
+  %x0_ptr = alloca i64
+  store i64 %x0, i64* %x0_ptr
+  %x1_ptr = alloca i64
+  store i64 %x1, i64* %x1_ptr
+  %t17 = bitcast double 3.267552137374878 to i64
+  %t18 = load i64, i64* %x0_ptr
+  %t20 = bitcast i64 %t17 to double
+  %t21 = bitcast i64 %t18 to double
+  %t19 = fmul double %t20, %t21
+  %t22 = bitcast double %t19 to i64
+  %t23 = bitcast double 3.249527931213379 to i64
+  %t24 = load i64, i64* %x1_ptr
+  %t26 = bitcast i64 %t23 to double
+  %t27 = bitcast i64 %t24 to double
+  %t25 = fmul double %t26, %t27
+  %t28 = bitcast double %t25 to i64
+  %t30 = bitcast i64 %t22 to double
+  %t31 = bitcast i64 %t28 to double
+  %t29 = fadd double %t30, %t31
+  %t32 = bitcast double %t29 to i64
+  %t33 = bitcast double 5.1879262924194336 to i64
+  %t35 = bitcast i64 %t32 to double
+  %t36 = bitcast i64 %t33 to double
+  %t34 = fsub double %t35, %t36
+  %t37 = bitcast double %t34 to i64
+  %t38 = call i64 @sigmoid(i64 %t37)
+  %h0 = add i64 0, %t38
+  %t39 = bitcast double 0.09005314856767654 to i64
+  %t40 = bitcast i64 %t39 to double
+  %t41 = fneg double %t40
+  %t42 = bitcast double %t41 to i64
+  %t43 = load i64, i64* %x0_ptr
+  %t45 = bitcast i64 %t42 to double
+  %t46 = bitcast i64 %t43 to double
+  %t44 = fmul double %t45, %t46
+  %t47 = bitcast double %t44 to i64
+  %t48 = bitcast double 0.16216085851192474 to i64
+  %t49 = bitcast i64 %t48 to double
+  %t50 = fneg double %t49
+  %t51 = bitcast double %t50 to i64
+  %t52 = load i64, i64* %x1_ptr
+  %t54 = bitcast i64 %t51 to double
+  %t55 = bitcast i64 %t52 to double
+  %t53 = fmul double %t54, %t55
+  %t56 = bitcast double %t53 to i64
+  %t58 = bitcast i64 %t47 to double
+  %t59 = bitcast i64 %t56 to double
+  %t57 = fadd double %t58, %t59
+  %t60 = bitcast double %t57 to i64
+  %t61 = bitcast double 0.32317245006561279 to i64
+  %t63 = bitcast i64 %t60 to double
+  %t64 = bitcast i64 %t61 to double
+  %t62 = fadd double %t63, %t64
+  %t65 = bitcast double %t62 to i64
+  %t66 = call i64 @sigmoid(i64 %t65)
+  %h1 = add i64 0, %t66
+  %t67 = bitcast double 3.4925620555877686 to i64
+  %t68 = load i64, i64* %x0_ptr
+  %t70 = bitcast i64 %t67 to double
+  %t71 = bitcast i64 %t68 to double
+  %t69 = fmul double %t70, %t71
+  %t72 = bitcast double %t69 to i64
+  %t73 = bitcast double 3.5287067890167236 to i64
+  %t74 = load i64, i64* %x1_ptr
+  %t76 = bitcast i64 %t73 to double
+  %t77 = bitcast i64 %t74 to double
+  %t75 = fmul double %t76, %t77
+  %t78 = bitcast double %t75 to i64
+  %t80 = bitcast i64 %t72 to double
+  %t81 = bitcast i64 %t78 to double
+  %t79 = fadd double %t80, %t81
+  %t82 = bitcast double %t79 to i64
+  %t83 = bitcast double 5.555478572845459 to i64
+  %t85 = bitcast i64 %t82 to double
+  %t86 = bitcast i64 %t83 to double
+  %t84 = fsub double %t85, %t86
+  %t87 = bitcast double %t84 to i64
+  %t88 = call i64 @sigmoid(i64 %t87)
+  %h2 = add i64 0, %t88
+  %t89 = bitcast double 6.859613418579102 to i64
+  %t90 = load i64, i64* %x0_ptr
+  %t92 = bitcast i64 %t89 to double
+  %t93 = bitcast i64 %t90 to double
+  %t91 = fmul double %t92, %t93
+  %t94 = bitcast double %t91 to i64
+  %t95 = bitcast double 6.844845771789551 to i64
+  %t96 = load i64, i64* %x1_ptr
+  %t98 = bitcast i64 %t95 to double
+  %t99 = bitcast i64 %t96 to double
+  %t97 = fmul double %t98, %t99
+  %t100 = bitcast double %t97 to i64
+  %t102 = bitcast i64 %t94 to double
+  %t103 = bitcast i64 %t100 to double
+  %t101 = fadd double %t102, %t103
+  %t104 = bitcast double %t101 to i64
+  %t105 = bitcast double 3.1268637180328369 to i64
+  %t107 = bitcast i64 %t104 to double
+  %t108 = bitcast i64 %t105 to double
+  %t106 = fsub double %t107, %t108
+  %t109 = bitcast double %t106 to i64
+  %t110 = call i64 @sigmoid(i64 %t109)
+  %h3 = add i64 0, %t110
+  %t111 = bitcast double 6.743321418762207 to i64
+  %t112 = bitcast i64 %t111 to double
+  %t113 = fneg double %t112
+  %t114 = bitcast double %t113 to i64
+  %t116 = bitcast i64 %t114 to double
+  %t117 = bitcast i64 %h0 to double
+  %t115 = fmul double %t116, %t117
+  %t118 = bitcast double %t115 to i64
+  %t119 = bitcast double 1.2210400104522705 to i64
+  %t120 = bitcast i64 %t119 to double
+  %t121 = fneg double %t120
+  %t122 = bitcast double %t121 to i64
+  %t124 = bitcast i64 %t122 to double
+  %t125 = bitcast i64 %h1 to double
+  %t123 = fmul double %t124, %t125
+  %t126 = bitcast double %t123 to i64
+  %t128 = bitcast i64 %t118 to double
+  %t129 = bitcast i64 %t126 to double
+  %t127 = fadd double %t128, %t129
+  %t130 = bitcast double %t127 to i64
+  %t131 = bitcast double 7.189264297485352 to i64
+  %t132 = bitcast i64 %t131 to double
+  %t133 = fneg double %t132
+  %t134 = bitcast double %t133 to i64
+  %t136 = bitcast i64 %t134 to double
+  %t137 = bitcast i64 %h2 to double
+  %t135 = fmul double %t136, %t137
+  %t138 = bitcast double %t135 to i64
+  %t140 = bitcast i64 %t130 to double
+  %t141 = bitcast i64 %t138 to double
+  %t139 = fadd double %t140, %t141
+  %t142 = bitcast double %t139 to i64
+  %t143 = bitcast double 11.259636878967285 to i64
+  %t145 = bitcast i64 %t143 to double
+  %t146 = bitcast i64 %h3 to double
+  %t144 = fmul double %t145, %t146
+  %t147 = bitcast double %t144 to i64
+  %t149 = bitcast i64 %t142 to double
+  %t150 = bitcast i64 %t147 to double
+  %t148 = fadd double %t149, %t150
+  %t151 = bitcast double %t148 to i64
+  %t152 = bitcast double 4.0738840103149414 to i64
+  %t154 = bitcast i64 %t151 to double
+  %t155 = bitcast i64 %t152 to double
+  %t153 = fsub double %t154, %t155
+  %t156 = bitcast double %t153 to i64
+  %out_pre = add i64 0, %t156
+  %t157 = call i64 @sigmoid(i64 %out_pre)
+  ret i64 %t157
+}
+
+define i32 @main() {
+entry:
+  %acc_ptr = alloca i64
+  %t158 = bitcast double 0.0 to i64
+  store i64 %t158, i64* %acc_ptr
+  %i_ptr = alloca i64
+  store i64 0, i64* %i_ptr
+  br label %L0
+L0:
+  %t159 = load i64, i64* %i_ptr
+  %t160 = icmp slt i64 %t159, 250000
+  br i1 %t160, label %L1, label %L2
+L1:
+  %t161 = load i64, i64* %acc_ptr
+  %t162 = bitcast double 0.0 to i64
+  %t163 = bitcast double 0.0 to i64
+  %t164 = call i64 @forward(i64 %t162, i64 %t163)
+  %t166 = bitcast i64 %t161 to double
+  %t167 = bitcast i64 %t164 to double
+  %t165 = fadd double %t166, %t167
+  %t168 = bitcast double %t165 to i64
+  store i64 %t168, i64* %acc_ptr
+  %t169 = load i64, i64* %acc_ptr
+  %t170 = bitcast double 0.0 to i64
+  %t171 = bitcast double 1.0 to i64
+  %t172 = call i64 @forward(i64 %t170, i64 %t171)
+  %t174 = bitcast i64 %t169 to double
+  %t175 = bitcast i64 %t172 to double
+  %t173 = fadd double %t174, %t175
+  %t176 = bitcast double %t173 to i64
+  store i64 %t176, i64* %acc_ptr
+  %t177 = load i64, i64* %acc_ptr
+  %t178 = bitcast double 1.0 to i64
+  %t179 = bitcast double 0.0 to i64
+  %t180 = call i64 @forward(i64 %t178, i64 %t179)
+  %t182 = bitcast i64 %t177 to double
+  %t183 = bitcast i64 %t180 to double
+  %t181 = fadd double %t182, %t183
+  %t184 = bitcast double %t181 to i64
+  store i64 %t184, i64* %acc_ptr
+  %t185 = load i64, i64* %acc_ptr
+  %t186 = bitcast double 1.0 to i64
+  %t187 = bitcast double 1.0 to i64
+  %t188 = call i64 @forward(i64 %t186, i64 %t187)
+  %t190 = bitcast i64 %t185 to double
+  %t191 = bitcast i64 %t188 to double
+  %t189 = fadd double %t190, %t191
+  %t192 = bitcast double %t189 to i64
+  store i64 %t192, i64* %acc_ptr
+  %t193 = load i64, i64* %i_ptr
+  %t194 = add i64 %t193, 1
+  store i64 %t194, i64* %i_ptr
+  br label %L0
+L2:
+  %t195 = load i64, i64* %acc_ptr
+  %t196 = bitcast i64 %t195 to double
+  %t197 = fptosi double %t196 to i64
+  %t198 = srem i64 %t197, 10000
+  %_ret = trunc i64 %t198 to i32
+  ret i32 %_ret
+}
+
