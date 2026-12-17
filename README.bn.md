@@ -22,3 +22,7 @@
 ### রেজিস্ট্রি ওয়েব সার্ভার (ster_registry_web)
 - **সার্ভার:** NeuroAster Registry Web Server (http://127.0.0.1:7878, পোর্ট 7878)
 - **মেমোরিতে লোডকৃত লাইব্রেরি:** 80,003 (LLVM=80003, WASM=79979, AVR=79966, PLC=76820, Verilog=76650)
+
+### রেজিস্ট্রি ওয়েব সার্ভার (ster_registry_web)
+- **সার্ভার:** NeuroAster Registry Web Server (http://127.0.0.1:7878, পোর্ট 7878)
+- **মেমোরিতে লোডকৃত লাইব্রেরি:** 80,003 (LLVM=80003, WASM=79979, AVR=79966, PLC=76820, Verilog=76650)
