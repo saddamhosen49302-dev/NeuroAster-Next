@@ -18,3 +18,7 @@
 - **পাইথন ব্রিজ (packages_py_bridge_30k):** 15,000
 - **প্ল্যাটফর্ম ও MCU টার্গেট (packages_win_lnx_and_stm_20k, packages_avr_3k):** 15,000
 - **মোট প্যাকেজ ম্যানেজার সংখ্যা:** **100,000**
+
+### রেজিস্ট্রি ওয়েব সার্ভার (ster_registry_web)
+- **সার্ভার:** NeuroAster Registry Web Server (http://127.0.0.1:7878, পোর্ট 7878)
+- **মেমোরিতে লোডকৃত লাইব্রেরি:** 80,003 (LLVM=80003, WASM=79979, AVR=79966, PLC=76820, Verilog=76650)
