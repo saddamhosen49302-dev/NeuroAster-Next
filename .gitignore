@@ -225,3 +225,6 @@ aster_registry_web/*.log
 
 packages_py_bridge_30k/
 
+services/wrapper/aster_go_bridge.dll
+services/wrapper/aster_go_bridge.lib
+services/wrapper/aster_go_bridge.def
