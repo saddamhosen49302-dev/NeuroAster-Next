@@ -201,6 +201,7 @@ type streamEntry struct {
     sendClosed atomic.Bool
     closed     atomic.Bool
     sendQueue  chan []byte
+    grpcRT     *grpcStreamRuntime
 }
 
 type bridgeRuntime struct {
@@ -363,6 +364,7 @@ func aster_p3_stream_close(streamHandle C.aster_stream_handle_t) C.int32_t {
     if entry.closed.CompareAndSwap(false, true) {
         entry.sendClosed.Store(true)
         entry.cancel()
+        if entry.grpcRT != nil { entry.grpcRT.close() }
         close(entry.sendQueue)
     }
     return C.ASTER_P3_OK
