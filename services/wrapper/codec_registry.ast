@@ -1,0 +1,91 @@
+// spec: aster.wrapper.p2.codec_registry/v1
+// abi_header: aster_p2_bridge.h
+
+module aster.net.codec.schema;
+
+import aster.net.codec::{
+    WireMessage,
+};
+
+enum DecodeMode {
+    Strict,
+    Permissive,
+}
+
+enum ValidationStatus {
+    Valid,
+    UnknownTypeUrl,
+    PayloadTooLarge,
+    NestingDepthExceeded,
+    DescriptorMismatch,
+    MalformedWireBytes,
+}
+
+struct CodecLimits {
+    max_message_bytes: u64,
+    max_nesting_depth: u32,
+    max_metadata_entries: u32,
+    allow_unknown_fields: bool,
+}
+
+struct DescriptorEntry {
+    type_url: string,
+    schema_hash: string,
+    wire_format: string,
+    deprecated: bool,
+}
+
+struct ValidationReport {
+    status: ValidationStatus,
+    type_url: string,
+    wire_bytes: u64,
+    detail: string,
+}
+
+struct CodecRegistryPolicy {
+    mode: DecodeMode,
+    limits: CodecLimits,
+    descriptors: [DescriptorEntry],
+}
+
+fn default_codec_registry_policy() -> CodecRegistryPolicy {
+    return CodecRegistryPolicy {
+        mode: DecodeMode::Strict,
+        limits: CodecLimits {
+            max_message_bytes: 4194304,
+            max_nesting_depth: 32,
+            max_metadata_entries: 64,
+            allow_unknown_fields: false,
+        },
+        descriptors: [] as [DescriptorEntry],
+    };
+}
+
+fn validate_wire_message(
+    policy: CodecRegistryPolicy,
+    msg: WireMessage
+) -> ValidationReport {
+    let size = msg.data.len() as u64;
+    if size > policy.limits.max_message_bytes {
+        return ValidationReport {
+            status: ValidationStatus::PayloadTooLarge,
+            type_url: msg.type_url,
+            wire_bytes: size,
+            detail: "payload exceeds max_message_bytes",
+        };
+    }
+    if msg.type_url == "" {
+        return ValidationReport {
+            status: ValidationStatus::UnknownTypeUrl,
+            type_url: msg.type_url,
+            wire_bytes: size,
+            detail: "empty type_url",
+        };
+    }
+    return ValidationReport {
+        status: ValidationStatus::Valid,
+        type_url: msg.type_url,
+        wire_bytes: size,
+        detail: "ok",
+    };
+}
