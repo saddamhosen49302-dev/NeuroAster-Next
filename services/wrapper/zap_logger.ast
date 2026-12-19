@@ -1,0 +1,66 @@
+// spec: aster.obs.log.zap/v1
+// target: host | linux | linux-arm64 | llvm | c-interop
+
+module aster.obs.log;
+
+import aster.runtime.sync::{Send, Sync};
+
+enum LogLevel {
+    Debug,
+    Info,
+    Warn,
+    Error,
+}
+
+struct LogField {
+    key: string,
+    value: string,
+    kind: string,
+}
+
+impl LogField {
+    fn str(key: string, value: string) -> LogField {
+        return LogField { key: key, value: value, kind: "str" };
+    }
+    fn u16(key: string, value: u16) -> LogField {
+        return LogField { key: key, value: value.to_string(), kind: "u16" };
+    }
+    fn f64(key: string, value: f64) -> LogField {
+        return LogField { key: key, value: value.to_string(), kind: "f64" };
+    }
+}
+
+struct Logger {
+    level: LogLevel,
+    base_fields: [LogField],
+}
+
+impl Send for Logger {}
+impl Sync for Logger {}
+
+impl Logger {
+    fn json_stdout(level: LogLevel) -> Logger {
+        return Logger { level: level, base_fields: [] };
+    }
+
+    fn with_base_fields(mut self, fields: [LogField]) -> Logger {
+        self.base_fields = fields;
+        return self;
+    }
+
+    fn emit(self: &Logger, lvl: LogLevel, msg: string, fields: [LogField]) {
+        // Go bridge hook: aster_zap_log_json(lvl, msg, base_fields, fields)
+    }
+
+    fn debug(self: &Logger, msg: string, fields: [LogField]) {
+        self.emit(LogLevel::Debug, msg, fields);
+    }
+
+    fn info(self: &Logger, msg: string, fields: [LogField]) {
+        self.emit(LogLevel::Info, msg, fields);
+    }
+
+    fn error(self: &Logger, msg: string, fields: [LogField]) {
+        self.emit(LogLevel::Error, msg, fields);
+    }
+}

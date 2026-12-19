@@ -1,0 +1,55 @@
+// spec: aster.obs.trace.otel/v1
+// target: host | linux | linux-arm64 | llvm | c-interop
+
+module aster.obs.trace;
+
+import aster.runtime.sync::{Send, Sync};
+
+struct SpanContext {
+    trace_id: string,
+    span_id: string,
+    trace_flags: string,
+    sampled: bool,
+}
+
+struct Span {
+    ctx: SpanContext,
+    name: string,
+    start_ms: f64,
+}
+
+impl Send for SpanContext {}
+impl Sync for SpanContext {}
+
+impl SpanContext {
+    fn from_traceparent(header: string) -> SpanContext {
+        // Expected W3C format: 00-<32hex trace_id>-<16hex span_id>-<2hex flags>
+        if header.len() >= 55 {
+            return SpanContext {
+                trace_id: header.slice(3, 35),
+                span_id: header.slice(36, 52),
+                trace_flags: header.slice(53, 55),
+                sampled: header.slice(53, 55) == "01",
+            };
+        }
+        return SpanContext {
+            trace_id: "00000000000000000000000000000000",
+            span_id: "0000000000000000",
+            trace_flags: "00",
+            sampled: false,
+        };
+    }
+
+    fn to_traceparent(self: &SpanContext) -> string {
+        return "00-" + self.trace_id + "-" + self.span_id + "-" + self.trace_flags;
+    }
+}
+
+fn start_span(name: string, parent: SpanContext, now_ms: f64) -> Span {
+    // Go bridge hook: aster_otel_span_start(name, parent)
+    return Span { ctx: parent, name: name, start_ms: now_ms };
+}
+
+fn end_span(span: Span, status_code: u16) {
+    // Go bridge hook: aster_otel_span_end(span.ctx.span_id, status_code)
+}

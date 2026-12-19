@@ -1,0 +1,73 @@
+// spec: aster.obs.metrics.prometheus/v1
+// target: host | linux | linux-arm64 | llvm | c-interop
+
+module aster.obs.metrics;
+
+import aster.runtime.sync::{Send, Sync};
+
+struct Counter {
+    name: string,
+    help: string,
+    labels: [string],
+}
+
+impl Counter {
+    fn inc(self: &Counter, label_values: [string]) {
+        // Go bridge hook: aster_prom_counter_inc(self.name, label_values)
+    }
+}
+
+struct Histogram {
+    name: string,
+    help: string,
+    labels: [string],
+    buckets: [f64],
+}
+
+impl Histogram {
+    fn observe(self: &Histogram, value_ms: f64, label_values: [string]) {
+        // Go bridge hook: aster_prom_histogram_observe(self.name, value_ms, label_values)
+    }
+}
+
+struct Registry {
+    handle_id: u64,
+}
+
+impl Send for Registry {}
+impl Sync for Registry {}
+
+impl Registry {
+    fn new() -> Registry {
+        // Go bridge hook: aster_prom_registry_new()
+        return Registry { handle_id: 1 };
+    }
+
+    fn clock_now_ms(self: &Registry) -> f64 {
+        // Go bridge hook: aster_clock_monotonic_ms()
+        return 0.0;
+    }
+
+    fn counter(self: &mut Registry, name: string, help: string, labels: [string]) -> Counter {
+        return Counter { name: name, help: help, labels: labels };
+    }
+
+    fn histogram(
+        self: &mut Registry,
+        name: string,
+        help: string,
+        labels: [string],
+        buckets: [f64]
+    ) -> Histogram {
+        return Histogram { name: name, help: help, labels: labels, buckets: buckets };
+    }
+}
+
+struct MetricsExporter {}
+
+impl MetricsExporter {
+    fn prometheus_text(reg: &Registry) -> string {
+        // Go bridge hook: aster_prom_gather_text(reg.handle_id)
+        return "# TYPE aster_http_requests_total counter\n";
+    }
+}
