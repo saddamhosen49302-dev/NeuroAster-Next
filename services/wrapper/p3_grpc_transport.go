@@ -169,7 +169,9 @@ func (rt *grpcStreamRuntime) close() {
     rt.cancel()
     close(rt.sendCh)
     rt.wg.Wait()
-    _ = rt.conn.Close()
+    if rt.conn != nil {
+    	_ = rt.conn.Close()
+    }
 }
 
 //export aster_p3_stream_recv
