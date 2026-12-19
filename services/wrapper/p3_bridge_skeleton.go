@@ -308,47 +308,87 @@ func aster_p3_stream_send(
     frame *C.aster_p3_frame_t,
     outError **C.char,
 ) C.int32_t {
-    if frame == nil || frame.type_url == nil {
-        setCError(outError, "null frame or type_url")
+    if frame == nil {
+        setCError(outError, "null frame")
         return C.ASTER_P3_ERR_INVALID_ARG
     }
 
     typeURL := C.GoString(frame.type_url)
-    size := uint64(frame.data_len)
-    if err := runtimeState.codec.validate(typeURL, size, uint32(frame.nesting_depth)); err != nil {
-        setCError(outError, err.Error())
-        return C.ASTER_P3_ERR_CODEC_REJECTED
+    n := int(frame.data_len)
+    var payload []byte
+    if n > 0 {
+        if frame.data == nil {
+            setCError(outError, "null frame data")
+            return C.ASTER_P3_ERR_INVALID_ARG
+        }
+        src := unsafe.Slice((*byte)(unsafe.Pointer(frame.data)), n)
+        payload = make([]byte, n)
+        copy(payload, src)
     }
 
     runtimeState.mu.RLock()
     entry := runtimeState.streams[uint64(streamHandle)]
     runtimeState.mu.RUnlock()
-    if entry == nil || entry.closed.Load() || entry.sendClosed.Load() {
-        setCError(outError, "stream not open for sending")
+    if entry == nil {
+        setCError(outError, "stream not found")
         return C.ASTER_P3_ERR_NOT_FOUND
     }
 
-    buf := make([]byte, int(frame.data_len))
-    if frame.data_len > 0 && frame.data != nil {
-        src := unsafe.Slice((*byte)(unsafe.Pointer(frame.data)), int(frame.data_len))
-        copy(buf, src)
-    }
-
-    select {
-    case entry.sendQueue <- buf:
-        if frame.end_of_stream != 0 {
-            entry.sendClosed.Store(true)
-        }
-        return C.ASTER_P3_OK
-    case <-entry.ctx.Done():
-        setCError(outError, "stream context canceled")
+    entry.mu.Lock()
+    if entry.sendClosed {
+        entry.mu.Unlock()
+        setCError(outError, "stream half-closed")
         return C.ASTER_P3_ERR_INTERNAL
-    default:
-        setCError(outError, "outbound stream buffer full")
-        return C.ASTER_P3_ERR_BACKPRESSURE
     }
-}
+    eos := frame.end_of_stream != 0
+    if eos {
+        entry.sendClosed = true
+    }
+    grpcRT := entry.grpcRT
+    sendQueue := entry.sendQueue
+    ctx := entry.ctx
+    entry.mu.Unlock()
 
+    if err := runtimeState.codec.validate(typeURL, n, int(frame.nesting_depth)); err != nil {
+        setCError(outError, err.Error())
+        return C.ASTER_P3_ERR_CODEC_REJECTED
+    }
+
+    if grpcRT != nil {
+        item := outboundItem{
+            frame: WireFrame{
+                TypeURL: typeURL,
+                Data:    payload,
+            },
+            endOfStream: eos,
+        }
+        select {
+        case <-ctx.Done():
+            setCError(outError, "stream closed")
+            return C.ASTER_P3_ERR_INTERNAL
+        case grpcRT.sendCh <- item:
+            return C.ASTER_P3_OK
+        default:
+            setCError(outError, "grpc send queue full")
+            return C.ASTER_P3_ERR_BACKPRESSURE
+        }
+    }
+
+    if sendQueue != nil {
+        select {
+        case <-ctx.Done():
+            setCError(outError, "stream closed")
+            return C.ASTER_P3_ERR_INTERNAL
+        case sendQueue <- payload:
+            return C.ASTER_P3_OK
+        default:
+            setCError(outError, "send queue full")
+            return C.ASTER_P3_ERR_BACKPRESSURE
+        }
+    }
+
+    return C.ASTER_P3_OK
+}
 //export aster_p3_stream_close
 func aster_p3_stream_close(streamHandle C.aster_stream_handle_t) C.int32_t {
     runtimeState.mu.Lock()
