@@ -1,0 +1,104 @@
+// spec: aster.net.rpc.grpc/v1
+// target: host | linux | linux-arm64 | llvm | c-interop
+
+module aster.net.rpc;
+
+import aster.runtime.sync::{Send, Sync};
+import aster.net.codec::{ProtoCodec, WireMessage, CodecError};
+
+struct MetadataEntry {
+    key: string,
+    value: string,
+}
+
+struct RpcCallOptions {
+    authority: string,
+    timeout_ms: u64,
+    metadata: [MetadataEntry],
+}
+
+struct RpcResponse {
+    status_code: u16,
+    body: WireMessage,
+    headers: [MetadataEntry],
+}
+
+struct GrpcChannel {
+    target: string,
+    handle_id: u64,
+    codec: ProtoCodec,
+}
+
+impl Send for GrpcChannel {}
+impl Sync for GrpcChannel {}
+
+impl GrpcChannel {
+    fn dial(target: string, tls_enabled: bool) -> Result<GrpcChannel, string> {
+        // Go bridge hook: aster_grpc_dial(target, tls_enabled)
+        if target.len() == 0 {
+            return Err("grpc target cannot be empty");
+        }
+        return Ok(GrpcChannel {
+            target: target,
+            handle_id: 1,
+            codec: ProtoCodec::new(),
+        });
+    }
+
+    fn unary_call(
+        self: &GrpcChannel,
+        service: string,
+        method: string,
+        request: WireMessage,
+        opts: RpcCallOptions
+    ) -> Result<RpcResponse, string> {
+        // Go bridge hook: aster_grpc_unary(self.handle_id, service, method, request, opts)
+        let encoded = self.codec.marshal(&request);
+        match encoded {
+            Ok(bytes) => {
+                return Ok(RpcResponse {
+                    status_code: 0,
+                    body: WireMessage {
+                        type_url: request.type_url,
+                        payload: bytes,
+                    },
+                    headers: opts.metadata,
+                });
+            }
+            Err(err) => {
+                return Err(err.message);
+            }
+        }
+    }
+
+    fn close(self: &mut GrpcChannel) {
+        // Go bridge hook: aster_grpc_channel_close(self.handle_id)
+    }
+}
+
+struct GrpcServer {
+    listen_addr: string,
+    handle_id: u64,
+}
+
+impl Send for GrpcServer {}
+impl Sync for GrpcServer {}
+
+impl GrpcServer {
+    fn bind(listen_addr: string) -> Result<GrpcServer, string> {
+        // Go bridge hook: aster_grpc_server_bind(listen_addr)
+        return Ok(GrpcServer {
+            listen_addr: listen_addr,
+            handle_id: 1,
+        });
+    }
+
+    fn serve_blocking(self: &GrpcServer) -> Result<(), string> {
+        // Go bridge hook: aster_grpc_server_serve(self.handle_id)
+        return Ok(());
+    }
+
+    fn shutdown(self: &mut GrpcServer) {
+        // Go bridge hook: aster_grpc_server_shutdown(self.handle_id)
+    }
+}

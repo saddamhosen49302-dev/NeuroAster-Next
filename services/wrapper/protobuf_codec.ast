@@ -1,0 +1,69 @@
+// spec: aster.net.codec.protobuf/v1
+// target: host | linux | linux-arm64 | llvm | c-interop
+
+module aster.net.codec;
+
+import aster.runtime.sync::{Send, Sync};
+
+enum CodecErrorKind {
+    InvalidWireType,
+    TruncatedBuffer,
+    UnknownField,
+    BridgeFailure,
+}
+
+struct CodecError {
+    kind: CodecErrorKind,
+    message: string,
+}
+
+struct WireMessage {
+    type_url: string,
+    payload: [u8],
+}
+
+impl Send for WireMessage {}
+impl Sync for WireMessage {}
+
+struct ProtoCodec {
+    handle_id: u64,
+}
+
+impl Send for ProtoCodec {}
+impl Sync for ProtoCodec {}
+
+impl ProtoCodec {
+    fn new() -> ProtoCodec {
+        // Go bridge hook: aster_proto_codec_new()
+        return ProtoCodec { handle_id: 1 };
+    }
+
+    fn marshal(self: &ProtoCodec, msg: &WireMessage) -> Result<[u8], CodecError> {
+        // Go bridge hook: aster_proto_marshal(self.handle_id, msg.type_url, msg.payload)
+        if msg.type_url.len() == 0 {
+            return Err(CodecError {
+                kind: CodecErrorKind::InvalidWireType,
+                message: "missing protobuf type_url",
+            });
+        }
+        return Ok(msg.payload);
+    }
+
+    fn unmarshal(
+        self: &ProtoCodec,
+        type_url: string,
+        bytes: [u8]
+    ) -> Result<WireMessage, CodecError> {
+        // Go bridge hook: aster_proto_unmarshal(self.handle_id, type_url, bytes)
+        if bytes.len() == 0 {
+            return Err(CodecError {
+                kind: CodecErrorKind::TruncatedBuffer,
+                message: "empty protobuf payload",
+            });
+        }
+        return Ok(WireMessage {
+            type_url: type_url,
+            payload: bytes,
+        });
+    }
+}
