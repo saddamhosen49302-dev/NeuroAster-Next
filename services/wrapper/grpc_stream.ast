@@ -1,0 +1,77 @@
+// spec: aster.wrapper.p2.grpc_stream/v1
+// abi_header: aster_p2_bridge.h
+
+module aster.net.rpc.stream;
+
+import aster.net.codec::{
+    WireMessage,
+};
+import aster.net.rpc::{
+    MetadataEntry,
+    RpcCallOptions,
+};
+
+enum StreamKind {
+    ServerStreaming,
+    ClientStreaming,
+    BidiStreaming,
+}
+
+enum StreamState {
+    Idle,
+    Open,
+    HalfClosedLocal,
+    HalfClosedRemote,
+    Closed,
+    Faulted,
+}
+
+struct StreamFrame {
+    sequence: u64,
+    payload: WireMessage,
+    metadata: [MetadataEntry],
+    end_of_stream: bool,
+}
+
+struct StreamStatus {
+    code: u16,
+    message: string,
+    cancelled: bool,
+    deadline_exceeded: bool,
+}
+
+struct StreamOptions {
+    call_opts: RpcCallOptions,
+    max_inflight_frames: u32,
+    send_buffer_bytes: u64,
+    recv_buffer_bytes: u64,
+}
+
+extern "C" {
+    fn aster_grpc_stream_open(
+        channel_handle: u64,
+        service: string,
+        method: string,
+        kind: u8,
+        opts: StreamOptions,
+        out_stream_handle: *mut u64,
+        out_error: *mut string
+    ) -> i32;
+
+    fn aster_grpc_stream_send(
+        stream_handle: u64,
+        frame: StreamFrame,
+        out_error: *mut string
+    ) -> i32;
+
+    fn aster_grpc_stream_recv(
+        stream_handle: u64,
+        timeout_ms: u64,
+        out_frame: *mut StreamFrame,
+        out_status: *mut StreamStatus
+    ) -> i32;
+
+    fn aster_grpc_stream_close_send(stream_handle: u64) -> i32;
+    fn aster_grpc_stream_cancel(stream_handle: u64, reason: string) -> i32;
+    fn aster_grpc_stream_close(stream_handle: u64);
+}

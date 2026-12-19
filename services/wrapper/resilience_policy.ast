@@ -1,0 +1,87 @@
+// spec: aster.wrapper.p2.resilience_policy/v1
+// abi_header: aster_p2_bridge.h
+
+module aster.net.resilience;
+
+enum BackoffKind {
+    Constant,
+    Linear,
+    ExponentialJitter,
+}
+
+enum CircuitState {
+    Closed,
+    Open,
+    HalfOpen,
+}
+
+enum PolicyDecision {
+    Allow,
+    Retry,
+    RejectCircuitOpen,
+    RejectBulkheadFull,
+    RejectDeadlineExceeded,
+}
+
+struct RetryPolicy {
+    max_attempts: u32,
+    base_delay_ms: u64,
+    max_delay_ms: u64,
+    backoff: BackoffKind,
+    retryable_status_codes: [u16],
+    respect_idempotency_key: bool,
+}
+
+struct CircuitBreakerPolicy {
+    failure_threshold: u32,
+    success_threshold_half_open: u32,
+    open_cooldown_ms: u64,
+    sample_window_ms: u64,
+}
+
+struct BulkheadPolicy {
+    max_concurrent_calls: u32,
+    max_queue_depth: u32,
+    acquire_timeout_ms: u64,
+}
+
+struct ResiliencePolicy {
+    name: string,
+    call_timeout_ms: u64,
+    retry: RetryPolicy,
+    circuit_breaker: CircuitBreakerPolicy,
+    bulkhead: BulkheadPolicy,
+}
+
+struct PolicyTelemetry {
+    state: CircuitState,
+    attempts_used: u32,
+    inflight_calls: u32,
+    last_status_code: u16,
+}
+
+fn default_rpc_resilience_policy(service_name: string) -> ResiliencePolicy {
+    return ResiliencePolicy {
+        name: service_name,
+        call_timeout_ms: 2500,
+        retry: RetryPolicy {
+            max_attempts: 3,
+            base_delay_ms: 50,
+            max_delay_ms: 500,
+            backoff: BackoffKind::ExponentialJitter,
+            retryable_status_codes: [1, 4, 8, 10, 14],
+            respect_idempotency_key: true,
+        },
+        circuit_breaker: CircuitBreakerPolicy {
+            failure_threshold: 5,
+            success_threshold_half_open: 2,
+            open_cooldown_ms: 10000,
+            sample_window_ms: 30000,
+        },
+        bulkhead: BulkheadPolicy {
+            max_concurrent_calls: 256,
+            max_queue_depth: 512,
+            acquire_timeout_ms: 100,
+        },
+    };
+}
