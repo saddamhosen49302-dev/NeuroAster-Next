@@ -334,22 +334,19 @@ func aster_p3_stream_send(
         return C.ASTER_P3_ERR_NOT_FOUND
     }
 
-    entry.mu.Lock()
-    if entry.sendClosed {
-        entry.mu.Unlock()
+    if entry.sendClosed.Load() {
         setCError(outError, "stream half-closed")
         return C.ASTER_P3_ERR_INTERNAL
     }
     eos := frame.end_of_stream != 0
     if eos {
-        entry.sendClosed = true
+        entry.sendClosed.Store(true)
     }
     grpcRT := entry.grpcRT
     sendQueue := entry.sendQueue
     ctx := entry.ctx
-    entry.mu.Unlock()
 
-    if err := runtimeState.codec.validate(typeURL, n, int(frame.nesting_depth)); err != nil {
+    if err := runtimeState.codec.validate(typeURL, uint64(n), uint32(frame.nesting_depth)); err != nil {
         setCError(outError, err.Error())
         return C.ASTER_P3_ERR_CODEC_REJECTED
     }
