@@ -1,0 +1,10 @@
+google.golang.org/grpc
+google.golang.org/protobuf
+github.com/gin-gonic/gin
+github.com/labstack/echo/v4
+github.com/gofiber/fiber/v2
+github.com/prometheus/client_golang
+go.opentelemetry.io/otel
+go.uber.org/zap
+github.com/IBM/sarama
+github.com/redis/go-redis/v9

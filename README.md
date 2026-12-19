@@ -1,4 +1,4 @@
-﻿# NeuroAster-Next (`aster`)
+# NeuroAster-Next (`aster`)
 
 [বাংলা README](./README.bn.md)
 
@@ -29,3 +29,11 @@ Copyright © 2026 Saddam Hosen. All rights reserved.
 ### Registry Web Server (ster_registry_web)
 - **Server:** NeuroAster Registry Web Server (http://127.0.0.1:7878, port 7878)
 - **Indexed Libraries in Memory:** 100,003 (80,003 base + 20,000 added; backend baseline: LLVM=80003, WASM=79979, AVR=79966, PLC=76820, Verilog=76650)
+
+<!-- REGISTRY_WEB_TOTAL_START -->
+## Registry Web Server Total
+
+- Base libraries: 100,003
+- Go microservices target: 100,000
+- Combined total: 100,003 + 100,000 Go microservices = 200,003
+<!-- REGISTRY_WEB_TOTAL_END -->

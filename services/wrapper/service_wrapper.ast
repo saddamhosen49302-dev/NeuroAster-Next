@@ -1,0 +1,138 @@
+// spec: aster.service.wrapper/v1
+// target: host | linux | linux-arm64 | llvm | c-interop
+// registry_manifest: registry/go_microservices_manifest.json
+
+module aster.net.service_wrapper;
+
+import aster.net.http::{Router, Request, Response, StatusCode, HandlerFn};
+import aster.obs.log::{Logger, LogLevel, LogField};
+import aster.obs.metrics::{Registry, Counter, Histogram, MetricsExporter};
+import aster.runtime.sync::{Send, Sync, Arc, AtomicU64};
+
+struct ServiceConfig {
+    name: string,
+    version: string,
+    bind_addr: string,
+    read_timeout_ms: u64,
+    write_timeout_ms: u64,
+    shutdown_grace_ms: u64,
+    log_level: LogLevel,
+    metrics_path: string,
+}
+
+struct ServiceMetrics {
+    http_requests_total: Counter,
+    http_request_duration_ms: Histogram,
+    active_requests: AtomicU64,
+}
+
+struct ServiceContext {
+    config: ServiceConfig,
+    logger: Logger,
+    metrics: ServiceMetrics,
+    registry: Registry,
+}
+
+impl Send for ServiceContext {}
+impl Sync for ServiceContext {}
+
+fn init_metrics(reg: &mut Registry, service_name: string) -> ServiceMetrics {
+    let total = reg.counter(
+        "aster_http_requests_total",
+        "Total HTTP requests handled by service",
+        ["service", "method", "route", "status"]
+    );
+    let duration = reg.histogram(
+        "aster_http_request_duration_ms",
+        "HTTP request latency in milliseconds",
+        ["service", "method", "route"],
+        [1.0, 5.0, 10.0, 25.0, 50.0, 100.0, 250.0, 500.0, 1000.0, 5000.0]
+    );
+    ServiceMetrics {
+        http_requests_total: total,
+        http_request_duration_ms: duration,
+        active_requests: AtomicU64::new(0),
+    }
+}
+
+fn with_observability(
+    ctx: Arc<ServiceContext>,
+    route_label: string,
+    next: HandlerFn
+) -> HandlerFn {
+    return fn(req: Request) -> Response {
+        let req_id = req.header_or("x-request-id", "req-unknown");
+        let start = ctx.registry.clock_now_ms();
+        ctx.metrics.active_requests.fetch_add(1);
+        let resp = next(req);
+        let elapsed_ms = ctx.registry.clock_now_ms() - start;
+        let status_code = resp.status_code();
+        ctx.metrics.active_requests.fetch_sub(1);
+        ctx.metrics.http_requests_total.inc([
+            ctx.config.name,
+            req.method(),
+            route_label,
+            status_code.to_string()
+        ]);
+        ctx.metrics.http_request_duration_ms.observe(
+            elapsed_ms,
+            [ctx.config.name, req.method(), route_label]
+        );
+        ctx.logger.info("http_request_completed", [
+            LogField::str("req_id", req_id),
+            LogField::str("method", req.method()),
+            LogField::str("route", route_label),
+            LogField::u16("status", status_code),
+            LogField::f64("elapsed_ms", elapsed_ms)
+        ]);
+        return resp;
+    };
+}
+
+struct Microservice {
+    ctx: Arc<ServiceContext>,
+    router: Router,
+}
+
+impl Microservice {
+    fn new(config: ServiceConfig) -> Result<Microservice, string> {
+        let logger = Logger::json_stdout(config.log_level)
+            .with_base_fields([
+                LogField::str("service", config.name),
+                LogField::str("version", config.version)
+            ]);
+        let mut registry = Registry::new();
+        let metrics = init_metrics(&mut registry, config.name);
+        let ctx = Arc::new(ServiceContext {
+            config: config,
+            logger: logger,
+            metrics: metrics,
+            registry: registry,
+        });
+        let mut router = Router::new();
+        router.get("/healthz", fn(_req: Request) -> Response {
+            Response::json(StatusCode::Ok, "{\"status\":\"ok\"}")
+        });
+        let metrics_ctx = Arc::clone(&ctx);
+        router.get(ctx.config.metrics_path, fn(_req: Request) -> Response {
+            let payload = MetricsExporter::prometheus_text(&metrics_ctx.registry);
+            Response::text(StatusCode::Ok, "text/plain; version=0.0.4", payload)
+        });
+        return Ok(Microservice { ctx: ctx, router: router });
+    }
+
+    fn route(mut self, method: string, path: string, handler: HandlerFn) -> Self {
+        let wrapped = with_observability(Arc::clone(&self.ctx), path, handler);
+        self.router.mount(method, path, wrapped);
+        return self;
+    }
+
+    fn serve(self) -> Result<(), string> {
+        return self.router.listen_and_serve(
+            self.ctx.config.bind_addr,
+            self.ctx.config.read_timeout_ms,
+            self.ctx.config.write_timeout_ms,
+            self.ctx.config.shutdown_grace_ms
+        );
+    }
+}

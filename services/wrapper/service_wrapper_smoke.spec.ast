@@ -1,0 +1,36 @@
+// smoke-test spec: aster.service.wrapper.smoke/v1
+// target: host
+
+module aster.net.service_wrapper.smoke;
+
+import aster.net.service_wrapper::{Microservice, ServiceConfig, LogLevel};
+import aster.net.http::{Request, Response, StatusCode};
+
+spec "service_wrapper_health_and_route_smoke" {
+    let cfg = ServiceConfig {
+        name: "smoke-svc",
+        version: "0.1.0-smoke",
+        bind_addr: "127.0.0.1:0",
+        read_timeout_ms: 1000,
+        write_timeout_ms: 1000,
+        shutdown_grace_ms: 1000,
+        log_level: LogLevel::Info,
+        metrics_path: "/metrics",
+    };
+
+    let svc = Microservice::new(cfg).expect("wrapper init failed")
+        .route("GET", "/v1/ping", fn(_req: Request) -> Response {
+            Response::json(StatusCode::Ok, "{\"pong\":true}")
+        });
+
+    let health_resp = svc.router.dispatch("GET", "/healthz", []);
+    assert_eq(health_resp.status_code(), 200);
+
+    let ping_resp = svc.router.dispatch("GET", "/v1/ping", [("x-request-id", "smoke-1")]);
+    assert_eq(ping_resp.status_code(), 200);
+    assert_contains(ping_resp.body_text(), "pong");
+
+    let metrics_resp = svc.router.dispatch("GET", "/metrics", []);
+    assert_eq(metrics_resp.status_code(), 200);
+    assert_contains(metrics_resp.body_text(), "aster_http_requests_total");
+}
