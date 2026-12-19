@@ -1,0 +1,145 @@
+// spec: aster.wrapper.p1.smoke/v1
+// targets: protobuf_codec.ast, grpc_transport.ast
+
+module aster.wrapper.p1.smoke;
+
+import aster.net.codec::{
+    CodecErrorKind,
+    ProtoCodec,
+    WireMessage,
+};
+import aster.net.rpc::{
+    GrpcChannel,
+    GrpcServer,
+    MetadataEntry,
+    RpcCallOptions,
+};
+
+fn test_protobuf_marshal_and_unmarshal_roundtrip() -> Result<(), string> {
+    let codec = ProtoCodec::new();
+    let payload: [u8] = [0x0a, 0x05, 0x68, 0x65, 0x6c, 0x6c, 0x6f];
+    let msg = WireMessage {
+        type_url: "type.googleapis.com/aster.ping.v1.Request",
+        payload: payload,
+    };
+
+    let encoded = codec.marshal(&msg);
+    match encoded {
+        Ok(bytes) => {
+            if bytes.len() != payload.len() {
+                return Err("protobuf marshal length mismatch");
+            }
+            let decoded = codec.unmarshal(msg.type_url, bytes);
+            match decoded {
+                Ok(out_msg) => {
+                    if out_msg.type_url != msg.type_url {
+                        return Err("protobuf unmarshal type_url mismatch");
+                    }
+                    if out_msg.payload.len() != payload.len() {
+                        return Err("protobuf unmarshal payload length mismatch");
+                    }
+                    return Ok(());
+                }
+                Err(err) => return Err(err.message),
+            }
+        }
+        Err(err) => return Err(err.message),
+    }
+}
+
+fn test_protobuf_validation_errors() -> Result<(), string> {
+    let codec = ProtoCodec::new();
+
+    let empty_url_msg = WireMessage {
+        type_url: "",
+        payload: [0x01],
+    };
+    match codec.marshal(&empty_url_msg) {
+        Ok(_) => return Err("expected InvalidWireType for empty type_url"),
+        Err(err) => {
+            if err.kind != CodecErrorKind::InvalidWireType {
+                return Err("unexpected error kind for empty type_url");
+            }
+        }
+    }
+
+    let empty_bytes: [u8] = [];
+    match codec.unmarshal("type.googleapis.com/aster.ping.v1.Request", empty_bytes) {
+        Ok(_) => return Err("expected TruncatedBuffer for empty payload"),
+        Err(err) => {
+            if err.kind != CodecErrorKind::TruncatedBuffer {
+                return Err("unexpected error kind for empty payload");
+            }
+        }
+    }
+
+    return Ok(());
+}
+
+fn test_grpc_channel_unary_and_server_lifecycle() -> Result<(), string> {
+    match GrpcChannel::dial("", false) {
+        Ok(_) => return Err("expected error for empty grpc target"),
+        Err(_) => {}
+    }
+
+    let dial_res = GrpcChannel::dial("127.0.0.1:50051", false);
+    let mut channel = match dial_res {
+        Ok(ch) => ch,
+        Err(err) => return Err(err),
+    };
+
+    let req = WireMessage {
+        type_url: "type.googleapis.com/aster.health.v1.CheckRequest",
+        payload: [0x12, 0x02, 0x6f, 0x6b],
+    };
+    let opts = RpcCallOptions {
+        authority: "aster.health.v1",
+        timeout_ms: 1500,
+        metadata: [
+            MetadataEntry {
+                key: "traceparent",
+                value: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+            },
+        ],
+    };
+
+    match channel.unary_call("aster.health.v1.Health", "Check", req, opts) {
+        Ok(resp) => {
+            if resp.status_code != 0 {
+                return Err("expected grpc status_code 0");
+            }
+            if resp.headers.len() != 1 {
+                return Err("expected propagated metadata header");
+            }
+        }
+        Err(err) => {
+            channel.close();
+            return Err(err);
+        }
+    }
+    channel.close();
+
+    let server_res = GrpcServer::bind("127.0.0.1:50051");
+    let mut server = match server_res {
+        Ok(srv) => srv,
+        Err(err) => return Err(err),
+    };
+
+    match server.serve_blocking() {
+        Ok(()) => {}
+        Err(err) => {
+            server.shutdown();
+            return Err(err);
+        }
+    }
+    server.shutdown();
+
+    return Ok(());
+}
+
+fn run_p1_smoke() -> Result<(), string> {
+    test_protobuf_marshal_and_unmarshal_roundtrip()?;
+    test_protobuf_validation_errors()?;
+    test_grpc_channel_unary_and_server_lifecycle()?;
+    return Ok(());
+}
