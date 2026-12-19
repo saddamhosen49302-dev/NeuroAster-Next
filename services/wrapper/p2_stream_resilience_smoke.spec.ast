@@ -1,0 +1,207 @@
+// spec: aster.wrapper.p2.smoke/v1
+// target: services/wrapper/aster_p2_bridge.h
+// depends_on: grpc_stream.ast, resilience_policy.ast
+
+module aster.net.rpc.p2_smoke;
+
+import aster.net.codec::{
+    WireMessage,
+};
+import aster.net.rpc::{
+    MetadataEntry,
+    RpcCallOptions,
+};
+import aster.net.rpc.stream::{
+    StreamFrame,
+    StreamKind,
+    StreamOptions,
+    StreamStatus,
+    aster_grpc_stream_cancel,
+    aster_grpc_stream_close,
+    aster_grpc_stream_close_send,
+    aster_grpc_stream_open,
+    aster_grpc_stream_recv,
+    aster_grpc_stream_send,
+};
+import aster.net.resilience::{
+    BackoffKind,
+    BulkheadPolicy,
+    CircuitBreakerPolicy,
+    CircuitState,
+    PolicyTelemetry,
+    ResiliencePolicy,
+    RetryPolicy,
+    default_rpc_resilience_policy,
+};
+
+extern "C" {
+    fn aster_p2_abi_version() -> u32;
+    fn aster_p2_policy_create(
+        name: string,
+        config_ptr: u64,
+        out_policy_handle: *mut u64,
+        out_error: *mut string
+    ) -> i32;
+    fn aster_p2_policy_record_outcome(
+        policy_handle: u64,
+        grpc_code: u16,
+        idempotent: u8,
+        out_retry_delay_ms: *mut u64,
+        out_should_retry: *mut u8
+    ) -> i32;
+    fn aster_p2_policy_snapshot(
+        policy_handle: u64,
+        out_telemetry_ptr: u64
+    ) -> i32;
+    fn aster_p2_policy_destroy(policy_handle: u64);
+}
+
+fn smoke_p2_abi_version() -> i32 {
+    let version = aster_p2_abi_version();
+    if version == 0 {
+        return 1;
+    }
+    return 0;
+}
+
+fn smoke_bidi_stream_roundtrip() -> i32 {
+    let mut stream_handle: u64 = 0;
+    let mut err: string = "";
+
+    let opts = StreamOptions {
+        call_opts: RpcCallOptions {
+            timeout_ms: 1500,
+            metadata: [] as [MetadataEntry],
+        },
+        max_inflight_frames: 16,
+        send_buffer_bytes: 65536,
+        recv_buffer_bytes: 65536,
+    };
+
+    let rc_open = aster_grpc_stream_open(
+        1,
+        "aster.demo.EchoService",
+        "BidiEcho",
+        2,
+        opts,
+        &mut stream_handle,
+        &mut err
+    );
+    if rc_open != 0 || stream_handle == 0 {
+        return 10;
+    }
+
+    let frame = StreamFrame {
+        sequence: 1,
+        payload: WireMessage {
+            type_url: "type.googleapis.com/aster.demo.EchoRequest",
+            data: [] as [u8],
+        },
+        metadata: [] as [MetadataEntry],
+        end_of_stream: false,
+    };
+
+    let rc_send = aster_grpc_stream_send(stream_handle, frame, &mut err);
+    if rc_send != 0 {
+        aster_grpc_stream_close(stream_handle);
+        return 11;
+    }
+
+    let mut out_frame = StreamFrame {
+        sequence: 0,
+        payload: WireMessage {
+            type_url: "",
+            data: [] as [u8],
+        },
+        metadata: [] as [MetadataEntry],
+        end_of_stream: false,
+    };
+    let mut out_status = StreamStatus {
+        code: 0,
+        message: "",
+        cancelled: false,
+        deadline_exceeded: false,
+    };
+
+    let rc_recv = aster_grpc_stream_recv(
+        stream_handle,
+        500,
+        &mut out_frame,
+        &mut out_status
+    );
+    if rc_recv != 0 || out_frame.sequence != 1 {
+        aster_grpc_stream_close(stream_handle);
+        return 12;
+    }
+
+    let _ = aster_grpc_stream_close_send(stream_handle);
+    let _ = aster_grpc_stream_cancel(stream_handle, "smoke_complete");
+    aster_grpc_stream_close(stream_handle);
+    return 0;
+}
+
+fn smoke_resilience_retry_and_circuit() -> i32 {
+    let policy: ResiliencePolicy = default_rpc_resilience_policy("echo-service");
+    if policy.retry.max_attempts < 2 {
+        return 20;
+    }
+
+    let mut policy_handle: u64 = 0;
+    let mut err: string = "";
+    let rc_create = aster_p2_policy_create(
+        policy.name,
+        0,
+        &mut policy_handle,
+        &mut err
+    );
+    if rc_create != 0 || policy_handle == 0 {
+        return 21;
+    }
+
+    let mut delay_ms: u64 = 0;
+    let mut should_retry: u8 = 0;
+
+    let rc_retry = aster_p2_policy_record_outcome(
+        policy_handle,
+        14,
+        1,
+        &mut delay_ms,
+        &mut should_retry
+    );
+    if rc_retry != 0 || should_retry != 1 {
+        aster_p2_policy_destroy(policy_handle);
+        return 22;
+    }
+
+    let mut no_retry: u8 = 1;
+    let _ = aster_p2_policy_record_outcome(
+        policy_handle,
+        14,
+        0,
+        &mut delay_ms,
+        &mut no_retry
+    );
+    if no_retry != 0 {
+        aster_p2_policy_destroy(policy_handle);
+        return 23;
+    }
+
+    aster_p2_policy_destroy(policy_handle);
+    return 0;
+}
+
+fn main() -> i32 {
+    let r1 = smoke_p2_abi_version();
+    if r1 != 0 {
+        return r1;
+    }
+    let r2 = smoke_bidi_stream_roundtrip();
+    if r2 != 0 {
+        return r2;
+    }
+    let r3 = smoke_resilience_retry_and_circuit();
+    if r3 != 0 {
+        return r3;
+    }
+    return 0;
+}
