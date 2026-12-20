@@ -1,6 +1,4 @@
-﻿mod backend;
-
-use backend::AsterBackend;
+use aster_lsp::backend::AsterBackend;
 use dashmap::DashMap;
 use tower_lsp::{LspService, Server};
 

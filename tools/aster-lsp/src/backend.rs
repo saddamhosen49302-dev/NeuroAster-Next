@@ -1,9 +1,33 @@
-﻿use dashmap::DashMap;
+use dashmap::DashMap;
 use std::process::Command;
 use tower_lsp::jsonrpc::Result;
 use tower_lsp::lsp_types::*;
 use tower_lsp::{Client, LanguageServer};
 
+fn pos_to_byte_offset(src: &str, pos: Position) -> usize {
+    let mut line_idx: u32 = 0;
+    let mut line_start: usize = 0;
+    for line in src.split_inclusive('\n') {
+        if line_idx == pos.line {
+            let mut utf16_seen: u32 = 0;
+            let mut byte_in_line: usize = 0;
+            for ch in line.chars() {
+                if ch == '\n' {
+                    break;
+                }
+                if utf16_seen >= pos.character {
+                    break;
+                }
+                utf16_seen += ch.len_utf16() as u32;
+                byte_in_line += ch.len_utf8();
+            }
+            return line_start + byte_in_line;
+        }
+        line_start += line.len();
+        line_idx += 1;
+    }
+    src.len()
+}
 pub struct DocumentState {
     pub text: String,
     pub version: i32,
@@ -38,7 +62,12 @@ impl LanguageServer for AsterBackend {
                 }),
                 hover_provider: Some(HoverProviderCapability::Simple(true)),
                 definition_provider: Some(OneOf::Left(true)),
-                ..Default::default()
+                signature_help_provider: Some(SignatureHelpOptions {
+                    trigger_characters: Some(vec!["(".into(), ",".into()]),
+                    ..Default::default()
+                }),
+                document_formatting_provider: Some(OneOf::Left(true)),
+..Default::default()
             },
             server_info: Some(ServerInfo {
                 name: "aster-lsp".to_string(),
@@ -166,6 +195,43 @@ impl LanguageServer for AsterBackend {
         Ok(None)
     }
 
+    async fn goto_definition(
+        &self,
+        params: GotoDefinitionParams,
+    ) -> Result<Option<GotoDefinitionResponse>> {
+        let uri = params.text_document_position_params.text_document.uri;
+        let pos = params.text_document_position_params.position;
+        let Some(doc) = self.documents.get(&uri) else {
+            return Ok(None);
+        };
+        let offset = pos_to_byte_offset(&doc.text, pos);
+        let Some(loc) = crate::goto_def::location_at(&doc.text, offset, &uri) else {
+            return Ok(None);
+        };
+        Ok(Some(GotoDefinitionResponse::Scalar(loc)))
+    }
+
+    async fn signature_help(
+        &self,
+        params: SignatureHelpParams,
+    ) -> Result<Option<SignatureHelp>> {
+        let uri = params.text_document_position_params.text_document.uri;
+        let pos = params.text_document_position_params.position;
+        let Some(doc) = self.documents.get(&uri) else {
+            return Ok(None);
+        };
+        let offset = pos_to_byte_offset(&doc.text, pos);
+        Ok(crate::signature::signature_help(&doc.text, offset))
+    }
+
+    async fn formatting(&self, params: DocumentFormattingParams) -> Result<Option<Vec<TextEdit>>> {
+        let uri = params.text_document.uri;
+        let Some(doc) = self.documents.get(&uri) else {
+            return Ok(None);
+        };
+        Ok(crate::formatting::format_content(&doc.text))
+    }
+
     async fn shutdown(&self) -> Result<()> {
         Ok(())
     }
@@ -229,5 +295,27 @@ impl AsterBackend {
         self.client
             .publish_diagnostics(uri, diagnostics, Some(version))
             .await;
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pos_to_byte_offset_handles_ascii_and_eof() {
+        let src = "fn main() {\n    let x = 1;\n}";
+        assert_eq!(pos_to_byte_offset(src, Position::new(0, 0)), 0);
+        let line1_start = src.find("let x").unwrap();
+        assert_eq!(pos_to_byte_offset(src, Position::new(1, 4)), line1_start);
+        assert_eq!(pos_to_byte_offset(src, Position::new(99, 0)), src.len());
+    }
+
+    #[test]
+    fn pos_to_byte_offset_handles_utf16_astral() {
+        let src = "// 😀 ok\n";
+        let emoji_start = src.find('\u{1F600}').unwrap();
+        let after_emoji = emoji_start + '\u{1F600}'.len_utf8();
+        assert_eq!(pos_to_byte_offset(src, Position::new(0, 3)), emoji_start);
+        assert_eq!(pos_to_byte_offset(src, Position::new(0, 5)), after_emoji);
     }
 }

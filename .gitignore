@@ -228,3 +228,8 @@ packages_py_bridge_30k/
 services/wrapper/aster_go_bridge.dll
 services/wrapper/aster_go_bridge.lib
 services/wrapper/aster_go_bridge.def
+# Local build and registry artifacts
+codegen_backends/server_jobs/
+registry/go_cache_probe/
+registry/libs_extra_20k/
+packages/registry.jsonl
