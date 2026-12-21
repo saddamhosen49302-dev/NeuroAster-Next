@@ -28,6 +28,128 @@ fn pos_to_byte_offset(src: &str, pos: Position) -> usize {
     }
     src.len()
 }
+fn line_range(line_idx: usize, line: &str) -> Range {
+    let end_char = line.encode_utf16().count() as u32;
+    Range::new(
+        Position::new(line_idx as u32, 0),
+        Position::new(line_idx as u32, end_char),
+    )
+}
+
+fn extract_symbols_from_text(uri: &Url, text: &str, query: Option<&str>) -> Vec<SymbolInformation> {
+    let q = query.map(|s| s.to_lowercase());
+    let mut out = Vec::new();
+    for (line_idx, line) in text.lines().enumerate() {
+        let trimmed = line.trim_start();
+        let parsed = if let Some(rest) = trimmed
+            .strip_prefix("fn ")
+            .or_else(|| trimmed.strip_prefix("pub fn "))
+            .or_else(|| trimmed.strip_prefix("async fn "))
+            .or_else(|| trimmed.strip_prefix("ফাংশন "))
+        {
+            rest.split('(').next().map(|n| (SymbolKind::FUNCTION, n.trim()))
+        } else if let Some(rest) = trimmed
+            .strip_prefix("struct ")
+            .or_else(|| trimmed.strip_prefix("pub struct "))
+            .or_else(|| trimmed.strip_prefix("স্ট্রাক্ট "))
+        {
+            rest.split(|c: char| c.is_whitespace() || c == '{' || c == '<')
+                .next()
+                .map(|n| (SymbolKind::STRUCT, n.trim()))
+        } else if let Some(rest) = trimmed
+            .strip_prefix("enum ")
+            .or_else(|| trimmed.strip_prefix("pub enum "))
+            .or_else(|| trimmed.strip_prefix("ইনাম "))
+        {
+            rest.split(|c: char| c.is_whitespace() || c == '{' || c == '<')
+                .next()
+                .map(|n| (SymbolKind::ENUM, n.trim()))
+        } else {
+            None
+        };
+
+        if let Some((kind, name)) = parsed {
+            if name.is_empty() {
+                continue;
+            }
+            if let Some(ref needle) = q {
+                if !needle.is_empty() && !name.to_lowercase().contains(needle) {
+                    continue;
+                }
+            }
+            #[allow(deprecated)]
+            out.push(SymbolInformation {
+                name: name.to_string(),
+                kind,
+                tags: None,
+                deprecated: None,
+                location: Location::new(uri.clone(), line_range(line_idx, line)),
+                container_name: None,
+            });
+        }
+    }
+    out
+}
+fn find_symbol_across_docs<'a, I>(
+    current_uri: &Url,
+    current_text: &str,
+    other_docs: I,
+    symbol_name: &str,
+) -> Option<Location>
+where
+    I: IntoIterator<Item = (&'a Url, &'a str)>,
+{
+    let current_matches = extract_symbols_from_text(current_uri, current_text, Some(symbol_name));
+    if let Some(found) = current_matches.into_iter().find(|s| s.name == symbol_name) {
+        return Some(found.location);
+    }
+
+    for (uri, text) in other_docs {
+        if uri == current_uri {
+            continue;
+        }
+        let matches = extract_symbols_from_text(uri, text, Some(symbol_name));
+        if let Some(found) = matches.into_iter().find(|s| s.name == symbol_name) {
+            return Some(found.location);
+        }
+    }
+
+    None
+}
+fn ident_at_offset(text: &str, offset: usize) -> Option<&str> {
+    if text.is_empty() {
+        return None;
+    }
+    let mut clamped = offset.min(text.len());
+    while clamped > 0 && !text.is_char_boundary(clamped) {
+        clamped -= 1;
+    }
+    let is_ident_char = |c: char| c.is_alphanumeric() || c == '_';
+
+    let mut start = clamped;
+    for (idx, ch) in text[..clamped].char_indices().rev() {
+        if is_ident_char(ch) {
+            start = idx;
+        } else {
+            break;
+        }
+    }
+
+    let mut end = clamped;
+    for (idx, ch) in text[clamped..].char_indices() {
+        if is_ident_char(ch) {
+            end = clamped + idx + ch.len_utf8();
+        } else {
+            break;
+        }
+    }
+
+    if start < end {
+        Some(&text[start..end])
+    } else {
+        None
+    }
+}
 pub struct DocumentState {
     pub text: String,
     pub version: i32,
@@ -67,6 +189,8 @@ impl LanguageServer for AsterBackend {
                     ..Default::default()
                 }),
                 document_formatting_provider: Some(OneOf::Left(true)),
+                document_symbol_provider: Some(OneOf::Left(true)),
+                workspace_symbol_provider: Some(OneOf::Left(true)),
 ..Default::default()
             },
             server_info: Some(ServerInfo {
@@ -205,6 +329,18 @@ impl LanguageServer for AsterBackend {
             return Ok(None);
         };
         let offset = pos_to_byte_offset(&doc.text, pos);
+        if let Some(ident) = ident_at_offset(&doc.text, offset) {
+            let others: Vec<(Url, String)> = self
+                .documents
+                .iter()
+                .filter(|entry| entry.key() != &uri)
+                .map(|entry| (entry.key().clone(), entry.value().text.clone()))
+                .collect();
+            let other_refs = others.iter().map(|(u, t)| (u, t.as_str()));
+            if let Some(loc) = find_symbol_across_docs(&uri, &doc.text, other_refs, ident) {
+                return Ok(Some(GotoDefinitionResponse::Scalar(loc)));
+            }
+        }
         let Some(loc) = crate::goto_def::location_at(&doc.text, offset, &uri) else {
             return Ok(None);
         };
@@ -230,6 +366,39 @@ impl LanguageServer for AsterBackend {
             return Ok(None);
         };
         Ok(crate::formatting::format_content(&doc.text))
+    }
+
+    async fn document_symbol(
+        &self,
+        params: DocumentSymbolParams,
+    ) -> Result<Option<DocumentSymbolResponse>> {
+        let uri = params.text_document.uri;
+        let Some(doc) = self.documents.get(&uri) else {
+            return Ok(None);
+        };
+        let items = extract_symbols_from_text(&uri, &doc.text, None);
+        if items.is_empty() {
+            Ok(None)
+        } else {
+            Ok(Some(DocumentSymbolResponse::Flat(items)))
+        }
+    }
+
+    async fn symbol(
+        &self,
+        params: WorkspaceSymbolParams,
+    ) -> Result<Option<Vec<SymbolInformation>>> {
+        let mut out = Vec::new();
+        for entry in self.documents.iter() {
+            let uri = entry.key().clone();
+            let items = extract_symbols_from_text(&uri, &entry.value().text, Some(&params.query));
+            out.extend(items);
+        }
+        if out.is_empty() {
+            Ok(None)
+        } else {
+            Ok(Some(out))
+        }
     }
 
     async fn shutdown(&self) -> Result<()> {
@@ -317,5 +486,47 @@ mod tests {
         let after_emoji = emoji_start + '\u{1F600}'.len_utf8();
         assert_eq!(pos_to_byte_offset(src, Position::new(0, 3)), emoji_start);
         assert_eq!(pos_to_byte_offset(src, Position::new(0, 5)), after_emoji);
+    }
+    #[test]
+    fn extract_symbols_supports_english_and_bangla_keywords() {
+        let uri = Url::parse("file:///demo.ast").unwrap();
+        let src = "pub fn main() {}\nstruct Node {}\nফাংশন হিসাব(x) {}\nস্ট্রাক্ট ক্যানভাস {}\n";
+        let all = extract_symbols_from_text(&uri, src, None);
+        assert_eq!(all.len(), 4);
+        assert_eq!(all[0].name, "main");
+        assert_eq!(all[2].name, "হিসাব");
+
+        let filtered = extract_symbols_from_text(&uri, src, Some("ক্যান"));
+        assert_eq!(filtered.len(), 1);
+        assert_eq!(filtered[0].name, "ক্যানভাস");
+    }
+    #[test]
+    fn find_symbol_across_docs_prefers_current_doc_then_cross_file() {
+        let current_uri = Url::parse("file:///main.ast").unwrap();
+        let other_uri = Url::parse("file:///math.ast").unwrap();
+        let current_text = "pub fn main() {}\n";
+        let other_text = "pub fn helper_fn() {}\nফাংশন যোগ(a, b) {}\n";
+
+        let others = vec![(&other_uri, other_text)];
+        let loc = find_symbol_across_docs(&current_uri, current_text, others.clone(), "যোগ")
+            .expect("should find symbol in other doc");
+        assert_eq!(loc.uri, other_uri);
+
+        let local_text = "pub fn main() {}\npub fn যোগ() {}\n";
+        let local_loc = find_symbol_across_docs(&current_uri, local_text, others, "যোগ")
+            .expect("should prefer current doc symbol");
+        assert_eq!(local_loc.uri, current_uri);
+    }
+    #[test]
+    fn ident_at_offset_handles_ascii_and_bangla_idents() {
+        let src = "let total_sum = হিসাব(x);\n";
+        let sum_off = src.find("total_sum").unwrap() + 3;
+        assert_eq!(ident_at_offset(src, sum_off), Some("total_sum"));
+
+        let bn_off = src.find("হিসাব").unwrap() + 2;
+        assert_eq!(ident_at_offset(src, bn_off), Some("হিসাব"));
+
+        let space_off = src.find('=').unwrap() + 1;
+        assert_eq!(ident_at_offset(src, space_off), None);
     }
 }
