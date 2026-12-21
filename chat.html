@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
@@ -31,6 +31,41 @@
   button#send-btn { background: #0284c7; color: white; border: none; padding: 0 22px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px; }
   button#send-btn:hover { background: #0369a1; }
   button#send-btn:disabled { background: #475569; cursor: not-allowed; }
+</style>
+<style id="compiler-box-fix-style">
+  #compiler-input-box {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    width: 100% !important;
+    max-width: 820px !important;
+    margin: 12px auto !important;
+    padding: 14px !important;
+    background: #1e293b !important;
+    border: 1px solid #475569 !important;
+    border-radius: 10px !important;
+    box-sizing: border-box !important;
+  }
+  #compiler-input-box .actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    margin-bottom: 10px !important;
+  }
+  #compiler-input-box textarea.code-editor {
+    display: block !important;
+    width: 100% !important;
+    min-height: 220px !important;
+    box-sizing: border-box !important;
+  }
+  .run-out {
+    margin-top: 10px !important;
+    padding: 10px 12px !important;
+    border-radius: 8px !important;
+    white-space: pre-wrap !important;
+    font-family: Consolas, monospace !important;
+    font-size: 13px !important;
+  }
 </style>
 </head>
 <body>
@@ -120,358 +155,256 @@
   <button id="send-btn" onclick="sendMessage()">পাঠান</button>
 </div>
 
-<script>
-const chatBox = document.getElementById('chat-box');
-const promptInput = document.getElementById('prompt');
-const sendBtn = document.getElementById('send-btn');
-const targetSelect = document.getElementById('target');
 
-promptInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault();
-    sendMessage();
-  }
-});
+
+
+
+
+
+
+<script>
+const COMPILER_BASE = 'http://127.0.0.1:8765';
+const OLLAMA_URL = 'http://localhost:11434/api/generate';
+const OLLAMA_MODEL = 'neuroaster-coder:v3';
+
+function getTargetValue() {
+  const sel = document.getElementById('target');
+  return sel && sel.value ? sel.value : 'host';
+}
 
 function sanitizeAster(code) {
-  return code
-    .replace(/```[a-zA-Z]*\n?/g, '')
+  let s = (code || '').trim();
+  const fenceMatch = s.match(/```(?:[a-zA-Z0-9_-]+)?\s*([\s\S]*?)```/);
+  if (fenceMatch) s = fenceMatch[1];
+  s = s
+    .replace(/```[a-zA-Z0-9_-]*\n?/g, '')
     .replace(/```/g, '')
+    .replace(/->\s*(i32|i64|u32|u64|isize|usize)\b/g, '-> int')
     .replace(/\b(i32|i64|u32|u64|isize|usize)\b/g, 'int')
     .replace(/\bconst\s+/g, 'let ')
+    .replace(/for\s+_\s+in\s+0\.\.(\d+)\s*\{/g, 'let mut __i = 0; while __i < $1 { __i = __i + 1;')
     .trim();
+  return s;
 }
 
-function copyEditorCode(btn) {
-  const ta = btn.closest('.bot').querySelector('textarea.code-editor');
-  navigator.clipboard.writeText(ta.value);
-  btn.innerText = 'Copied!';
-  setTimeout(() => btn.innerText = 'Copy Code', 1500);
-}
-
-async function buildTargetArtifact(btn, mode) {
-  const botCard = btn.closest('.bot');
-  if (!botCard) return;
-  const ta = botCard.querySelector('textarea.code-editor');
-  let outBox = botCard.querySelector('.run-out');
+function getBoxElements(btn) {
+  const card = (btn && btn.closest('.bot, .compiler-box')) || document.getElementById('compiler-input-box');
+  if (!card) return null;
+  const ta = card.querySelector('textarea.code-editor');
+  let outBox = card.querySelector('.run-out');
   if (!outBox) {
     outBox = document.createElement('div');
     outBox.className = 'run-out';
-    botCard.appendChild(outBox);
+    card.appendChild(outBox);
   }
+  outBox.style.display = 'block';
+  return { card, ta, outBox };
+}
+
+function copyEditorCode(btn) {
+  const ctx = getBoxElements(btn);
+  if (!ctx || !ctx.ta) return;
+  const text = ctx.ta.value || '';
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => {
+      const prev = btn.innerText;
+      btn.innerText = 'Copied!';
+      setTimeout(() => { btn.innerText = prev || 'Copy Code'; }, 1500);
+    }).catch(() => {});
+  }
+}
+
+async function postToCompiler(btn, endpoint, bodyObj, statusMsg) {
+  const ctx = getBoxElements(btn);
+  if (!ctx) return;
+  const { ta, outBox } = ctx;
   const code = ta ? ta.value : '';
+
   if (!code.trim()) {
-    outBox.textContent = 'কম্পাইল করার মতো কোনো কোড পাওয়া যায়নি।';
+    outBox.className = 'run-out run-err';
+    outBox.textContent = 'কোড বক্স খালি। আগে কোড জেনারেট করুন বা লিখুন।';
     return;
   }
 
-  const isApk = (mode === 'android');
-  const endpoint = isApk ? 'http://127.0.0.1:8765/api/build-apk' : 'http://127.0.0.1:8765/api/build-stm32';
-  const origText = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = isApk ? 'Building APK...' : 'Building STM32...';
-  outBox.textContent = isApk
-    ? 'Android NDK + aapt2 + d8 + apksigner দিয়ে APK তৈরি হচ্ছে...'
-    : 'arm-none-eabi-gcc দিয়ে STM32F4 (.elf ও .bin) ফার্মওয়্যার তৈরি হচ্ছে...';
+  if (btn) btn.disabled = true;
+  outBox.className = 'run-out';
+  outBox.textContent = statusMsg;
 
   try {
-    const res = await fetch(endpoint, {
+    const res = await fetch(`${COMPILER_BASE}${endpoint}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code })
+      body: JSON.stringify(bodyObj(code))
     });
-    const data = await res.json();
+    const rawText = await res.text();
+    let data = {};
+    try { data = JSON.parse(rawText); } catch (_) { data = { output: rawText }; }
 
-    if (data && data.download_url) {
-      let dl = botCard.querySelector('.artifact-dl-link');
-      if (!dl) {
-        dl = document.createElement('a');
-        dl.className = 'btn artifact-dl-link';
-        dl.style.cssText = 'display:inline-block;margin-top:8px;background:#0ea5e9;color:#fff;text-decoration:none;padding:6px 12px;border-radius:6px;font-size:12px;';
-        (outBox || botCard).appendChild(dl);
-      }
-      dl.href = data.download_url;
-      dl.download = data.artifact_name || 'firmware.bin';
-      dl.textContent = 'Download ' + (data.artifact_name || 'Artifact');
+    if (!res.ok || data.error) {
+      outBox.className = 'run-out run-err';
+      outBox.textContent = data.error || data.stderr || rawText || `HTTP ${res.status}`;
+      return;
     }
 
     if (data.repaired_code && ta) {
       ta.value = data.repaired_code;
     }
-    if (data.ok) {
-      const artifact = isApk
-        ? ('APK: ' + data.apk_path)
-        : ('ELF: ' + data.elf_path + (data.bin_path ? '\nBIN: ' + data.bin_path : ''));
-      outBox.textContent = 'SUCCESS!\n' + artifact + '\n\n' + (data.output || '');
+
+    outBox.className = 'run-out run-ok';
+    if (Array.isArray(data.results)) {
+      outBox.textContent = data.results
+        .map(r => `[${r.target}] ${r.ok ? 'OK' : 'ERR'}: ${r.output ?? r.message ?? r.stderr ?? ''}`)
+        .join('\n');
     } else {
-      outBox.textContent = 'Build Failed:\n' + (data.output || 'Unknown error');
+      outBox.textContent = data.output ?? data.stdout ?? JSON.stringify(data, null, 2);
     }
   } catch (err) {
-    outBox.textContent = 'Server Error: ' + err.message;
+    outBox.className = 'run-out run-err';
+    outBox.textContent = `কম্পাইলার সার্ভার (${COMPILER_BASE}${endpoint}) এর সাথে কমিউনিকেশন হয়নি: ${err.message}`;
   } finally {
-    btn.disabled = false;
-    btn.textContent = origText;
+    if (btn) btn.disabled = false;
   }
 }
 
 async function runCode(btn) {
-  const botCard = btn.closest('.bot');
-  const ta = botCard.querySelector('textarea.code-editor');
-  let outBox = botCard.querySelector('.run-out');
-  if (!outBox) {
-    outBox = document.createElement('div');
-    outBox.className = 'run-out';
-    botCard.appendChild(outBox);
-  }
-  outBox.className = 'run-out run-ok';
-  outBox.textContent = 'asterc দিয়ে কম্পাইল ও রান হচ্ছে...';
-  btn.disabled = true;
-
-  try {
-    const res = await fetch('http://127.0.0.1:8765/run', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        code: ta.value,
-        target: targetSelect.value
-      })
-    });
-    const data = await res.json(); if (data.repaired_code) { ta.value = data.repaired_code; }
-    outBox.className = 'run-out ' + (data.ok ? 'run-ok' : 'run-err');
-    const exitInfo = (typeof data.exit_code === 'number') ? `Exit Code: ${data.exit_code}\n` : '';
-    outBox.textContent = `[${data.stage}] ${exitInfo}${data.output || ''}`;
-  } catch (err) {
-    outBox.className = 'run-out run-err';
-    outBox.textContent = 'লোকাল Runner সার্ভার (port 8765) চালু নেই। run_chat.ps1 চালান।';
-  } finally {
-    btn.disabled = false;
-    chatBox.scrollTop = chatBox.scrollHeight;
-  }
+  const target = getTargetValue();
+  await postToCompiler(
+    btn,
+    '/run',
+    (code) => ({ code, target }),
+    `[${target}] টার্গেটে কম্পাইল ও রান হচ্ছে...`
+  );
 }
 
-function appendCodeCard(codeText) {
-  const botDiv = document.createElement('div');
-  botDiv.className = 'msg bot';
-  botDiv.innerHTML = `
-    <div class="toolbar">
-      <button class="btn" onclick="copyEditorCode(this)">Copy Code</button>
-      <button class="btn run-btn" onclick="runCode(this)">Compile &amp; Run</button>
-        <button class="btn" style="background:#16a34a;color:#fff;" onclick="buildTargetArtifact(this, 'android')">Build Android APK</button>
-        <button class="btn" style="background:#2563eb;color:#fff;" onclick="buildTargetArtifact(this, 'stm32f4')">Build STM32 ELF</button>
+async function buildTargetArtifact(btn, mode) {
+  const currentTarget = getTargetValue();
+  const target = (mode === 'android' && currentTarget.startsWith('android')) ? currentTarget : mode;
+  await postToCompiler(
+    btn,
+    '/build',
+    (code) => ({ code, target, mode }),
+    `[${target}] বিল্ড হচ্ছে...`
+  );
+}
+
+async function compileAllTargetsForCard(btn) {
+  await postToCompiler(
+    btn,
+    '/api/compile-all',
+    (code) => ({ code }),
+    'সব টার্গেটে কম্পাইল হচ্ছে...'
+  );
+}
+
+function ensureCompilerBoxVisible() {
+  if (document.getElementById('compiler-input-box')) return;
+  const hostContainer = document.getElementById('chat-box') || document.body;
+  const box = document.createElement('div');
+  box.id = 'compiler-input-box';
+  box.className = 'msg bot compiler-box';
+  box.innerHTML = `
+    <div class="actions">
+      <button type="button" class="btn" onclick="copyEditorCode(this)">Copy Code</button>
+      <button type="button" class="btn run-btn" onclick="runCode(this)">Compile &amp; Run</button>
+      <button type="button" class="btn" style="background:#16a34a;color:#fff;" onclick="buildTargetArtifact(this, 'android')">Build Android APK</button>
+      <button type="button" class="btn" style="background:#2563eb;color:#fff;" onclick="buildTargetArtifact(this, 'stm32f4')">Build STM32 ELF</button>
+      <button type="button" class="btn" style="background:#7c3aed;color:#fff;" onclick="compileAllTargetsForCard(this)">Compile All Targets</button>
     </div>
-    <textarea class="code-editor"></textarea>
+    <textarea class="code-editor" placeholder="AI থেকে আসা কোড এখানে বসবে অথবা নিজের কোড লিখে টার্গেট সিলেক্ট করে কম্পাইল করুন..."></textarea>
   `;
-  botDiv.querySelector('textarea.code-editor').value = codeText;
-  chatBox.appendChild(botDiv);
-  chatBox.scrollTop = chatBox.scrollHeight;
+  hostContainer.prepend(box);
 }
 
 async function sendMessage() {
-  const text = promptInput.value.trim();
-  if (!text) return;
+  ensureCompilerBoxVisible();
+  const promptEl = document.getElementById('prompt');
+  const sendBtnEl = document.getElementById('send-btn');
+  const boxTa = document.querySelector('#compiler-input-box textarea.code-editor');
+  const ctx = getBoxElements(boxTa);
+  if (!promptEl || !boxTa || !ctx) return;
 
-  const userDiv = document.createElement('div');
-  userDiv.className = 'msg user';
-  userDiv.textContent = text;
-  chatBox.appendChild(userDiv);
-  promptInput.value = '';
-  sendBtn.disabled = true;
+  const userPrompt = promptEl.value.trim();
+  if (!userPrompt) return;
 
-  const loadingDiv = document.createElement('div');
-  loadingDiv.className = 'msg bot';
-  loadingDiv.innerHTML = '<i>কোড তৈরি হচ্ছে...</i>';
-  chatBox.appendChild(loadingDiv);
-  chatBox.scrollTop = chatBox.scrollHeight;
+  if (sendBtnEl) sendBtnEl.disabled = true;
+  ctx.outBox.className = 'run-out';
+  ctx.outBox.textContent = `Ollama (${OLLAMA_MODEL}) এর সাথে কমিউনিকেশন হচ্ছে...`;
 
-  const targetVal = targetSelect.value;
-  const strictPrompt = [
-    `Write valid NeuroAster (.ast) code for target "${targetVal}": ${text}`,
-    `STRICT RULES: NEVER use "for" loops (always use "while"). NEVER use i32/i64/u32/u64 (always use "int"). NEVER use "const" (always use "let" or "let mut"). NEVER use += or -= (always use x = x + 1; or x = x - 1;).`,
-    (targetVal === 'android' ? 'ANDROID JNI RULE: Expose core logic as a top-level function returning int or float with scalar parameters, plus fn main() -> int { return 0; }.' : ''),
-    (targetVal === 'stm32f4' ? 'STM32 BARE-METAL RULE: Write freestanding ARM Cortex-M4 code with fn main() -> int { ... } and avoid OS-specific features.' : ''),
-    `Output ONLY NeuroAster code.`
+  const targetVal = getTargetValue();
+  const fullPrompt = [
+    `Write valid NeuroAster (.ast) code for target "${targetVal}".`,
+    `Use \`let mut\` for any variable that is reassigned.`,
+    `Task: ${userPrompt}`
   ].join('\n');
 
   try {
-    const res = await fetch('http://localhost:11434/api/generate', {
+    const res = await fetch(OLLAMA_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'neuroaster-coder',
-        prompt: strictPrompt,
-        options: { temperature: 0.08, repeat_penalty: 1.25 },
+        model: OLLAMA_MODEL,
+        prompt: fullPrompt,
         stream: false
       })
     });
-    const data = await res.json(); if (data.repaired_code) { ta.value = data.repaired_code; }
-    const code = sanitizeAster(data.response || '');
-    loadingDiv.remove();
-    appendCodeCard(code);
+    const rawText = await res.text();
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}: ${rawText}`);
+    }
+    let data = {};
+    try { data = JSON.parse(rawText); } catch (_) { data = { response: rawText }; }
+
+    const generated = sanitizeAster(data.repaired_code || data.response || '');
+    if (!generated) {
+      ctx.outBox.className = 'run-out run-err';
+      ctx.outBox.textContent = 'Ollama থেকে খালি রেসপন্স এসেছে।';
+      return;
+    }
+
+    promptEl.value = '';
+    boxTa.value = generated;
+    ctx.outBox.className = 'run-out run-ok';
+    ctx.outBox.textContent = `Ollama (${OLLAMA_MODEL}) থেকে কোড এসেছে এবং বক্সে বসানো হয়েছে। এবার টার্গেট সিলেক্ট করে Compile চাপুন।`;
   } catch (err) {
-    loadingDiv.innerHTML = `<span style="color:#f87171;">Ollama-এর সাথে সংযোগ পাওয়া যায়নি। <b>ollama serve</b> চালু আছে কি না দেখুন।</span>`;
+    ctx.outBox.className = 'run-out run-err';
+    ctx.outBox.textContent = `Ollama (${OLLAMA_URL}) এর সাথে কমিউনিকেশন ব্যর্থ হয়েছে: ${err.message} (ollama serve চালু আছে কি না ও CORS/পোর্ট চেক করুন)`;
   } finally {
-    sendBtn.disabled = false;
-    chatBox.scrollTop = chatBox.scrollHeight;
+    if (sendBtnEl) sendBtnEl.disabled = false;
   }
 }
-</script>
-<script>
-async function compileAllTargets(codeText, statusBox) {
-    if (!codeText || !codeText.trim()) {
-        if (statusBox) statusBox.textContent = "কম্পাইল করার মতো কোনো কোড পাওয়া যায়নি।";
-        return;
-    }
-    if (statusBox) {
-        statusBox.style.display = "block";
-        statusBox.textContent = "সব টার্গেটে (host, wasm, avr, plc-st, verilog) কম্পাইল হচ্ছে...";
-    }
-    try {
-        const res = await fetch("/api/compile-all", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ code: codeText })
-        });
-        const data = await res.json();
-        if (!data.ok) {
-            if (statusBox) statusBox.textContent = "এরর: " + (data.error || "অজানা সমস্যা");
-            return;
-        }
-        const lines = data.results.map(r =>
-            (r.ok ? "[OK]   " : "[FAIL] ") + r.target + (r.ok ? (" -> " + r.output) : (" -> " + (r.message || "Error")))
-        );
-        if (data.exe_built) {
-            lines.push("[BIN]  host exe -> " + data.out_dir + "\\program.exe");
-        }
-        if (statusBox) {
-            statusBox.textContent = "আউটপুট ফোল্ডার: " + data.out_dir + "\n" + lines.join("\n");
-        }
-    } catch (err) {
-        if (statusBox) statusBox.textContent = "রিকোয়েস্ট এরর: " + err.message;
-    }
+
+function bindEvents() {
+  ensureCompilerBoxVisible();
+  const promptEl = document.getElementById('prompt');
+  const sendBtnEl = document.getElementById('send-btn');
+  if (promptEl && !promptEl.dataset.boundEnter) {
+    promptEl.dataset.boundEnter = '1';
+    promptEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+  }
+  if (sendBtnEl && !sendBtnEl.dataset.boundClick) {
+    sendBtnEl.dataset.boundClick = '1';
+    sendBtnEl.addEventListener('click', (e) => {
+      e.preventDefault();
+      sendMessage();
+    });
+  }
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-    const observer = new MutationObserver(() => {
-        document.querySelectorAll("pre").forEach((pre) => {
-            if (pre.dataset.hasAllTargetsBtn) return;
-            pre.dataset.hasAllTargetsBtn = "1";
-
-            const wrap = document.createElement("div");
-            wrap.style.marginTop = "6px";
-            wrap.style.marginBottom = "10px";
-
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.textContent = "All Targets (host/wasm/avr/plc-st/verilog)";
-            btn.style.padding = "5px 10px";
-            btn.style.fontSize = "12px";
-            btn.style.cursor = "pointer";
-            btn.style.borderRadius = "6px";
-            btn.style.border = "1px solid #444";
-            btn.style.background = "#1e293b";
-            btn.style.color = "#f8fafc";
-
-            const outBox = document.createElement("pre");
-            outBox.style.display = "none";
-            outBox.style.marginTop = "6px";
-            outBox.style.padding = "8px";
-            outBox.style.fontSize = "12px";
-            outBox.style.background = "#0f172a";
-            outBox.style.color = "#e2e8f0";
-            outBox.style.borderRadius = "6px";
-            outBox.style.whiteSpace = "pre-wrap";
-
-            btn.addEventListener("click", () => {
-                const codeEl = pre.querySelector("code") || pre;
-                compileAllTargets(codeEl.innerText, outBox);
-            });
-
-            wrap.appendChild(btn);
-            wrap.appendChild(outBox);
-            pre.insertAdjacentElement("afterend", wrap);
-        });
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-});
+document.addEventListener('DOMContentLoaded', bindEvents);
+if (document.readyState === 'interactive' || document.readyState === 'complete') {
+  bindEvents();
+}
 </script>
 </body>
 </html>
 
 
-<script>
-(function() {
-  if (window.__asterAllTargetsV2) return;
-  window.__asterAllTargetsV2 = true;
 
-  async function triggerAllTargets(codeText, resultEl) {
-    if (!codeText || !codeText.trim()) {
-      resultEl.style.display = "block";
-      resultEl.textContent = "কোনো কোড পাওয়া যায়নি।";
-      return;
-    }
-    resultEl.style.display = "block";
-    resultEl.textContent = "সব টার্গেটে (host, wasm, avr, plc-st, verilog) কম্পাইল হচ্ছে...";
-    try {
-      const res = await fetch("/api/compile-all", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: codeText })
-      });
-      const data = await res.json();
-      if (!data.ok) {
-        resultEl.textContent = "এরর: " + (data.error || "Failed");
-        return;
-      }
-      const lines = data.results.map(r =>
-        (r.ok ? "[OK]   " : "[FAIL] ") + r.target + " -> " + (r.ok ? r.output : r.message)
-      );
-      if (data.exe_built) {
-        lines.push("[BIN]  host exe -> " + data.out_dir + "\\program.exe");
-      }
-      resultEl.textContent = "Saved in: " + data.out_dir + "\n" + lines.join("\n");
-    } catch (err) {
-      resultEl.textContent = "Request Error: " + err.message;
-    }
-  }
-
-  function scanAndInject() {
-    // ১. বিদ্যমান "Compile & Run" বাটনের পাশে বসানোর চেষ্টা
-    document.querySelectorAll("button").forEach(btn => {
-      if (btn.textContent && btn.textContent.includes("Compile & Run") && !btn.dataset.allTargetsWired) {
-        btn.dataset.allTargetsWired = "1";
-        const allBtn = document.createElement("button");
-        allBtn.type = "button";
-        allBtn.textContent = "Compile All Targets";
-        allBtn.style.marginLeft = "8px";
-        allBtn.className = btn.className;
-
-        const container = btn.parentElement;
-        const outBox = document.createElement("pre");
-        outBox.style.display = "none";
-        outBox.style.marginTop = "8px";
-        outBox.style.padding = "8px";
-        outBox.style.fontSize = "12px";
-        outBox.style.whiteSpace = "pre-wrap";
-        outBox.style.background = "#0f172a";
-        outBox.style.color = "#e2e8f0";
-        outBox.style.borderRadius = "6px";
-
-        allBtn.addEventListener("click", () => {
-          const card = btn.closest("div")?.parentElement || document;
-          const codeEl = card.querySelector("textarea, pre code, pre");
-          const codeVal = codeEl ? (codeEl.value !== undefined ? codeEl.value : codeEl.textContent) : "";
-          triggerAllTargets(codeVal, outBox);
-        });
-
-        btn.insertAdjacentElement("afterend", allBtn);
-        if (container) container.insertAdjacentElement("afterend", outBox);
-      }
-    });
-  }
-
-  setInterval(scanAndInject, 1000);
-})();
-</script>
 
 
 

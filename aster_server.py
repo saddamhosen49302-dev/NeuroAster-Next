@@ -45,6 +45,23 @@ def balance_brackets(code: str) -> str:
     return result
 
 
+import re as _re
+
+def _repair_print_int_arg(match):
+    arg = match.group(1).strip()
+    if not arg:
+        return match.group(0)
+    if (arg.startswith('"') and arg.endswith('"')) or (arg.startswith("'") and arg.endswith("'")):
+        return match.group(0)
+    if arg.startswith("str(") or arg.startswith("to_string(") or arg.startswith("int_to_string("):
+        return match.group(0)
+    return f'print(str({arg}))'
+def _repair_print_int(match):
+    arg = match.group(1).strip()
+    if not arg or (arg[0] in ('"', "'") and arg[-1] == arg[0]):
+        return match.group(0)
+    return f"print_int({arg})"
+
 def deterministic_repair(code: str) -> str:
     """3B মডেলের করা সাধারণ সিনট্যাক্স ও লুপ ভুলগুলো ঠিক করে"""
     s = code.strip()
@@ -82,6 +99,15 @@ fn main() -> int {
 }"""
 
     s = re.sub(r"\bconst\s+", "let ", s)
+    def _safe_print_repair(m):
+        expr = m.group(1).strip()
+        if not expr or (expr[0] in ('"', "'") and expr[-1] == expr[0]):
+            return m.group(0)
+        if re.search(rf"\blet\s+(?:mut\s+)?{re.escape(expr)}\s*:\s*(?:str|string)\b", s):
+            return m.group(0)
+        return _repair_print_int(m)
+
+    s = re.sub(r"\bprint\(([^()]+)\)", _safe_print_repair, s)
     s = re.sub(r"([A-Za-z_][A-Za-z0-9_]*)\s*\+=\s*([^;]+);", r"\1 = \1 + (\2);", s)
     s = re.sub(r"([A-Za-z_][A-Za-z0-9_]*)\s*-=\s*([^;]+);", r"\1 = \1 - (\2);", s)
     s = re.sub(r"([A-Za-z_][A-Za-z0-9_]*)\s*\*=\s*([^;]+);", r"\1 = \1 * (\2);", s)
@@ -233,7 +259,7 @@ def compile_and_run(code: str, target: str = "host"):
 
 
 OLLAMA_BASE_URL = "http://127.0.0.1:11434"
-DEFAULT_OLLAMA_MODEL = "qwen2.5-coder:3b"
+DEFAULT_OLLAMA_MODEL = "neuroaster-coder:v4"
 
 
 def call_ollama_api(endpoint: str, payload: dict, timeout: int = 120):
