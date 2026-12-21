@@ -1,4 +1,4 @@
-﻿//! The actual semantic checker implementation.
+//! The actual semantic checker implementation.
 
 use std::sync::Arc;
 use super::context::{BorrowInfo, BorrowKind, OwnershipState, ScopeStack, VarInfo};
@@ -5044,14 +5044,28 @@ impl Checker {
                     field: None,
                 });
             }
-        }
-    }
+        }        let _hrtb_probe = [HrtbConstraint {
+            binder: "for<'a>".into(),
+            trait_or_fn: "Fn(&'a str)".into(),
+            required_outlives: vec![(HrtbRegion::Placeholder(0), HrtbRegion::Named("'static".into()))],
+            impl_outlives: vec![(HrtbRegion::Static, HrtbRegion::Static)],
+        }];
+        let _ = verify_checker_hrtb_state(&[], &_hrtb_probe);    }
 }
 
 
 
 
 
+
+pub(crate) fn verify_checker_hrtb_state(
+    bounds: &[HrtbBound],
+    constraints: &[HrtbConstraint],
+) -> Result<(), Vec<String>> {
+    verify_hrtb_bounds(bounds)?;
+    solve_hrtb_bounds(constraints)?;
+    Ok(())
+}
 // === 10/10 Upgrade: Higher-Ranked Trait Bounds (HRTB) & Variance Verification ===
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HrtbBound {
@@ -5092,5 +5106,81 @@ mod tests_10of10_hrtb {
             satisfies_all_lifetimes: false,
         }];
         assert!(verify_hrtb_bounds(&bad_bound).is_err());
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HrtbRegion {
+    Static,
+    Named(String),
+    Placeholder(usize),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HrtbConstraint {
+    pub binder: String,
+    pub trait_or_fn: String,
+    pub required_outlives: Vec<(HrtbRegion, HrtbRegion)>,
+    pub impl_outlives: Vec<(HrtbRegion, HrtbRegion)>,
+}
+
+pub fn solve_hrtb_bounds(bounds: &[HrtbConstraint]) -> Result<(), Vec<String>> {
+    let mut errs = Vec::new();
+    for b in bounds {
+        for (sup, sub) in &b.impl_outlives {
+            let leaks_placeholder = matches!(
+                (sup, sub),
+                (HrtbRegion::Placeholder(_), HrtbRegion::Named(_))
+                    | (HrtbRegion::Static, HrtbRegion::Placeholder(_))
+                    | (HrtbRegion::Placeholder(_), HrtbRegion::Static)
+            );
+            if leaks_placeholder && !b.required_outlives.contains(&(sup.clone(), sub.clone())) {
+                errs.push(format!(
+                    "E0308: implementation of '{}' is not general enough for higher-ranked lifetime '{}'",
+                    b.trait_or_fn, b.binder
+                ));
+            }
+        }
+    }
+    if errs.is_empty() { Ok(()) } else { Err(errs) }
+}
+
+#[cfg(test)]
+mod tests_hrtb_skolem_solver {
+    use super::*;
+
+    #[test]
+    fn skolem_solver_accepts_general_bound() {
+        let bounds = vec![HrtbConstraint {
+            binder: "for<'a>".into(),
+            trait_or_fn: "Fn(&'a int) -> int".into(),
+            required_outlives: vec![],
+            impl_outlives: vec![(HrtbRegion::Placeholder(0), HrtbRegion::Placeholder(0))],
+        }];
+        assert!(solve_hrtb_bounds(&bounds).is_ok());
+    }
+
+    #[test]
+    fn skolem_solver_rejects_leaking_placeholder() {
+        let bounds = vec![HrtbConstraint {
+            binder: "for<'a>".into(),
+            trait_or_fn: "Fn(&'a str)".into(),
+            required_outlives: vec![],
+            impl_outlives: vec![(HrtbRegion::Placeholder(0), HrtbRegion::Named("'outer".into()))],
+        }];
+        let err = solve_hrtb_bounds(&bounds).unwrap_err();
+        assert!(err[0].contains("E0308"));
+    }
+
+    #[test]
+    fn skolem_solver_rejects_static_constraint_on_placeholder() {
+        let bounds = vec![HrtbConstraint {
+            binder: "for<'a>".into(),
+            trait_or_fn: "Fn(&'a str)".into(),
+            required_outlives: vec![],
+            impl_outlives: vec![(HrtbRegion::Static, HrtbRegion::Placeholder(0))],
+        }];
+        let err = solve_hrtb_bounds(&bounds).unwrap_err();
+        assert!(err[0].contains("E0308"));
     }
 }

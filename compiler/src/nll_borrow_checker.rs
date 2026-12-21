@@ -328,6 +328,21 @@ impl ControlFlowGraph {
         entry_m
     }
 
+    pub fn check_borrows_with_pins(&self, pinned_places: &[Place]) -> Result<(), String> {
+        for bb in &self.blocks {
+            for stmt in &bb.statements {
+                if let Statement::Move(place) = stmt {
+                    if pinned_places.iter().any(|p| p.overlaps(place)) {
+                        return Err(format!(
+                            "[Pin Error] Block #{}: E0710: cannot move out of pinned value '{:?}'",
+                            bb.id, place
+                        ));
+                    }
+                }
+            }
+        }
+        self.check_borrows()
+    }
     pub fn check_borrows(&self) -> Result<(), String> {
         let (live_in, live_out) = self.compute_liveness();
         let block_entry_loans = self.propagate_loans_across_blocks(&live_in, &live_out);
@@ -538,7 +553,7 @@ pub struct Region(pub String);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OutlivesConstraint {
-    /// `sup` অঞ্চলটি অন্তত `sub` অঞ্চলের সমান দীর্ঘজীবী হতে হবে (`'sup: 'sub`)
+    /// যাচাই করে `sup` অঞ্চলটি `sub` অঞ্চলকে কভার করতে পারে কি না (`'sup: 'sub`)
     pub sup: Region,
     pub sub: Region,
     pub reason: String,
@@ -604,7 +619,7 @@ impl LifetimeContext {
         false
     }
 
-    /// স্ট্রাক্ট ফিল্ডে রেফারেন্স থাকলে স্ট্রাক্ট ডিক্লারেশনে সেই লাইফটাইম প্যারামিটার ঘোষিত আছে কি না যাচাই
+    /// à¦¸à§à¦Ÿà§à¦°à¦¾à¦•à§à¦Ÿ à¦«à¦¿à¦²à§à¦¡à§‡ à¦°à§‡à¦«à¦¾à¦°à§‡à¦¨à§à¦¸ à¦¥à¦¾à¦•à¦²à§‡ à¦¸à§à¦Ÿà§à¦°à¦¾à¦•à§à¦Ÿ à¦¡à¦¿à¦•à§à¦²à¦¾à¦°à§‡à¦¶à¦¨à§‡ à¦¸à§‡à¦‡ à¦²à¦¾à¦‡à¦«à¦Ÿà¦¾à¦‡à¦® à¦ªà§à¦¯à¦¾à¦°à¦¾à¦®à¦¿à¦Ÿà¦¾à¦° à¦˜à§‹à¦·à¦¿à¦¤ à¦†à¦›à§‡ à¦•à¦¿ à¦¨à¦¾ à¦¯à¦¾à¦šà¦¾à¦‡
     pub fn validate_struct_lifetimes(
         struct_name: &str,
         declared_lifetimes: &[String],
@@ -775,5 +790,31 @@ mod tests_10of10_pin {
             is_moved: true,
         }];
         assert!(verify_pin_move_guards(&cases).is_err());
+    }
+}
+
+#[cfg(test)]
+mod cfg_pin_guard_tests {
+    use super::*;
+
+    #[test]
+    fn check_borrows_with_pins_blocks_root_and_field_moves() {
+        let mut cfg = ControlFlowGraph::new();
+        let bb0 = cfg.add_block(
+            vec![Statement::Move(Place::from_path("holder.field"))],
+            Terminator::Return,
+        );
+        let _ = bb0;
+
+        let pinned_root = vec![Place::from_var("holder")];
+        let err = cfg.check_borrows_with_pins(&pinned_root).unwrap_err();
+        assert!(err.contains("E0710"), "expected E0710, got: {err}");
+
+        let mut cfg_ok = ControlFlowGraph::new();
+        let _ = cfg_ok.add_block(
+            vec![Statement::Move(Place::from_var("other"))],
+            Terminator::Return,
+        );
+        assert!(cfg_ok.check_borrows_with_pins(&pinned_root).is_ok());
     }
 }
