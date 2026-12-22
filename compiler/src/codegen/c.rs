@@ -2140,9 +2140,24 @@ static void* aster_cnn_conv2d(int in_c, int out_c, int k) {
 }
 
 /* Executes real NCHW 2D convolution (stride=1, padding=k/2) */
-static void* aster_cnn_conv2d_forward(void* conv_ptr, void* x_ptr, int in_h, int in_w) {
-    float* layer = (float*)conv_ptr;
-    float* x = (float*)x_ptr;
+#ifndef ASTER_SIMD_HINTS_DEFINED
+#define ASTER_SIMD_HINTS_DEFINED
+#if defined(__GNUC__) || defined(__clang__)
+  #define ASTER_RESTRICT __restrict__
+  #define ASTER_ASSUME_ALIGNED(ptr, n) ((ptr) = __builtin_assume_aligned((ptr), (n)))
+#elif defined(_MSC_VER)
+  #define ASTER_RESTRICT __restrict
+  #define ASTER_ASSUME_ALIGNED(ptr, n) ((void)(n))
+#else
+  #define ASTER_RESTRICT
+  #define ASTER_ASSUME_ALIGNED(ptr, n) ((void)(n))
+#endif
+#endif
+static void* aster_cnn_conv2d_forward(void* ASTER_RESTRICT conv_ptr, void* ASTER_RESTRICT x_ptr, int in_h, int in_w) {
+    float* ASTER_RESTRICT layer = (float*)conv_ptr;
+    float* ASTER_RESTRICT x = (float*)x_ptr;
+    ASTER_ASSUME_ALIGNED(layer, 16);
+    ASTER_ASSUME_ALIGNED(x, 16);
     int ic = layer ? (int)layer[0] : 1;
     int oc = layer ? (int)layer[1] : 1;
     int ks = layer ? (int)layer[2] : 3;
