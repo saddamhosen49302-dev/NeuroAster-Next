@@ -1,6 +1,6 @@
-const ONNX_BLOB_MARKER: &str = "/*__ASTER_EMBEDDED_ONNX_BLOBS_HERE__*/\n";
-
 //! The C emitter.
+
+const ONNX_BLOB_MARKER: &str = "/*__ASTER_EMBEDDED_ONNX_BLOBS_HERE__*/\n";
 
 use crate::ast::{Pattern,
     BinOp, Block, Expr, ExprKind, File, FnSig, ItemKind, Lit, Stmt, StmtKind, StructDef, Ty, TyKind, UnOp,
