@@ -158,7 +158,7 @@ pub struct DocumentState {
 
 pub struct AsterBackend {
     pub client: Client,
-    pub documents: DashMap<Url, DocumentState>,
+    pub documents: std::sync::Arc<dashmap::DashMap<Url, DocumentState>>,
     pub active_board: DashMap<String, String>,
     pub diagnostic_tasks: tokio::sync::Mutex<std::collections::HashMap<Url, tokio::task::JoinHandle<()>>>,
 }
@@ -244,14 +244,7 @@ impl LanguageServer for AsterBackend {
                         let diag_uri = uri.clone();
             let diag_text = change.text.clone();
             let diag_client = self.client.clone();
-            let diag_docs = {
-                let map = std::sync::Arc::new(dashmap::DashMap::<Url, DocumentState>::new());
-                for item in self.documents.iter() {
-                    let state: DocumentState = item.value().clone();
-                    map.insert(item.key().clone(), state);
-                }
-                map
-            };
+            let diag_docs = std::sync::Arc::clone(&self.documents);
             let diag_board = self
                 .active_board
                 .get("target")

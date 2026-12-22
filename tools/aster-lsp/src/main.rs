@@ -9,7 +9,7 @@ async fn main() {
 
     let (service, socket) = LspService::new(|client| AsterBackend {
         client,
-        documents: DashMap::new(),
+        documents: std::sync::Arc::new(DashMap::new()),
         active_board: DashMap::new(),
         diagnostic_tasks: tokio::sync::Mutex::new(std::collections::HashMap::new()),
     });
