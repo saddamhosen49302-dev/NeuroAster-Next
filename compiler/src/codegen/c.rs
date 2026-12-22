@@ -1,3 +1,5 @@
+const ONNX_BLOB_MARKER: &str = "/*__ASTER_EMBEDDED_ONNX_BLOBS_HERE__*/\n";
+
 //! The C emitter.
 
 use crate::ast::{Pattern,
@@ -2156,8 +2158,8 @@ static void* aster_cnn_conv2d(int in_c, int out_c, int k) {
 static void* aster_cnn_conv2d_forward(void* ASTER_RESTRICT conv_ptr, void* ASTER_RESTRICT x_ptr, int in_h, int in_w) {
     float* ASTER_RESTRICT layer = (float*)conv_ptr;
     float* ASTER_RESTRICT x = (float*)x_ptr;
-    ASTER_ASSUME_ALIGNED(layer, 16);
-    ASTER_ASSUME_ALIGNED(x, 16);
+    if (layer) ASTER_ASSUME_ALIGNED(layer, 16);
+    if (x) ASTER_ASSUME_ALIGNED(x, 16);
     int ic = layer ? (int)layer[0] : 1;
     int oc = layer ? (int)layer[1] : 1;
     int ks = layer ? (int)layer[2] : 3;
