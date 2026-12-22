@@ -150,6 +150,7 @@ fn ident_at_offset(text: &str, offset: usize) -> Option<&str> {
         None
     }
 }
+#[derive(Clone)]
 pub struct DocumentState {
     pub text: String,
     pub version: i32,
@@ -243,6 +244,14 @@ impl LanguageServer for AsterBackend {
                         let diag_uri = uri.clone();
             let diag_text = change.text.clone();
             let diag_client = self.client.clone();
+            let diag_docs = {
+                let map = std::sync::Arc::new(dashmap::DashMap::<Url, DocumentState>::new());
+                for item in self.documents.iter() {
+                    let state: DocumentState = item.value().clone();
+                    map.insert(item.key().clone(), state);
+                }
+                map
+            };
             let diag_board = self
                 .active_board
                 .get("target")
@@ -254,7 +263,7 @@ impl LanguageServer for AsterBackend {
             }
             let handle = tokio::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-                publish_diagnostics_for_document(diag_client, diag_board, diag_uri, diag_text, version).await;
+                publish_diagnostics_for_document(diag_client, diag_docs, diag_board, diag_uri, diag_text, version).await;
             });
             tasks.insert(uri, handle);
         }
@@ -425,6 +434,7 @@ impl LanguageServer for AsterBackend {
 
 async fn publish_diagnostics_for_document(
     client: Client,
+    documents: std::sync::Arc<dashmap::DashMap<Url, DocumentState>>,
     board: String,
     uri: Url,
     source: String,
@@ -452,8 +462,20 @@ async fn publish_diagnostics_for_document(
                     .lines()
                     .find(|l| !l.trim().is_empty())
                     .unwrap_or("Aster compilation error");
+                let mut line_num: u32 = 0;
+                let mut col_num: u32 = 0;
+                for part in first_err.split(':') {
+                    if let Ok(n) = part.trim().parse::<u32>() {
+                        if line_num == 0 && n > 0 {
+                            line_num = n.saturating_sub(1);
+                        } else if col_num == 0 && n > 0 {
+                            col_num = n.saturating_sub(1);
+                            break;
+                        }
+                    }
+                }
                 diagnostics.push(Diagnostic {
-                    range: Range::new(Position::new(0, 0), Position::new(0, 1)),
+                    range: Range::new(Position::new(line_num, col_num), Position::new(line_num, col_num.saturating_add(1))),
                     severity: Some(DiagnosticSeverity::ERROR),
                     source: Some("asterc".into()),
                     message: first_err.to_string(),
@@ -461,10 +483,18 @@ async fn publish_diagnostics_for_document(
                 });
             }
         }
+        let _ = std::fs::remove_file(&temp_file);
+    }
+    let _ = version;
+    if let Some(current) = documents.get(&uri) {
+        if current.version != version {
+            return;
+        }
+    } else {
+        return;
     }
     client.publish_diagnostics(uri, diagnostics, Some(version)).await;
 }
-
 impl AsterBackend {
     async fn analyze_and_publish(&self, uri: Url, source: &str, version: i32) {
         let mut diagnostics = Vec::new();
