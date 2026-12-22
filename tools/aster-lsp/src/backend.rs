@@ -159,6 +159,7 @@ pub struct AsterBackend {
     pub client: Client,
     pub documents: DashMap<Url, DocumentState>,
     pub active_board: DashMap<String, String>,
+    pub diagnostic_tasks: tokio::sync::Mutex<std::collections::HashMap<Url, tokio::task::JoinHandle<()>>>,
 }
 
 #[tower_lsp::async_trait]
@@ -239,7 +240,23 @@ impl LanguageServer for AsterBackend {
                     version,
                 },
             );
-            self.analyze_and_publish(uri, &change.text, version).await;
+                        let diag_uri = uri.clone();
+            let diag_text = change.text.clone();
+            let diag_client = self.client.clone();
+            let diag_board = self
+                .active_board
+                .get("target")
+                .map(|b| b.clone())
+                .unwrap_or_else(|| "native".to_string());
+            let mut tasks = self.diagnostic_tasks.lock().await;
+            if let Some(prev) = tasks.remove(&diag_uri) {
+                prev.abort();
+            }
+            let handle = tokio::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                publish_diagnostics_for_document(diag_client, diag_board, diag_uri, diag_text, version).await;
+            });
+            tasks.insert(uri, handle);
         }
     }
 
@@ -404,6 +421,48 @@ impl LanguageServer for AsterBackend {
     async fn shutdown(&self) -> Result<()> {
         Ok(())
     }
+}
+
+async fn publish_diagnostics_for_document(
+    client: Client,
+    board: String,
+    uri: Url,
+    source: String,
+    version: i32,
+) {
+    let _ = board;
+    let mut diagnostics = Vec::new();
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    std::hash::Hash::hash(&uri, &mut hasher);
+    let temp_file = std::env::temp_dir().join(format!("aster_lsp_{:x}.aster", std::hash::Hasher::finish(&hasher)));
+    if std::fs::write(&temp_file, &source).is_ok() {
+        let asterc_bin = if std::path::Path::new("target/release/asterc.exe").exists() {
+            "target/release/asterc.exe"
+        } else {
+            "asterc"
+        };
+        if let Ok(output) = std::process::Command::new(asterc_bin)
+            .arg(&temp_file)
+            .arg("--check")
+            .output()
+        {
+            if !output.status.success() {
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                let first_err = stderr
+                    .lines()
+                    .find(|l| !l.trim().is_empty())
+                    .unwrap_or("Aster compilation error");
+                diagnostics.push(Diagnostic {
+                    range: Range::new(Position::new(0, 0), Position::new(0, 1)),
+                    severity: Some(DiagnosticSeverity::ERROR),
+                    source: Some("asterc".into()),
+                    message: first_err.to_string(),
+                    ..Default::default()
+                });
+            }
+        }
+    }
+    client.publish_diagnostics(uri, diagnostics, Some(version)).await;
 }
 
 impl AsterBackend {
