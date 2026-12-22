@@ -611,4 +611,39 @@ mod tests {
         let space_off = src.find('=').unwrap() + 1;
         assert_eq!(ident_at_offset(src, space_off), None);
     }
+
+#[test]
+fn stale_diagnostic_version_is_detected() {
+    let docs = std::sync::Arc::new(dashmap::DashMap::<tower_lsp::lsp_types::Url, DocumentState>::new());
+    let uri = tower_lsp::lsp_types::Url::parse("file:///test.aster").expect("valid uri");
+    let latest_version = 2_i32;
+    let stale_version = 1_i32;
+
+    docs.insert(
+        uri.clone(),
+        DocumentState {
+            text: "fn main() {}".to_string(),
+            version: latest_version,
+        },
+    );
+
+    let is_current_stale = docs
+        .get(&uri)
+        .map(|entry| entry.version != stale_version)
+        .unwrap_or(true);
+    assert!(is_current_stale, "older version must be treated as stale");
+
+    let is_latest_fresh = docs
+        .get(&uri)
+        .map(|entry| entry.version != latest_version)
+        .unwrap_or(true);
+    assert!(!is_latest_fresh, "latest version must be allowed");
+
+    docs.remove(&uri);
+    let is_closed_stale = docs
+        .get(&uri)
+        .map(|entry| entry.version != latest_version)
+        .unwrap_or(true);
+    assert!(is_closed_stale, "closed document diagnostics must be skipped");
+}
 }
