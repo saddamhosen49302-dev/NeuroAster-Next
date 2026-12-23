@@ -1,4 +1,4 @@
-﻿# Getting Started with NeuroAster-Next (`aster`)
+# Getting Started with NeuroAster-Next (`aster`)
 
 NeuroAster-Next (`aster`) is a **Neuromorphic Chip & Cross-Platform Software Co-Design Language** built in Rust and C.
 
@@ -42,4 +42,4 @@ Invoke-RestMethod -Uri "[http://127.0.0.1:7878/api/search?q=snn&backend=verilog&
 - [Language Reference](./language-reference.md)
 - [RTL (Verilog) Backend Audit Report](./RTL_BACKEND_REPORT.md)
 - [Stdlib & 53 Boards (English)](./STDLIB_AND_53_BOARDS.md) | [বাংলা](./STDLIB_AND_53_BOARDS.bn.md)
-- [Documentation Index](./README.md)
+- [Documentation Index](../README.md)
