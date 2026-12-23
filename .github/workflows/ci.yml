@@ -1,9 +1,11 @@
-﻿name: CI
+name: CI
+
 on:
   push:
     branches: [ master, main ]
   pull_request:
     branches: [ master, main ]
+
 jobs:
   test:
     strategy:
@@ -13,26 +15,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-  - name: Build stdlib archives (Linux)
-    if: runner.os == 'Linux'
-    shell: bash
-    run: |
-      gcc -O2 -c stdlib/aster_ext.c -o /tmp/aster_ext.o
-      ar rcs stdlib/libaster_ext.a /tmp/aster_ext.o
-      gcc -O2 -c stdlib/aster_mem.c -o /tmp/aster_mem.o
-      ar rcs stdlib/libaster_mem.a /tmp/aster_mem.o
-
-  - name: Build stdlib archives (Windows)
-    if: runner.os == 'Windows'
-    shell: pwsh
-    run: |
-      if (Get-Command gcc -ErrorAction SilentlyContinue) {
-        gcc -O2 -c stdlib/aster_ext.c -o "C:\Users\hp\AppData\Local\Temp\aster_ext.o"
-        ar rcs stdlib\libaster_ext.a "C:\Users\hp\AppData\Local\Temp\aster_ext.o"
-        gcc -O2 -c stdlib/aster_mem.c -o "C:\Users\hp\AppData\Local\Temp\aster_mem.o"
-        ar rcs stdlib\libaster_mem.a "C:\Users\hp\AppData\Local\Temp\aster_mem.o"
-      }
-
+      - name: Build stdlib archives (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          gcc -O2 -c stdlib/aster_ext.c -o /tmp/aster_ext.o
+          ar rcs stdlib/libaster_ext.a /tmp/aster_ext.o
+          gcc -O2 -c stdlib/aster_mem.c -o /tmp/aster_mem.o
+          ar rcs stdlib/libaster_mem.a /tmp/aster_mem.o
+      - name: Build stdlib archives (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (Get-Command gcc -ErrorAction SilentlyContinue) {
+            gcc -O2 -c stdlib/aster_ext.c -o "$env:TEMP\aster_ext.o"
+            ar rcs stdlib\libaster_ext.a "$env:TEMP\aster_ext.o"
+            gcc -O2 -c stdlib/aster_mem.c -o "$env:TEMP\aster_mem.o"
+            ar rcs stdlib\libaster_mem.a "$env:TEMP\aster_mem.o"
+          }
       - name: Build (release)
         run: cargo build --release
       - name: Test (release)
