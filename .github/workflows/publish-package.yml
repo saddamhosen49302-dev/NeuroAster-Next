@@ -1,4 +1,4 @@
-﻿name: Publish Package to GHCR
+name: Publish Package to GHCR
 
 on:
   workflow_dispatch:
@@ -26,6 +26,7 @@ jobs:
 
       - name: Build and push package image
         run: |
+          set -euo pipefail
           cat << 'EOF' > Dockerfile.pkg
           FROM alpine:3.20
           LABEL org.opencontainers.image.source="https://github.com/saddamhosen49302-dev/NeuroAster-Next"
@@ -34,7 +35,13 @@ jobs:
           COPY README.md README.bn.md* ./
           CMD ["sh", "-c", "ls -la /neuroaster && cat README.md | head -n 20"]
           EOF
-          TAG="${GITHUB_REF_NAME:-latest}"
-          docker build -f Dockerfile.pkg -t ghcr.io/saddamhosen49302-dev/neuroaster-next:${TAG} -t ghcr.io/saddamhosen49302-dev/neuroaster-next:latest .
-          docker push ghcr.io/saddamhosen49302-dev/neuroaster-next:${TAG}
-          docker push ghcr.io/saddamhosen49302-dev/neuroaster-next:latest
+
+          RAW_TAG="${GITHUB_REF_NAME:-latest}"
+          SAFE_TAG="$(echo "$RAW_TAG" | tr '[:upper:]' '[:lower:]')"
+          IMAGE_BASE="ghcr.io/saddamhosen49302-dev/neuroaster-next"
+
+          docker build -f Dockerfile.pkg -t "${IMAGE_BASE}:${SAFE_TAG}" -t "${IMAGE_BASE}:latest" .
+          docker push "${IMAGE_BASE}:${SAFE_TAG}"
+          if [ "$SAFE_TAG" != "latest" ]; then
+            docker push "${IMAGE_BASE}:latest"
+          fi
