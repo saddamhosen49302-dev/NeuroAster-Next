@@ -1,0 +1,40 @@
+﻿name: Publish Package to GHCR
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push package image
+        run: |
+          cat << 'EOF' > Dockerfile.pkg
+          FROM alpine:3.20
+          LABEL org.opencontainers.image.source="https://github.com/saddamhosen49302-dev/NeuroAster-Next"
+          LABEL org.opencontainers.image.description="NeuroAster-Next (Aster) toolchain and documentation snapshot"
+          WORKDIR /neuroaster
+          COPY README.md README.bn.md* ./
+          CMD ["sh", "-c", "ls -la /neuroaster && cat README.md | head -n 20"]
+          EOF
+          TAG="${GITHUB_REF_NAME:-latest}"
+          docker build -f Dockerfile.pkg -t ghcr.io/saddamhosen49302-dev/neuroaster-next:${TAG} -t ghcr.io/saddamhosen49302-dev/neuroaster-next:latest .
+          docker push ghcr.io/saddamhosen49302-dev/neuroaster-next:${TAG}
+          docker push ghcr.io/saddamhosen49302-dev/neuroaster-next:latest
