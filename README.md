@@ -76,3 +76,8 @@ tools\verify.ps1 examples\cnn_small_aster.ast
 - [STM32F4](./tools/mcu-stm32f4/README.md) | [Intel 8085](./tools/mcu-8085/README.md) | [LLM/RAG](./tools/llm/README.md)
 - [Wrapper Service](./services/wrapper/README.md) | [PLC MATIEC Status](./smoke_tests/plc_generated/README_MATIEC_STATUS.md)
 - [Benchmark D350](./benchmarks/cross_language_d350/README.md) | [Benchmark D300](./benchmarks/diameter_300/README.md) | [Speed Profile](./benchmarks/diameter_350_speed_profile/README.md)
+
+
+## Contributors & Credits
+- **Lead Author:** [@saddamhosen49302-dev](https://github.com/saddamhosen49302-dev)
+- **Collaborator:** Shamim (শামীম)
