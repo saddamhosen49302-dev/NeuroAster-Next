@@ -159,10 +159,12 @@ pub fn build(project_dir: &Path, target: &str) -> Result<PathBuf, String> {
 
     // --- Link via gcc ---
     let (ext_archive, mem_archive) = find_stdlib_archives(&asterc)?;
-    let exe_path = project_dir.join(format!(
-        "{}.exe",
-        manifest.package.name
-    ));
+    let exe_name = if cfg!(windows) {
+        format!("{}.exe", manifest.package.name)
+    } else {
+        manifest.package.name.clone()
+    };
+    let exe_path = project_dir.join(exe_name);
     println!("linking: {} -> {}", display_path(&c_file), display_path(&exe_path));
     // Compiler chain matches asterc's link() (tools/asterc/src/main.rs):
     // zig cc -> clang -> gcc -> cc, with -O3 [-march=native].
