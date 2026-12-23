@@ -610,7 +610,7 @@ impl LlvmEmitter {
                 env_slot, pair_ptr
             )
             .ok();
-            writeln!(self.out, "  {} = load i64, i64* {}", env_slot, env_slot).ok();
+            writeln!(self.out, "  {} = load i64, i64* {}", env_i64, env_slot).ok();
 
             let fn_ptr_ty = Self::llvm_fn_ptr_ty(user_params.len() + 1, ret_ty == "void");
             let fn_ptr = self.tmp();
