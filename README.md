@@ -99,3 +99,9 @@ Run the local web tools on your machine after cloning this repository:
    ``
 2. Double-click or run `run_playground.bat` (or start `aster_server.py` / `aster_registry_web`).
 3. Open `http://127.0.0.1:8765` (IDE/Runner) or `http://127.0.0.1:7878` (Registry UI) in your browser.
+
+## Local Tools Installer (Windows x64)
+
+- **Archive:** `NeuroAster-Local-Setup-x64.zip`
+- **Download:** https://github.com/saddamhosen49302-dev/NeuroAster-Next/releases/download/v1.0.0/NeuroAster-Local-Setup-x64.zip
+- **SHA-256 (ZIP):** `CDAB2AD5F24540BA7C97DDD7C9D6C41F6DB255657942F3135BFB8C1E3B3D485B`
