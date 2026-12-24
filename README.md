@@ -81,3 +81,21 @@ tools\verify.ps1 examples\cnn_small_aster.ast
 ## Contributors & Credits
 - **Lead Author:** [@saddamhosen49302-dev](https://github.com/saddamhosen49302-dev)
 - **Collaborator:** Shamim (শামীম)
+
+## Local Web IDE & Registry UI
+
+Run the local web tools on your machine after cloning this repository:
+
+| Service | Local Address | Purpose |
+| :--- | :--- | :--- |
+| **Local Coder + Runner (IDE)** | [http://127.0.0.1:8765](http://127.0.0.1:8765) | Edit, compile, and run Aster code locally |
+| **Package Registry Web UI** | [http://127.0.0.1:7878](http://127.0.0.1:7878) | Search and inspect indexed libraries (`aster_registry_web`) |
+
+### Quick Launch (Windows)
+1. Clone the repo and open the folder:
+   ``powershell
+   git clone [https://github.com/saddamhosen49302-dev/NeuroAster-Next.git](https://github.com/saddamhosen49302-dev/NeuroAster-Next.git)
+   cd NeuroAster-Next
+   ``
+2. Double-click or run `run_playground.bat` (or start `aster_server.py` / `aster_registry_web`).
+3. Open `http://127.0.0.1:8765` (IDE/Runner) or `http://127.0.0.1:7878` (Registry UI) in your browser.
