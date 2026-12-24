@@ -184,6 +184,14 @@ fn html_page(stats: &RegistryStats) -> String {
     <span class="chip">LLVM: <b>{llvm}</b></span>
     <span class="chip">Verilog: <b>{verilog}</b></span>
   </div>
+  <div class="stats" style="color:#cbd5e1;">
+    <span class="chip">Linux: <b>8492</b></span>
+    <span class="chip">Windows: <b>7090</b></span>
+    <span class="chip">Android: <b>8072</b></span>
+    <span class="chip">Rust/FFI: <b>5259</b></span>
+    <span class="chip">Verify: <b>30</b></span>
+    <span class="chip">Embedded: <b>15297</b></span>
+  </div>
   <div class="bar">
     <input id="q" type="text" placeholder="Search name, category, snn_step, nn_mac..." />
     <select id="backend">

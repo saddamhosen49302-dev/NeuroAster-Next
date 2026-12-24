@@ -1,0 +1,27 @@
+{
+  "targets": {
+    "embedded": 15297,
+    "android": 8072,
+    "linux": 8492,
+    "windows": 7090,
+    "rust_ffi": 5259,
+    "verify": 30
+  },
+  "cats": {
+    "go_microservice": 100010,
+    "libs_extra_20k": 40000,
+    "packages_py_bridge_30k": 30000,
+    "packages_win_lnx_and_stm_20k": 20000,
+    "packages": 10150,
+    "packages_pool_30k": 6750,
+    "packages_avr_3k": 3000,
+    "packages_extra_10k/ai": 2020,
+    "packages_extra_10k/android": 2020,
+    "packages_extra_10k/linux": 2020,
+    "packages_extra_10k/mcu": 2020,
+    "packages_extra_10k/windows": 2020,
+    "stdlib": 3,
+    "win_lnx_stm": 2,
+    "extra_10k": 1
+  }
+}

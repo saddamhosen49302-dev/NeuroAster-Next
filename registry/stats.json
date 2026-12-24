@@ -1,9 +1,9 @@
 {
-  "total_libraries": 120016,
+  "total_libraries": 220016,
   "avr_count": 2,
   "plc_count": 0,
   "wasm_count": 0,
-  "llvm_count": 120006,
+  "llvm_count": 140013,
   "verilog_count": 4,
   "elapsed_ms": 72241
 }
