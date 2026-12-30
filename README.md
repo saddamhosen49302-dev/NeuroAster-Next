@@ -118,3 +118,25 @@ Q7.8 (int16, scale = 256) weights exported from examples/cnn_multi.onnx (readmem
 Re-run verification:
 - .\.venv-train\Scripts\python.exe .\target\verilog_cnn_multi\check_trace_parity.py
 - .\.venv-train\Scripts\python.exe .\target\verilog_cnn_multi\verify_fc.py
+
+#### Additional Verified RTL Modules (	arget/verilog_cnn_multi)
+- **Argmax4 class selector:** rgmax4.v / 	b_argmax4.v
+  - Verified with iverilog/vp (normal, all-negative, and tie-break cases):
+    - [-125, 42, 95, -96] -> PRED_CLASS=2 | MAX_VAL=95
+    - [-50, -20, -30, -10] -> PRED_CLASS=3 | MAX_VAL=-10
+    - [77, 12, 77, -5] -> PRED_CLASS=0 | MAX_VAL=77
+- **FC + Argmax top-level:** c_argmax_top.v / 	b_fc_argmax_top.v
+  - End-to-end 144->4 FC + 1-cycle Argmax verified (FC OUT: [-125, 42, 95, -96], PRED_CLASS=2 | MAX_VAL=95)
+- **Conv + Bias + MaxPool2x2 + LIF chain:** cnn_conv_snn_chain.v (updated with _conv.hex & ch_sel / mac_biased ports)
+  - Verified with 	b_cnn_conv_bias.v & erify_conv_bias.py across 4 output channels (_conv.hex Q7.8 aligned)
+
+#### Additional Verified RTL Modules (	arget/verilog_cnn_multi)
+- **Argmax4 class selector:** rgmax4.v / 	b_argmax4.v
+  - Verified with iverilog/vp (normal, all-negative, and tie-break cases):
+    - [-125, 42, 95, -96] -> PRED_CLASS=2 | MAX_VAL=95
+    - [-50, -20, -30, -10] -> PRED_CLASS=3 | MAX_VAL=-10
+    - [77, 12, 77, -5] -> PRED_CLASS=0 | MAX_VAL=77
+- **FC + Argmax top-level:** c_argmax_top.v / 	b_fc_argmax_top.v
+  - End-to-end 144->4 FC + 1-cycle Argmax verified (FC OUT: [-125, 42, 95, -96], PRED_CLASS=2 | MAX_VAL=95)
+- **Conv + Bias + MaxPool2x2 + LIF chain:** cnn_conv_snn_chain.v (updated with _conv.hex & ch_sel / mac_biased ports)
+  - Verified with 	b_cnn_conv_bias.v & erify_conv_bias.py across 4 output channels (_conv.hex Q7.8 aligned)
