@@ -44,7 +44,7 @@ dependencies = [
 
 [[package]]
 name = "aster_compiler"
-version = "0.1.0-alpha.60"
+version = "0.1.61"
 dependencies = [
  "criterion",
  "serde",
@@ -54,14 +54,14 @@ dependencies = [
 
 [[package]]
 name = "asterc"
-version = "0.1.0-alpha.60"
+version = "0.1.61"
 dependencies = [
  "aster_compiler",
 ]
 
 [[package]]
 name = "asterpkg"
-version = "0.1.0-alpha.60"
+version = "0.1.61"
 dependencies = [
  "aster-bindgen",
  "serde",
