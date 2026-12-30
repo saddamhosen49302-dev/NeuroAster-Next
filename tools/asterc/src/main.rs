@@ -412,6 +412,10 @@ fn run() -> Result<(), String> {
                 .map_err(|d| fmt_diags("C (STM32)", &d, &src, &input.display().to_string()))?;
             let out_path = output.unwrap_or_else(|| input.with_extension("elf"));
             let c_path = out_path.with_extension("stm32.c");
+            let c_src = format!(
+                "#include <stdlib.h>\n#ifndef ASTER_ENV_GET_DEFINED\n#define ASTER_ENV_GET_DEFINED\nstatic inline char* aster_env_get(const char* name) {{ (void)name; char* b = (char*)malloc(1); if (b) b[0] = '\\0'; return b; }}\n#endif\n{}\n",
+                c_src
+            );
             fs::write(&c_path, &c_src)
                 .map_err(|e| format!("cannot write {}: {}", c_path.display(), e))?;
 

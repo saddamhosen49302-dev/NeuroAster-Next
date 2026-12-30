@@ -2883,6 +2883,12 @@ static int64_t aster_tensor_argmax(void* t_ptr) {
             writeln!(self.out, "    return buf;").ok();
             writeln!(self.out, "}}").ok();
             writeln!(self.out, "__attribute__((unused)) static char* aster_env_get(const char* name) {{").ok();
+            writeln!(self.out, "#if defined(__arm__) || defined(__thumb__) || defined(ASTER_NO_ENV)").ok();
+            writeln!(self.out, "    (void)name;").ok();
+            writeln!(self.out, "    char* out = (char*)malloc(1);").ok();
+            writeln!(self.out, "    if (out) out[0] = '\\0';").ok();
+            writeln!(self.out, "    return out;").ok();
+            writeln!(self.out, "#else").ok();
             writeln!(self.out, "    const char* val = name ? getenv(name) : NULL;").ok();
             writeln!(self.out, "    const char* src = val ? val : \"\";").ok();
             writeln!(self.out, "    size_t n = strlen(src);").ok();
@@ -2890,6 +2896,7 @@ static int64_t aster_tensor_argmax(void* t_ptr) {
             writeln!(self.out, "    if (!out) return NULL;").ok();
             writeln!(self.out, "    memcpy(out, src, n + 1);").ok();
             writeln!(self.out, "    return out;").ok();
+            writeln!(self.out, "#endif").ok();
             writeln!(self.out, "}}").ok();
             writeln!(self.out, "typedef long long (*aster_thread_fn_t)(long long);").ok();
             writeln!(self.out, "typedef struct {{ aster_thread_fn_t fn; long long arg; long long ret; }} aster_thread_task_t;").ok();

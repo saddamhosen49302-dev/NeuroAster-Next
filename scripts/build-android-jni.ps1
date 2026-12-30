@@ -1,4 +1,4 @@
-﻿# Build Aster -> Android .so with JNI wrappers
+# Build Aster -> Android .so with JNI wrappers
 # Usage: .\build-android-jni.ps1 -AstFile <path> -JavaPackage <com.example.x> -JavaClass <NativeBridge>
 param(
     [Parameter(Mandatory=$true)] [string]$AstFile,
@@ -10,7 +10,7 @@ $ErrorActionPreference = "Stop"
 $AstFile = (Resolve-Path -LiteralPath $AstFile -EA Stop).Path
 $ndk_root = 'C:\Users\hp\AppData\Local\Android\android-ndk-r25c'
 $clang = "$ndk_root\toolchains\llvm\prebuilt\windows-x86_64\bin\aarch64-linux-android21-clang.cmd"
-$astrc = '.\target\release\asterc.exe'
+$astrc = "$PSScriptRoot\..\target\release\asterc.exe"
 
 if (-not (Test-Path $clang)) { Write-Error "NDK clang missing: $clang"; exit 1 }
 
