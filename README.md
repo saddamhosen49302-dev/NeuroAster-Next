@@ -105,3 +105,16 @@ Run the local web tools on your machine after cloning this repository:
 - **Archive:** `NeuroAster-Local-Setup-x64.zip`
 - **Download:** https://github.com/saddamhosen49302-dev/NeuroAster-Next/releases/download/v1.0.0/NeuroAster-Local-Setup-x64.zip
 - **SHA-256 (ZIP):** `CDAB2AD5F24540BA7C97DDD7C9D6C41F6DB255657942F3135BFB8C1E3B3D485B`
+### Verified Verilog CNN/SNN RTL Pipeline (target/verilog_cnn_multi)
+
+Q7.8 (int16, scale = 256) weights exported from examples/cnn_multi.onnx (readmemh format) and verified bit-exact against Python fixed-point references via iverilog/vvp:
+
+- **Exported ROM files:** w_conv.hex (108 entries), b_conv.hex (4 entries), w_fc.hex (576 entries, (144, 4)), b_fc.hex (4 entries)
+- **Conv + MaxPool2x2 + LIF SNN chain:** cnn_conv_snn_chain.v / tb_cnn_conv_snn_chain_trace.v
+  - Verified with check_trace_parity.py: **16/16 windows matched (MAE=0.00 | MAX_DIFF=0)**
+- **144->4 Fully Connected layer:** fc_144x4.v / tb_fc_144x4.v
+  - Verified with verify_fc.py: RTL == REF == [-125, 42, 95, -96] (**DIFF=[0, 0, 0, 0] | MAX_DIFF=0, PASS (bit-exact)**)
+
+Re-run verification:
+- .\.venv-train\Scripts\python.exe .\target\verilog_cnn_multi\check_trace_parity.py
+- .\.venv-train\Scripts\python.exe .\target\verilog_cnn_multi\verify_fc.py
