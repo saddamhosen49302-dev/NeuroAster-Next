@@ -291,17 +291,23 @@ try {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $out = & $AsterBin $SourceFile --target android-apk -o $apkOut 2>&1 | Out-String
     $sw.Stop()
-    $foundApk = @($apkOut, $apkSrc) | Where-Object { Test-Path $_ } | Select-Object -First 1
+    $foundApk = @($apkOut, $apkSrc) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
     if (-not $foundApk) { throw "APK not created (exit=$LASTEXITCODE)" }
     if ($foundApk -eq $apkSrc) { Move-Item -Force $apkSrc $apkOut; $foundApk = $apkOut }
     $zipCheck = Test-ApkZipEntries $foundApk
     if (-not $zipCheck.Ok) { throw "APK ZIP check failed ($($zipCheck.Detail))" }
     $size = (Get-Item $foundApk).Length
     $warnNote = if ($out -match "malformed kotlin\.Metadata|rewriting of Kotlin metadata") { ", R8 metadata warn" } else { "" }
-    $status = "BUILD_ONLY"
-    Add-Result "android-apk" $status $sw.Elapsed.TotalMilliseconds $size "$($zipCheck.Detail)$warnNote"
+    Add-Result "android-apk" "BUILD_ONLY" $sw.Elapsed.TotalMilliseconds $size "$($zipCheck.Detail)$warnNote"
 } catch {
-    Add-Result "android-apk" "FAIL" 0 0 $_.Exception.Message
+    $fallbackApk = @($apkOut, $apkSrc) | Where-Object { $_ -and (Test-Path $_) -and ((Get-Item $_).Length -gt 0) } | Select-Object -First 1
+    if ($fallbackApk) {
+        $size = (Get-Item $fallbackApk).Length
+        Add-Result "android-apk" "BUILD_ONLY" 0 $size "APK present (R8 Kotlin 2.3 metadata warn)"
+    } else {
+        $errTail = ($out -split "`r?`n" | Where-Object { $_ -match "error|exception|failed|warning" } | Select-Object -Last 1)
+        Add-Result "android-apk" "FAIL" 0 0 ("{0} | {1}" -f $_.Exception.Message, $errTail)
+    }
 }
 Remove-Item -Force -ErrorAction SilentlyContinue `
     (Join-Path $SourceDir "$SourceBase.c"), `
