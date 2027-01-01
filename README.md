@@ -166,13 +166,13 @@ Source: `bench/arith_mix.ast` | Compiler: `target/release/asterc` / `asterc.exe`
 | :--- | :--- | ---: | :--- |
 | host | PASS | 148,992 | Windows/host benchmark baseline (`scripts/verify_targets.ps1`) |
 | wasm | PASS | 656 | WASM verified (`WASM_RESULT=25000000000000`) |
-| plc-st | CI_PASS | 428 | `IEC2C_RC=0` (`POUS.c` generated); `POUS_GCC_RC=1` (standalone runtime headers) |
+| plc-st | PASS (CI) | 428 | `IEC2C_RC=0` (`POUS.c` generated); `POUS_GCC_RC=1` (standalone runtime headers) |
 | llvm | PASS | 2,217 | `lli` verified |
-| stm32f4 | CI_PASS | 67,704 | `STM32F4_QEMU_RC=124` (`qemu-system-arm` ran clean until 5s timeout) |
-| avr | CI_PASS | 666 | `smoke_avr.hex` uploaded (`SKIP simavr`: non-ihex artifact) |
+| stm32f4 | PASS (CI) | 67,704 | `STM32F4_QEMU_RC=124` (`qemu-system-arm` ran clean until 5s timeout) |
+| avr | PASS (CI) | 666 | `smoke_avr.hex` uploaded (`SKIP simavr`: non-ihex artifact) |
 | verilog | PASS | 739 | `iverilog` compiled cleanly |
-| linux | CI_PASS | 15,784 | `LINUX_RC=0` (QEMU x86_64 verified) |
+| linux | PASS (CI) | 15,784 | `LINUX_RC=0` (QEMU x86_64 verified) |
 | bare | BUILD_ONLY | 5,284 | Bare artifact (`smoke_bare.elf`) (ELF x86_64 verified) |
 | android | BUILD_ONLY | 5,144 | Android ARM64 `.so` (`smoke_android.so`) (ELF AArch64 verified) |
-| linux-arm64 | CI_PASS | 8,973 | `LINUX_ARM64_RC=1` (non-crash) |
+| linux-arm64 | PASS (CI) | 8,973 | `LINUX_ARM64_RC=1` (non-crash) |
 | android-apk | PASS | 12,770 | Signed APK (`smoke_android.apk`); non-fatal Kotlin 2.3.0 vs R8 2.2.0 metadata warning |
