@@ -175,4 +175,4 @@ Source: `bench/arith_mix.ast` | Compiler: `target/release/asterc` / `asterc.exe`
 | bare | BUILD_ONLY | 5,284 | Bare artifact (`smoke_bare.elf`) (ELF x86_64 verified) |
 | android | BUILD_ONLY | 5,144 | Android ARM64 `.so` (`smoke_android.so`) (ELF AArch64 verified) |
 | linux-arm64 | CI_PASS | 8,973 | `LINUX_ARM64_RC=1` (non-crash) |
-| android-apk | PENDING_REVERIFY | 0 | Previous Kotlin metadata rewrite warning; re-run APK gate to confirm |
+| android-apk | PASS | 12,770 | Signed APK (`smoke_android.apk`); non-fatal Kotlin 2.3.0 vs R8 2.2.0 metadata warning |
