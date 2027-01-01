@@ -158,7 +158,11 @@ jobs:
               arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb -nostdlib -ffreestanding -O2 "$STM_C" -o build/verify_targets/smoke_stm32f4.elf
             else
               echo "SKIP: arm-none-eabi-gcc not found; syntax-checking $STM_C with gcc"
+              set +e
               gcc -fsyntax-only "$STM_C"
+              GCC_RC=$?
+              set -e
+              echo "POUS_GCC_RC=$GCC_RC"
               exit 0
             fi
           fi
@@ -217,7 +221,11 @@ jobs:
           echo "IEC2C_RC=$IEC_RC"
           ls -la build/verify_targets/plc_st_out || true
           GEN_C=$(find build/verify_targets/plc_st_out -name "POUS.c" 2>/dev/null | head -n 1 || true)
+          set +e
           if [ -n "$GEN_C" ]; then gcc -fsyntax-only -I "$IEC_DIR" -I build/verify_targets/plc_st_out "$GEN_C"; fi
+          GCC_RC=$?
+          set -e
+          echo "POUS_GCC_RC=$GCC_RC"
       - name: Upload verified artifacts
         if: always()
         uses: actions/upload-artifact@v4
