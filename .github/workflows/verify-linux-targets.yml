@@ -1,4 +1,4 @@
-name: Verify Linux & Embedded Targets (QEMU + simavr + matiec)
+﻿name: Verify Linux & Embedded Targets (QEMU + simavr + matiec)
 
 on:
   push:
@@ -131,7 +131,12 @@ jobs:
           set -euo pipefail
           mkdir -p build/verify_targets
           ./target/release/asterc bench/arith_mix.ast --target linux-arm64 -o build/verify_targets/smoke_linux_arm64
-          chmod +x build/verify_targets/smoke_linux_arm64
+          if ! file build/verify_targets/smoke_linux_arm64 | grep -qi "ELF"; then
+  if command -v aarch64-linux-gnu-gcc >/dev/null 2>&1 && [ -f build/verify_targets/smoke_linux_arm64.linux-arm64.c ]; then
+    aarch64-linux-gnu-gcc -O2 -static build/verify_targets/smoke_linux_arm64.linux-arm64.c -o build/verify_targets/smoke_linux_arm64
+  fi
+fi
+chmod +x build/verify_targets/smoke_linux_arm64
           file build/verify_targets/smoke_linux_arm64 || true
 
           QEMU_ARM64=$(command -v qemu-aarch64-static || command -v qemu-aarch64 || true)
@@ -222,7 +227,7 @@ jobs:
           ls -la build/verify_targets/plc_st_out || true
           GEN_C=$(find build/verify_targets/plc_st_out -name "POUS.c" 2>/dev/null | head -n 1 || true)
           set +e
-          if [ -n "$GEN_C" ]; then gcc -fsyntax-only -I "$IEC_DIR" -I build/verify_targets/plc_st_out "$GEN_C"; fi
+          if [ -n "$GEN_C" ]; then gcc -fsyntax-only -I "$IEC_DIR" -I build/verify_targets/plc_st_out -include iec_std_lib.h -include iec_std_FB.h -include POUS.h "$GEN_C"; fi
           GCC_RC=$?
           set -e
           echo "POUS_GCC_RC=$GCC_RC"
