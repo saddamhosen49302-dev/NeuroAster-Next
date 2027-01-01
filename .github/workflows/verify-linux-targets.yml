@@ -203,24 +203,21 @@ jobs:
           grep -q "PROGRAM" build/verify_targets/smoke_plc.st
           grep -q "END_PROGRAM" build/verify_targets/smoke_plc.st
           IEC_DIR="/usr/local/lib/matiec/C"
-          sudo mkdir -p "$IEC_DIR"
-          for libfile in ieclib.txt standard_functions.txt; do
-            if [ ! -f "$IEC_DIR/$libfile" ]; then
-              FOUND=$(find /usr/local/lib/matiec /tmp/matiec -name "$libfile" 2>/dev/null | head -n 1 || true)
-              if [ -n "$FOUND" ]; then sudo cp "$FOUND" "$IEC_DIR/$libfile"; fi
+          sudo mkdir -p /usr/local/lib/matiec "$IEC_DIR"
+          for SRC_ROOT in /tmp/matiec/lib "${RUNNER_TEMP:-/tmp}/matiec-prefix/lib" /usr/local/lib/matiec; do
+            if [ -d "$SRC_ROOT" ]; then
+              sudo cp -rn "$SRC_ROOT"/* /usr/local/lib/matiec/ 2>/dev/null || true
+              find "$SRC_ROOT" -name "*.txt" -exec sudo cp -n {} "$IEC_DIR/" \; 2>/dev/null || true
             fi
           done
-          if [ -f "$IEC_DIR/ieclib.txt" ] && [ -f "$IEC_DIR/standard_functions.txt" ]; then
-            set +e
-            iec2c -I "$IEC_DIR" -T build/verify_targets/plc_st_out build/verify_targets/smoke_plc.st
-            IEC_RC=$?
-            set -e
-            echo "IEC2C_RC=$IEC_RC"
-            GEN_C=$(find build/verify_targets/plc_st_out -name "POUS.c" 2>/dev/null | head -n 1 || true)
-            if [ -n "$GEN_C" ]; then gcc -fsyntax-only -I "$IEC_DIR" -I build/verify_targets/plc_st_out "$GEN_C"; fi
-          else
-            echo "SKIP iec2c C-gen (missing ieclib.txt/standard_functions.txt); ST syntax verified"
-          fi
+          set +e
+          iec2c -I "$IEC_DIR" -T build/verify_targets/plc_st_out build/verify_targets/smoke_plc.st
+          IEC_RC=$?
+          set -e
+          echo "IEC2C_RC=$IEC_RC"
+          ls -la build/verify_targets/plc_st_out || true
+          GEN_C=$(find build/verify_targets/plc_st_out -name "POUS.c" 2>/dev/null | head -n 1 || true)
+          if [ -n "$GEN_C" ]; then gcc -fsyntax-only -I "$IEC_DIR" -I build/verify_targets/plc_st_out "$GEN_C"; fi
       - name: Upload verified artifacts
         if: always()
         uses: actions/upload-artifact@v4
