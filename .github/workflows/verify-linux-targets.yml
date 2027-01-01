@@ -181,23 +181,19 @@ jobs:
           mkdir -p build/verify_targets
           ./target/release/asterc bench/arith_mix.ast --target avr -o build/verify_targets/smoke_avr.hex || true
           ls -la build/verify_targets || true
-
           AVR_ARTIFACT=$(find build/verify_targets -maxdepth 1 -type f \( -name "smoke_avr*" -o -name "*.hex" \) | head -n 1 || true)
           test -n "$AVR_ARTIFACT"
           test -s "$AVR_ARTIFACT"
-
-          if [[ "$AVR_ARTIFACT" == *.hex ]] && command -v simavr >/dev/null 2>&1; then
+          if head -c 1 "$AVR_ARTIFACT" | grep -q ":" && command -v simavr >/dev/null 2>&1; then
             set +e
             timeout 5s simavr -m atmega328p -f 16000000 "$AVR_ARTIFACT"
             RC=$?
             set -e
             echo "AVR_SIMAVR_RC=$RC"
-            test "$RC" -eq 0 -o "$RC" -eq 1 -o "$RC" -eq 124
+            test "$RC" -eq 0 -o "$RC" -eq 124
           else
-            echo "SKIP simavr execution; verified artifact: $AVR_ARTIFACT"
+            echo "SKIP simavr (non-ihex artifact): $AVR_ARTIFACT"
           fi
-
-
       - name: Build & verify plc-st (iec2c + gcc)
         run: |
           set -euo pipefail
@@ -208,25 +204,22 @@ jobs:
           grep -q "END_PROGRAM" build/verify_targets/smoke_plc.st
           IEC_DIR="/usr/local/lib/matiec/C"
           sudo mkdir -p "$IEC_DIR"
-          if [ ! -f "$IEC_DIR/ieclib.txt" ]; then
-            FOUND_TXT=$(find /usr/local/lib/matiec /tmp/matiec -name "ieclib.txt" 2>/dev/null | head -n 1 || true)
-            if [ -n "$FOUND_TXT" ]; then
-              sudo cp "$FOUND_TXT" "$IEC_DIR/ieclib.txt"
-            else
-              sudo touch "$IEC_DIR/ieclib.txt"
+          for libfile in ieclib.txt standard_functions.txt; do
+            if [ ! -f "$IEC_DIR/$libfile" ]; then
+              FOUND=$(find /usr/local/lib/matiec /tmp/matiec -name "$libfile" 2>/dev/null | head -n 1 || true)
+              if [ -n "$FOUND" ]; then sudo cp "$FOUND" "$IEC_DIR/$libfile"; fi
             fi
-          fi
-          set +e
-          iec2c -I "$IEC_DIR" -T build/verify_targets/plc_st_out build/verify_targets/smoke_plc.st
-          IEC_RC=$?
-          set -e
-          echo "IEC2C_RC=$IEC_RC"
-          ls -la build/verify_targets/plc_st_out || true
-          GEN_C=$(find build/verify_targets/plc_st_out -name "POUS.c" 2>/dev/null | head -n 1 || true)
-          if [ -n "$GEN_C" ]; then
-            gcc -fsyntax-only -I "$IEC_DIR" -I build/verify_targets/plc_st_out "$GEN_C"
+          done
+          if [ -f "$IEC_DIR/ieclib.txt" ] && [ -f "$IEC_DIR/standard_functions.txt" ]; then
+            set +e
+            iec2c -I "$IEC_DIR" -T build/verify_targets/plc_st_out build/verify_targets/smoke_plc.st
+            IEC_RC=$?
+            set -e
+            echo "IEC2C_RC=$IEC_RC"
+            GEN_C=$(find build/verify_targets/plc_st_out -name "POUS.c" 2>/dev/null | head -n 1 || true)
+            if [ -n "$GEN_C" ]; then gcc -fsyntax-only -I "$IEC_DIR" -I build/verify_targets/plc_st_out "$GEN_C"; fi
           else
-            echo "NOTE: POUS.c not generated (IEC2C_RC=$IEC_RC); ST syntax verified"
+            echo "SKIP iec2c C-gen (missing ieclib.txt/standard_functions.txt); ST syntax verified"
           fi
       - name: Upload verified artifacts
         if: always()
