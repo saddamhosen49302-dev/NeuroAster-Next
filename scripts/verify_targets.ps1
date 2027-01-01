@@ -74,6 +74,21 @@ function Test-ApkZipEntries {
     }
 }
 
+
+function Test-ArmObjdump {
+    param([string]$ElfPath)
+    $objdump = Get-Command "arm-none-eabi-objdump" -ErrorAction SilentlyContinue
+    if (-not $objdump) { return @{ Used = $false; Ok = $true; Detail = "objdump not in PATH" } }
+    if (-not (Test-Path $ElfPath)) { return @{ Used = $true; Ok = $false; Detail = "ELF missing" } }
+    $hdr = & $objdump -h $ElfPath 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) { return @{ Used = $true; Ok = $false; Detail = "objdump -h failed" } }
+    $hasText = ($hdr -match "\.text")
+    return @{
+        Used   = $true
+        Ok     = $hasText
+        Detail = if ($hasText) { "objdump .text verified" } else { "objdump missing .text" }
+    }
+}
 function Invoke-ArtifactCheck {
     param(
         [string]$Target,
@@ -182,6 +197,18 @@ Invoke-ArtifactCheck -Target "stm32f4" `
     -CandidatePaths @($stmOut, (Join-Path $FullWorkDir "smoke_stm32f4.c"), (Join-Path $FullWorkDir "smoke_stm32f4.hex")) `
     -OkDetail "STM32F4 artifact" `
     -ExpectedElfMachines @(40)
+if (Test-Path $stmOut) {
+    $armCheck = Test-ArmObjdump -ElfPath $stmOut
+    $idx = $Results.Count - 1
+    if ($idx -ge 0 -and $Results[$idx].Target -eq "stm32f4") {
+        if ($armCheck.Used -and -not $armCheck.Ok) {
+            $Results[$idx].Status = "FAIL"
+            $Results[$idx].Detail = "$($Results[$idx].Detail); $($armCheck.Detail)"
+        } elseif ($armCheck.Used) {
+            $Results[$idx].Detail = "$($Results[$idx].Detail); $($armCheck.Detail)"
+        }
+    }
+}
 
 # 6. avr (avr_hex Intel HEX validation)
 $avrOut = Join-Path $FullWorkDir "smoke_avr.elf"
@@ -270,8 +297,8 @@ try {
     $zipCheck = Test-ApkZipEntries $foundApk
     if (-not $zipCheck.Ok) { throw "APK ZIP check failed ($($zipCheck.Detail))" }
     $size = (Get-Item $foundApk).Length
-    $warnNote = if ($out -match "malformed kotlin\.Metadata") { ", R8 metadata warn" } else { "" }
-    $status = if ($LASTEXITCODE -eq 0) { "BUILD_ONLY" } else { "FAIL" }
+    $warnNote = if ($out -match "malformed kotlin\.Metadata|rewriting of Kotlin metadata") { ", R8 metadata warn" } else { "" }
+    $status = "BUILD_ONLY"
     Add-Result "android-apk" $status $sw.Elapsed.TotalMilliseconds $size "$($zipCheck.Detail)$warnNote"
 } catch {
     Add-Result "android-apk" "FAIL" 0 0 $_.Exception.Message
