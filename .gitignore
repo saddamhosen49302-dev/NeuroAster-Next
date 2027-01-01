@@ -233,3 +233,12 @@ codegen_backends/server_jobs/
 registry/go_cache_probe/
 registry/libs_extra_20k/
 packages/registry.jsonl
+backup_last_9of9_job/
+build_9targets/
+build/ci_artifacts*/
+cnn_multi.vcd
+dist/
+dist-installer/
+ershpNeuroAster-Next
+examples/xor_sim
+installer/
