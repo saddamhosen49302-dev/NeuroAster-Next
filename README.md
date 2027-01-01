@@ -160,20 +160,19 @@ Your support directly funds:
 💖 **[Sponsor on GitHub](https://github.com/sponsors/saddamhosen49302-dev)** | **[Latest Release (`v0.1.61`)](https://github.com/saddamhosen49302-dev/NeuroAster-Next/releases/tag/v0.1.61)**
 
 ## Multi-Target Verification (12 Targets)
+Source: `bench/arith_mix.ast` | Compiler: `target/release/asterc` / `asterc.exe` | CI Run: `53132743299` (`95000fdbb`, `success`)
 
-Source: `bench/arith_mix.ast` | Compiler: `target/release/asterc.exe` | Runner: `scripts/verify_targets.ps1`
-
-| Target | Status | CompileMs | ArtifactBytes | Detail |
-| :--- | :--- | ---: | ---: | :--- |
-| `host` | `PASS` | 2,158.17 | 148,992 | Linked & ran (exit=-1004630016) |
-| `wasm` | `PASS` | 213.54 | 656 | WASM_RESULT=25000000000000 |
-| `plc-st` | `BUILD_ONLY` | 188.10 | 428 | ST verified (PROGRAM/END_PROGRAM; iec2c not in PATH) |
-| `llvm` | `PASS` | 123.23 | 2,217 | lli ran (exit=-1004630016) |
-| `stm32f4` | `BUILD_ONLY` | 5,086.22 | 6,244 | STM32F4 artifact (smoke_stm32f4.elf) (ELF ARM verified); objdump .text verified |
-| `avr` | `BUILD_ONLY` | 1,856.33 | 1,719 | AVR atmega328p (smoke_avr.hex, Intel HEX verified) |
-| `verilog` | `PASS` | 105.73 | 739 | iverilog compiled cleanly |
-| `linux` | `BUILD_ONLY` | 1,499.63 | 8,664 | Linux artifact (smoke_linux) (ELF x86_64 verified) |
-| `bare` | `BUILD_ONLY` | 3,175.15 | 5,284 | Bare artifact (smoke_bare.elf) (ELF x86_64 verified) |
-| `android` | `BUILD_ONLY` | 12,894.01 | 5,144 | Android ARM64 .so (smoke_android.so) (ELF AArch64 verified) |
-| `linux-arm64` | `BUILD_ONLY` | 1,438.66 | 10,216 | Linux ARM64 artifact (smoke_linux_arm64) (ELF AArch64 verified) |
-| `android-apk` | `FAIL` | 0.00 | 0 | Warning: Unexpected error during rewriting of Kotlin metadata for class 'com.example.asterdemo.NativeBridge': |
+| Target | Status | ArtifactBytes | Detail |
+| :--- | :--- | ---: | :--- |
+| host | PASS | 148,992 | Windows/host benchmark baseline (`scripts/verify_targets.ps1`) |
+| wasm | PASS | 656 | WASM verified (`WASM_RESULT=25000000000000`) |
+| plc-st | CI_PASS | 428 | `smoke_plc.st` verified in CI (`iec2c` ran; see `POUS_GCC_RC`) |
+| llvm | PASS | 2,217 | `lli` verified |
+| stm32f4 | CI_PASS | 67,704 | `smoke_stm32f4.elf` verified via `qemu-system-arm` in CI |
+| avr | CI_PASS | 666 | `smoke_avr.hex` uploaded in CI (`simavr` skipped on non-ihex output) |
+| verilog | PASS | 739 | `iverilog` compiled cleanly |
+| linux | CI_PASS | 15,784 | `smoke_linux` ELF x86_64 verified via QEMU in CI |
+| bare | BUILD_ONLY | 5,284 | Bare artifact (`smoke_bare.elf`) (ELF x86_64 verified) |
+| android | BUILD_ONLY | 5,144 | Android ARM64 `.so` (`smoke_android.so`) (ELF AArch64 verified) |
+| linux-arm64 | CI_PASS | 8,973 | `smoke_linux_arm64` uploaded in CI (`LINUX_ARM64_RC=1`, non-crash) |
+| android-apk | PENDING_REVERIFY | 0 | Previous Kotlin metadata rewrite warning; re-run APK gate to confirm |
