@@ -15,10 +15,10 @@ With native **English & বাংলা** syntax, static memory/concurrency safe
 
 ## Verified System & Registry Status (2026-12)
 
-- **Compiler & CI Smoke Gates (scripts/ci_smoke.ps1):** ster_compiler, sterc, sterpkg, ster-lsp (**33 passed, 0 failed** + stdio_smoke), and 	tools/ffi_smoke (ster_ffi_smoke.dll, 115 KB / 117,760 B, Python ctypes lifecycle verified)— **ALL PASSING**.
+- **Compiler & CI Smoke Gates (scripts/ci_smoke.ps1):** aster_compiler, asterc, asterpkg, aster-lsp (**33 passed, 0 failed** + stdio_smoke), and tools/ffi_smoke (aster_ffi_smoke.dll, 115 KB / 117,760 B, Python ctypes lifecycle verified)— **ALL PASSING**.
 - **Test Suite:** 807 compiler unit tests (neuromorphic & multi-backend E2E 20/20 passing in .26s).
-- **Package Registry (sterpm):** **100,000** packages indexed (packages + packages_extra_10k: 40k, packages_pool_30k: 30k, packages_py_bridge_30k: 15k, packages_win_lnx_and_stm_20k + packages_avr_3k: 15k).
-- **Registry Web Server (ster_registry_web, [http://127.0.0.1:7878](http://127.0.0.1:7878)):** **200,003** total indexed libraries (100,003 base + 100,000 Go microservices).
+- **Package Registry (asterpm):** **100,000** packages indexed (packages + packages_extra_10k: 40k, packages_pool_30k: 30k, packages_py_bridge_30k: 15k, packages_win_lnx_and_stm_20k + packages_avr_3k: 15k).
+- **Registry Web Server (aster_registry_web, [http://127.0.0.1:7878](http://127.0.0.1:7878)):** **200,003** total indexed libraries (100,003 base + 100,000 Go microservices).
 
 ## Multi-Target Cross-Compilation Matrix
 
@@ -28,20 +28,20 @@ With native **English & বাংলা** syntax, static memory/concurrency safe
 | **PLC (IEC 61131-3 ST)** | 7/7 regression tests pass; formal MATIEC ingest pending network | High confidence |
 | **FPGA (Verilog, combinational)** | iverilog -g2012 (1.2 MB for cnn_multi.onnx) | 4/4 neural PASS |
 | **FPGA (Verilog, pipelined MAC)** | iverilog -g2012 (21 KB single-MAC) | 4/4 neural PASS |
-| **STM32F407VG (Bare-metal)** | arm-none-eabi-gcc + OpenOCD (PA5 LED, GPIO/UART/SPI/ADC/PWM) | 564–1216 B .elf |
-| **AVR (ATmega328P)** | avr-gcc + avr-nm (preemptive RTOS, blink 414 B .elf / 1200 B .hex) | Disasm-verified |
+| **STM32F407VG (Bare-metal)** | arm-none-eabi-gcc + OpenOCD (PA5 LED, GPIO/UART/SPI/ADC/PWM) | 564–1216 B .elf |
+| **AVR (ATmega328P)** | avr-gcc + avr-nm (preemptive RTOS, blink 414 B .elf / 1200 B .hex) | Disasm-verified |
 | **Intel 8085A** | --target 8085 -> .8085.asm & .hex | Implemented |
-| **WASM** | Browser target (sterc --target wasm) | Compile-ready |
+| **WASM** | Browser target (asterc --target wasm) | Compile-ready |
 
 ## Core Packages & Modules
 
-- **ster-hal** (packages/aster-hal): Trait-based MCU peripheral HAL (GpioOut, Uart, Spi, Adc, Timer).
-- **ster-ml** (packages/aster-ml): sigmoid, sigmoid_pade (no libm, bare-metal safe, error < 1e-3), 
-elu, 	tanh_act, mse, ce, dot, argmax, max_val, matmul_2d, sgd_step.
+- **aster-hal** (packages/aster-hal): Trait-based MCU peripheral HAL (GpioOut, Uart, Spi, Adc, Timer).
+- **aster-ml** (packages/aster-ml): sigmoid, sigmoid_pade (no libm, bare-metal safe, error < 1e-3), 
+elu, tanh_act, mse, bce, dot, argmax, max_val, matmul_2d, sgd_step.
 - **ML Pipeline (PyTorch/TF -> .onnx -> Aster/Verilog -> deploy):** Supports MLP, CNN (1-ch & multi-ch), and SNN (LIF neurons). Verified with cnn_multi.onnx.
-- **C-ABI Wrapper Service (services/wrapper):** P0 (obs_correlation.ast), P1 (ster_grpc_bridge.h / ster_go_bridge.go), P2 (grpc_stream.ast, 
-resilience_policy.ast, codec_registry.ast, ster_p2_bridge.dll).
-- **LLM / RAG Workflow (	tools/llm):** Use python rag_ask.py (90% host / 100% AVR compile rate) over standalone Modelfile (3b Ollama draft only).
+- **C-ABI Wrapper Service (services/wrapper):** P0 (obs_correlation.ast), P1 (aster_grpc_bridge.h / aster_go_bridge.go), P2 (grpc_stream.ast, 
+resilience_policy.ast, codec_registry.ast, aster_p2_bridge.dll).
+- **LLM / RAG Workflow (tools/llm):** Use python rag_ask.py (90% host / 100% AVR compile rate) over standalone Modelfile (3b Ollama draft only).
 
 ## Benchmarks (Windows MSYS2, gcc 16.2.0, 
 rustc 1.99.0, Python 3.12.10)
@@ -57,7 +57,7 @@ rustc 1.99.0, Python 3.12.10)
 ### Diameter 300 (100M iterations, FP64)
 - **Output:** All binaries print identical 7068583.463785.
 - **Binary Size:** C & Aster = 39,104 B (38.2 KB) vs Rust 153,088 B (149.5 KB) (4x larger).
-- **D=350 Phase Breakdown:** sterc frontend = 16.5 ms (3.3%), gcc -O2 = 310.4 ms (61.5%), Execution = 178 ms (35.2%).
+- **D=350 Phase Breakdown:** asterc frontend = 16.5 ms (3.3%), gcc -O2 = 310.4 ms (61.5%), Execution = 178 ms (35.2%).
 - **Compiler Scaling:** .061 to 8.079 nodes/ms (132.4x amortization).
 
 ## Quick Start (Windows PowerShell)
@@ -119,27 +119,27 @@ Re-run verification:
 - .\.venv-train\Scripts\python.exe .\target\verilog_cnn_multi\check_trace_parity.py
 - .\.venv-train\Scripts\python.exe .\target\verilog_cnn_multi\verify_fc.py
 
-#### Additional Verified RTL Modules (	arget/verilog_cnn_multi)
-- **Argmax4 class selector:** rgmax4.v / 	b_argmax4.v
-  - Verified with iverilog/vp (normal, all-negative, and tie-break cases):
+#### Additional Verified RTL Modules (target/verilog_cnn_multi)
+- **Argmax4 class selector:** argmax4.v / tb_argmax4.v
+  - Verified with iverilog/vvp (normal, all-negative, and tie-break cases):
     - [-125, 42, 95, -96] -> PRED_CLASS=2 | MAX_VAL=95
     - [-50, -20, -30, -10] -> PRED_CLASS=3 | MAX_VAL=-10
     - [77, 12, 77, -5] -> PRED_CLASS=0 | MAX_VAL=77
-- **FC + Argmax top-level:** c_argmax_top.v / 	b_fc_argmax_top.v
+- **FC + Argmax top-level:** fc_argmax_top.v / tb_fc_argmax_top.v
   - End-to-end 144->4 FC + 1-cycle Argmax verified (FC OUT: [-125, 42, 95, -96], PRED_CLASS=2 | MAX_VAL=95)
-- **Conv + Bias + MaxPool2x2 + LIF chain:** cnn_conv_snn_chain.v (updated with _conv.hex & ch_sel / mac_biased ports)
-  - Verified with 	b_cnn_conv_bias.v & erify_conv_bias.py across 4 output channels (_conv.hex Q7.8 aligned)
+- **Conv + Bias + MaxPool2x2 + LIF chain:** cnn_conv_snn_chain.v (updated with b_conv.hex & ch_sel / mac_biased ports)
+  - Verified with tb_cnn_conv_bias.v & verify_conv_bias.py across 4 output channels (b_conv.hex Q7.8 aligned)
 
-#### Additional Verified RTL Modules (	arget/verilog_cnn_multi)
-- **Argmax4 class selector:** rgmax4.v / 	b_argmax4.v
-  - Verified with iverilog/vp (normal, all-negative, and tie-break cases):
+#### Additional Verified RTL Modules (target/verilog_cnn_multi)
+- **Argmax4 class selector:** argmax4.v / tb_argmax4.v
+  - Verified with iverilog/vvp (normal, all-negative, and tie-break cases):
     - [-125, 42, 95, -96] -> PRED_CLASS=2 | MAX_VAL=95
     - [-50, -20, -30, -10] -> PRED_CLASS=3 | MAX_VAL=-10
     - [77, 12, 77, -5] -> PRED_CLASS=0 | MAX_VAL=77
-- **FC + Argmax top-level:** c_argmax_top.v / 	b_fc_argmax_top.v
+- **FC + Argmax top-level:** fc_argmax_top.v / tb_fc_argmax_top.v
   - End-to-end 144->4 FC + 1-cycle Argmax verified (FC OUT: [-125, 42, 95, -96], PRED_CLASS=2 | MAX_VAL=95)
-- **Conv + Bias + MaxPool2x2 + LIF chain:** cnn_conv_snn_chain.v (updated with _conv.hex & ch_sel / mac_biased ports)
-  - Verified with 	b_cnn_conv_bias.v & erify_conv_bias.py across 4 output channels (_conv.hex Q7.8 aligned)
+- **Conv + Bias + MaxPool2x2 + LIF chain:** cnn_conv_snn_chain.v (updated with b_conv.hex & ch_sel / mac_biased ports)
+  - Verified with tb_cnn_conv_bias.v & verify_conv_bias.py across 4 output channels (b_conv.hex Q7.8 aligned)
 
 ---
 
