@@ -163,6 +163,11 @@ fn run() -> Result<(), String> {
         i += 1;
     }
 
+fn parse_normalized(src: &str, input: &Path) -> Result<aster_compiler::ast::File, String> {
+    aster_compiler::parser::parse_source(src)
+        .map_err(|diags| fmt_diags("parse", &diags, src, &input.display().to_string()))
+}
+
     let input = input.ok_or("no input file")?;
     let src = aster_compiler::module_resolver::bundle_ast_imports(&input)?;
     // Normalize: strip UTF-8 BOM and CRLF so parser & renderer share byte offsets.
@@ -174,8 +179,7 @@ fn run() -> Result<(), String> {
             input.with_file_name(format!("{}.bundled.ast", stem))
         });
         if out_path.extension().and_then(|e| e.to_str()) == Some("c") {
-            let file = aster_compiler::parser::parse_source(&src)
-                .map_err(|errs| format!("parse errors: {:?}", errs))?;
+            let file = parse_normalized(&src, &input)?;
             let c_code = aster_compiler::codegen::emit_c(&file)
                 .map_err(|errs| format!("codegen errors: {:?}", errs))?;
             fs::write(&out_path, c_code)
@@ -189,21 +193,15 @@ fn run() -> Result<(), String> {
     }
 
     if format_mode {
-        match aster_compiler::parser::parse_source(&src) {
-            Ok(file) => {
-                let formatted = aster_compiler::format::format_file(&file)
-                    .map_err(|e| e.to_string())?;
-                match &output {
-                    Some(p) => fs::write(p, &formatted)
-                        .map_err(|e| format!("cannot write {}: {}", p.display(), e))?,
-                    None => print!("{}", formatted),
-                }
-                return Ok(());
-            }
-            Err(diags) => {
-                return Err(fmt_diags("parse", &diags, &src, &input.display().to_string()));
-            }
+        let file = parse_normalized(&src, &input)?;
+        let formatted = aster_compiler::format::format_file(&file)
+            .map_err(|e| e.to_string())?;
+        match &output {
+            Some(p) => fs::write(p, &formatted)
+                .map_err(|e| format!("cannot write {}: {}", p.display(), e))?,
+            None => print!("{}", formatted),
         }
+        return Ok(());
     }
 
     let file = aster_compiler::loader::load_with_mods(&src, &input).map_err(|d| fmt_diags("parse", &d, &src, &input.display().to_string()))?;
