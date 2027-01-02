@@ -136,7 +136,36 @@ Re-run verification:
 - **Conv + Bias + MaxPool2x2 + LIF chain:** cnn_conv_snn_chain.v (updated with b_conv.hex & ch_sel / mac_biased ports)
   - Verified with tb_cnn_conv_bias.v & verify_conv_bias.py across 4 output channels (b_conv.hex Q7.8 aligned)
 
-### Multi-Target Verification (12 Targets)
+#### Additional Verified RTL Modules (target/verilog_cnn_multi)
+- **Argmax4 class selector:** argmax4.v / tb_argmax4.v
+  - Verified with iverilog/vvp (normal, all-negative, and tie-break cases):
+    - [-125, 42, 95, -96] -> PRED_CLASS=2 | MAX_VAL=95
+    - [-50, -20, -30, -10] -> PRED_CLASS=3 | MAX_VAL=-10
+    - [77, 12, 77, -5] -> PRED_CLASS=0 | MAX_VAL=77
+- **FC + Argmax top-level:** fc_argmax_top.v / tb_fc_argmax_top.v
+  - End-to-end 144->4 FC + 1-cycle Argmax verified (FC OUT: [-125, 42, 95, -96], PRED_CLASS=2 | MAX_VAL=95)
+- **Conv + Bias + MaxPool2x2 + LIF chain:** cnn_conv_snn_chain.v (updated with b_conv.hex & ch_sel / mac_biased ports)
+  - Verified with tb_cnn_conv_bias.v & verify_conv_bias.py across 4 output channels (b_conv.hex Q7.8 aligned)
+
+---
+
+### Verified Milestone (`v0.1.61`)
+- **Static Safety:** Type checking, NLL borrow checking, and thread-safety analysis.
+- **Q7.8 RTL Lowering:** Verified `conv + bias + pool + LIF` and `fc_144x4 + argmax4` pipelines.
+- **Bit-Exact Testing:** `tb_cnn_conv_bias.v` and `verify_conv_bias.py` passing alongside ARM/STM32 codegen guards.
+- **Reproducible Releases:** Release builds verified with SHA-256 checksums.
+
+### Sponsor & Support
+NeuroAster-Next is built in the open to lower the barrier for safe, auditable Edge-AI and custom RTL tooling — without proprietary compiler lock-in.
+
+Your support directly funds:
+- **FPGA Hardware-in-the-Loop (HIL) Verification:** Bringing up the Q7.8 CNN/LIF micro-RTL core on Artix-7 / Zynq boards with documented LUT, BRAM, and DSP telemetry.
+- **CI & Release Reliability:** Automated FFI/ABI smoke tests, cross-target builds, and signed checksum gates.
+- **Open Documentation:** Reproducible quickstarts, benchmarks, and bilingual (English & বাংলা) learning guides.
+
+💖 **[Sponsor on GitHub](https://github.com/sponsors/saddamhosen49302-dev)** | **[Latest Release (`v0.1.61`)](https://github.com/saddamhosen49302-dev/NeuroAster-Next/releases/tag/v0.1.61)**
+
+## Multi-Target Verification (12 Targets)
 Source: `bench/arith_mix.ast` | Compiler: `target/release/asterc` / `asterc.exe` | CI Run: `53132743299` (`95000fdbb`, `success`)
 
 | Target | Status | ArtifactBytes | Detail |
