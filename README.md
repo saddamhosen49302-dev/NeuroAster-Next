@@ -57,8 +57,14 @@ rustc 1.99.0, Python 3.12.10)
 ### Diameter 300 (100M iterations, FP64)
 - **Output:** All binaries print identical 7068583.463785.
 - **Binary Size:** C & Aster = 39,104 B (38.2 KB) vs Rust 153,088 B (149.5 KB) (4x larger).
-- **D=350 Phase Breakdown:** asterc frontend = 16.5 ms (3.3%), gcc -O2 = 310.4 ms (61.5%), Execution = 178 ms (35.2%).
-- **Compiler Scaling:** .061 to 8.079 nodes/ms (132.4x amortization).
+- **GCC Compile-Time Parity (2027-01-02):** After making the Raylib/GFX runtime opt-in (`ASTER_WITH_GFX=1`) and deduplicating/gating unused C headers in `compiler/src/codegen/c.rs`, generated C dropped from **317 lines** to **37 lines** (-88%):
+
+| Metric | Aster (`asterc` -> `gcc -O2`) | Hand-written C (`gcc -O2`) | Delta |
+| :--- | :---: | :---: | :---: |
+| **Generated C size** | 37 lines (was 317) | 13 lines | -280 lines |
+| **`gcc -O2` compile (min)** | **377.12 ms** | **377.17 ms** | **-0.05 ms (parity)** |
+| **`asterc` frontend (min)** | 145.08 ms | — | +145.08 ms |
+| **Total compile (min)** | 522.20 ms | 377.17 ms | +145.03 ms |
 
 ## Quick Start (Windows PowerShell)
 
