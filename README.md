@@ -176,3 +176,22 @@ Source: `bench/arith_mix.ast` | Compiler: `target/release/asterc` / `asterc.exe`
 | android | BUILD_ONLY | 5,144 | Android ARM64 `.so` (`smoke_android.so`) (ELF AArch64 verified) |
 | linux-arm64 | PASS (CI) | 8,973 | `LINUX_ARM64_RC=1` (non-crash) |
 | android-apk | PASS | 12,770 | Signed APK (`smoke_android.apk`); non-fatal Kotlin 2.3.0 vs R8 2.2.0 metadata warning |
+
+## AI & Neuromorphic Feature Matrix (12 Targets)
+Automated static audit across compiler/core `.rs`, `.ast`, and `.py` files (excluding `target/`, `build/`, `.git/`, and `packages*` registry pools).
+Note: `FOUND (N)` indicates `N` files referencing both the target and feature keywords; runtime execution varies per backend.
+
+| Target | CNN | NN | SNN | ONNX |
+| :--- | :---: | :---: | :---: | :---: |
+| `host` | FOUND (3) | FOUND (3) | FOUND (3) | FOUND (2) |
+| `wasm` | FOUND (1) | FOUND (4) | FOUND (1) | FOUND (1) |
+| `plc-st` | FOUND (1) | FOUND (2) | FOUND (1) | FOUND (1) |
+| `llvm` | FOUND (1) | FOUND (2) | FOUND (1) | FOUND (1) |
+| `stm32f4` | MISSING | FOUND (2) | FOUND (1) | FOUND (2) |
+| `avr` | FOUND (3) | FOUND (3) | FOUND (3) | FOUND (3) |
+| `verilog` | FOUND (1) | FOUND (3) | FOUND (3) | FOUND (5) |
+| `linux` | FOUND (1) | FOUND (1) | FOUND (1) | FOUND (1) |
+| `bare` | FOUND (3) | FOUND (5) | FOUND (4) | FOUND (4) |
+| `android` | MISSING | MISSING | MISSING | FOUND (2) |
+| `linux-arm64` | MISSING | MISSING | MISSING | MISSING |
+| `android-apk` | MISSING | MISSING | MISSING | MISSING |
