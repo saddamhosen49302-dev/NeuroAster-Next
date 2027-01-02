@@ -1,0 +1,30 @@
+# Normalize line endings across text/source files
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Generated C / RTL / build outputs (exclude from language stats)
+target/** linguist-generated
+benchmarks/**/bench_*_prof.c linguist-generated
+benchmarks/**/bench_*_clean.c linguist-generated
+**/*.generated.c linguist-generated
+**/*.generated.h linguist-generated
+**/*.generated.v linguist-generated
+**/*.generated.sv linguist-generated
+**/*.8085.asm linguist-generated
+
+# Package registry pools & vendored bridges
+packages_pool_*/** linguist-generated linguist-vendored
+packages_extra_*/** linguist-generated linguist-vendored
+packages_py_bridge_*/** linguist-generated linguist-vendored
+packages_win_lnx_and_stm_*/** linguist-generated linguist-vendored
+packages_avr_*/** linguist-generated linguist-vendored
+vendor/** linguist-vendored
+
+# Binary / release artifacts
+*.dll binary linguist-vendored
+*.exe binary linguist-vendored
+*.elf binary linguist-vendored
+*.hex binary linguist-vendored
+*.zip binary linguist-vendored
