@@ -1164,7 +1164,7 @@ impl CEmitter {
             self.out.push_str("#define ASTER_BARE_METAL 1\n");
         }
         self.out.push_str("#include <stdint.h>\n#include <stdbool.h>\n");
-        if !self.bare {
+        if !self.bare && std::env::var("ASTER_WITH_GFX").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false) {
             self.out.push_str(r#"
 /* === NeuroAster Graphics & Window Runtime (Raylib-compatible / Portable Host) === */
 #if !defined(ASTER_BARE_METAL)
@@ -1603,8 +1603,7 @@ static int aster_gfx_is_mouse_down(int button) {
             }
         }
 
-        writeln!(self.out, "#include <stdint.h>").ok();
-        writeln!(self.out, "#include <stdbool.h>").ok();
+        // stdint.h & stdbool.h already emitted at header start (line 1167)
         let dbg_ast = format!("{:?}", file);
         self.uses_cli_args = dbg_ast.contains("\"args_count\"")
             || dbg_ast.contains("\"arg_at\"")
@@ -1836,7 +1835,7 @@ static int aster_gfx_is_mouse_down(int button) {
         if !self.bare {
             writeln!(self.out, "#include <stdio.h>").ok();
         }
-        writeln!(self.out, "#include <stddef.h>").ok();
+        if std::env::var("ASTER_ALL_HEADERS").is_ok() { writeln!(self.out, "#include <stddef.h>").ok(); }
         let uses_ai = dbg_ast.contains("\"nn_")
             || dbg_ast.contains("\"cnn_")
             || dbg_ast.contains("\"snn_")
@@ -2422,7 +2421,7 @@ static int64_t aster_tensor_argmax(void* t_ptr) {
 }
 "#);
         }
-        if !self.bare { writeln!(self.out, "#include <string.h>").ok(); }
+        if !self.bare && std::env::var("ASTER_ALL_HEADERS").is_ok() { writeln!(self.out, "#include <string.h>").ok(); }
         writeln!(self.out, "#include <math.h>
 #if !defined(_WIN32) && !defined(__linux__) && !defined(__APPLE__)\n__attribute__((weak)) int printf(const char *fmt, ...) {{ (void)fmt; return 0; }}\n#endif").ok();
         let link_flags = self.link_flags();
